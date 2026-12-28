@@ -1,0 +1,117 @@
+'use strict';
+// A held tool has inventory and a slot, but cannot occupy a terrain cell.
+const destinations=[
+  {name:'出発地点',x:spawn.x,z:spawn.z},
+  {name:'西の洞窟',x:47.5,z:73.5},
+  {name:'風車',x:78.5,z:63.5}
+];
+let destination=0,zoomed=false;
+function heldTool(){
+  const id=belt[chosen];
+  return isTool(id)&&(free||inventory[id]>0)?id:0;
+}
+function magnified(){return zoomed && heldTool()===SCOPE;}
+function compassReading(){
+  const {name,x,z}=destinations[destination];
+  const dx=x-player.x,dz=z-player.z,distance=Math.hypot(dx,dz);
+  return {name,distance:Math.round(distance),arrived:distance<1.5,
+    angle:Math.atan2(dx,-dz)-player.yaw};
+}
+function advanceTool(id){
+  if(!id||id!==heldTool())return false;
+  if(id===COMPASS)destination=(destination+1)%destinations.length;
+  else if(id===SCOPE)zoomed=!zoomed;
+  else return false;
+  return true;
+}
+const miningMaterials={
+  [PICK]:[ROCK,MOSS,ORE,IRON_ORE,COPPER_ORE,AZURE],
+  [AXE]:[LOG],
+  [SPADE]:[SOIL,GRASS,SAND]
+};
+const toolHint={
+  [HAMMER]:'足場の端を狙う', [PICK]:'岩や鉱石を狙う', [AXE]:'原木を狙う',
+  [SPADE]:'草地・土・砂を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'
+};
+function toolReach(cell){
+  const eye=eyePos();
+  // Squared distance to the nearest point on the cell, from the player's eyes.
+  return cell.reduce((d,v,i)=>d+sq(clamp(eye[i],v,v+1)-eye[i]),0)<=reach*reach;
+}
+function carriesDetail(cell){
+  if(!details.panels.size&&!details.edges.size&&!details.points.size)return false;
+  const slots=boxSlots(cell),parent=cellParent(cell);
+  return slots.faces.some(k=>details.panels.get(k)?.parent===parent) ||
+    ['edges','points'].some(g=>slots[g].some(k=>details[g].get(k)?.parents.has(parent)));
+}
+function ahead(){
+  const x=Math.sin(player.yaw),z=-Math.cos(player.yaw);
+  return Math.abs(x)>Math.abs(z)?[0,Math.sign(x)]:[2,Math.sign(z)];
+}
+function planTool(hit){
+  const id=heldTool(),cells=[];
+  if(!id||id===SCOPE||id===COMPASS)return null;
+  const result={id,cells,hint:toolHint[id]};
+  if(!hit||hit.panel)return result;
+  const start=[hit.x,hit.y,hit.z];
+  const [forward,sign]=ahead();
+  if(id===HAMMER){
+    const count=free?5:Math.min(5,inventory[WOOD]);
+    if(!count){result.hint='木板が必要です';return result;}
+    let current=start;
+    for(let step=0;step<count;step++){
+      const next=shiftCell(current,forward,sign);
+      if(!inside(...next)||solid(get(...next))||overlaps(...next)||!toolReach(next))break;
+      // Check both the bridge deck and the walking space above it.
+      let clear=true;
+      for(let dy=0;dy<=2;dy++){
+        const above=shiftCell(next,1,dy);
+        if(!inside(...above)||solid(get(...above))||
+           details.panels.has(gridSide(shiftCell(current,1,dy),forward,sign>0))||
+           details.panels.has(gridSide(above,1,true)))clear=false;
+      }
+      if(!clear)break;
+      cells.push(next);current=next;
+    }
+    if(!cells.length)result.hint='前方に空きのある端を狙う';
+    return result;
+  }
+  const valid=cell=>miningMaterials[id].includes(get(...cell))&&toolReach(cell)&&!carriesDetail(cell);
+  if(!valid(start)){
+    if(carriesDetail(start))result.hint='細部付きの本体は1個ずつ掘る';
+    return result;
+  }
+  cells.push(start);
+  function extend(axis,direction,limit){
+    let cell=start;
+    for(let i=0;i<limit;i++){
+      if(details.panels.has(gridSide(cell,axis,direction>0)))break;
+      cell=shiftCell(cell,axis,direction);
+      if(!valid(cell))break;
+      cells.push(cell);
+    }
+  }
+  if(id===AXE)extend(1,1,4);
+  if(id===PICK){
+    const axis=start.findIndex((v,i)=>v!==hit.adj[i]);
+    if(axis>=0)extend(axis,Math.sign(start[axis]-hit.adj[axis]),2);
+  }
+  if(id===SPADE)for(const d of [-1,1])extend(2-forward,d,1);
+  return result;
+}
+// Recompute on input. The last rendered preview may be stale after changing
+// slots, turning, moving or transferring a stack to a chest.
+function applyTool(hit){
+  const plan=planTool(hit);
+  if(!plan)return null;
+  const {id,cells}=plan,changed=[];
+  for(const [x,y,z] of cells){
+    const before={x,y,z,id:get(x,y,z)};
+    if(id===HAMMER){
+      const error=installBlock([x,y,z],WOOD);
+      if(error)break;
+    }else if(!dig(before))break;
+    changed.push(before);
+  }
+  return {...plan,changed};
+}

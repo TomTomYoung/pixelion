@@ -59,11 +59,11 @@ const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0
 document.body.classList.toggle('touch',touch);
 const controlRows=touch?[
   ['移動・視点','左スティック・画面をなぞる'],['採掘・設置','照準を合わせて「掘る」「置く」'],
-  ['素材を選ぶ','下の枠をタップ'],['持ち物・工作','かばん'],['一人称・三人称','右上の FPS ／ TPS'],['使う','照準を合わせて表示ボタンをタップ'],['細部編集','右上の「細部」'],['飛行中','上昇・下降ボタン']
+  ['素材を選ぶ','下の枠をタップ'],['道具の一覧','右上の「道具」'],['手に持つ道具を使う','右の「使う」'],['持ち物・工作','かばん'],['一人称・三人称','右上の FPS ／ TPS'],['使う','照準を合わせて表示ボタンをタップ'],['細部編集','右上の「細部」'],['飛行中','上昇・下降ボタン']
 ]:[
   ['移動・ダッシュ','W A S D ・ Shift'],['視点','マウス移動／ドラッグ'],['足場の端で止まる','C を押しながら移動'],
   ['掘る・置く','左クリック・右クリック'],['ジャンプ・水面へ','Space'],
-  ['素材を選ぶ','1〜8 ／ ホイール'],['持ち物・工作','E'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['飛行の切り替え','F'],
+  ['素材を選ぶ','1〜8 ／ ホイール'],['持ち物・工作','E'],['道具の一覧','T'],['手に持つ道具を使う','右クリック'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['飛行の切り替え','F'],
   ['飛行中の上昇・下降','Space ・ C'],['メニュー','Esc ／ P']
 ];
 $('controls').innerHTML=controlRows.map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
@@ -91,7 +91,14 @@ function slots(which) {
 function updateHud(){
   slots('belt');
   const id=belt[chosen],fly=free||earned;
-  $('itemName').textContent=materials[id][0];
+  $('itemTitle').textContent=materials[id][0];
+  const tool=heldTool();
+  if(tool!==SCOPE)zoomed=false;
+  $('build').textContent=isTool(id)?'使う':'置く';
+  $('toolAction').hidden=!isTool(id);
+  $('task').hidden=tool===COMPASS;
+  $('bearing').hidden=tool!==COMPASS;
+  if(tool)$('heldSprite').src=cubeIcon(tool);
   $('mission').textContent=fly?(free?'自由建築':'星灯りの浮島')+(player.fly?' ・ 飛行中':''):'星灯りを置く　'+lights.size+' / 3';
   let text='',sample=LIGHT;
   if(fly)text=(touch?'「飛行」で': 'F で')+(player.fly?'着地':'飛行')+(player.fly&&!touch?'　Space ↑　C ↓':'');
@@ -105,6 +112,7 @@ function updateHud(){
 }
 let group=-1,openBox=null,wholeStack=false;
 function switchView(){
+  zoomed=false;
   settings.thirdPerson=!settings.thirdPerson;
   syncOptions();sfx('tap');
   toast(settings.thirdPerson?'三人称視点（TPS）':'一人称視点（FPS）',1200);
@@ -158,10 +166,37 @@ function refreshBox(message=''){
 $('one').onclick=()=>{wholeStack=false;refreshBox();};
 $('stack').onclick=()=>{wholeStack=true;refreshBox();};
 $('viewToggle').onclick=switchView;
+$('toolShortcut').onclick=()=>{sfx('tap');showPage('pack',true);};
 $('thirdPerson').onchange=e=>{settings.thirdPerson=e.target.checked;syncOptions();};
 function itemInfo(id){
   if(touch&&id===SPRING)return '上に乗ると約5段分跳ねる';
   return itemHelp[id]||'';
+}
+function showToolState(cam,plan,t){
+  const id=heldTool(),scoped=magnified();
+  $('scopeMask').hidden=!scoped;
+  const sprite=$('heldSprite');
+  sprite.hidden=!id||cam.showAvatar||scoped;
+  if(!sprite.hidden){
+    const age=t-swingTime,swipe=age<.26?Math.sin(Math.PI*age/.26):0;
+    sprite.style.transform='translateY('+(walking*Math.sin(stride)*6+swipe*12)+'px) rotate('+(-12-swipe*32)+'deg)';
+  }
+  if(!isTool(belt[chosen]))return;
+  let desc='';
+  if(id===COMPASS){
+    const {angle,distance,name,arrived}=compassReading();
+    $('destination').textContent=name;
+    $('distance').textContent=arrived?'到着しました':'水平距離 '+distance+' マス';
+    $('needle').style.transform='rotate('+angle+'rad)';
+    $('dial').classList.toggle('arrived',arrived);
+  }
+  if(!id)desc='手元にありません';
+  else if(plan){
+    const n=plan.cells.length;
+    desc=!n?plan.hint:id===HAMMER?'木板を'+n+'枚敷く':n+'マス掘る';
+  }else desc=scoped?'3倍を解除':toolHint[id];
+  const label=(id&&(plan?.cells.length||!plan)?(touch?'使う':'右クリック')+'　':'')+desc;
+  if($('toolAction').textContent!==label)$('toolAction').textContent=label;
 }
 function refreshPack(message=''){
   slots('packBelt');
@@ -171,7 +206,9 @@ function refreshPack(message=''){
   $('craftTab').classList.toggle('current',crafting);
   $('craftTab').hidden=free;
   $('items').hidden=crafting;$('craft').hidden=!crafting;
-  $('packHint').textContent=crafting?'素材は所持数 / 必要数。作ると手に持ちます。':'下の枠を選び、入れるアイテムを選びます。';
+  const toolsSelected=itemGroups[group]?.[1].includes(PICK);
+  $('packHint').textContent=toolsSelected?(touch?'「使う」をタップ。':'右クリックで使います。')+'道具は何度でも使えます。':
+    crafting?'素材は所持数 / 必要数。作ると手に持ちます。':'下の枠を選び、入れるアイテムを選びます。';
   const held=belt[chosen];
   $('packMessage').textContent=message||((chosen+1)+' 番　'+materials[held][0]+'　'+itemInfo(held));
   $('groups').replaceChildren();
@@ -225,7 +262,7 @@ function syncOptions(){
   $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;
   $('quality').value=settings.quality;$('free').checked=free;
 }
-function showPage(next){
+function showPage(next,toolsOnly=false){
   previous=mode;mode=next;
   resetInput();
   if(document.pointerLockElement)document.exitPointerLock();
@@ -237,8 +274,8 @@ function showPage(next){
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
   if(next==='pack'){
-    group=-1;
-    tab=(!free && inventory[ORE] && inventory[LOG] && !earned)?'craft':'items';
+    group=toolsOnly?itemGroups.findIndex(([,ids])=>ids.includes(PICK)):-1;
+    tab=!free && (toolsOnly || inventory[ORE] && inventory[LOG] && !earned)?'craft':'items';
     refreshPack();
   }
   if(next==='prefsPage')syncOptions();
@@ -256,7 +293,7 @@ function start(){
   updateHud();resetInput();lockMouse();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 V 視点　 R 使う　 B 細部　 Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 T 道具　 V 視点　 R 仕掛け　 B 細部　 Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }
@@ -298,4 +335,9 @@ $('free').onchange=e=>{
   if(!free && !earned)player.fly=false;
   if(loaded)storeGame();
 };
-for(const k of ['items','craft'])$(k+'Tab').onclick=()=>{tab=k;group=-1;sfx('tap');refreshPack();document.querySelector('.scroll').scrollTop=0;};
+for(const k of ['items','craft'])$(k+'Tab').onclick=()=>{
+  tab=k;
+  // The first filter changes meaning between items and craftable recipes.
+  if(group===0)group=-1;
+  sfx('tap');refreshPack();document.querySelector('.scroll').scrollTop=0;
+};

@@ -13,7 +13,7 @@ function boxTotal(key){
   return chests.get(key)?.reduce((n,count)=>n+count,0)||0;
 }
 function transferStack(key,id,deposit,all){
-  if(blocks[key]!==CHEST || !solid(id))return 0;
+  if(blocks[key]!==CHEST || !collectible(id))return 0;
   const box=chests.get(key)||Array(materials.length).fill(0);
   const [from,to]=deposit?[inventory,box]:[box,inventory];
   if(!from[id])return 0;
@@ -65,10 +65,10 @@ function restoreGame(){
     if(!Array.isArray(entry))continue;
     const [key,items]=entry;
     if(!Number.isInteger(key)||blocks[key]!==CHEST||!Array.isArray(items))continue;
-    chests.set(key,materials.map((_,id)=>solid(id)?Math.max(0,items[id]|0):0));
+    chests.set(key,materials.map((_,id)=>collectible(id)?Math.max(0,items[id]|0):0));
   }
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
-  belt.forEach((_,i)=>belt[i]=solid(save.belt[i]|0)?save.belt[i]|0:GRASS);
+  belt.forEach((_,i)=>belt[i]=collectible(save.belt[i]|0)?save.belt[i]|0:GRASS);
   chosen=clamp(save.chosen|0,0,7);
   settings={...settings,...save.settings};
   earned=!!save.earned;free=!!save.free;day=Number.isFinite(save.day)?save.day:.051;

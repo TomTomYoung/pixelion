@@ -242,7 +242,7 @@ function setupLandscape(){
   cloudMesh.update(g);
 }
 const loc=(p,k)=>gl.getUniformLocation(p,k);
-function render(eye,yaw,pitch,t,day,lamps,models,quality) {
+function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
   const ratio=Math.min(devicePixelRatio,quality,1900/innerWidth);
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
   if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
@@ -251,7 +251,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality) {
   const sun=[-.05,Math.sin(day*TAU),-Math.cos(day*TAU)];
   const light=clamp(.54+sun[1]*1.6,0,1);
   const haze=[.73,.923,.98].map((x,i)=>mix([.125,.19,.36][i],x,light)+[.3,.02,-.12][i]*(1-Math.abs(2*light-1)));
-  const angle=.61*Math.max(1,Math.min(1.36,1.18*h/w));
+  const angle=.61*Math.max(1,Math.min(1.36,1.18*h/w))/zoom;
   gl.clear(gl.DEPTH_BUFFER_BIT);
   for(const p of [skyProgram,sceneProgram]) {
     gl.useProgram(p);

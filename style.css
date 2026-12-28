@@ -234,7 +234,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #viewToggle kbd{color:#ffdf70}
 #boost{position:absolute;left:20px;top:94px;color:#8cf3cf;padding:5px 12px;font-size:13px}
 #packBar{padding:10px 23px 5px;border-bottom:1px solid #ffffff27}
-#groups{display:grid;grid-template-columns:1fr 1fr 1fr 1.45fr;gap:5px;margin:9px 0 5px}
+#groups{display:grid;grid-template-columns:1fr 1.18fr .78fr .83fr 1.5fr;gap:5px;margin:9px 0 5px}
 #groups button{padding:3px 2px;min-height:33px;font-size:13px;box-shadow:none;background:#0e2a3b;border:1px solid #50768a;border-radius:6px}
 #groups button[aria-pressed=true]{color:#99ffdb;border-color:var(--teal);background:#205654}
 #packMessage{overflow-wrap:anywhere}
@@ -285,4 +285,41 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 .thirdPerson #target{top:calc(50% - 58px)}
 @media(max-height:420px){
  .thirdPerson #toasts{top:19%}
+}
+
+/* Hand tools share the inventory bar with blocks. */
+#toolAction{color:var(--teal);font-size:13px;margin-left:13px}
+#bearing{position:absolute;top:max(18px,env(safe-area-inset-top));left:20px;padding:7px 15px 7px 9px;display:flex;align-items:center;gap:10px}
+#dial{position:relative;width:48px;height:48px;background:radial-gradient(#296279 55%,#19384e 56%);border:3px solid var(--gold);border-radius:50%;box-shadow:inset 0 0 0 2px #653727}
+#needle{position:absolute;inset:2px 12px;background:linear-gradient(#ff6943 45%,#ffd04c 45% 56%,#e2faf9 56%);clip-path:polygon(50% 0,98% 49%,50% 100%,2% 49%);display:block}
+#dial.arrived{border-color:var(--teal);background:#217555}
+.arrived #needle{inset:26%;clip-path:none;border-radius:50%;background:var(--teal)}
+#distance{font-size:13px;color:#ffdf88}
+#heldSprite{position:absolute;width:min(24vw,32vh);right:5%;bottom:5%;image-rendering:pixelated;transform-origin:25% 75%;filter:drop-shadow(3px 4px 0 #0017354f)}
+#scopeMask{position:absolute;inset:0;background:radial-gradient(circle closest-side at center,transparent 84%,#ffe19a 84.4% 85%,#16273a 85.3% 87%,#09182ce6 87.5%)}
+.touch #heldSprite{width:min(19vw,23vh);bottom:34%;right:3%}
+@media(max-width:800px),(max-height:530px){
+ #bearing{left:10px;top:10px;padding:5px 9px;gap:6px;font-size:13px}
+ #dial{width:40px;height:40px}#needle{inset:2px 9px}
+ #toolAction,#distance{font-size:11px}
+}
+@media(max-width:550px){
+ #groups{gap:3px}
+ #groups button{font-size:11px;padding:1px}
+ #itemName{font-size:12px}
+ #toolAction{margin-left:6px}
+ #items .tile{overflow-wrap:anywhere}
+}
+@media(max-height:530px){
+ .touch #heldSprite{bottom:19%;right:19%;width:17vh}
+}
+#toolShortcut{white-space:nowrap;min-height:42px;font-size:14px;padding:5px 12px}
+#toolShortcut::after{content:"T";font:700 13px monospace;color:#ffdf70}
+.touch #toolShortcut::after{content:none}
+@media(max-width:690px){
+ #toolShortcut{padding:3px 8px;min-height:38px;font-size:13px}
+ #toolShortcut::after{content:none}
+}
+@media(max-width:490px){
+ #toolShortcut{position:absolute;right:54px;top:51px;width:47px}
 }

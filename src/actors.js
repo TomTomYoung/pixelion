@@ -47,13 +47,13 @@ function wildlife(g,t,eye){
     g.cuboid(x+Math.sin(t*.85+i),y,z+Math.cos(t*.5+i),.095,.049,.098,'#ffb8cd',t+i);
   }
 }
-function outline(g,hit) {
+function outline(g,hit,color='#fffad6') {
   const {x,y,z}=hit;
   const size=.023;
   for(let j=0;j<3;j++) for(let u of [-1,1])for(let v of [-1,1]){
     const center=[x+.5,y+.5,z+.5],dims=[size,size,size];
     center[(j+1)%3]+=u*.502;center[(j+2)%3]+=v*.502;dims[j]=1.023;
-    g.cuboid(...center,...dims,'#fffad6',0,1);
+    g.cuboid(...center,...dims,color,0,1);
   }
 }
 
@@ -131,6 +131,24 @@ function markPanel(g,key){
   }
 }
 
+function toolModel(g,id){
+  const pixels=toolPixels.get(id),unit=(id===COMPASS?.024:.043);
+  const grip=id===COMPASS?7.5:3;
+  // Merge neighboring pixels of the same color into horizontal prisms.
+  for(const [y,row] of pixels.entries()){
+    for(let x=0;x<row.length;){
+      const color=row[x];
+      let end=x+1;
+      while(end<row.length&&row[end]===color)end++;
+      if(color){
+        const u=(x+end-1)*.5-grip,v=(id===COMPASS?7.5:11)-y;
+        g.cuboid(.45+u*unit,.708+v*unit,-.1,(end-x)*unit,unit,.067,color);
+      }
+      x=end;
+    }
+  }
+}
+
 // Local +Z faces the camera. Pose each rigid segment at its joint, then rotate
 // the entire explorer around the feet. The model never enters the voxel grid.
 function explorer(g,t,stride,walking,swingAge){
@@ -170,7 +188,8 @@ function explorer(g,t,stride,walking,swingAge){
     box(x,.77,0,.197,.041,.216,'#eba236');
     if(s>0&&(free||inventory[belt[chosen]])){
       const id=belt[chosen];
-      faces.forEach(([n,u,v,shade],f)=>{
+      if(isTool(id))toolModel(g,id);
+      else faces.forEach(([n,u,v,shade],f)=>{
         const points=corners.map(([a,b])=>[.42,.64,-.18].map((q,i)=>q+.137*(n[i]+u[i]*a+v[i]*b)));
         g.quad(points,tileFor(id,f),[shade,shade,shade],lightSource(id)?1:0);
       });

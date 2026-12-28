@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','camera'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','tools','camera'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -235,15 +235,15 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('36 items are collectible, grouped exactly once and buildable. All recipes debit correctly',()=>{
+testGame('48 items in four groups, with 42 blocks and six hand tools. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,36);
+  assert.equal(ids.length,48);assert.equal(ids.filter(solid).length,42);assert.equal(ids.filter(isTool).length,6);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,23);
+  assert.equal(recipes.length,35);
   const reachable=new Set(blocks);
   for(const r of recipes){
     const [id,count,cost]=r;
-    assert(solid(id));
+    assert(collectible(id));
     for(const [material] of cost)assert(reachable.has(material));
     reachable.add(id);
     inventory.fill(0);
@@ -354,4 +354,123 @@ testGame('Near chest stays visible in portrait and very close work falls back to
   player.pitch=0;setBlock(64,27,87,CHEST);
   assert.deepEqual(followCamera(aim(),.46).eye,eyePos());
   assert.equal(aim().id,CHEST);
+});
+testGame('A tool is a reusable stack, never terrain. Storage and slot survive reload',()=>{
+  const chestKey=index(62,26,86);
+  setBlock(62,26,86,CHEST);
+  for(const id of itemIds.filter(isTool)){
+    inventory[id]=1;equip(id);
+    assert.equal(heldTool(),id);
+    assert(installBlock([60,51,70],id));
+    assert.equal(get(60,51,70),AIR);
+    assert.equal(transferStack(chestKey,id,true,true),1);
+    assert.equal(heldTool(),0);
+  }
+  assert(storeGame());restoreGame();
+  assert.equal(boxTotal(chestKey),6);
+  assert.equal(belt[chosen],COMPASS);
+  assert.equal(transferStack(chestKey,COMPASS,false,false),1);
+  assert.equal(heldTool(),COMPASS);
+  assert.equal(installBlock([60,51,70],COMPASS),'設置できない素材です');
+  free=true;equip(PICK);assert.equal(heldTool(),PICK);
+  assert.equal(inventory[PICK],0);
+});
+testGame('Craft hammer from starter supplies. The surveyed span matches cost, reach and reload',()=>{
+  assert(make(recipes.find(r=>r[0]===HAMMER)));
+  assert.equal(heldTool(),HAMMER);
+  player.pitch=-Math.atan(1.62/3);
+  const hit=aim(),plan=planTool(hit);
+  assert.deepEqual(plan.cells,[[64,25,84],[64,25,83],[64,25,82]]);
+  assert.equal(inventory[WOOD],30);assert.equal(inventory[BRICK],22);
+  const result=applyTool(hit);assert.equal(result.changed.length,3);
+  assert.equal(inventory[WOOD],27);
+  assert.equal(inventory[HAMMER],1);
+  for(const cell of plan.cells)assert.equal(get(...cell),WOOD);
+  assert.equal(applyTool(hit).changed.length,0);assert.equal(inventory[WOOD],27);
+  assert(storeGame());restoreGame();
+  assert.equal(heldTool(),HAMMER);assert.equal(get(64,25,82),WOOD);
+});
+testGame('Bridge stops at walls, railings, the player, low ceilings and available supply',()=>{
+  Object.assign(player,{y:43,x:60.5,z:80.5,yaw:Math.PI/2});
+  inventory[HAMMER]=1;equip(HAMMER);
+  const hit={x:61,y:42,z:80};put(61,42,80,BRICK);
+  assert.equal(planTool(hit).cells.length,5);
+  put(64,44,80,ROCK);
+  assert.equal(planTool(hit).cells.length,2);
+  put(64,44,80,AIR);put(64,42,80,ROCK);
+  assert.equal(planTool(hit).cells.length,2);put(64,42,80,AIR);
+  const fence=gridSide([62,43,80],0,true);
+  assert.equal(details.attach(fence,panelKit('fence')),'');
+  assert.equal(planTool(hit).cells.length,1);
+  details.take(fence);
+  player.yaw=-Math.PI/2;
+  assert.equal(planTool({x:61,y:43,z:80}).cells.length,0);
+  player.yaw=Math.PI/2;
+  inventory[WOOD]=2;
+  assert.equal(applyTool(hit).changed.length,2);
+  assert.equal(inventory[WOOD],0);
+  assert.equal(applyTool({x:63,y:42,z:80}).changed.length,0);
+  free=true;
+  assert.equal(applyTool({x:63,y:42,z:80}).changed.length,3);
+  assert.equal(inventory[WOOD],0);
+});
+testGame('Pick follows the struck normal and stops at a panel, gap or incompatible material',()=>{
+  Object.assign(player,{y:43,x:60.5,z:80.5,yaw:0,pitch:0});
+  inventory[PICK]=1;equip(PICK);
+  for(const [i,id] of [ROCK,IRON_ORE,COPPER_ORE,AZURE].entries())put(60,44,79-i,id);
+  const target=aim(),fence=gridSide([60,44,78],2,false);
+  assert.equal(planTool(target).cells.length,3);
+  put(60,44,78,AIR);assert.equal(planTool(target).cells.length,1);
+  put(60,44,78,WOOD);assert.equal(planTool(target).cells.length,1);
+  put(60,44,78,IRON_ORE);
+  assert.equal(details.attach(fence,panelKit('fence')),'');
+  assert.equal(applyTool(target).changed.length,2);
+  assert.equal(get(60,44,77),COPPER_ORE);
+  assert.equal(inventory[ROCK],1);assert.equal(inventory[IRON_ORE],1);
+  assert.equal(inventory[PICK],1);assert(aim().panel);assert.equal(applyTool(aim()).changed.length,0);
+});
+testGame('Axe cuts upwards, respects pins on a trunk and leaves canopy and nearby logs',()=>{
+  Object.assign(player,{x:58.5,y:26,z:86.5});inventory[AXE]=1;equip(AXE);
+  const start={x:55,y:26,z:84};
+  assert.equal(planTool(start).cells.length,5);
+  const cell=[55,29,84],key=boxSlots(cell).points[0];
+  assert.equal(details.claim(details.points,key,'iron',cellParent(cell)),'');
+  assert.equal(applyTool(start).changed.length,3);
+  assert.equal(inventory[LOG],3);assert.equal(inventory[AXE],1);
+  assert.equal(get(...cell),LOG);assert.equal(get(55,31,84),BLOOM);
+  assert(details.points.get(key).parents.has(cellParent(cell)));
+});
+testGame('Spade digs across the view, counting soil separately and protecting edged blocks',()=>{
+  player.pitch=-.67;inventory[SPADE]=1;equip(SPADE);
+  const target=aim();assert.equal(target.id,SAND);
+  assert.equal(planTool(target).cells.length,3);
+  const cell=[63,25,86];
+  assert.equal(details.fitBlock(cell,'wood'),'');
+  assert.equal(applyTool(target).changed.length,2);
+  assert.equal(inventory[SOIL],1);assert.equal(inventory[SAND],1);
+  assert.equal(get(...cell),SAND);assert.equal(details.edges.size,12);
+  assert.equal(inventory[SPADE],1);
+});
+testGame('Spyglass magnification changes the view only. Compass bearings cycle relative to yaw',()=>{
+  inventory[SCOPE]=1;equip(SCOPE);settings.thirdPerson=true;
+  const before=aim();assert(followCamera(before).showAvatar);
+  assert(advanceTool(SCOPE));assert(magnified());assert(!followCamera(aim()).showAvatar);
+  assert.deepEqual(aim(),before);assert(advanceTool(SCOPE));assert(followCamera(aim()).showAvatar);
+  assert(!advanceTool(COMPASS));inventory[COMPASS]=1;equip(COMPASS);
+  assert(compassReading().arrived);assert(advanceTool(COMPASS));
+  const first=compassReading();
+  assert.equal(first.name,'西の洞窟');assert.equal(first.distance,23);assert(first.angle<0);
+  player.yaw+=first.angle;assert(Math.abs(compassReading().angle)<.0001);
+  advanceTool(COMPASS);assert.equal(compassReading().name,'風車');
+  advanceTool(COMPASS);assert(compassReading().arrived);
+});
+testGame('New building blocks persist. The lattice has holes, and pink light cannot grant flight',()=>{
+  free=true;
+  for(const [i,id] of [PARQUET,CLAY,CELADON,LATTICE,STARRY,BLOSSOM_LAMP].entries()){
+    assert.equal(installBlock([20+i,45,42],id),'');
+  }
+  assert(storeGame());restoreGame();
+  for(let i=0;i<6;i++)assert.equal(get(20+i,45,42),PARQUET+i);
+  assert(!opaque(LATTICE));assert(solid(LATTICE));
+  assert.equal(litBlocks.size,1);assert.equal(lights.size,0);
 });

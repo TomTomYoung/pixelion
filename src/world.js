@@ -8,6 +8,8 @@ const AIR=0, GRASS=1, SOIL=2, ROCK=3, LOG=4, LEAF=5, BLOOM=6, SAND=7,
 const IRON_ORE=24, COPPER_ORE=25, AZURE=26, IRON=27, COPPER=28, MARBLE=29,
   STAINED=30, SAKURA=31, BOOKS=32, CHEST=33, CLOCK=34, SPRING=35, DASH=36,
   GATE=37, BLUE_LAMP=38, LANTERN=39, ROAD=40, FIREPLACE=41;
+const PARQUET=42, CLAY=43, CELADON=44, LATTICE=45, STARRY=46, BLOSSOM_LAMP=47;
+const PICK=48, AXE=49, SPADE=50, HAMMER=51, SCOPE=52, COMPASS=53;
 const materials = [
   ['空気','#ffffff'], ['草地','#8cc94c'], ['土','#a76e49'], ['岩','#808492'],
   ['原木','#995234'], ['若葉','#56af54'], ['桜','#f893ad'], ['砂','#f8d796'],
@@ -21,7 +23,11 @@ const materials = [
   ['ステンドグラス','#258ea9'], ['桜の板','#da8d83'], ['本棚','#804837'],
   ['収納箱','#b46d35'], ['空時計','#225574'], ['跳躍台','#39626a'],
   ['加速床','#34516c'], ['帰還石','#484779'], ['青灯り','#2183ae'],
-  ['角ランタン','#f09230'], ['石畳','#898897'], ['暖炉','#764c49']
+  ['角ランタン','#f09230'], ['石畳','#898897'], ['暖炉','#764c49'],
+  ['寄せ木','#c47842'], ['焼きレンガ','#bc5241'], ['青磁タイル','#52b7a6'],
+  ['格子ガラス','#6b999a'], ['星空タイル','#334589'], ['桜灯り','#ed89ae'],
+  ['鉄つるはし','#91b6ce'], ['木こり斧','#df6948'], ['シャベル','#86b5c7'],
+  ['橋かけ槌','#cd7840'], ['遠めがね','#20becc'], ['島のコンパス','#f5b645']
 ];
 const recipes = [
   [LIGHT,1,[[ORE,1],[LOG,1]]], [WOOD,4,[[LOG,1]]], [BRICK,4,[[ROCK,3]]],
@@ -35,20 +41,38 @@ const recipes = [
   [SPRING,2,[[IRON,1],[LEAF,2]]], [DASH,3,[[COPPER,1],[ORE,1]]],
   [GATE,1,[[AZURE,1],[BRICK,2]]], [BLUE_LAMP,3,[[PANE,2],[AZURE,1]]],
   [LANTERN,3,[[COPPER,1],[PANE,1]]], [ROAD,8,[[ROCK,2],[SAND,1]]],
-  [FIREPLACE,1,[[BRICK,4],[LOG,1]]]
+  [FIREPLACE,1,[[BRICK,4],[LOG,1]]],
+  [PARQUET,8,[[WOOD,3],[DARK,1]]], [CLAY,6,[[SOIL,3],[SAND,1]]],
+  [CELADON,6,[[WHITE,2],[CYAN,1]]], [LATTICE,4,[[PANE,2],[DARK,1]]],
+  [STARRY,6,[[AZURE,1],[TILE,2]]], [BLOSSOM_LAMP,3,[[BLOOM,2],[PANE,1],[ORE,1]]],
+  [HAMMER,1,[[WOOD,2],[BRICK,2]]], [SCOPE,1,[[PANE,2],[WOOD,2]]],
+  [SPADE,1,[[ROCK,1],[WOOD,2]]], [AXE,1,[[ROCK,2],[WOOD,1]]],
+  [PICK,1,[[IRON,1],[WOOD,2]]], [COMPASS,1,[[COPPER,1],[ORE,1]]]
 ];
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<materials.length);
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP);
+const isTool = id => id>=PICK && id<=COMPASS;
+const collectible = id => solid(id)||isTool(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
-const opaque = id => solid(id) && id!==PANE && id!==STAINED;
-const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE;
+const opaque = id => solid(id) && id!==PANE && id!==STAINED && id!==LATTICE;
+const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP;
 const usable = id => id===CHEST||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
-  ['建材',[WOOD,BRICK,TILE,WHITE,PANE,DARK,CYAN,IRON,COPPER,MARBLE,STAINED,SAKURA,ROAD]],
-  ['家具・仕掛け',[LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE]]
+  ['建材',[WOOD,BRICK,TILE,WHITE,PANE,DARK,CYAN,IRON,COPPER,MARBLE,STAINED,SAKURA,ROAD,PARQUET,CLAY,CELADON,LATTICE,STARRY]],
+  ['道具',[HAMMER,SCOPE,SPADE,AXE,PICK,COMPASS]],
+  ['家具・仕掛け',[LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP]]
 ];
-const itemIds=materials.map((m,id)=>id).filter(solid);
+const itemIds=materials.map((m,id)=>id).filter(collectible);
 const itemHelp={
+  [PARQUET]:'木目を交互に組み合わせた床材', [CLAY]:'白い目地の赤いレンガ',
+  [CELADON]:'淡い青緑のタイル', [LATTICE]:'木の格子越しに外が見える窓',
+  [STARRY]:'金の星をあしらった紺色のタイル', [BLOSSOM_LAMP]:'周囲を桜色に照らす',
+  [HAMMER]:'足場の端から前に木板を最大5枚敷く',
+  [SCOPE]:'遠くの景色を3倍に拡大。もう一度で解除',
+  [SPADE]:'草地・土・砂を横に最大3マス掘る',
+  [AXE]:'狙った原木から上へ最大5本切る',
+  [PICK]:'岩や鉱石を奥に最大3マス掘る',
+  [COMPASS]:'出発地点・西の洞窟・風車へ案内',
   [IRON_ORE]:'洞窟や地下の銀色の鉱脈。鉄板の材料',
   [COPPER_ORE]:'洞窟や地下の橙色の鉱脈。銅板の材料',
   [AZURE]:'青い鉱脈。帰還石・青灯り・ステンドグラスの材料',

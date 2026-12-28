@@ -19,7 +19,7 @@ function cameraBlocked(p){
 function followCamera(hit,aspect=1.78){
   const eye=eyePos(),{yaw,pitch}=player;
   const first={eye,yaw,pitch,showAvatar:false};
-  if(!settings.thirdPerson)return first;
+  if(!settings.thirdPerson||magnified())return first;
   const forward=look(yaw,pitch),right=look(yaw+Math.PI*.5,0),up=look(yaw,pitch+Math.PI*.5);
   const back=aspect<1?4.45:4.16;
   const depth=hit?.distance??reach;

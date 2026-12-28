@@ -37,7 +37,7 @@ document.addEventListener('pointerlockchange',()=>{
   if(locked && mode!=='playing')document.exitPointerLock();
 });
 function turn(dx,dy,mobile=false) {
-  const speed=settings.sensitivity*(mobile?.0054:.0027);
+  const speed=settings.sensitivity*(mobile?.0054:.0027)/(magnified()?3:1);
   player.yaw+=dx*speed;
   player.pitch=clamp(player.pitch-dy*speed,-1.55,1.55);
 }
@@ -48,8 +48,30 @@ function breakEffect(hit) {
     vz:Math.random()*4-2,birth:elapsed,color:materials[id][1]
   });
 }
+function useHandTool(hit){
+  const id=heldTool();
+  if(!id){toast('手元に道具がありません');return;}
+  if(advanceTool(id)){
+    sfx('tap');swingTime=elapsed;
+    if(id===COMPASS)toast(destinations[destination].name+' に切り替えました',1050);
+    return;
+  }
+  const {changed,hint}=applyTool(hit);
+  if(!changed.length){toast(hint,1200);return;}
+  const placing=id===HAMMER;
+  const counts=new Map();
+  for(const cell of changed){
+    if(!placing)breakEffect(cell);
+    counts.set(cell.id,(counts.get(cell.id)||0)+1);
+    invalidate(cell.x,cell.z);
+  }
+  const items=Array.from(counts,([item,n])=>materials[item][0]+' × '+n).join('　');
+  toast(placing?'木板を'+changed.length+'枚敷きました':items,1200);
+  swingTime=elapsed;sfx(placing?'place':'dig');updateHud();
+}
 function interact(which){
   const hit=aim();
+  if(which==='place'&&isTool(belt[chosen])){useHandTool(hit);return;}
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
   if(hit.panel){openEditor(hit);return;}
   const hadFlight=earned;
@@ -74,7 +96,10 @@ function interact(which){
   }
   swingTime=elapsed;updateHud();
 }
-function hold(which){action=which;interact(which);nextHit=performance.now()+380;}
+function hold(which){
+  action=which==='place'&&isTool(belt[chosen])?null:which;
+  interact(which);nextHit=performance.now()+380;
+}
 function flight(){
   if(!free && !earned){toast('星灯りを3つ置くと飛行できます');return;}
   player.fly=!player.fly;player.vy=0;
@@ -102,6 +127,10 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='editor' && k==='Escape'){e.preventDefault();closeEditor();return;}
+  if(k==='KeyT' && (mode==='playing'||mode==='pack')){
+    if(mode==='playing')showPage('pack',true);else back();
+    return;
+  }
   if(k==='KeyE' && (mode==='playing'||mode==='pack'||mode==='storage')){
     if(mode==='playing') showPage('pack');else back();
     return;
@@ -204,6 +233,7 @@ function tick(dt,now) {
   stride=(stride+Math.min(travel,1)*3.9)%TAU;
   walking=mix(walking,travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   $('boost').hidden=!(dashTime>0&&!player.fly);
+  if(action==='place'&&isTool(belt[chosen]))action=null;
   if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
   if(settings.cycle)day=(day+dt/600)%1;
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
@@ -231,8 +261,12 @@ function draw(t){
     g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
   }
   if(mode==='playing'){
+    const plan=planTool(hit);
+    showToolState(cam,plan,t);
     if(hit?.panel)markPanel(g,hit.panel);
-    else if(hit)outline(g,hit);
+    else if(hit&&(!plan?.cells.length||plan.id===HAMMER))outline(g,hit);
+    if(plan)for(const [x,y,z] of plan.cells)
+      outline(g,{x,y,z},plan.id===HAMMER?'#45ffc4':'#ffbf43');
     const ready=buttonUnderAim(hit);
     const cmd=ready?'スイッチ':actionName(hit?.id);
     $('useSwitch').hidden=!cmd||!touch;
@@ -243,7 +277,7 @@ function draw(t){
   if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
   const sources=Array.from(litBlocks.values()).filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
-  render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality);
+  render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality,!onTitle&&magnified()?3:1);
 }
 let prev=0,drawAt=0,stride=0,walking=0,swingTime=-1;
 function frame(now) {

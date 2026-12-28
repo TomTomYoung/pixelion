@@ -1,13 +1,77 @@
 // Original 16 × 16 tile atlas. The same tiles also form the isometric inventory icons.
 'use strict';
-const turfSide=42,logEnd=43,flat=44,shelfCap=45,boxLid=46,clockCap=47,
-  padSide=48,grate=49,flue=50;
-const lampTint=id=>id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
+const turfSide=54,logEnd=55,flat=56,shelfCap=57,boxLid=58,clockCap=59,
+  padSide=60,grate=61,flue=62;
+const lampTint=id=>id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
 const atlas=document.createElement('canvas');
 atlas.width=128; atlas.height=128;
 const paint=atlas.getContext('2d');
 function rgb(c) {return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);}
 function tint(c,f) {return 'rgb('+rgb(c).map(x=>Math.round(clamp(x*f*255,0,255))).join(',')+')';}
+// The inventory, hand sprites and third-person models use the same pixel grid.
+const toolPixels=new Map();
+function paintTool(id,rect){
+  const pixels=Array.from({length:16},()=>Array(16).fill(''));
+  const set=(x,y,c)=>{if(pixels[y]&&x>=0&&x<16)pixels[y][x]=c;};
+  const ink='#192436',wood='#a14a23',gold='#ffc74a',light='#fff7bd',
+    metal='#7199ac',silver='#e6fbff',steel='#405377';
+  if(id===COMPASS){
+    for(let y=1;y<=14;y++)for(let x=1;x<=14;x++){
+      const d=Math.hypot(x-7.5,y-7.5);
+      if(d>6.8)continue;
+      set(x,y,d>5?(x+y>15?'#b96828':gold):'#f5e2ac');
+      if(d<5&&(x===7||x===8||y===7||y===8))set(x,y,'#bda25a');
+    }
+    for(let i=0;i<7;i++){
+      const c=i<4?'#ec4131':'#326397',x=11-i,y=4+i;
+      set(x,y,c);
+      if(i!==0&&i!==6){set(x-1,y,c);set(x,y+1,c);}
+    }
+    set(7,8,ink);set(8,7,ink);set(4,3,light);
+  }else if(id===SCOPE){
+    for(let i=2;i<=12;i++){
+      const span=i<4?2:i<8?1:2;
+      for(let s=-span;s<=span;s++){
+        set(i+s,14-i+s,i===3||i===8||i===12?(s<1?gold:wood):
+          i<8?(s<0?metal:steel):s<0?'#ffdd71':s===0?'#de8926':wood);
+      }
+    }
+    for(let x=8;x<15;x++)for(let y=1;y<8;y++){
+      const d=Math.hypot(x-11,y-4);
+      if(d<3.5)set(x,y,d>2.7?gold:d>2?ink:y<4?'#85fff0':'#1391b4');
+    }
+    set(10,3,silver);set(10,4,silver);
+  }else{
+    for(let i=1;i<=10;i++){
+      set(i,14-i,wood);set(i+1,14-i,'#6c3625');set(i,13-i,'#f4ad56');
+      if(i===2||i===7){set(i,14-i,gold);set(i,13-i,light);}
+    }
+    for(let y=1;y<=11;y++)for(let x=3;x<=14;x++){
+      const a=x-y-5,b=x+y-15,w=Math.abs(b);
+      if(id===PICK){
+        const d=a+Math.floor(b*b/11);
+        if(d>=0&&d<=3&&w<=6)set(x,y,d===3?silver:d===0?steel:metal);
+        if(w<2&&a>=-1&&a<=2)set(x,y,a>0?gold:wood);
+      }
+      if(id===AXE){
+        if(b>=-3&&b<=4&&a>=-2&&a<=2)set(x,y,a>0?'#ff9635':'#d55527');
+        if(b>=1&&b<=5&&Math.abs(a)<=b-1)set(x,y,b===5?silver:metal);
+        if(a===0&&b===0)set(x,y,gold);
+      }
+      if(id===SPADE&&w<=3&&a>=-2&&a<=6-w){
+        set(x,y,w>=3||a===6-w?silver:w===0?steel:metal);
+      }
+      if(id===HAMMER&&a>=-2&&a<=3&&w<=5)
+        set(x,y,w===5?silver:w===4?steel:a>0?'#efac4f':'#9b4621');
+    }
+  }
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+    if(!pixels[y][x]&&[pixels[y][x-1],pixels[y][x+1],pixels[y-1]?.[x],pixels[y+1]?.[x]].some(c=>c&&c!==ink))
+      set(x,y,ink);
+    if(pixels[y][x])rect(x,y,1,1,pixels[y][x]);
+  }
+  toolPixels.set(id,pixels);
+}
 function tileArt(id){
   paint.save();
   paint.translate(id%8*16,(id>>3)*16);
@@ -17,6 +81,7 @@ function tileArt(id){
   const rnd=(n,m=0)=>hash(n+111,m+241,id);
   let base=materials[id]?.[1] || '#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
+  if(isTool(id)){paintTool(id,rect);paint.restore();return;}
   if(id>=HERB && id<=BELL) {
     for(let i=0;i<6;i++) {
       const x=1+Math.floor(i*2.5),y=7+Math.floor(rnd(i)*6);
@@ -174,6 +239,53 @@ function tileArt(id){
       }
     }
   }
+  if(id===PARQUET){
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+      const v=(x<8)===(y<8),u=(v?x:y)%4,k=(v?y:x)%8;
+      rect(x,y,1,1,k===7?'#6c3827':tint(['#f6be6c','#cd7e3a','#b76332','#783b25'][u],.88+rnd(x,y)*.2));
+    }
+  }
+  if(id===CLAY){
+    rect(0,0,16,16,'#ffd6ab');
+    for(let j=0;j<4;j++)for(let i=-1;i<=1;i++){
+      const x=i*8+j%2*4,y=j*4;
+      rect(x,y,7,3,tint(base,.83+rnd(i,j)*.38));rect(x,y,6,1,'#ed8a57');
+      rect(x+2,y+2,5,1,'#913329');
+    }
+  }
+  if(id===CELADON){
+    for(const x of [0,8])for(const y of [0,8]){
+      rect(x,y,8,8,'#e8fbdd');rect(x,y,7,7,'#277281');
+      rect(x,y,6,6,'#7addc3');rect(x+1,y+1,5,5,tint(base,.91+rnd(x,y)*.25));
+      rect(x+1,y+1,3,1,'#c6fae9');
+    }
+  }
+  if(id===LATTICE){
+    paint.clearRect(0,0,16,16);
+    for(const i of [0,7,14]){
+      rect(i,0,2,16,'#633832');rect(i,0,1,16,'#d48742');
+      rect(0,i,16,2,'#633832');rect(0,i,16,1,'#e7944c');
+    }
+    for(const x of [2,9])for(const y of [2,9]){
+      rect(x,y,2,1,'#b2f4f2');rect(x,y+1,1,1,'#e7ffff');
+    }
+  }
+  if(id===STARRY||id===BLOSSOM_LAMP){
+    const pink=id===BLOSSOM_LAMP;
+    edge(0,0,16,16,pink?'#a93b58':'#20244c');
+    edge(1,1,14,14,pink?'#ffb179':'#5764b3');
+    if(pink){
+      rect(2,2,12,12,'#ffe2b2');
+      for(const [x,y] of [[6,3],[3,6],[9,6],[6,9]]){
+        rect(x,y,4,4,'#fe80a0');rect(x+1,y+1,2,2,'#ffc9d7');
+      }
+      rect(6,6,4,4,'#ffab37');rect(7,7,2,2,'#ffffff');
+    }else{
+      [2,2,4,6,10,10,6,4,2,2].forEach((w,i)=>rect(8-w/2,3+i,w,1,i<5?'#ffdf72':'#dc9137'));
+      rect(7,7,2,2,'#ffffcd');
+      for(const x of [3,12])for(const y of [3,12])rect(x,y,1,1,'#c7ffff');
+    }
+  }
   if(id===flat)rect(0,0,16,16,'#ffffff');
   paint.restore();
 }
@@ -194,6 +306,10 @@ function cubeIcon(id) {
   if(icons[id]) return icons[id];
   const c=document.createElement('canvas');c.width=c.height=64;
   const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+  if(isTool(id)){
+    g.drawImage(atlas,id%8*16,(id>>3)*16,16,16,0,0,64,64);
+    return icons[id]=c.toDataURL();
+  }
   function side(face,shade,...matrix){
     g.setTransform(...matrix);
     const tile=tileFor(id,face);
