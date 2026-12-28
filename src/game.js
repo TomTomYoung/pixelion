@@ -1,0 +1,239 @@
+'use strict';
+let audioContext;
+function sfx(name){
+  if(!settings.audio || !window.AudioContext)return;
+  try{
+    if(!audioContext)audioContext=new AudioContext();
+    const ctx=audioContext;
+    if(ctx.state==='suspended')ctx.resume();
+    const now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();
+    const [f,to,duration,volume]={
+      tap:[680,390,.065,.044],dig:[176,42,.13,.095],place:[230,77,.09,.082],
+      craft:[510,1140,.17,.052],fly:[290,1250,.38,.055],jump:[165,340,.125,.04]
+    }[name];
+    osc.type=name==='dig'?'sawtooth':'triangle';
+    osc.frequency.setValueAtTime(f,now);
+    osc.frequency.exponentialRampToValueAtTime(to,now+duration);
+    gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+    osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(now+duration);
+  }catch{settings.audio=false;syncOptions();}
+}
+const keys=new Set(),stick=[0,0],dust=[];
+let action=null,nextHit=0,drag=null,stickId=null,locked=false;
+let elapsed=0,wasPlaying=false,saveAt=0,lastHand=0;
+function resetInput(){
+  keys.clear();stick.fill(0);stickId=null;
+  $('stick').firstElementChild.style.transform='';action=null;drag=null;
+}
+function lockMouse(){
+  if(touch || document.pointerLockElement===canvas)return;
+  const failed=()=>tip('ドラッグで視点移動　左クリックで掘る　右クリックで置く　P メニュー',9000);
+  if(!canvas.requestPointerLock){failed();return;}
+  try{canvas.requestPointerLock()?.catch(failed);}catch{failed();}
+}
+document.addEventListener('pointerlockchange',()=>{
+  const was=locked;locked=document.pointerLockElement===canvas;
+  if(was && !locked && mode==='playing')showPage('pause');
+  if(locked && mode!=='playing')document.exitPointerLock();
+});
+function turn(dx,dy,mobile=false) {
+  const speed=settings.sensitivity*(mobile?.0054:.0027);
+  player.yaw+=dx*speed;
+  player.pitch=clamp(player.pitch-dy*speed,-1.55,1.55);
+}
+function eyePos(){return [player.x,player.y+1.62,player.z];}
+function aim(){return raycast(eyePos(),look(player.yaw,player.pitch));}
+function breakEffect(hit) {
+  const {x,y,z,id}=hit;
+  for(let i=0;i<10;i++)dust.push({
+    x:x+.5,y:y+.55,z:z+.5,vx:Math.random()*4-2,vy:Math.random()*3.5,
+    vz:Math.random()*4-2,birth:elapsed,color:materials[id][1]
+  });
+}
+function interact(which){
+  const hit=aim();
+  if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
+  const hadFlight=earned;
+  if(which==='dig'){
+    if(!dig(hit))return;
+    breakEffect(hit);sfx('dig');
+    toast(materials[hit.id][0]+(free?'':' ＋1'),950);
+    invalidate(hit.x,hit.z);
+  }else{
+    const error=place(hit);
+    if(error){toast(error,1300);return;}
+    invalidate(hit.adj[0],hit.adj[2]);sfx('place');
+  }
+  if(!hadFlight && earned) {
+    toast('星灯りが3つ点灯！　空を飛べるようになりました',5000);
+    sfx('fly');
+  }
+  updateHud();
+}
+function hold(which){action=which;interact(which);nextHit=performance.now()+380;}
+function flight(){
+  if(!free && !earned){toast('星灯りを3つ置くと飛行できます');return;}
+  player.fly=!player.fly;player.vy=0;
+  sfx('fly');updateHud();
+  if(player.fly)toast(touch?'上昇・下降で高さを変えられます':'Space で上昇　C で下降');
+}
+function selectSlot(i){
+  chosen=(i+8)%8;sfx('tap');
+  if(mode==='pack') refreshPack();else updateHud();
+}
+window.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey || e.repeat)return;
+  const k=e.code;
+  if(mode==='title') {
+    if(k==='Enter' && document.activeElement.tagName!=='BUTTON')start();
+    return;
+  }
+  if(k==='Escape' || k==='KeyP'){
+    e.preventDefault();
+    if(mode==='playing')showPage('pause');else back();
+    return;
+  }
+  if(k==='KeyE' && (mode==='playing'||mode==='pack')){
+    if(mode==='playing') showPage('pack');else back();
+    return;
+  }
+  if((mode==='playing'||mode==='pack') && /^Digit[1-8]$/.test(k)){selectSlot(+k[5]-1);return;}
+  if(mode!=='playing')return;
+  if(k==='KeyF')flight();
+  if(k==='Space'){e.preventDefault();if(player.grounded&&!player.fly)sfx('jump');}
+  keys.add(k);
+});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>{if(mode==='playing')showPage('pause');});
+window.addEventListener('pagehide',()=>{if(loaded)storeGame();});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('wheel',e=>{
+  if(mode!=='playing')return;
+  e.preventDefault();
+  if(performance.now()-lastHand>70){selectSlot(chosen+Math.sign(e.deltaY));lastHand=performance.now();}
+},{passive:false});
+canvas.addEventListener('pointerdown',e=>{
+  if(mode!=='playing')return;
+  if(e.button===1){
+    const hit=aim();
+    if(hit && (free||inventory[hit.id])) {equip(hit.id);updateHud();}
+    return;
+  }
+  const which=e.button===2?'place':'dig';
+  if(locked && e.pointerType==='mouse'){hold(which);return;}
+  if(drag)return;
+  canvas.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,which,touch:e.pointerType==='touch'};
+});
+window.addEventListener('mousemove',e=>{
+  if(mode==='playing' && locked)turn(e.movementX,e.movementY);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(mode!=='playing'||!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.hypot(dx,dy);
+  if(drag.d>3) turn(dx,dy,drag.touch);
+});
+window.addEventListener('pointerup',e=>{
+  if(mode==='playing' && drag && drag.id===e.pointerId) {
+    if(!drag.touch && drag.d<5)interact(drag.which);
+    drag=null;
+  }
+  if(e.pointerType==='mouse')action=null;
+});
+canvas.addEventListener('pointercancel',()=>{drag=null;action=null;});
+$('fly').onclick=flight;
+for(const [id,k] of [['up','Space'],['down','KeyC'],['mine','dig'],['build','place']]){
+  const el=$(id),motion=id==='up'||id==='down';
+  el.onpointerdown=e=>{
+    e.preventDefault();el.setPointerCapture(e.pointerId);
+    if(motion)keys.add(k);else hold(k);
+  };
+  el.onlostpointercapture=el.onpointerup=el.onpointercancel=()=>{
+    if(motion)keys.delete(k);else action=null;
+  };
+}
+const pad=$('stick');
+pad.onpointerdown=e=>{stickId=e.pointerId;pad.setPointerCapture(stickId);pad.onpointermove(e);};
+pad.onpointermove=e=>{
+  if(stickId!==e.pointerId)return;
+  const bounds=pad.getBoundingClientRect(),r=bounds.width*.34;
+  let x=e.clientX-bounds.x-bounds.width*.5,y=e.clientY-bounds.y-bounds.height*.5;
+  const d=Math.max(Math.hypot(x,y),r);
+  stick[0]=x/d;stick[1]=-y/d;
+  pad.firstElementChild.style.transform='translate('+stick[0]*r+'px,'+(-stick[1]*r)+'px)';
+};
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{
+  stickId=null;stick.fill(0);pad.firstElementChild.style.transform='';
+};
+function tick(dt,now) {
+  const held=k=>+keys.has(k);
+  const forward=held('KeyW')-held('KeyS')+stick[1],right=held('KeyD')-held('KeyA')+stick[0];
+  const rise=held('Space')-(player.fly?held('KeyC'):0);
+  const fast=held('ShiftLeft')||held('ShiftRight');
+  turn((held('ArrowRight')-held('ArrowLeft'))*dt*720,(held('ArrowDown')-held('ArrowUp'))*dt*560);
+  // Limit a collision step to a small fraction of one block even at low frame rates.
+  const steps=Math.max(1,Math.ceil(dt*120));
+  for(let i=0;i<steps;i++){
+    const step=dt/steps;
+    if(move(step,forward,right,rise,fast,held('KeyC')&&!player.fly)){resetInput();updateHud();toast('最初の場所に戻りました');break;}
+  }
+  if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
+  if(settings.cycle)day=(day+dt/600)%1;
+  if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
+  if(now>toastUntil)$('toasts').textContent='';
+  if(now>tipUntil)$('tip').textContent='';
+  const min=Math.floor((day+.25)%1*1440);
+  const clock=[Math.floor(min/60),min%60].map(n=>String(n).padStart(2,'0')).join(':');
+  if(clock!==$('time').textContent){
+    $('time').textContent=clock;$('weather').innerHTML=icon(day<.5?'sun':'moon');
+  }
+}
+function draw(t){
+  const onTitle=!$('home').hidden;
+  const narrow=innerWidth/innerHeight<1.08;
+  const eye=onTitle?[67.1,31.5+.12*Math.sin(t*.43),91.5]:eyePos();
+  const yaw=onTitle?(narrow?.125:-.125)+.013*Math.sin(.18*t):player.yaw;
+  const pitch=onTitle?-.135:player.pitch;
+  const g=new Geometry();
+  sails(g,t);wildlife(g,t,eye);
+  for(let i=dust.length-1;i>=0;i--){
+    const p=dust[i],time=t-p.birth;
+    if(time>.46){dust.splice(i,1);continue;}
+    const a=.14*(1-time/.46);
+    g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
+  }
+  if(mode==='playing'){
+    const hit=aim();
+    if(hit)outline(g,hit);
+    const text=hit?materials[hit.id][0]:'';
+    if($('target').textContent!==text)$('target').textContent=text;
+  }
+  const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
+  const sources=Array.from(lights.values()).filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
+  render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality);
+}
+let prev=0,drawAt=0;
+function frame(now) {
+  const dt=Math.min(.1,(now-prev)/1000);
+  const playing=mode==='playing';
+  if(playing||(mode==='title' && now>=drawAt) || wasPlaying!==playing || drawAt===0) {
+    if(playing||mode==='title')elapsed+=dt;
+    if(playing)tick(dt,now);
+    draw(elapsed);drawAt=now+(mode==='title'?33:220);
+    prev=now;wasPlaying=playing;
+  }
+  requestAnimationFrame(frame);
+}
+canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();
+  if(loaded)storeGame();
+  $('fatal').hidden=false;$('fatal').textContent='3D表示が中断されました。ページを再読み込みしてください。';
+});
+window.addEventListener('resize',()=>drawAt=0);
+restoreGame();
+if(!loaded && innerWidth/innerHeight<1)player.yaw=-.49;
+setupLandscape();
+title();
+draw(0);
+requestAnimationFrame(frame);

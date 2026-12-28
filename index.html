@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#173447">
+  <title>PIXELION ｜ 星灯りの浮島</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world" aria-label="星灯りの浮島"></canvas>
+<div id="shade"></div>
+<div id="home">
+  <div id="title">
+    <h1><canvas id="logo" aria-label="PIXELION"></canvas></h1>
+    <div class="subtitle"><i></i>星灯りの浮島<i></i></div>
+    <div class="menu">
+      <button id="start" class="primary"><span data-icon="play"></span><span id="startLabel">冒険をはじめる</span></button>
+      <button id="guideButton"><span data-icon="book"></span>遊び方</button>
+      <button id="configButton"><span data-icon="gear"></span>設定</button>
+    </div>
+  </div>
+</div>
+<div id="corner">
+  <button id="audio" class="square" aria-label="効果音を切る"></button>
+  <button id="full" class="square" aria-label="全画面表示"><span data-icon="full"></span></button>
+</div>
+<div id="hud" hidden>
+  <div id="task" class="glass">
+    <img id="taskIcon" alt="">
+    <div><strong id="mission"></strong><div id="hint"></div></div>
+  </div>
+  <div id="nav">
+    <div id="watch" class="glass"><span id="weather"></span><span id="time"></span></div>
+    <button id="pauseButton" class="square" aria-label="メニュー"><span data-icon="pause"></span></button>
+  </div>
+  <div id="reticle"></div>
+  <div id="target"></div>
+  <div id="toasts" role="status"></div>
+  <div id="tip"></div>
+  <div id="beltArea">
+    <div id="itemName"></div>
+    <div class="line"><div id="belt" class="slots"></div><button id="bag" aria-label="持ち物と工作"><span data-icon="bag"></span><kbd>E</kbd></button></div>
+  </div>
+  <div id="touch">
+    <div id="stick"><div></div></div>
+    <div id="thumb">
+      <button id="fly">飛行</button>
+      <button id="up">跳ぶ</button>
+      <button id="down">下降</button>
+      <button id="mine">掘る</button>
+      <button id="build">置く</button>
+    </div>
+  </div>
+</div>
+<div id="overlay" hidden>
+  <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+    <header><h2 id="heading"></h2><button class="square" id="close" aria-label="戻る"><span data-icon="close"></span></button></header>
+    <div class="scroll">
+      <div id="pause" class="page">
+        <div id="progress"></div>
+        <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
+        <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
+        <button id="return"><span data-icon="home"></span>最初の場所に戻る</button>
+        <button id="quit"><span data-icon="save"></span>保存してタイトルへ</button>
+        <div id="saveState"></div>
+      </div>
+      <div id="guide" class="page">
+        <div class="guideGoal"><img id="sample" alt=""><div><b>星灯りを3つ置いて、空を飛ぼう</b>
+          <p>水色の星晶石と木の幹を掘ると、星晶石と原木が手に入ります。かばんの「工作」で1個ずつ組み合わせ、星灯りを作って地面に置きましょう。</p></div></div>
+        <div id="controls"></div>
+        <p class="note">足元の1段は自動で登れます。落下すると持ち物を残して最初の場所に戻ります。進み具合はこのブラウザに自動保存されます。</p>
+      </div>
+      <div id="prefsPage" class="page">
+        <label>効果音 <input type="checkbox" id="sound"></label>
+        <label>視点の速さ <input id="speed" type="range" min=".3" max="2" step=".1"></label>
+        <label>画質 <select id="quality"><option value="0.7">軽量</option><option value="1.25">標準</option><option value="2">高精細</option></select></label>
+        <label>昼夜の変化 <input type="checkbox" id="cycle"></label>
+        <label>自由建築 <input type="checkbox" id="free"></label>
+        <p class="note">自由建築では全素材が無制限になり、すぐに飛べます。建築したものは残ります。持ち物の数は変わりません。</p>
+      </div>
+      <div id="pack" class="page">
+        <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button></div>
+        <div id="packHint"></div>
+        <div id="items"></div><div id="craft"></div>
+        <div id="packMessage" role="status"></div>
+      </div>
+    </div>
+    <footer id="packFoot"><div id="packBelt" class="slots"></div><button class="primary" id="done">戻る</button></footer>
+  </section>
+</div>
+<div id="fatal" hidden>3D表示を開始できませんでした。WebGL 2 が使える Chrome または Edge で、グラフィック アクセラレーションを有効にして開いてください。</div>
+<script src="src/world.js"></script>
+<script src="src/art.js"></script>
+<script src="src/render.js"></script>
+<script src="src/actors.js"></script>
+<script src="src/play.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

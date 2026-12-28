@@ -1,0 +1,215 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const iconsSVG={
+  play:'M5 3h3v2h3v2h3v2h3v2h3v3h-3v2h-3v2h-3v2H8v2H5z',
+  book:'M1 4h3V2h6v2h4V2h6v2h4v16h-9v2h-4v-2H1zm3 2v11h5v1h2V7H9V6zm10 1v11h1v-1h5V6h-5v1z',
+  gear:'M9 1h6v3h3V3h2v2h2v3h-2v2h3v5h-3v2h2v2h-2v2h-3v-2h-2v4H9v-4H7v2H4v-2H2v-2h2v-2H1v-5h3V8H2V5h2V3h3v1h2zm1 7v1H8v6h2v1h4v-1h2V9h-2V8z',
+  sound:'M1 9h4V7h3V5h2V3h2v18h-2v-2H8v-2H5v-2H1zm14-2h2v2h2v6h-2v2h-2v-3h1v-4h-1zm3-4h2v2h2v3h1v8h-1v3h-2v2h-2v-3h2v-3h1V9h-1V6h-2z',
+  mute:'M1 9h4V7h3V5h2V3h2v18h-2v-2H8v-2H5v-2H1zm13-1h2v2h2v1h1v-1h2V8h2v3h-2v2h2v3h-2v-2h-2v-1h-1v1h-2v2h-2v-3h2v-2h-2z',
+  full:'M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zm5 12h3v8h-8v-3h5zM2 14h3v5h5v3H2z',
+  close:'M3 3h3v2h2v2h2v2h4V7h2V5h2V3h3v3h-2v2h-2v2h-2v4h2v2h2v2h2v3h-3v-2h-2v-2h-2v-2h-4v2H8v2H6v2H3v-3h2v-2h2v-2h2v-4H7V8H5V6H3z',
+  bag:'M8 1h8v3h3v2h2v15H3V6h2V4h3zm2 2v2h4V3zM6 10v2h12v-2zm0 5v4h12v-4h-5v2h-2v-2z',
+  pause:'M5 3h5v18H5zm9 0h5v18h-5z',
+  save:'M3 2h15v2h2v2h2v16H2V2zm4 2v6h10V4h-2v4h-3V4zm0 10v6h10v-6z',
+  home:'M1 11h2V9h2V7h2V5h2V3h2V1h2v2h2v2h2v2h2v2h2v2h2v3h-3v8h-6v-8h-4v8H4v-8H1z',
+  sun:'M10 0h4v4h-4zm0 20h4v4h-4zM0 10h4v4H0zm20 0h4v4h-4zM3 3h3v3H3zm15 0h3v3h-3zM3 18h3v3H3zm15 0h3v3h-3zM9 6h6v2h3v8h-3v2H9v-2H6V8h3z',
+  moon:'M8 2h5v2h-3v9h2v2h8v-2h2v4h-2v2h-2v2H8v-2H5v-2H3V7h2V5h3z'
+};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+iconsSVG[k]+'"/></svg>';
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+function logo(){
+  const c=$('logo');c.width=408;c.height=92;
+  const g=c.getContext('2d');
+  const alphabet={
+    P:[30,31,27,31,30,24,24],I:[27,27,27,27,27,27,27],
+    X:[17,27,14,14,14,27,17],E:[31,31,24,30,24,31,31],
+    L:[24,24,24,24,24,31,31],O:[14,31,27,27,27,31,14],
+    N:[17,25,29,31,23,19,17]
+  };
+  const pixels=[];
+  let x=28;
+  for(const letter of 'PIXELION'){
+    const w=letter==='I'?2:5;
+    for(let y=0;y<7;y++) for(let k=0;k<w;k++)
+      if(alphabet[letter][y]&(16>>k))pixels.push([x+8*k,10+y*8]);
+    x+=(w+1)*8;
+  }
+  function layer(dx,dy,pad,col){
+    g.fillStyle=col;
+    for(let [a,b] of pixels)g.fillRect(a+dx-pad,b+dy-pad,8+pad*2,8+pad*2);
+  }
+  for(let i=0;i<=12;i++)layer(0,i,5,'#10263c');
+  layer(0,9,1,'#1e5365');layer(0,6,1,'#36838d');
+  layer(0,3,0,'#ce954a');
+  const grad=g.createLinearGradient(0,9,0,66);
+  grad.addColorStop(0,'#fff');grad.addColorStop(.58,'#fffbe5');grad.addColorStop(.585,'#ffedac');grad.addColorStop(1,'#ffdb77');
+  layer(0,0,0,grad);
+  function star(a,b,r){
+    for(let i=0;i<2;i++){
+      g.fillStyle=i?'#ffda42':'#15283b';
+      const p=i?0:3;
+      [1,1,3,7,3,1,1].forEach((w,j)=>g.fillRect(a-r*w/2-p,b+(j-3)*r-p,r*w+2*p,r+2*p));
+    }
+    g.fillStyle='#fffcd2';g.fillRect(a-r/2,b,r,r);
+  }
+  star(16,59,3);star(387,20,4);star(399,49,1.5);
+}
+logo();
+const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0 && innerWidth<1024;
+document.body.classList.toggle('touch',touch);
+const controlRows=touch?[
+  ['移動・視点','左スティック・画面をなぞる'],['採掘・設置','照準を合わせて「掘る」「置く」'],
+  ['素材を選ぶ','下の枠をタップ'],['持ち物・工作','かばん'],['飛行中','上昇・下降ボタン']
+]:[
+  ['移動・ダッシュ','W A S D ・ Shift'],['視点','マウス移動／ドラッグ'],['足場の端で止まる','C を押しながら移動'],
+  ['掘る・置く','左クリック・右クリック'],['ジャンプ・水面へ','Space'],
+  ['素材を選ぶ','1〜8 ／ ホイール'],['持ち物・工作','E'],['飛行の切り替え','F'],
+  ['飛行中の上昇・下降','Space ・ C'],['メニュー','Esc ／ P']
+];
+$('controls').innerHTML=controlRows.map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
+$('sample').src=cubeIcon(LIGHT);
+let mode='title',previous='title',tab='items',toastUntil=0,tipUntil=0;
+let firstRun=true;
+function toast(msg,ms=1900){
+  $('toasts').textContent=msg;toastUntil=performance.now()+ms;
+}
+function tip(msg,ms=7200){
+  $('tip').textContent=msg;tipUntil=performance.now()+ms;
+}
+function slots(which) {
+  const panel=which==='packBelt';
+  const parent=$(which);parent.replaceChildren();
+  belt.forEach((id,i)=>{
+    const el=document.createElement('button');
+    el.title=materials[id][0];el.setAttribute('aria-label',(i+1)+' '+el.title);
+    el.className='slot'+(i===chosen?' current':'')+(!free&&!inventory[id]?' empty':'');
+    el.innerHTML='<kbd>'+(i+1)+'</kbd><img alt="" src="'+cubeIcon(id)+'"><b>'+(free?'∞':inventory[id])+'</b>';
+    el.onclick=()=>{chosen=i;sfx('tap');if(panel)refreshPack();else updateHud();};
+    parent.append(el);
+  });
+}
+function updateHud(){
+  slots('belt');
+  const id=belt[chosen],fly=free||earned;
+  $('itemName').textContent=materials[id][0];
+  $('mission').textContent=fly?(free?'自由建築':'星灯りの浮島')+(player.fly?' ・ 飛行中':''):'星灯りを置く　'+lights.size+' / 3';
+  let text='',sample=LIGHT;
+  if(fly)text=(touch?'「飛行」で': 'F で')+(player.fly?'着地':'飛行')+(player.fly&&!touch?'　Space ↑　C ↓':'');
+  else if(inventory[LIGHT])text=(touch?'星灯りを選んで置く':'星灯りを選んで右クリック');
+  else if(!inventory[ORE]) {text='水色の星晶石を掘ろう';sample=ORE;}
+  else if(!inventory[LOG]) {text='木の幹を掘って原木を集めよう';sample=LOG;}
+  else text=(touch?'かばん':'E')+' → 工作で星灯りを作ろう';
+  $('taskIcon').src=cubeIcon(sample);
+  $('hint').textContent=text;
+  $('fly').hidden=!fly;$('up').textContent=player.fly?'上昇':'跳ぶ';$('down').hidden=!player.fly;
+}
+function refreshPack(message=''){
+  slots('packBelt');
+  if(free)tab='items';
+  const crafting=tab==='craft';
+  $('itemsTab').classList.toggle('current',!crafting);
+  $('craftTab').classList.toggle('current',crafting);
+  $('craftTab').hidden=free;
+  $('items').hidden=crafting;$('craft').hidden=!crafting;
+  $('packHint').textContent=crafting?'選ぶと工作して手に持ちます。素材の数は「所持数 / 必要数」です。':'下の枠を選び、そこに入れる素材を選びます。';
+  $('packMessage').textContent=message||('選択中　'+(chosen+1)+'　'+materials[belt[chosen]][0]);
+  const items=$('items'), craft=$('craft');items.replaceChildren();craft.replaceChildren();
+  for(let i=1;i<WATER;i++){
+    const button=document.createElement('button');
+    button.className='tile'+(belt[chosen]===i?' current':'');
+    button.disabled=!free&&!inventory[i];
+    button.innerHTML='<img alt="" src="'+cubeIcon(i)+'">'+materials[i][0]+'<small>'+(free?'∞':inventory[i])+'</small>';
+    button.onclick=()=>{
+      const other=belt.indexOf(i);
+      if(other>=0)belt[other]=belt[chosen];
+      belt[chosen]=i;sfx('tap');refreshPack();
+    };
+    items.append(button);
+  }
+  for(const r of recipes){
+    const [id,n,cost]=r,button=document.createElement('button');
+    const desc=cost.map(([t,k])=>materials[t][0]+' '+inventory[t]+'/'+k).join('　');
+    button.className='recipe';button.disabled=!canMake(r);
+    button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small></span><span class="plus">'+(button.disabled?'不足':'作る')+'</span>';
+    button.onclick=()=>{
+      if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(chosen+1)+' 番に装備中');}
+    };
+    craft.append(button);
+  }
+}
+function syncOptions(){
+  $('sound').checked=settings.audio;$('audio').innerHTML=icon(settings.audio?'sound':'mute');
+  $('audio').setAttribute('aria-label',settings.audio?'効果音を切る':'効果音を入れる');
+  $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;
+  $('quality').value=settings.quality;$('free').checked=free;
+}
+function showPage(next){
+  previous=mode;mode=next;
+  resetInput();
+  if(document.pointerLockElement)document.exitPointerLock();
+  $('overlay').hidden=false;$('corner').hidden=true;$('hud').hidden=true;
+  $('panel').classList.toggle('wide',next==='pack');
+  $('heading').textContent={guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん'}[next];
+  document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
+  $('packFoot').hidden=next!=='pack';
+  if(next==='pack'){
+    tab=(!free && inventory[ORE] && inventory[LOG] && !earned)?'craft':'items';
+    refreshPack();
+  }
+  if(next==='prefsPage')syncOptions();
+  if(next==='pause'){
+    $('progress').textContent=free?'自由建築':earned?'飛行を習得しました':'星灯りを置く　'+lights.size+' / 3';
+    $('saveState').textContent=storeGame()?'このブラウザに保存しました':'保存できません。ブラウザの保存設定をご確認ください。';
+    $('quit').disabled=!saveOK;
+  }
+  document.querySelector('.scroll').scrollTop=0;
+}
+function start(){
+  const fromTitle=mode==='title';
+  mode='playing';$('home').hidden=$('shade').hidden=$('corner').hidden=$('overlay').hidden=true;
+  $('hud').hidden=false;
+  updateHud();resetInput();lockMouse();
+  if(fromTitle){
+    sfx('craft');
+    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 Esc メニュー',11000);
+    firstRun=false;
+    if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
+  }
+}
+function title(){
+  mode='title';
+  $('home').hidden=$('shade').hidden=$('corner').hidden=false;
+  $('overlay').hidden=$('hud').hidden=true;
+  $('startLabel').textContent=loaded?'つづきから':'冒険をはじめる';
+  syncOptions();
+}
+function back(){
+  sfx('tap');
+  if(mode==='guide'||mode==='prefsPage'){
+    if(previous==='title'){if(loaded)storeGame();title();}else showPage('pause');
+  }else start();
+}
+$('start').onclick=start;
+$('audio').onclick=()=>{settings.audio=!settings.audio;syncOptions();sfx('tap');if(loaded)storeGame();};
+$('full').hidden=!document.fullscreenEnabled;
+$('full').onclick=async()=>{
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+  catch{$('full').hidden=true;}
+};
+document.addEventListener('fullscreenchange',()=>$('full').setAttribute('aria-label',document.fullscreenElement?'全画面を終了':'全画面表示'));
+for(const [button,page] of Object.entries({guideButton:'guide',configButton:'prefsPage',help:'guide',prefs:'prefsPage',pauseButton:'pause',bag:'pack'})){
+  $(button).onclick=()=>{sfx('tap');showPage(page);};
+}
+$('resume').onclick=$('done').onclick=$('close').onclick=back;
+$('return').onclick=()=>{goHome();start();toast('最初の場所に戻りました');};
+$('quit').onclick=()=>{if(storeGame())title();else showPage('pause');};
+$('speed').oninput=e=>settings.sensitivity=+e.target.value;
+$('cycle').onchange=e=>settings.cycle=e.target.checked;
+$('quality').onchange=e=>settings.quality=+e.target.value;
+$('sound').onchange=e=>{settings.audio=e.target.checked;syncOptions();sfx('tap');};
+$('free').onchange=e=>{
+  free=e.target.checked;
+  if(!free && !earned)player.fly=false;
+  if(loaded)storeGame();
+};
+for(const k of ['items','craft'])$(k+'Tab').onclick=()=>{tab=k;sfx('tap');refreshPack();};
