@@ -41,8 +41,6 @@ function turn(dx,dy,mobile=false) {
   player.yaw+=dx*speed;
   player.pitch=clamp(player.pitch-dy*speed,-1.55,1.55);
 }
-function eyePos(){return [player.x,player.y+1.62,player.z];}
-function aim(){return raycast(eyePos(),look(player.yaw,player.pitch));}
 function breakEffect(hit) {
   const {x,y,z,id}=hit;
   for(let i=0;i<10;i++)dust.push({
@@ -55,6 +53,9 @@ function interact(which){
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
   if(hit.panel){openEditor(hit);return;}
   const hadFlight=earned;
+  if(which==='dig'&&hit.id===CHEST&&boxTotal(index(hit.x,hit.y,hit.z))){
+    toast('中身を取り出してから収納箱を掘ってください');return;
+  }
   if(which==='dig'){
     if(!dig(hit))return;
     breakEffect(hit);sfx('dig');
@@ -64,12 +65,14 @@ function interact(which){
     const error=place(hit);
     if(error){toast(error,1300);return;}
     invalidate(hit.adj[0],hit.adj[2]);sfx('place');
+    const cmd=actionName(belt[chosen]);
+    if(cmd)toast(touch?'照準を合わせて「'+cmd+'」':'照準を合わせて R で'+cmd);
   }
   if(!hadFlight && earned) {
     toast('星灯りが3つ点灯！　空を飛べるようになりました',5000);
     sfx('fly');
   }
-  updateHud();
+  swingTime=elapsed;updateHud();
 }
 function hold(which){action=which;interact(which);nextHit=performance.now()+380;}
 function flight(){
@@ -99,14 +102,15 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='editor' && k==='Escape'){e.preventDefault();closeEditor();return;}
-  if(k==='KeyE' && (mode==='playing'||mode==='pack')){
+  if(k==='KeyE' && (mode==='playing'||mode==='pack'||mode==='storage')){
     if(mode==='playing') showPage('pack');else back();
     return;
   }
   if((mode==='playing'||mode==='pack') && /^Digit[1-8]$/.test(k)){selectSlot(+k[5]-1);return;}
   if(mode!=='playing')return;
+  if(k==='KeyV')switchView();
   if(k==='KeyF')flight();
-  if(k==='KeyR')useButton();
+  if(k==='KeyR')activateTarget();
   if(k==='Space'){e.preventDefault();if(player.grounded&&!player.fly)sfx('jump');}
   keys.add(k);
 });
@@ -132,8 +136,18 @@ canvas.addEventListener('pointerdown',e=>{
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,which,touch:e.pointerType==='touch'};
 });
+let menuX=0,menuY=0;
 window.addEventListener('mousemove',e=>{
-  if(mode==='playing' && locked)turn(e.movementX,e.movementY);
+  if(mode!=='playing'||!locked){
+    if(e.clientX||e.clientY){menuX=e.clientX;menuY=e.clientY;}
+    return;
+  }
+  // Chromium may report the cursor warp to (0,0) as a turn on re-lock.
+  // Depending on event order, client coordinates are pinned or already zero.
+  const warp=(e.movementX===-e.clientX && e.movementY===-e.clientY) ||
+    (e.movementX===-menuX && e.movementY===-menuY);
+  if(warp && Math.hypot(e.movementX,e.movementY)>32)return;
+  turn(e.movementX,e.movementY);
 });
 canvas.addEventListener('pointermove',e=>{
   if(mode!=='playing'||!drag||drag.id!==e.pointerId)return;
@@ -180,11 +194,16 @@ function tick(dt,now) {
   const fast=held('ShiftLeft')||held('ShiftRight');
   turn((held('ArrowRight')-held('ArrowLeft'))*dt*720,(held('ArrowDown')-held('ArrowUp'))*dt*560);
   // Limit a collision step to a small fraction of one block even at low frame rates.
+  const wasX=player.x,wasZ=player.z;
   const steps=Math.max(1,Math.ceil(dt*120));
   for(let i=0;i<steps;i++){
     const step=dt/steps;
     if(move(step,forward,right,rise,fast,held('KeyC')&&!player.fly)){resetInput();updateHud();toast('最初の場所に戻りました');break;}
   }
+  const travel=Math.hypot(player.x-wasX,player.z-wasZ);
+  stride=(stride+Math.min(travel,1)*3.9)%TAU;
+  walking=mix(walking,travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
+  $('boost').hidden=!(dashTime>0&&!player.fly);
   if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
   if(settings.cycle)day=(day+dt/600)%1;
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
@@ -199,9 +218,10 @@ function tick(dt,now) {
 function draw(t){
   const onTitle=!$('home').hidden;
   const narrow=innerWidth/innerHeight<1.08;
-  const eye=onTitle?[67.1,31.5+.12*Math.sin(t*.43),91.5]:eyePos();
-  const yaw=onTitle?(narrow?.125:-.125)+.013*Math.sin(.18*t):player.yaw;
-  const pitch=onTitle?-.135:player.pitch;
+  const hit=onTitle?null:aim();
+  const cam=onTitle?{eye:[67.1,31.5+.12*Math.sin(t*.43),91.5],
+    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:followCamera(hit,innerWidth/innerHeight);
+  const {eye,yaw,pitch}=cam;
   const g=new Geometry();
   sails(g,t);wildlife(g,t,eye);
   for(let i=dust.length-1;i>=0;i--){
@@ -211,19 +231,21 @@ function draw(t){
     g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
   }
   if(mode==='playing'){
-    const hit=aim();
     if(hit?.panel)markPanel(g,hit.panel);
     else if(hit)outline(g,hit);
     const ready=buttonUnderAim(hit);
-    $('useSwitch').hidden=!ready||!touch;
-    const text=hit?.panel ? panelKinds[details.panels.get(hit.panel).kind]+(ready?(touch?'':'　R スイッチ'):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]:'';
+    const cmd=ready?'スイッチ':actionName(hit?.id);
+    $('useSwitch').hidden=!cmd||!touch;
+    if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
+    const text=hit?.panel ? panelKinds[details.panels.get(hit.panel).kind]+(ready?(touch?'':'　R スイッチ'):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
+  if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
-  const sources=Array.from(lights.values()).filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
+  const sources=Array.from(litBlocks.values()).filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
   render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality);
 }
-let prev=0,drawAt=0;
+let prev=0,drawAt=0,stride=0,walking=0,swingTime=-1;
 function frame(now) {
   const dt=Math.min(.1,(now-prev)/1000);
   const playing=mode==='playing';

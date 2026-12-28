@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','camera'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -234,4 +234,124 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   const hit=raycast(start,dir);
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
+});
+testGame('36 items are collectible, grouped exactly once and buildable. All recipes debit correctly',()=>{
+  const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
+  assert.equal(ids.length,36);
+  assert.deepEqual(ids,itemIds);
+  assert.equal(recipes.length,23);
+  const reachable=new Set(blocks);
+  for(const r of recipes){
+    const [id,count,cost]=r;
+    assert(solid(id));
+    for(const [material] of cost)assert(reachable.has(material));
+    reachable.add(id);
+    inventory.fill(0);
+    assert(!make(r));
+    for(const [t,n] of cost)inventory[t]=n;
+    assert(make(r));assert.equal(belt[chosen],id);
+    assert.equal(inventory[id],count);
+    assert.equal(inventory.reduce((a,b)=>a+b),count);
+  }
+  for(const id of itemIds)assert(reachable.has(id),materials[id][0]);
+  for(let id=WATER;id<=BELL;id++)assert(!solid(id));
+});
+testGame('Three accessible veins, and an unsupported furnishing survives digging below it',()=>{
+  for(const [x,y,z,id] of [[47,23,73,IRON_ORE],[48,22,69,COPPER_ORE],[47,22,65,AZURE]]){
+    const hit=raycast([x+.5,y+2.6,z+.5],[0,-1,0]);
+    assert.equal(hit.id,id);assert(dig(hit));assert.equal(inventory[id],1);
+  }
+  setBlock(60,51,67,WOOD);setBlock(60,52,67,BOOKS);
+  assert(dig({x:60,y:51,z:67}));assert.equal(get(60,52,67),BOOKS);
+});
+testGame('Chests have independent contents and cannot be destroyed until empty',()=>{
+  const k=index(64,26,86),k2=index(65,26,86);
+  const hit={x:64,y:26,z:86};
+  assert.equal(transferStack(k,WOOD,true,true),0);
+  setBlock(64,26,86,CHEST);setBlock(65,26,86,CHEST);
+  assert.equal(transferStack(k,WOOD,true,false),1);
+  assert.equal(transferStack(k2,WOOD,true,true),31);
+  assert.equal(transferStack(k2,WOOD,true,true),0);
+  assert(!dig(hit));free=true;assert(!dig(hit));free=false;
+  assert(storeGame());restoreGame();
+  assert.equal(get(64,26,86),CHEST);assert.equal(boxTotal(k),1);
+  assert.equal(boxTotal(k2),31);assert.equal(inventory[WOOD],0);
+  assert.equal(transferStack(k,WOOD,false,true),1);
+  assert(dig(hit));assert(!chests.has(k));assert.equal(inventory[CHEST],1);
+  assert.equal(transferStack(k2,WOOD,false,true),31);
+  assert.equal(inventory[WOOD],32);
+});
+testGame('Spring launches about five blocks, crouching suppresses bounce, dash expires',()=>{
+  setBlock(64,25,88,SPRING);
+  const step=careful=>move(1/120,0,0,0,false,careful);
+  step(true);assert(player.grounded);
+  let top=26;
+  for(let i=0;i<200;i++){step(false);top=Math.max(top,player.y);if(player.grounded)break;}
+  assert(top>31&&top<31.3);assert(player.grounded);
+  setBlock(64,25,88,DASH);step(false);assert.equal(dashTime,2);
+  setBlock(64,25,88,GRASS);
+  const prev=player.z;
+  move(1/120,1,0,0,false);
+  assert(Math.abs(prev-player.z-4.75*1.65/120)<1e-8);
+  for(let i=0;i<241;i++)step(false);
+  assert.equal(dashTime,0);
+});
+testGame('Clock phases and colored lamps are separate from the flight objective',()=>{
+  assert.deepEqual([nextSkyTime(),nextSkyTime(),nextSkyTime(),nextSkyTime()],[12,18,22,7]);
+  [BLUE_LAMP,LANTERN,FIREPLACE,LIGHT].forEach((id,i)=>{
+    inventory[id]=1;assert.equal(installBlock([42+i,50,60],id),'');
+  });
+  assert(storeGame());restoreGame();
+  assert.equal(litBlocks.size,4);assert.equal(lights.size,1);assert.equal(earned,false);
+  assert(dig({x:42,y:50,z:60}));assert.equal(litBlocks.size,3);
+});
+testGame('Both cameras converge at the original hit without extending reach, including portrait',()=>{
+  player.pitch=0;setBlock(64,27,84,IRON);
+  const hit=aim();assert.equal(hit.id,IRON);
+  assert.deepEqual(followCamera(hit).eye,eyePos());
+  settings.thirdPerson=true;
+  for(const aspect of [1.78,.46]){
+    const cam=followCamera(hit,aspect);assert(cam.showAvatar);
+    const ray=raycast(cam.eye,look(cam.yaw,cam.pitch),16);
+    assert.equal(ray.id,IRON);
+    assert.deepEqual(ray.adj,hit.adj);
+    assert.deepEqual(aim(),hit);
+  }
+  setBlock(64,27,84,AIR);setBlock(64,27,80,IRON);
+  assert.equal(aim(),null);
+  assert(storeGame());settings.thirdPerson=false;restoreGame();assert(settings.thirdPerson);
+});
+testGame('Camera retracts against a wall, yields to a thin fence, and returns in open space',()=>{
+  settings.thirdPerson=true;player.pitch=0;
+  const full=followCamera(aim());assert(full.showAvatar);
+  setBlock(65,27,91,ROCK);
+  const short=followCamera(aim());
+  assert(short.showAvatar&&short.eye[2]<90.87&&short.eye[2]>89);
+  setBlock(65,27,91,AIR);
+  const k=gridSide([64,27,88],2,true);
+  assert.equal(details.attach(k,panelKit('fence')),'');
+  assert.deepEqual(followCamera(aim()).eye,eyePos());
+  assert(settings.thirdPerson);
+  details.panels.get(k).pass.person=true;
+  assert.deepEqual(followCamera(aim()),full);
+});
+testGame('Prior inventory and world IDs, edits, and selected slot survive the upgrade',()=>{
+  const old={inventory:inventory.slice(0,24),chosen:2,belt,changes:[[index(47,23,73),WOOD],[index(48,22,69),AIR]]};
+  localStorage.setItem(SAVE_KEY,JSON.stringify(old));restoreGame();
+  assert.equal(get(47,23,73),WOOD);assert.equal(get(48,22,69),AIR);
+  assert.equal(inventory[WOOD],32);assert.equal(inventory[IRON_ORE],0);
+  assert.equal(belt[chosen],BRICK);assert.equal(settings.thirdPerson,false);
+  assert.equal(get(61,21,70),WATER);assert.equal(chests.size,0);
+});
+testGame('Near chest stays visible in portrait and very close work falls back to the eyes',()=>{
+  player.pitch=-.67;settings.thirdPerson=true;
+  setBlock(64,26,86,CHEST);
+  const hit=aim(),cam=followCamera(hit,.46);assert(cam.showAvatar);
+  const dir=look(cam.yaw,cam.pitch),chest=raycast(cam.eye,dir,16);
+  assert.equal(chest.id,CHEST);
+  const shoulder=cam.eye[0]+dir[0]*(player.z-cam.eye[2])/dir[2]-player.x;
+  assert(shoulder>.45);
+  player.pitch=0;setBlock(64,27,87,CHEST);
+  assert.deepEqual(followCamera(aim(),.46).eye,eyePos());
+  assert.equal(aim().id,CHEST);
 });

@@ -59,11 +59,11 @@ const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0
 document.body.classList.toggle('touch',touch);
 const controlRows=touch?[
   ['移動・視点','左スティック・画面をなぞる'],['採掘・設置','照準を合わせて「掘る」「置く」'],
-  ['素材を選ぶ','下の枠をタップ'],['持ち物・工作','かばん'],['細部編集','右上の「細部」'],['飛行中','上昇・下降ボタン']
+  ['素材を選ぶ','下の枠をタップ'],['持ち物・工作','かばん'],['一人称・三人称','右上の FPS ／ TPS'],['使う','照準を合わせて表示ボタンをタップ'],['細部編集','右上の「細部」'],['飛行中','上昇・下降ボタン']
 ]:[
   ['移動・ダッシュ','W A S D ・ Shift'],['視点','マウス移動／ドラッグ'],['足場の端で止まる','C を押しながら移動'],
   ['掘る・置く','左クリック・右クリック'],['ジャンプ・水面へ','Space'],
-  ['素材を選ぶ','1〜8 ／ ホイール'],['持ち物・工作','E'],['細部編集・スイッチ','B ・ R'],['飛行の切り替え','F'],
+  ['素材を選ぶ','1〜8 ／ ホイール'],['持ち物・工作','E'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['飛行の切り替え','F'],
   ['飛行中の上昇・下降','Space ・ C'],['メニュー','Esc ／ P']
 ];
 $('controls').innerHTML=controlRows.map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
@@ -103,6 +103,66 @@ function updateHud(){
   $('hint').textContent=text;
   $('fly').hidden=!fly;$('up').textContent=player.fly?'上昇':'跳ぶ';$('down').hidden=!player.fly;
 }
+let group=-1,openBox=null,wholeStack=false;
+function switchView(){
+  settings.thirdPerson=!settings.thirdPerson;
+  syncOptions();sfx('tap');
+  toast(settings.thirdPerson?'三人称視点（TPS）':'一人称視点（FPS）',1200);
+  if(loaded)storeGame();
+}
+function actionName(id){
+  return id===CHEST?'開ける':id===CLOCK?'時刻変更':id===GATE?'帰還':'';
+}
+function activateTarget(){
+  if(mode!=='playing')return;
+  const hit=aim();
+  if(hit?.panel)return useButton();
+  if(!usable(hit?.id)){toast('収納箱・空時計・帰還石・スイッチに照準を合わせてください');return;}
+  sfx('tap');
+  if(hit.id===CHEST){
+    openBox=index(hit.x,hit.y,hit.z);wholeStack=false;
+    showPage('storage');refreshBox();
+    return;
+  }
+  if(hit.id===CLOCK)toast('時刻を '+nextSkyTime()+' 時に変更しました');
+  if(hit.id===GATE){resetInput();goHome();updateHud();toast('帰還石で最初の場所に戻りました');}
+  storeGame();
+}
+function refreshBox(message=''){
+  const box=chests.get(openBox)||[];
+  $('one').classList.toggle('current',!wholeStack);
+  $('stack').classList.toggle('current',wholeStack);
+  $('boxMessage').textContent=message||(free?'冒険で集めた分だけを出し入れします。':'預けるか取り出すかを選びます。');
+  const rows=$('contents');rows.replaceChildren();
+  for(const id of itemIds){
+    if(!inventory[id]&&!box[id])continue;
+    const row=document.createElement('div'),name=materials[id][0];
+    row.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><b>'+name+'<small>手元 '+inventory[id]+'　箱 '+(box[id]||0)+'</small></b>';
+    for(const deposit of [true,false]){
+      const b=document.createElement('button');
+      b.textContent=deposit?'預ける':'取り出す';
+      b.setAttribute('aria-label',name+'を'+b.textContent);
+      b.disabled=deposit?!inventory[id]:!box[id];
+      b.onclick=()=>{
+        const n=transferStack(openBox,id,deposit,wholeStack);
+        if(!n)return;
+        sfx('tap');
+        refreshBox(storeGame()?name+'を'+n+'個'+(deposit?'預けました':'取り出しました'):'自動保存できませんでした');
+      };
+      row.append(b);
+    }
+    rows.append(row);
+  }
+  if(!rows.children.length)rows.textContent='手元も収納箱も空です。';
+}
+$('one').onclick=()=>{wholeStack=false;refreshBox();};
+$('stack').onclick=()=>{wholeStack=true;refreshBox();};
+$('viewToggle').onclick=switchView;
+$('thirdPerson').onchange=e=>{settings.thirdPerson=e.target.checked;syncOptions();};
+function itemInfo(id){
+  if(touch&&id===SPRING)return '上に乗ると約5段分跳ねる';
+  return itemHelp[id]||'';
+}
 function refreshPack(message=''){
   slots('packBelt');
   if(free)tab='items';
@@ -111,13 +171,29 @@ function refreshPack(message=''){
   $('craftTab').classList.toggle('current',crafting);
   $('craftTab').hidden=free;
   $('items').hidden=crafting;$('craft').hidden=!crafting;
-  $('packHint').textContent=crafting?'選ぶと工作して手に持ちます。素材の数は「所持数 / 必要数」です。':'下の枠を選び、そこに入れる素材を選びます。';
-  $('packMessage').textContent=message||('選択中　'+(chosen+1)+'　'+materials[belt[chosen]][0]);
+  $('packHint').textContent=crafting?'素材は所持数 / 必要数。作ると手に持ちます。':'下の枠を選び、入れるアイテムを選びます。';
+  const held=belt[chosen];
+  $('packMessage').textContent=message||((chosen+1)+' 番　'+materials[held][0]+'　'+itemInfo(held));
+  $('groups').replaceChildren();
+  const labels=['すべて',...itemGroups.map(([name])=>name)];
+  if(crafting)labels[1]='作れる';
+  labels.forEach((label,i)=>{
+    const b=document.createElement('button');
+    b.textContent=label;b.setAttribute('aria-pressed',group===i-1);
+    b.onclick=()=>{group=i-1;refreshPack();document.querySelector('.scroll').scrollTop=0;};
+    $('groups').append(b);
+  });
+  function match(id,recipe){
+    if(group<0)return true;
+    if(crafting&&group===0)return canMake(recipe);
+    return itemGroups[group][1].includes(id);
+  }
   const items=$('items'), craft=$('craft');items.replaceChildren();craft.replaceChildren();
-  for(let i=1;i<WATER;i++){
+  if(!crafting)for(const i of itemIds){
+    if(!match(i))continue;
     const button=document.createElement('button');
     button.className='tile'+(belt[chosen]===i?' current':'');
-    button.disabled=!free&&!inventory[i];
+    button.disabled=!free&&!inventory[i];button.title=itemInfo(i);
     button.innerHTML='<img alt="" src="'+cubeIcon(i)+'">'+materials[i][0]+'<small>'+(free?'∞':inventory[i])+'</small>';
     button.onclick=()=>{
       const other=belt.indexOf(i);
@@ -126,18 +202,24 @@ function refreshPack(message=''){
     };
     items.append(button);
   }
-  for(const r of recipes){
+  if(crafting)for(const r of recipes){
+    if(!match(r[0],r))continue;
     const [id,n,cost]=r,button=document.createElement('button');
     const desc=cost.map(([t,k])=>materials[t][0]+' '+inventory[t]+'/'+k).join('　');
     button.className='recipe';button.disabled=!canMake(r);
-    button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small></span><span class="plus">'+(button.disabled?'不足':'作る')+'</span>';
+    button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small><small class="effect">'+itemInfo(id)+'</small></span><span class="plus">'+(button.disabled?'不足':'作る')+'</span>';
     button.onclick=()=>{
       if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(chosen+1)+' 番に装備中');}
     };
     craft.append(button);
   }
+  if(crafting&&!craft.children.length)craft.textContent='作れるものがありません。「すべて」で必要な素材を確認できます。';
 }
 function syncOptions(){
+  document.body.classList.toggle('thirdPerson',settings.thirdPerson);
+  $('thirdPerson').checked=settings.thirdPerson;
+  $('viewName').textContent=settings.thirdPerson?'TPS':'FPS';
+  $('viewToggle').setAttribute('aria-label',settings.thirdPerson?'一人称に切り替え':'三人称に切り替え');
   $('sound').checked=settings.audio;$('audio').innerHTML=icon(settings.audio?'sound':'mute');
   $('audio').setAttribute('aria-label',settings.audio?'効果音を切る':'効果音を入れる');
   $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;
@@ -151,10 +233,11 @@ function showPage(next){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',editor:'細部編集'}[next];
+  $('heading').textContent={guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
-  $('packFoot').hidden=next!=='pack';
+  $('packBar').hidden=$('packFoot').hidden=next!=='pack';
   if(next==='pack'){
+    group=-1;
     tab=(!free && inventory[ORE] && inventory[LOG] && !earned)?'craft':'items';
     refreshPack();
   }
@@ -173,7 +256,7 @@ function start(){
   updateHud();resetInput();lockMouse();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 B 細部　 Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 V 視点　 R 使う　 B 細部　 Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }
@@ -215,4 +298,4 @@ $('free').onchange=e=>{
   if(!free && !earned)player.fly=false;
   if(loaded)storeGame();
 };
-for(const k of ['items','craft'])$(k+'Tab').onclick=()=>{tab=k;sfx('tap');refreshPack();};
+for(const k of ['items','craft'])$(k+'Tab').onclick=()=>{tab=k;group=-1;sfx('tap');refreshPack();document.querySelector('.scroll').scrollTop=0;};

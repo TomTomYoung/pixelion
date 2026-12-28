@@ -32,9 +32,11 @@
   </div>
   <div id="nav">
     <div id="watch" class="glass"><span id="weather"></span><span id="time"></span></div>
+    <button id="viewToggle" title="視点を切り替え"><span id="viewName">FPS</span><kbd>V</kbd></button>
     <button id="editHud" aria-label="細部編集">細部 <kbd>B</kbd></button>
     <button id="pauseButton" class="square" aria-label="メニュー"><span data-icon="pause"></span></button>
   </div>
+  <div id="boost" class="glass" hidden>加速中</div>
   <div id="reticle"></div>
   <div id="target"></div>
   <button id="useSwitch" hidden>スイッチ</button>
@@ -58,6 +60,12 @@
 <div id="overlay" hidden>
   <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
     <header><h2 id="heading"></h2><button class="square" id="close" aria-label="戻る"><span data-icon="close"></span></button></header>
+    <div id="packBar" hidden>
+      <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button></div>
+      <div id="groups" role="group" aria-label="絞り込み"></div>
+      <div id="packHint"></div>
+      <div id="packMessage" role="status"></div>
+    </div>
     <div class="scroll">
       <div id="pause" class="page">
         <div id="progress"></div>
@@ -72,15 +80,17 @@
         <div class="guideGoal"><img id="sample" alt=""><div><b>星灯りを3つ置いて、空を飛ぼう</b>
           <p>水色の星晶石と木の幹を掘ると、星晶石と原木が手に入ります。かばんの「工作」で1個ずつ組み合わせ、星灯りを作って地面に置きましょう。</p></div></div>
         <div id="controls"></div>
+        <p class="note">西の洞窟で鉄鉱石・銅鉱石・藍晶石を探しましょう。収納箱・空時計・帰還石は置いたあとに照準を合わせて使えます。三人称では背後が狭いと一時的に一人称に戻ります。</p>
         <p class="note">足元の1段は自動で登れます。落下すると持ち物を残して最初の場所に戻ります。進み具合はこのブラウザに自動保存されます。</p>
       </div>
       <div id="prefsPage" class="page">
         <label>効果音 <input type="checkbox" id="sound"></label>
+        <label>三人称視点（TPS）<input id="thirdPerson" type="checkbox"></label>
         <label>視点の速さ <input id="speed" type="range" min=".3" max="2" step=".1"></label>
         <label>画質 <select id="quality"><option value="0.7">軽量</option><option value="1.25">標準</option><option value="2">高精細</option></select></label>
         <label>昼夜の変化 <input type="checkbox" id="cycle"></label>
         <label>自由建築 <input type="checkbox" id="free"></label>
-        <p class="note">自由建築では全素材が無制限になり、すぐに飛べます。建築したものは残ります。持ち物の数は変わりません。</p>
+        <p class="note">自由建築では全素材が無制限になり、すぐに飛べます。建築したものは残ります。採掘・設置では持ち物の数は変わりません。</p>
       </div>
       <div id="editor" class="page">
         <div class="editTop">
@@ -104,10 +114,12 @@
         <div id="editNote" role="status"></div>
       </div>
       <div id="pack" class="page">
-        <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button></div>
-        <div id="packHint"></div>
         <div id="items"></div><div id="craft"></div>
-        <div id="packMessage" role="status"></div>
+      </div>
+      <div id="storage" class="page">
+        <div class="tabs"><button id="one">1個ずつ</button><button id="stack">まとめて</button></div>
+        <div id="boxMessage" role="status"></div>
+        <div id="contents"></div>
       </div>
     </div>
     <footer id="editFoot" hidden><small>変更はその場で反映されます</small><button id="finishEdit" class="primary">ゲームに戻る</button></footer>
@@ -121,6 +133,7 @@
 <script src="src/actors.js"></script>
 <script src="src/boundaries.js"></script>
 <script src="src/play.js"></script>
+<script src="src/camera.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/detail-editor.js"></script>
 <script src="src/game.js"></script>

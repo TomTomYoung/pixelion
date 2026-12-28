@@ -228,3 +228,61 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #editor svg,#parts button:before,#parts button:after{pointer-events:none}
 #editor #parts button{touch-action:manipulation}
 #editor .partArt{display:block}
+
+/* Camera and inventory */
+#viewToggle{min-height:42px;font-size:14px;padding:5px 12px;gap:8px}
+#viewToggle kbd{color:#ffdf70}
+#boost{position:absolute;left:20px;top:94px;color:#8cf3cf;padding:5px 12px;font-size:13px}
+#packBar{padding:10px 23px 5px;border-bottom:1px solid #ffffff27}
+#groups{display:grid;grid-template-columns:1fr 1fr 1fr 1.45fr;gap:5px;margin:9px 0 5px}
+#groups button{padding:3px 2px;min-height:33px;font-size:13px;box-shadow:none;background:#0e2a3b;border:1px solid #50768a;border-radius:6px}
+#groups button[aria-pressed=true]{color:#99ffdb;border-color:var(--teal);background:#205654}
+#packMessage{overflow-wrap:anywhere}
+.recipe .effect{color:var(--teal);font-size:11px}
+.recipe .effect:empty{display:none}
+.recipe .plus{flex-shrink:0}
+#pack .tile:disabled{opacity:.60}
+#contents>div{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #5b7480}
+#contents img{image-rendering:pixelated;width:42px}
+#contents b{flex:auto;font-size:14px}
+#contents small{display:block;color:#ffdf88}
+#contents button{padding:4px 10px;min-height:40px;font-size:13px;flex-shrink:0}
+#boxMessage{color:var(--teal);font-size:14px}
+@media(max-width:690px){
+ #viewToggle{padding:3px 8px;min-height:38px;font-size:13px}
+ #watch{display:none}
+ #packBar{padding:8px 13px 5px}
+ #packHint,#packMessage,#groups button{font-size:12px}
+ #contents>div{gap:5px}
+ #contents button{padding:4px 6px;font-size:12px}
+ #contents img{width:32px}
+ #contents b{font-size:12px}
+ #boost{top:73px;left:10px}
+ #craft{grid-template-columns:1fr}
+}
+@media(max-width:490px){
+ #task{max-width:calc(100vw - 140px)}
+ #viewToggle{position:absolute;right:0;top:51px}
+ #viewToggle kbd,#editHud kbd{display:none}
+ .tile{font-size:11px}
+}
+@media(max-height:530px){
+ #packBar{padding:5px 14px}
+ #packBar .tabs{float:left;width:34%;gap:6px;margin-right:8px}
+ #packBar .tabs button{min-height:33px;padding:2px;font-size:12px}
+ #packHint{display:none}
+ #groups{margin:0 0 4px}
+ #packMessage{font-size:11px}
+ #boost{top:71px;left:10px}
+ #useSwitch{top:calc(50% + 43px)}
+}
+.thirdPerson #tip{top:13%;bottom:auto}
+.thirdPerson #toasts{top:21%}
+@media(max-height:540px){
+ .thirdPerson #tip{display:none}
+ .thirdPerson #toasts{top:25%}
+}
+.thirdPerson #target{top:calc(50% - 58px)}
+@media(max-height:420px){
+ .thirdPerson #toasts{top:19%}
+}

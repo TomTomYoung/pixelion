@@ -130,3 +130,96 @@ function markPanel(g,key){
     panelBox(g,key,offset,.5,0,.022,1,.138,'#ffe389',1);
   }
 }
+
+// Local +Z faces the camera. Pose each rigid segment at its joint, then rotate
+// the entire explorer around the feet. The model never enters the voxel grid.
+function explorer(g,t,stride,walking,swingAge){
+  const start=g.v.length,box=(...args)=>g.cuboid(...args);
+  const {fly,grounded,yaw,pitch}=player;
+  const swing=Math.sin(stride)*walking,air=!grounded&&!fly;
+  const bob=Math.abs(Math.sin(stride))*.045*walking+Math.sin(t*3.7)*.007;
+  const use=swingAge<.29?Math.sin(Math.PI*swingAge/.29):0;
+  function bend(first,y,z,angle){
+    const c=Math.cos(angle),s=Math.sin(angle);
+    for(let i=first;i<g.v.length;i+=9){
+      const dy=g.v[i+1]-y,dz=g.v[i+2]-z;
+      g.v[i+1]=y+dy*c-dz*s;g.v[i+2]=z+dy*s+dz*c;
+    }
+  }
+  for(const side of [-1,1]){
+    const first=g.v.length,x=.123*side;
+    box(x,.46,0,.217,.43,.218,'#304160');
+    box(x,.21,0,.22,.24,.23,'#85442b');
+    box(x,.29,0,.232,.059,.244,'#cf7a38');
+    box(x,.112,-.036,.232,.16,.315,'#703426');
+    box(x,.041,-.037,.24,.077,.322,'#352638');
+    bend(first,.65,0,fly?-.64+side*.13:air?side*.42:side*swing*.66);
+  }
+  const bodyStart=g.v.length;
+  box(0,.94,0,.493,.61,.309,'#177988');
+  box(0,1.18,0,.501,.18,.32,'#fff3cb');
+  box(0,.654,0,.544,.155,.352,'#155166');
+  box(0,.809,0,.51,.079,.333,'#53313a');
+  for(const s of [-1,1]){
+    box(s*.153,1.104,0,.063,.313,.353,'#74382c');
+    const arm=g.v.length,x=.356*s;
+    box(x,1.076,0,.202,.291,.255,'#ffebbd');
+    box(x,.949,0,.214,.072,.265,'#1c8d91');
+    box(x,.822,0,.166,.19,.19,'#fcad72');
+    box(x,.716,0,.193,.139,.21,'#65353a');
+    box(x,.77,0,.197,.041,.216,'#eba236');
+    if(s>0&&(free||inventory[belt[chosen]])){
+      const id=belt[chosen];
+      faces.forEach(([n,u,v,shade],f)=>{
+        const points=corners.map(([a,b])=>[.42,.64,-.18].map((q,i)=>q+.137*(n[i]+u[i]*a+v[i]*b)));
+        g.quad(points,tileFor(id,f),[shade,shade,shade],lightSource(id)?1:0);
+      });
+    }
+    bend(arm,1.19,0,(fly?.58:air?.39:-s*swing*.52)+(s>0?.22+use*1.25:0));
+    if(fly){
+      const flap=.29+.12*Math.sin(t*4.5);
+      for(let i=0;i<4;i++){
+        const span=.88-.14*i;
+        box(s*(.19+span*.5),1.09+span*.5*flap-.094*i,.275,span,.107,.065,
+          ['#764632','#ffd35c','#fff4c8','#43cfbc'][i],s*flap);
+      }
+    }
+  }
+  // Leather pack, brass catches and a cyan star inlaid in the flap.
+  box(0,.948,.233,.434,.469,.176,'#643331');
+  box(0,.96,.279,.393,.388,.124,'#bd622d');
+  box(0,1.063,.29,.429,.164,.14,'#f19d3d');
+  box(0,.968,.35,.398,.044,.035,'#703933');
+  for(const s of [-1,1]){
+    box(s*.13,.885,.351,.058,.211,.034,'#813739');
+    box(s*.13,.928,.376,.062,.053,.023,'#ffdd72');
+  }
+  box(0,1.047,.37,.138,.138,.031,'#593042',Math.PI/4);
+  box(0,1.047,.395,.09,.09,.026,'#4ffff5',Math.PI/4,1);
+  box(0,1.246,.012,.564,.113,.406,'#f46527');
+  box(0,1.285,.017,.578,.064,.422,'#ffb32a');
+  box(-.206,1.12,.24,.129,.265,.056,'#ff8024',-.31);
+  const head=g.v.length;
+  box(0,1.514,-.035,.486,.411,.441,'#ffbf88');
+  box(0,1.58,.098,.546,.389,.36,'#143774');
+  box(0,1.703,0,.574,.184,.539,'#295aa9');
+  box(-.024,1.794,0,.477,.058,.437,'#3275c3');
+  for(const s of [-1,1]){
+    box(s*.243,1.548,-.008,.094,.329,.436,'#215297');
+    box(s*.11,1.497,-.26,.062,.085,.02,'#183858');
+    box(s*.213,1.592,-.231,.119,.204,.106,'#1d5092');
+  }
+  for(let i=-2;i<=2;i++){
+    const h=[.313,.344,.291,.32,.282][i+2];
+    box(i*.107,1.7-h*.5,.278,.103,h,.045,i%2?'#1e488d':'#24519e');
+    box(i*.107,1.652,.306,.098,.042,.015,i%2?'#377dc8':'#4189d4');
+  }
+  bend(head,1.45,0,pitch*.38);
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  for(let i=start;i<g.v.length;i+=9){
+    const x=g.v[i],z=g.v[i+2];
+    g.v[i]=player.x+c*x-s*z;
+    g.v[i+1]+=player.y+(i>=bodyStart?bob:0);
+    g.v[i+2]=player.z+s*x+c*z;
+  }
+}

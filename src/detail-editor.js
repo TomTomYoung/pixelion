@@ -270,7 +270,7 @@ function blockTools(){
       if(dig({x,y,z})){
         invalidate(x,z);edit.owner=loose;
         finishAction('','本体を掘りました');
-      }
+      }else note('収納箱の中身を先に取り出してください',true);
     },'warn','mineBody');
   }
 }
@@ -338,4 +338,4 @@ $('surfaceTool').onclick=e=>{
 };
 $('editHud').onclick=$('editPause').onclick=()=>openEditor();
 $('finishEdit').onclick=closeEditor;
-$('useSwitch').onclick=useButton;
+$('useSwitch').onclick=activateTarget;

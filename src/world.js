@@ -4,6 +4,10 @@ const N = 144, H = 72, CHUNK = 16, SEA = 22;
 const AIR=0, GRASS=1, SOIL=2, ROCK=3, LOG=4, LEAF=5, BLOOM=6, SAND=7,
   ORE=8, WOOD=9, BRICK=10, TILE=11, WHITE=12, PANE=13, LIGHT=14, GOLD=15,
   MOSS=16, DARK=17, CYAN=18, WATER=19, HERB=20, DAISY=21, POPPY=22, BELL=23;
+// Keep the original water and flower IDs intact for saves and terrain.
+const IRON_ORE=24, COPPER_ORE=25, AZURE=26, IRON=27, COPPER=28, MARBLE=29,
+  STAINED=30, SAKURA=31, BOOKS=32, CHEST=33, CLOCK=34, SPRING=35, DASH=36,
+  GATE=37, BLUE_LAMP=38, LANTERN=39, ROAD=40, FIREPLACE=41;
 const materials = [
   ['空気','#ffffff'], ['草地','#8cc94c'], ['土','#a76e49'], ['岩','#808492'],
   ['原木','#995234'], ['若葉','#56af54'], ['桜','#f893ad'], ['砂','#f8d796'],
@@ -11,16 +15,54 @@ const materials = [
   ['赤瓦','#e35839'], ['白壁','#fff0cd'], ['窓ガラス','#9de3e5'],
   ['星灯り','#ffcb52'], ['金葉','#ffad2e'], ['苔岩','#638355'], ['古木材','#6a3937'],
   ['青瓦','#308d9a'], ['水','#27c4d4'], ['草','#649832'], ['白花','#fff8db'],
-  ['朱花','#ff5332'], ['鈴花','#a680f2']
+  ['朱花','#ff5332'], ['鈴花','#a680f2'],
+  ['鉄鉱石','#766c77'], ['銅鉱石','#7b6260'], ['藍晶石','#3a507c'],
+  ['鉄板','#94a9b4'], ['銅板','#c87343'], ['大理石','#e6e4e5'],
+  ['ステンドグラス','#258ea9'], ['桜の板','#da8d83'], ['本棚','#804837'],
+  ['収納箱','#b46d35'], ['空時計','#225574'], ['跳躍台','#39626a'],
+  ['加速床','#34516c'], ['帰還石','#484779'], ['青灯り','#2183ae'],
+  ['角ランタン','#f09230'], ['石畳','#898897'], ['暖炉','#764c49']
 ];
 const recipes = [
   [LIGHT,1,[[ORE,1],[LOG,1]]], [WOOD,4,[[LOG,1]]], [BRICK,4,[[ROCK,3]]],
   [PANE,4,[[SAND,2]]], [WHITE,6,[[SAND,2],[ROCK,1]]],
   [TILE,4,[[SOIL,2],[ROCK,1]]], [DARK,4,[[LOG,1],[SOIL,1]]],
-  [CYAN,8,[[ORE,1],[ROCK,2]]]
+  [CYAN,8,[[ORE,1],[ROCK,2]]],
+  [IRON,4,[[IRON_ORE,2],[ROCK,1]]], [COPPER,4,[[COPPER_ORE,2],[ROCK,1]]],
+  [MARBLE,6,[[WHITE,2],[ROCK,2]]], [STAINED,4,[[PANE,2],[AZURE,1]]],
+  [SAKURA,6,[[WOOD,2],[BLOOM,1]]], [BOOKS,2,[[WOOD,3],[LEAF,2]]],
+  [CHEST,1,[[WOOD,4]]], [CLOCK,1,[[WOOD,2],[ORE,1]]],
+  [SPRING,2,[[IRON,1],[LEAF,2]]], [DASH,3,[[COPPER,1],[ORE,1]]],
+  [GATE,1,[[AZURE,1],[BRICK,2]]], [BLUE_LAMP,3,[[PANE,2],[AZURE,1]]],
+  [LANTERN,3,[[COPPER,1],[PANE,1]]], [ROAD,8,[[ROCK,2],[SAND,1]]],
+  [FIREPLACE,1,[[BRICK,4],[LOG,1]]]
 ];
-const solid = id => id>0 && id<WATER;
-const opaque = id => solid(id) && id!==PANE;
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<materials.length);
+const grassOrFlower = id => id>=HERB && id<=BELL;
+const opaque = id => solid(id) && id!==PANE && id!==STAINED;
+const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE;
+const usable = id => id===CHEST||id===CLOCK||id===GATE;
+const itemGroups=[
+  ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
+  ['建材',[WOOD,BRICK,TILE,WHITE,PANE,DARK,CYAN,IRON,COPPER,MARBLE,STAINED,SAKURA,ROAD]],
+  ['家具・仕掛け',[LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE]]
+];
+const itemIds=materials.map((m,id)=>id).filter(solid);
+const itemHelp={
+  [IRON_ORE]:'洞窟や地下の銀色の鉱脈。鉄板の材料',
+  [COPPER_ORE]:'洞窟や地下の橙色の鉱脈。銅板の材料',
+  [AZURE]:'青い鉱脈。帰還石・青灯り・ステンドグラスの材料',
+  [IRON]:'跳躍台の材料', [COPPER]:'加速床・角ランタンの材料',
+  [CHEST]:'アイテムを箱ごとに保管',
+  [CLOCK]:'使うたびに朝・昼・夕・夜を切り替える',
+  [GATE]:'使うと持ち物を保って出発地点へ戻る',
+  [SPRING]:'上に乗ると約5段分跳ねる。C で停止',
+  [DASH]:'踏むと2秒間、地上での移動速度が1.65倍',
+  [LIGHT]:'3個設置すると飛行を習得', [BLUE_LAMP]:'周囲を青く照らす',
+  [LANTERN]:'周囲を金色に照らす', [FIREPLACE]:'周囲を赤く照らす',
+  [STAINED]:'色ガラスの飾り窓', [BOOKS]:'色とりどりの背表紙が並ぶ本棚',
+  [SAKURA]:'桜を練り込んだ桃色の板', [ROAD]:'敷き詰めて道を作る', [MARBLE]:'灰色の石目が入った白い石材'
+};
 const clamp = (x,a,b) => Math.max(a,Math.min(x,b));
 const mix = (a,b,t) => a+(b-a)*t;
 const sq = x => x*x;
@@ -213,9 +255,25 @@ function flowers() {
     if(n<.46) put(x,y,z,n<.25?HERB:n<.33?DAISY:n<.39?POPPY:BELL);
   }
 }
+// Replace only existing rock, preserving the old surface, caves and save indices.
+function oreVeins(){
+  for(let z=0;z<N;z++)for(let x=0;x<N;x++)for(let y=1;y<42;y++){
+    if(get(x,y,z)!==ROCK)continue;
+    const n=hash(x>>1,z>>1,(y>>1)+461);
+    if(n<.15)put(x,y,z,n<.065?IRON_ORE:n<.118?COPPER_ORE:AZURE);
+  }
+  // Exposed seams on the floor of the western tunnel.
+  for(const [z,id] of [[73,IRON_ORE],[69,COPPER_ORE],[65,AZURE]]){
+    const x=Math.round(46+2*Math.cos(z*.27)),y=21+Math.floor(Math.abs(z-60)/5);
+    for(let i=-1;i<=1;i++)for(let j=0;j<2;j++){
+      const t=get(x+i,y-j,z);
+      if(t===ROCK||t===MOSS||t===SOIL||t>=IRON_ORE)put(x+i,y-j,z,id);
+    }
+  }
+}
 function generate() {
   blocks.fill(0);
-  terrain(); cavern(); forest(); windmill(); flowers();
+  terrain(); cavern(); forest(); windmill(); flowers(); oreVeins();
   box(63,25,88,3,1,2,GRASS);
   box(64,26,88,1,3,1,AIR);
 }

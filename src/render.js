@@ -79,7 +79,7 @@ const sceneProgram=program(`
   uniform vec3 eye, haze;
   uniform float lightness, clockTime;
   uniform int lamps;
-  uniform vec3 bulb[12];
+  uniform vec3 bulb[12], lampColor[12];
   out vec4 pixel;
   void main(){
     vec4 albedo=texture(atlas,tex);
@@ -96,7 +96,7 @@ const sceneProgram=program(`
     if(mat!=4.) for(int i=0;i<12;i++){
       if(i>=lamps) break;
       vec3 q=world-bulb[i];
-      lighting+=vec3(1.,.59,.19)*max(0.,1.-length(q)*.165)*(.93-lightness*.66);
+      lighting+=lampColor[i]*max(0.,1.-length(q)*.165)*(.93-lightness*.66);
     }
     float dist=length(world-eye);
     float fog=1.-exp(-pow(max(0.,dist-7.)/(mat==4.?124.:77.),1.75));
@@ -124,7 +124,7 @@ class Geometry {
     for(let k=0;k<4;k++){
       const [s,t]=corners[k], [x,y,z]=points[k], a=shades[k];
       this.v.push(x,y,z,tone[0]*a,tone[1]*a,tone[2]*a,
-        (tile%8+.5+s*.49)/8,((tile>>3)+.5-t*.49)/4,kind);
+        (tile%8+.5+s*.49)/8,((tile>>3)+.5-t*.49)/8,kind);
     }
     if(shades[0]+shades[2]>shades[1]+shades[3])this.idx.push(i,i+1,i+3,i+1,i+2,i+3);
     else this.idx.push(i,i+1,i+2,i,i+2,i+3);
@@ -183,8 +183,8 @@ function chunkGeometry(cx,cz){
     for(let y=0;y<H;y++){
       const id=get(x,y,z);
       if(!id) continue;
-      if(id>=HERB){plant(g,x,y,z,id);continue;}
-      const bright=id===ORE||id===LIGHT, water=id===WATER;
+      if(grassOrFlower(id)){plant(g,x,y,z,id);continue;}
+      const bright=id===ORE||lightSource(id), water=id===WATER;
       let shadow=1;
       if(!bright){
         if(roof>y+1) shadow=roof-y>6?.69:.85;
@@ -241,9 +241,6 @@ function setupLandscape(){
   }
   cloudMesh.update(g);
 }
-function look(yaw,pitch){
-  return [Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
-}
 const loc=(p,k)=>gl.getUniformLocation(p,k);
 function render(eye,yaw,pitch,t,day,lamps,models,quality) {
   const ratio=Math.min(devicePixelRatio,quality,1900/innerWidth);
@@ -268,7 +265,10 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality) {
     } else {
       gl.enable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);
       gl.uniform1i(loc(p,'lamps'),lamps.length);
-      if(lamps.length)gl.uniform3fv(loc(p,'bulb[0]'),lamps.flat());
+      if(lamps.length){
+        gl.uniform3fv(loc(p,'bulb[0]'),lamps.flat());
+        gl.uniform3fv(loc(p,'lampColor[0]'),lamps.flatMap(lamp=>lampTint(get(...lamp.map(Math.floor)))));
+      }
       cloudMesh.draw();
       for(const [k,m] of chunks) {
         const dx=Math.floor(k/N)*CHUNK+8-eye[0],dz=k%N*CHUNK+8-eye[2];

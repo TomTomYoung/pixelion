@@ -1,16 +1,39 @@
 'use strict';
-// State shared by the controller and the renderer. Only terrain changes are persisted.
+// State shared by the controller and the renderer. Save terrain as edits against the generated map.
 const SAVE_KEY='pixelion.isles.v1';
 const radius=.305, bodyHeight=1.77, reach=6.5;
 const player={...spawn,vy:0,grounded:true,fly:false};
-const inventory=Array(WATER).fill(0);
+const inventory=Array(materials.length).fill(0);
 const belt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT];
 let chosen=0,day=.051,free=false,earned=false;
-let settings={audio:true,sensitivity:1,quality:1.25,cycle:true};
-const changes=new Map(),lights=new Map();
+let settings={audio:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false};
+const changes=new Map(),lights=new Map(),litBlocks=new Map(),chests=new Map();
+let dashTime=0;
+function boxTotal(key){
+  return chests.get(key)?.reduce((n,count)=>n+count,0)||0;
+}
+function transferStack(key,id,deposit,all){
+  if(blocks[key]!==CHEST || !solid(id))return 0;
+  const box=chests.get(key)||Array(materials.length).fill(0);
+  const [from,to]=deposit?[inventory,box]:[box,inventory];
+  if(!from[id])return 0;
+  const moved=all?from[id]:1;
+  from[id]-=moved;to[id]+=moved;
+  chests.set(key,box);
+  return moved;
+}
+function nextSkyTime(){
+  const hours=[7,12,18,22],hour=(day+.25)%1*24;
+  const next=hours.find(h=>h>hour+.001)||hours[0];
+  day=((next+18)%24)/24;
+  return next;
+}
 let loaded=false, saveOK=true;
 function setBlock(x,y,z,t){
   const key=index(x,y,z);
+  if(lightSource(t))litBlocks.set(key,[x+.5,y+.5,z+.5]);
+  else litBlocks.delete(key);
+  if(t!==CHEST)chests.delete(key);
   if(t===LIGHT) lights.set(key,[x+.5,y+.5,z+.5]);
   else lights.delete(key);
   put(x,y,z,t);
@@ -19,26 +42,33 @@ function setBlock(x,y,z,t){
 function storeGame(){
   try {
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      player,inventory,belt,chosen,day,free,earned,settings,changes:Array.from(changes),details:details.serialize()
+      player,inventory,belt,chosen,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),chests:[...chests]
     }));
     loaded=true;saveOK=true;
   } catch { saveOK=false; }
   return saveOK;
 }
 function restoreGame(){
-  changes.clear();lights.clear();details.restore(null);
+  changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
+  dashTime=0;inventory.fill(0);
   generate();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
   try { save=JSON.parse(localStorage.getItem(SAVE_KEY)); } catch {saveOK=false;}
   if(!save || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || save.belt?.length!==8) return;
   for(const [key,t] of save.changes){
-    if(!Number.isInteger(key) || key<0 || key>=blocks.length || !Number.isInteger(t) || t<0 || t>=WATER)continue;
+    if(!Number.isInteger(key) || key<0 || key>=blocks.length || !Number.isInteger(t) || (t!==AIR&&!solid(t)))continue;
     setBlock(Math.floor(key/H)%N,key%H,Math.floor(key/(H*N)),t);
   }
   details.restore(save.details);
+  if(Array.isArray(save.chests))for(const entry of save.chests){
+    if(!Array.isArray(entry))continue;
+    const [key,items]=entry;
+    if(!Number.isInteger(key)||blocks[key]!==CHEST||!Array.isArray(items))continue;
+    chests.set(key,materials.map((_,id)=>solid(id)?Math.max(0,items[id]|0):0));
+  }
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
-  belt.forEach((_,i)=>belt[i]=clamp(save.belt[i]|0,1,WATER-1));
+  belt.forEach((_,i)=>belt[i]=solid(save.belt[i]|0)?save.belt[i]|0:GRASS);
   chosen=clamp(save.chosen|0,0,7);
   settings={...settings,...save.settings};
   earned=!!save.earned;free=!!save.free;day=Number.isFinite(save.day)?save.day:.051;
@@ -81,6 +111,7 @@ function collides(x,y,z) {
   return false;
 }
 function goHome() {
+  dashTime=0;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   // Find a nearby floor even if the original landing has been dug out or built over.
   for(let r=0;r<36;r++)for(let i=-r;i<=r;i++)for(let k=-r;k<=r;k++){
@@ -109,10 +140,15 @@ function moveSide(axis,step,careful){
 function move(dt,forward,right,up,fast,careful=false){
   const p=player;
   const wet=get(Math.floor(p.x),Math.floor(p.y+.15),Math.floor(p.z))===WATER;
-  const speed=(p.fly?8:wet?3:4.75)*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
+  const floor=get(Math.floor(p.x),Math.floor(p.y-.01),Math.floor(p.z));
+  const standing=p.grounded&&!p.fly&&Math.abs(p.y-Math.round(p.y))<.001;
+  if(standing&&floor===DASH)dashTime=2;
+  else dashTime=Math.max(0,dashTime-dt);
+  const speed=(p.fly?8:wet?3:dashTime>0?4.75*1.65:4.75)*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
   if(p.fly) p.vy=up*7;
+  else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
   else if(up>0 && p.grounded) p.vy=8.4;
   else if(up>0 && wet) p.vy=4;
   else p.vy=Math.max(wet?-3:-30,p.vy-23*dt);
@@ -151,10 +187,11 @@ function raycast(origin,dir,range=reach,channel="edit"){
 function dig(hit) {
   if(!hit || hit.panel || !solid(get(hit.x,hit.y,hit.z)))return false;
   const {x,y,z}=hit;
+  if(get(x,y,z)===CHEST&&boxTotal(index(x,y,z)))return false;
   if(!free)inventory[get(x,y,z)]++;
   details.removeCell([x,y,z]);
   setBlock(x,y,z,AIR);
-  if(get(x,y+1,z)>=HERB)setBlock(x,y+1,z,AIR);
+  if(grassOrFlower(get(x,y+1,z)))setBlock(x,y+1,z,AIR);
   return true;
 }
 function place(hit) {
@@ -163,6 +200,7 @@ function place(hit) {
 }
 function installBlock(cell,t,trim=null,skin=null) {
   const [x,y,z]=cell;
+  if(!solid(t))return '設置できない素材です';
   if(!inside(x,y,z))return '島の外には置けません';
   if(!free && !inventory[t])return materials[t][0]+'がありません';
   if(overlaps(x,y,z) || solid(get(x,y,z)))return '少し離れてください';
