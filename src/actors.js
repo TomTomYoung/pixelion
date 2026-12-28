@@ -67,7 +67,25 @@ function panelBox(g,key,x,y,z,w,h,d,color,kind=0) {
   size[u]=w;size[v]=h;size[axis]=d;
   g.cuboid(...p,...size,color,0,kind);
 }
-function panelModel(g,key,f) {
+// Only moving doors are drawn dynamically. Once still, the shared mesh owns them.
+const movingGates=new Map();
+function gateFraction(m,t){
+  const u=clamp((t-m.start)/.27,0,1);
+  return mix(m.from,m.to,u*u*(3-2*u));
+}
+function slideGate(key,f,t){
+  const current=movingGates.get(key);
+  const to=Number(f.pass.person);
+  movingGates.set(key,{f,start:t,from:current?gateFraction(current,t):1-to,to});
+}
+function drawMovingGates(g,t){
+  for(const [key,m] of movingGates){
+    if(details.panels.get(key)!==m.f||t-m.start>=.27){
+      movingGates.delete(key);details.rev++;
+    }else panelModel(g,key,m.f,gateFraction(m,t));
+  }
+}
+function panelModel(g,key,f,opened=Number(f.pass.person)) {
   const part=(...args)=>panelBox(g,key,...args);
   if(f.kind==='fence'){
     for(const h of [.25,.69]){
@@ -80,6 +98,33 @@ function panelModel(g,key,f) {
       part(x,.93,0,.091,.045,.088,'#ffd486');
       for(const h of [.25,.69])part(x,h,0,.039,.039,.117,'#573a36');
     }
+  }else if(f.kind==='bars'){
+    for(const x of [.06,.28,.5,.72,.94]){
+      part(x,.5,0,.073,1,.079,'#34465c');
+      part(x-.015,.5,0,.021,1,.088,'#9db6c6');
+    }
+    for(const y of [.16,.84]){
+      part(.5,y,0,1,.092,.109,'#40566c');
+      part(.5,y+.031,0,1,.019,.115,'#92b6cd');
+      for(const x of [.06,.5,.94])part(x,y,0,.042,.042,.128,'#c7e5ee');
+    }
+  }else if(f.kind==='slider'){
+    const width=.80-.68*opened;
+    for(const x of [.05,.95]){
+      part(x,.49,0,.10,.98,.132,'#164153');
+      part(x,.51,0,.063,.87,.141,'#287e80');
+      part(x,.95,0,.116,.065,.164,'#e89d40');
+      part(x,.059,0,.11,.11,.154,'#36415d');
+    }
+    for(const y of [.16,.82])part(.09+width/2,y,0,width,.073,.099,'#97acb1');
+    for(let i=0;i<=6;i++){
+      const x=.096+i*width/6;
+      part(x,.49,0,.018+.041*(1-opened),.8,.077,'#185062');
+      part(x,.49,0,.012+.016*(1-opened),.79,.084,'#45bda3');
+    }
+    part(.09+width,.49,0,.07,.86,.119,'#f6ad4b');
+    part(.09+width,.52,0,.081,.18,.154,'#172d46');
+    part(.09+width,.53,0,.059,.096,.169,opened>.5?'#5bffbf':'#ff7346',1);
   }else if(f.kind==='board'){
     for(let i=0;i<6;i++){
       part(.5,(i+.5)/6,0,1,.1667,.075,i%2?'#ac5037':'#bd6542');
@@ -105,7 +150,7 @@ function panelModel(g,key,f) {
 function drawBoundaries(){
   if(meshedRevision!==details.rev){
     const g=new Geometry();
-    for(const [key,f] of details.panels)panelModel(g,key,f);
+    for(const [key,f] of details.panels)if(!movingGates.has(key))panelModel(g,key,f);
     for(const [key,line] of details.edges) {
       const [a,...p]=gridParts(key),dims=[.113,.113,.113];
       dims[a]=1;p[a]+=.5;
@@ -124,16 +169,37 @@ function drawBoundaries(){
   }
   detailMesh.draw();
 }
-function markPanel(g,key){
+function previewPart(g,p){
+  if(!p?.group)return;
+  const tint=p.error?'#ff534e':p.merged?'#ffd760':'#42ffc6';
+  if(p.group==='panels'){
+    markPanel(g,p.key,tint);
+    if(!p.error){
+      for(const x of [.25,.5,.75])panelBox(g,p.key,x,.5,0,.012,.99,.1,tint,1);
+      panelBox(g,p.key,.5,.5,0,1,.012,.1,tint,1);
+    }
+  }else if(p.group==='button'){
+    panelBox(g,p.key,...p.uv,0,.18,.215,.215,tint,1);
+    panelBox(g,p.key,...p.uv,0,.09,.125,.225,'#10304a');
+  }else{
+    const [a,...base]=gridParts(p.key);
+    if(a===3)g.cuboid(...base,.231,.231,.231,tint,0,1);
+    else{
+      const size=[.144,.144,.144];size[a]=1;base[a]+=.5;
+      g.cuboid(...base,...size,tint,0,1);
+    }
+  }
+}
+function markPanel(g,key,tint='#ffe389'){
   for(const offset of [0,1]){
-    panelBox(g,key,.5,offset,0,1,.022,.138,'#ffe389',1);
-    panelBox(g,key,offset,.5,0,.022,1,.138,'#ffe389',1);
+    panelBox(g,key,.5,offset,0,1,.022,.138,tint,1);
+    panelBox(g,key,offset,.5,0,.022,1,.138,tint,1);
   }
 }
 
 function toolModel(g,id){
-  const pixels=toolPixels.get(id),unit=(id===COMPASS?.024:.043);
-  const grip=id===COMPASS?7.5:3;
+  const pixels=toolPixels.get(id),unit=(id===COMPASS||isPart(id)) ? .024 : .043;
+  const grip=id===COMPASS||isPart(id)?7.5:3;
   // Merge neighboring pixels of the same color into horizontal prisms.
   for(const [y,row] of pixels.entries()){
     for(let x=0;x<row.length;){
@@ -188,7 +254,7 @@ function explorer(g,t,stride,walking,swingAge){
     box(x,.77,0,.197,.041,.216,'#eba236');
     if(s>0&&(free||inventory[belt[chosen]])){
       const id=belt[chosen];
-      if(isTool(id))toolModel(g,id);
+      if(isTool(id)||isPart(id))toolModel(g,id);
       else faces.forEach(([n,u,v,shade],f)=>{
         const points=corners.map(([a,b])=>[.42,.64,-.18].map((q,i)=>q+.137*(n[i]+u[i]*a+v[i]*b)));
         g.quad(points,tileFor(id,f),[shade,shade,shade],lightSource(id)?1:0);

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','tools','camera'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','tools','parts','camera'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('48 items in four groups, with 42 blocks and six hand tools. All recipes debit correctly',()=>{
+testGame('60 items in five groups, with 42 blocks, six hand tools and 12 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,48);assert.equal(ids.filter(solid).length,42);assert.equal(ids.filter(isTool).length,6);
+  assert.equal(ids.length,60);assert.equal(ids.filter(isPart).length,12);assert.equal(ids.filter(solid).length,42);assert.equal(ids.filter(isTool).length,6);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,35);
+  assert.equal(recipes.length,47);
   const reachable=new Set(blocks);
   for(const r of recipes){
     const [id,count,cost]=r;
@@ -473,4 +473,143 @@ testGame('New building blocks persist. The lattice has holes, and pink light can
   for(let i=0;i<6;i++)assert.equal(get(20+i,45,42),PARQUET+i);
   assert(!opaque(LATTICE));assert(solid(LATTICE));
   assert.equal(litBlocks.size,1);assert.equal(lights.size,0);
+});
+testGame('Twelve non-voxel parts can be crafted, equipped, stored and recovered',()=>{
+  assert.equal(itemIds.filter(isPart).length,12);
+  assert.equal(recipes.filter(([id])=>isPart(id)).length,12);
+  assert(make(recipes.find(([id])=>id===CHEST)));
+  assert.equal(installBlock([63,26,86],CHEST),'');
+  const key=index(63,26,86);
+  for(const r of recipes.filter(([id])=>isPart(id))){
+    const [id,count,materials]=r;
+    assert(!solid(id));
+    for(const [m,n] of materials)inventory[m]=n;
+    assert(make(r));assert.equal(belt[chosen],id);
+    assert.equal(transferStack(key,id,true,true),count);
+    assert.equal(inventory[id],0);
+    assert(installBlock([64,26,86],id));
+  }
+  assert(storeGame());restoreGame();
+  assert.equal(belt[chosen],SWITCH);
+  for(const [id,n] of recipes.filter(([id])=>isPart(id)))assert.equal(transferStack(key,id,false,true),n);
+});
+testGame('Automatic ground placement selects the far rim or aimed side. Explicit modes lay the panel flat',()=>{
+  player.pitch=-Math.atan(1.62/2);
+  assert(make(recipes.find(([id])=>id===FENCE)));
+  const hit=aim(),p=placement(hit);
+  assert.equal(p.key,'2:64:26:86');assert.equal(p.parent,loose);
+  assert.equal(placement(hit,1).parent,'B:64:25:86');
+  assert.equal(placement(hit,2).key,'1:64:26:86');assert.equal(placement(hit,2).parent,loose);
+  for(const [u,v,key] of [[.5,.9,'2:64:26:87'],[.9,.5,'0:65:26:86'],[.5,.1,'2:64:26:86'],[.1,.5,'0:64:26:86']])
+    assert.equal(standingPanel(hit,u,v),key);
+  assert.equal(installPart(hit).error,'');assert.equal(inventory[FENCE],3);
+  assert.equal(installPart(hit).error,faceError);assert.equal(inventory[FENCE],3);
+  assert.equal(details.edges.size,0);assert.equal(details.points.size,0);
+  details.removeCell([64,25,86]);assert.equal(details.panels.get(p.key).kind,'fence');
+});
+testGame('A preframed window shares a voxel rail. Conflicts on the last edge cost nothing',()=>{
+  player.pitch=-Math.atan(1.62/1.65);
+  const cell=[64,25,86],face=gridSide(cell,1,true),slots=squareSlots(face);
+  assert(make(recipes.find(([id])=>id===OAK_RAIL)));
+  assert.equal(installPart(aim()).key,slots.edges[0]);
+  assert.equal(inventory[OAK_RAIL],7);
+  assert(make(recipes.find(([id])=>id===WINDOW)));
+  assert(make(recipes.find(([id])=>id===OAK_WINDOW)));
+  const last=slots.edges[3];
+  details.claim(details.edges,last,'iron',loose);
+  const before=JSON.stringify(details.serialize()),rev=details.rev;
+  assert.equal(installPart(aim(),1).error,slotError);
+  assert.equal(JSON.stringify(details.serialize()),before);assert.equal(details.rev,rev);
+  assert.equal(inventory[OAK_WINDOW],1);
+  details.release(details.edges,last,loose);
+  const fitted=installPart(aim(),1);
+  assert.equal(fitted.error,'');assert(fitted.merged);
+  assert.equal(inventory[OAK_WINDOW],0);assert.equal(details.edges.size,4);
+  const line=details.edges.get(slots.edges[0]);
+  assert.deepEqual(line.parents,new Set([cellParent(cell),panelParent(face)]));
+  assert.equal(details.take(face).edges.filter(Boolean).length,4);
+  assert.deepEqual(line.parents,new Set([cellParent(cell)]));
+  assert.equal(details.edges.size,1);assert.equal(inventory[OAK_RAIL],3);
+  assert(dig(aim()));assert.equal(inventory[OAK_RAIL],4);
+});
+testGame('A rail aimed at a panel can also belong to the solid behind it or stand free',()=>{
+  player.pitch=-Math.atan(1.62/1.65);
+  inventory[BOARD]=1;equip(BOARD);
+  const face=installPart(aim(),1).key;
+  assert.equal(aim().panel,face);
+  inventory[STEEL_RAIL]=2;equip(STEEL_RAIL);
+  const p=installPart(aim());
+  assert.equal(p.parent,panelParent(face));assert.equal(inventory[STEEL_RAIL],1);
+  assert(installPart(aim()).error);
+  const second=installPart(aim(),1);assert(second.merged&&!second.charge);
+  assert.equal(second.parent,'B:64:25:86');
+  assert(installPart(aim(),2).merged);assert.equal(inventory[STEEL_RAIL],1);
+  assert.equal(details.edges.get(p.key).parents.size,3);
+  const kit=details.take(face);
+  assert.equal(kit.edges[0],'iron');assert(kit.stock.edges[0]);
+  assert.equal(inventory[STEEL_RAIL],1);
+  details.removeCell([64,25,86]);assert.deepEqual(details.edges.get(p.key).parents,new Set([loose]));
+  assert.equal(inventory[STEEL_RAIL],1);
+});
+testGame('Face-local pins and switch move on the rack across axes and reload, and refund once',()=>{
+  player.pitch=-Math.atan(1.62/2);
+  inventory[BARS]=1;equip(BARS);
+  const key=installPart(aim()).key;
+  player.pitch=-Math.atan(.81/2.5);player.x=64.21;
+  assert.equal(aim().panel,key);
+  inventory[STEEL_PIN]=1;equip(STEEL_PIN);
+  assert(placement(aim(),1).error);
+  const pin=installPart(aim());assert.equal(pin.key,squareSlots(key).points[0]);
+  assert.equal(pin.parent,panelParent(key));assert.equal(inventory[STEEL_PIN],0);
+  inventory[SWITCH]=2;equip(SWITCH);
+  const click=installPart(aim());assert.equal(click.error,'');
+  assert(Math.abs(click.uv[0]-.21)<1e-6&&Math.abs(click.uv[1]-.81)<1e-6);
+  assert(installPart(aim()).error);assert.equal(inventory[SWITCH],1);
+  details.take(key);assert.equal(details.points.size,0);
+  assert(storeGame());restoreGame();
+  const next='0:63:26:85';
+  assert.equal(details.reattach(next,0,loose),'');assert.equal(details.rack.length,0);
+  assert(storeGame());restoreGame();
+  assert.deepEqual(details.panels.get(next).button,click.uv);
+  const k=squareSlots(next).points[0];
+  assert(details.release(details.points,k,panelParent(next)));
+  assert(!details.release(details.points,k,panelParent(next)));
+  assert.equal(inventory[STEEL_PIN],1);
+  assert(details.removeButton(next));assert(!details.removeButton(next));assert.equal(inventory[SWITCH],2);
+});
+testGame('A sliding gate stops walking in either direction, protects the player and preserves independent filters',()=>{
+  player.pitch=-Math.atan(1.62/2);
+  assert(make(recipes.find(([id])=>id===SLIDER)));
+  const {key,error}=installPart(aim());
+  assert(!error);assert.equal(inventory[SLIDER],0);
+  assert.equal(inventory[WOOD],29);assert.equal(inventory[BRICK],23);
+  const walk=n=>{for(let i=0;i<n;i++)move(1/120,1,0,0,false);};
+  walk(80);assert(player.z>86.30&&player.z<86.35);
+  assert(details.allows(key,'water'));assert(details.allows(key,'bullet'));
+  assert.equal(changePass(key,'bullet'),'');assert.equal(changePass(key,'person'),'');
+  walk(8);assert(blocksBody(key));
+  assert.equal(changePass(key,'person'),bodyError);assert(details.allows(key,'person'));
+  walk(15);assert(player.z<85.7);assert.equal(changePass(key,'person'),'');
+  player.yaw=Math.PI;walk(30);assert(player.z>85.6&&player.z<85.7);
+  assert(storeGame());restoreGame();
+  assert.deepEqual(details.panels.get(key).pass,{person:false,water:true,bullet:false});
+});
+testGame('Editor and free placements never create inventory. Unheld, obstructed or distant parts cannot be spent',()=>{
+  player.pitch=-Math.atan(1.62/2);
+  equip(OAK_PIN);assert(installPart(aim()).error);
+  free=true;const pin=installPart(aim());assert(!pin.error);
+  free=false;details.removeCell([64,25,86]);assert.equal(inventory[OAK_PIN],0);
+  const key='2:64:26:86',kit=panelKit('board','wood');kit.button=[.5,.5];
+  assert.equal(details.attach(key,kit),'');
+  assert(details.removeButton(key));assert.equal(inventory[SWITCH],0);
+  assert(details.release(details.edges,squareSlots(key).edges[0],panelParent(key)));
+  assert.equal(inventory[OAK_RAIL],0);
+  inventory[SWITCH]=1;equip(SWITCH);assert(installPart(aim()).error);
+  assert.equal(inventory[SWITCH],1);
+  inventory[WINDOW]=1;equip(WINDOW);player.z=87.15;
+  assert.equal(installPart({x:64,y:25,z:86,adj:[64,26,86],distance:0}).error,bodyError);
+  assert.equal(inventory[WINDOW],1);
+  assert(!slotInReach('3:64:27:80','points'));
+  assert(slotInReach('2:64:27:81','panels'));
+  assert(slotInReach('2:64:27:80','edges'));
 });

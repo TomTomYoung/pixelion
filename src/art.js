@@ -79,7 +79,8 @@ function tileArt(id){
   const rect=(x,y,w,h,c)=>{paint.fillStyle=c;paint.fillRect(x,y,w,h);};
   const edge=(x,y,w,h,c)=>{rect(x,y,w,1,c);rect(x,y+h-1,w,1,c);rect(x,y,1,h,c);rect(x+w-1,y,1,h,c);};
   const rnd=(n,m=0)=>hash(n+111,m+241,id);
-  let base=materials[id]?.[1] || '#ffffff';
+  // Auxiliary tiles share numbers with non-block items, never their pixels.
+  let base=id<turfSide?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
   if(isTool(id)){paintTool(id,rect);paint.restore();return;}
   if(id>=HERB && id<=BELL) {
@@ -301,11 +302,63 @@ function tileFor(t,face) {
   if(t===GRASS) return face===2?GRASS:face===3?SOIL:turfSide;
   return t===LOG && (face===2||face===3) ? logEnd : t;
 }
+function partIcon(g,id){
+  const rows=Array.from({length:16},()=>Array(16).fill(''));
+  const ink='#192c40',wood='#cc732c',honey='#ffd076',iron='#7393a9',shine='#d0fbff';
+  function fill(x,y,w,h,c){
+    g.fillStyle=c;g.fillRect(x*4,y*4,w*4,h*4);
+    for(let j=y;j<y+h;j++)rows[j].fill(c,x,x+w);
+  }
+  const bar=(x,y,w,h,c,rim)=>{
+    fill(x,y,w,h,ink);fill(x+1,y+1,w-2,h-2,c);fill(x+1,y+1,w-2,1,rim);
+  };
+  if(id===FENCE||id===BARS||id===SLIDER){
+    const metal=id!==FENCE,c=metal?iron:wood,hi=metal?shine:honey;
+    for(const y of [4,10])bar(0,y,16,4,c,hi);
+    for(const x of [1,5,9,13]){
+      fill(x-1,2,4,13,ink);fill(x,1,2,13,c);fill(x,2,1,11,hi);
+      for(const y of [5,11])fill(x,y,1,1,ink);
+    }
+    if(id===SLIDER){
+      for(const x of [0,12])bar(x,0,4,16,'#18897c','#6cfbd3');
+      bar(5,5,6,6,'#ea8e27',honey);fill(7,7,2,2,ink);
+    }
+  }else if(id===BOARD){
+    for(const y of [0,4,8,12]){
+      bar(0,y,16,4,wood,'#ffb255');fill(3,y+2,5,1,'#913c2a');
+      fill(13,y+2,1,1,ink);
+    }
+  }else if(id===WINDOW||id===OAK_WINDOW||id===STEEL_WINDOW){
+    const color=id===WINDOW?'#49d3bf':id===OAK_WINDOW?wood:iron;
+    fill(1,1,14,14,'#35628b');
+    for(const i of [0,7,14]){fill(i,0,2,16,color);fill(0,i,16,2,color);}
+    for(const x of [2,9])for(const y of [2,9]){
+      fill(x,y,5,1,shine);fill(x,y+1,1,3,'#6bf7f9');fill(x+2,y+2,2,1,'#95e2ff');
+    }
+    if(id!==WINDOW)for(const x of [0,13])for(const y of [0,13]){
+      fill(x,y,3,3,ink);fill(x+1,y+1,1,1,id===OAK_WINDOW?honey:shine);
+    }
+  }else if(id===SWITCH){
+    bar(2,0,12,16,'#577290',shine);bar(4,2,8,12,'#f4deb4','#ffffff');
+    fill(5,7,6,6,'#b93818');fill(5,7,6,4,'#ff7639');fill(6,7,4,1,honey);
+  }else{
+    const metal=id===STEEL_PIN||id===STEEL_RAIL,c=metal?iron:wood,hi=metal?shine:honey;
+    if(id===STEEL_RAIL||id===OAK_RAIL){
+      for(let i=2;i<=13;i++){fill(i-1,13-i,4,3,ink);fill(i-1,14-i,3,1,hi);fill(i,15-i,2,1,c);}
+      for(const i of [0,10])bar(i,10-i,6,6,c,hi);
+    }else{
+      bar(3,3,10,10,c,hi);bar(5,5,6,6,metal?'#7ce5fd':'#f2ac33',hi);
+      fill(7,7,2,2,ink);
+    }
+  }
+  toolPixels.set(id,rows);
+}
 const icons=[];
 function cubeIcon(id) {
   if(icons[id]) return icons[id];
   const c=document.createElement('canvas');c.width=c.height=64;
   const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+  if(isPart(id)){partIcon(g,id);return icons[id]=c.toDataURL();}
   if(isTool(id)){
     g.drawImage(atlas,id%8*16,(id>>3)*16,16,16,0,0,64,64);
     return icons[id]=c.toDataURL();

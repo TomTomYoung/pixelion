@@ -234,7 +234,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #viewToggle kbd{color:#ffdf70}
 #boost{position:absolute;left:20px;top:94px;color:#8cf3cf;padding:5px 12px;font-size:13px}
 #packBar{padding:10px 23px 5px;border-bottom:1px solid #ffffff27}
-#groups{display:grid;grid-template-columns:1fr 1.18fr .78fr .83fr 1.5fr;gap:5px;margin:9px 0 5px}
+#groups{display:grid;grid-template-columns:1fr 1.2fr .71fr .71fr .71fr 1.62fr;gap:5px;margin:9px 0 5px}
 #groups button{padding:3px 2px;min-height:33px;font-size:13px;box-shadow:none;background:#0e2a3b;border:1px solid #50768a;border-radius:6px}
 #groups button[aria-pressed=true]{color:#99ffdb;border-color:var(--teal);background:#205654}
 #packMessage{overflow-wrap:anywhere}
@@ -275,6 +275,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
  #packMessage{font-size:11px}
  #boost{top:71px;left:10px}
  #useSwitch{top:calc(50% + 43px)}
+ .touch:not(.thirdPerson) #target:not(:empty){top:calc(50% + 14px);padding:2px 10px;font-size:11px}
 }
 .thirdPerson #tip{top:13%;bottom:auto}
 .thirdPerson #toasts{top:21%}
@@ -322,4 +323,32 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 }
 @media(max-width:490px){
  #toolShortcut{position:absolute;right:54px;top:51px;width:47px}
+}
+
+/* Direct placement and attachment previews */
+#toolAction.invalid{color:#ffcc9c}
+#partShortcut,#mount{min-height:42px;font-size:14px;padding:5px 12px;gap:8px}
+#partShortcut kbd,#mount kbd{font:700 13px monospace;color:#ffdf70}
+#mount{position:absolute;top:96px;left:20px;border-color:var(--teal)}
+#mount:not([hidden])+#boost{top:150px}
+#choices .pictures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#choices .pictures button{white-space:nowrap;min-width:0}
+@media(max-width:800px),(max-height:530px){
+ #mount{top:76px;left:10px}
+ #mount:not([hidden])+#boost{top:124px}
+ #partShortcut,#mount{padding:3px 8px;min-height:38px;font-size:13px}
+}
+@media(max-width:760px){
+ #watch,#partShortcut kbd{display:none}
+}
+@media(max-width:520px){
+ #partShortcut{position:absolute;right:108px;top:51px;width:47px;white-space:nowrap}
+ #mount{top:96px}
+ #mount:not([hidden])+#boost{top:144px}
+ #groups button{white-space:nowrap}
+}
+@media(max-width:368px){
+ #partShortcut,#toolShortcut,#viewToggle{top:65px}
+ #groups button{font-size:10px}
+ #toolAction{display:block;font-size:11px}
 }

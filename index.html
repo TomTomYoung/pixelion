@@ -40,9 +40,11 @@
     <div id="watch" class="glass"><span id="weather"></span><span id="time"></span></div>
     <button id="viewToggle" title="視点を切り替え"><span id="viewName">FPS</span><kbd>V</kbd></button>
     <button id="toolShortcut" aria-label="道具を開く">道具</button>
+    <button id="partShortcut" aria-label="部品を開く">部品<kbd>G</kbd></button>
     <button id="editHud" aria-label="細部編集">細部 <kbd>B</kbd></button>
     <button id="pauseButton" class="square" aria-label="メニュー"><span data-icon="pause"></span></button>
   </div>
+  <button id="mount" hidden><span id="mountName"></span><kbd>Q</kbd></button>
   <div id="boost" class="glass" hidden>加速中</div>
   <div id="reticle"></div>
   <div id="target"></div>
@@ -87,6 +89,7 @@
         <div class="guideGoal"><img id="sample" alt=""><div><b>星灯りを3つ置いて、空を飛ぼう</b>
           <p>水色の星晶石と木の幹を掘ると、星晶石と原木が手に入ります。かばんの「工作」で1個ずつ組み合わせ、星灯りを作って地面に置きましょう。</p></div></div>
         <p class="note">T キーか右上の「道具」で工作一覧を開きます。橋かけ槌で足場の端を狙うと、前方に敷ける木板が緑の枠で見えます。右クリックか「使う」で設置します。</p>
+        <p class="note">G キーか右上の「部品」で木柵や伸縮門を作れます。地面の縁を狙って右クリックか「取付」で立てます。Q または「取付先」で本体・独立を選べます。門は枠内を狙って R か「開ける」で通れます。</p>
         <div id="controls"></div>
         <p class="note">西の洞窟で鉄鉱石・銅鉱石・藍晶石を探しましょう。収納箱・空時計・帰還石は置いたあとに照準を合わせて使えます。三人称では背後が狭いと一時的に一人称に戻ります。</p>
         <p class="note">足元の1段は自動で登れます。落下すると持ち物を残して最初の場所に戻ります。進み具合はこのブラウザに自動保存されます。</p>
@@ -142,6 +145,7 @@
 <script src="src/boundaries.js"></script>
 <script src="src/play.js"></script>
 <script src="src/tools.js"></script>
+<script src="src/parts.js"></script>
 <script src="src/camera.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/detail-editor.js"></script>

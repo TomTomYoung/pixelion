@@ -71,6 +71,15 @@ function useHandTool(hit){
 }
 function interact(which){
   const hit=aim();
+  if(which==='place'&&isPart(belt[chosen])){
+    const p=installPart(hit);
+    if(p.error){toast(p.error,1100);return;}
+    swingTime=elapsed;sfx('place');updateHud();
+    const stock=p.merged&&!p.charge?'（追加消費なし）':'';
+    const msg=materials[p.id][0]+(p.merged?'を結合しました'+stock:'を取り付けました');
+    toast(storeGame()?msg:'設置しましたが保存できませんでした',1350);
+    return;
+  }
   if(which==='place'&&isTool(belt[chosen])){useHandTool(hit);return;}
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
   if(hit.panel){openEditor(hit);return;}
@@ -97,7 +106,7 @@ function interact(which){
   swingTime=elapsed;updateHud();
 }
 function hold(which){
-  action=which==='place'&&isTool(belt[chosen])?null:which;
+  action=which==='place'&&!solid(belt[chosen])?null:which;
   interact(which);nextHit=performance.now()+380;
 }
 function flight(){
@@ -127,8 +136,10 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='editor' && k==='Escape'){e.preventDefault();closeEditor();return;}
-  if(k==='KeyT' && (mode==='playing'||mode==='pack')){
-    if(mode==='playing')showPage('pack',true);else back();
+  if((k==='KeyT'||k==='KeyG')&&(mode==='playing'||mode==='pack')){
+    const item=k==='KeyG'?FENCE:PICK;
+    if(mode==='pack'&&itemGroups[group]?.[1].includes(item))back();
+    else showPage('pack',item);
     return;
   }
   if(k==='KeyE' && (mode==='playing'||mode==='pack'||mode==='storage')){
@@ -137,6 +148,7 @@ window.addEventListener('keydown',e=>{
   }
   if((mode==='playing'||mode==='pack') && /^Digit[1-8]$/.test(k)){selectSlot(+k[5]-1);return;}
   if(mode!=='playing')return;
+  if(k==='KeyQ')cycleMount();
   if(k==='KeyV')switchView();
   if(k==='KeyF')flight();
   if(k==='KeyR')activateTarget();
@@ -233,7 +245,7 @@ function tick(dt,now) {
   stride=(stride+Math.min(travel,1)*3.9)%TAU;
   walking=mix(walking,travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   $('boost').hidden=!(dashTime>0&&!player.fly);
-  if(action==='place'&&isTool(belt[chosen]))action=null;
+  if(action==='place'&&!solid(belt[chosen]))action=null;
   if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
   if(settings.cycle)day=(day+dt/600)%1;
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
@@ -261,19 +273,23 @@ function draw(t){
     g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
   }
   if(mode==='playing'){
-    const plan=planTool(hit);
-    showToolState(cam,plan,t);
-    if(hit?.panel)markPanel(g,hit.panel);
+    const plan=planTool(hit),part=placement(hit);
+    showToolState(cam,plan,t,part);
+    if(part?.group)previewPart(g,part);
+    else if(hit?.panel)markPanel(g,hit.panel);
     else if(hit&&(!plan?.cells.length||plan.id===HAMMER))outline(g,hit);
     if(plan)for(const [x,y,z] of plan.cells)
       outline(g,{x,y,z},plan.id===HAMMER?'#45ffc4':'#ffbf43');
     const ready=buttonUnderAim(hit);
-    const cmd=ready?'スイッチ':actionName(hit?.id);
+    const panel=hit?.panel&&details.panels.get(hit.panel);
+    const cmd=panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
+      ready?'スイッチ':actionName(hit?.id);
     $('useSwitch').hidden=!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
-    const text=hit?.panel ? panelKinds[details.panels.get(hit.panel).kind]+(ready?(touch?'':'　R スイッチ'):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+(cmd&&!touch?'　R '+cmd:''):'';
+    const text=hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
+  drawMovingGates(g,t);
   if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
   const sources=Array.from(litBlocks.values()).filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);

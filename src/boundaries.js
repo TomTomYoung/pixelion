@@ -11,7 +11,7 @@ const shiftCell = (cell,axis,d=1) => cell.map((x,i)=>i===axis?x+d:x);
 const gridSide = (cell,axis,positive) => gridKey(axis,positive?shiftCell(cell,axis):cell);
 const panelAxes = [[2,1],[0,2],[0,1]];
 const frameColors={wood:'#b96d32',iron:'#627f99'};
-const panelKinds={fence:'木柵',board:'羽目板',glass:'格子窓'};
+const panelKinds={fence:'木柵',board:'羽目板',glass:'格子窓',bars:'鉄格子',slider:'伸縮門'};
 const channels=['person','water','bullet'];
 const slotError='違う種類の部品が同じ位置にあります';
 const faceError='ここにはすでに面があります';
@@ -39,7 +39,8 @@ function boxSlots(cell) {
   return {faces,edges:[...edges],points:[...points]};
 }
 function panelKit(kind,trim=null) {
-  return {kind,pass:{person:false,water:kind==='fence',bullet:kind==='fence'},
+  const porous=['fence','bars','slider'].includes(kind);
+  return {kind,pass:{person:false,water:porous,bullet:porous},
     edges:Array(4).fill(trim),points:Array(4).fill(null),button:null};
 }
 function validKit(k) {
@@ -52,7 +53,8 @@ function intersectsPlane(key,low,high) {
   return axes.every(i=>high[i]>base[i]+1e-5&&low[i]<base[i]+(i===a?0:1)-1e-5);
 }
 class BoundaryGrid {
-  constructor(){
+  constructor(refund=()=>{}){
+    this.refund=refund;
     this.panels=new Map();
     this.edges=new Map();
     this.points=new Map();
@@ -64,36 +66,48 @@ class BoundaryGrid {
     const part=map.get(key);
     return part && part.type!==type?slotError:'';
   }
-  claim(map,key,type,parent) {
+  claim(map,key,type,parent,paid=false) {
     if(!Object.hasOwn(frameColors,type))return '未登録の部品です';
     const error=this.check(map,key,type);
     if(error)return error;
     if(!map.has(key))map.set(key,{type,parents:new Set()});
-    map.get(key).parents.add(parent);
+    const part=map.get(key);
+    part.parents.add(parent);
+    if(paid)(part.paid??=new Set()).add(parent);
     this.rev++;
     return '';
   }
-  release(map,key,parent) {
+  release(map,key,parent,pack=false) {
     const part=map.get(key);
     if(!part?.parents.delete(parent))return false;
+    if(part.paid?.delete(parent)&&!pack){
+      this.refund(map===this.edges?(part.type==='wood'?OAK_RAIL:STEEL_RAIL):(part.type==='wood'?OAK_PIN:STEEL_PIN));
+    }
     if(!part.parents.size)map.delete(key);
     this.rev++;
     return true;
   }
-  attach(key,kit,parent=loose) {
+  checkPanel(key,kit,claims=[]) {
     if(this.panels.has(key))return faceError;
     if(!validKit(kit))return '面の構成が不正です';
-    const slots=squareSlots(key),claims=[];
+    const slots=squareSlots(key);
     for(const group of ['edges','points']){
       for(const [i,k] of slots[group].entries()){
         const type=kit[group][i];
         if(!type)continue;
         if(this.check(this[group],k,type))return slotError;
-        claims.push([this[group],k,type]);
+        claims.push([this[group],k,type,panelParent(key),!!kit.stock?.[group]?.[i]]);
       }
     }
-    this.panels.set(key,{kind:kit.kind,pass:{...kit.pass},button:kit.button?.slice()||null,parent});
-    for(const claim of claims)this.claim(...claim,panelParent(key));
+    return '';
+  }
+  attach(key,kit,parent=loose) {
+    const claims=[],error=this.checkPanel(key,kit,claims);
+    if(error)return error;
+    const face={kind:kit.kind,pass:{...kit.pass},button:kit.button?.slice()||null,parent};
+    if(kit.paidButton&&face.button)face.paidButton=true;
+    this.panels.set(key,face);
+    for(const claim of claims)this.claim(...claim);
     this.rev++;
     return '';
   }
@@ -103,10 +117,15 @@ class BoundaryGrid {
     if(!face)return null;
     const kit=panelKit(face.kind),slots=squareSlots(key);
     kit.pass={...face.pass};kit.button=face.button?.slice()||null;
+    if(face.paidButton)kit.paidButton=true;
     for(const group of ['edges','points']){
       slots[group].forEach((k,i)=>{
         const part=this[group].get(k);
-        if(this.release(this[group],k,panelParent(key)))kit[group][i]=part.type;
+        // The stock travels with its parent. A move never pays out an item.
+        if(part?.paid?.has(panelParent(key))){
+          kit.stock??={edges:[],points:[]};kit.stock[group][i]=true;
+        }
+        if(this.release(this[group],k,panelParent(key),true))kit[group][i]=part.type;
       });
     }
     this.panels.delete(key);this.rack.unshift(kit);this.rev++;
@@ -134,6 +153,12 @@ class BoundaryGrid {
     for(const group of ['edges','points'])
       for(const k of slots[group])this.release(this[group],k,parent);
   }
+  removeButton(key){
+    const face=this.panels.get(key);
+    if(!face?.button)return false;
+    if(face.paidButton)this.refund(SWITCH);
+    delete face.paidButton;face.button=null;this.rev++;return true;
+  }
   allows(key,channel) {
     const face=this.panels.get(key);
     return !face || face.pass[channel]===true;
@@ -153,7 +178,11 @@ class BoundaryGrid {
     return false;
   }
   serialize() {
-    const records=map=>Array.from(map,([key,p])=>[key,p.type,[...p.parents]]);
+    const records=map=>Array.from(map,([key,p])=>{
+      const row=[key,p.type,[...p.parents]];
+      if(p.paid?.size)row.push([...p.paid]);
+      return row;
+    });
     return {version:1,panels:[...this.panels],edges:records(this.edges),points:records(this.points),rack:this.rack};
   }
   restore(data) {
@@ -162,20 +191,20 @@ class BoundaryGrid {
     const rows=r=>Array.isArray(r)?r.filter(Array.isArray):[];
     for(const [k,f] of rows(data.panels)){
       if(!validSlot(k)||!f||typeof f.parent!=='string')continue;
-      const kit={...panelKit(f.kind),pass:f.pass,button:f.button};
+      const kit={...panelKit(f.kind),pass:f.pass,button:f.button,paidButton:f.paidButton};
       if(validKit(kit))this.attach(k,kit,f.parent);
     }
-    for(const group of ['edges','points'])for(const [key,type,owners] of rows(data[group])){
+    for(const group of ['edges','points'])for(const [key,type,owners,paid] of rows(data[group])){
       const point=group==='points';
       if(!validSlot(key,point)||(gridParts(key)[0]===3)!==point||!Array.isArray(owners))continue;
       for(const owner of owners)if(typeof owner==='string' &&
         (owner===loose || owner.startsWith('B:') || (owner.startsWith('F:') && this.panels.has(owner.slice(2)))))
-        this.claim(this[group],key,type,owner);
+        this.claim(this[group],key,type,owner,Array.isArray(paid)&&paid.includes(owner));
     }
     if(Array.isArray(data.rack))this.rack=data.rack.filter(validKit);
   }
 }
-const details=new BoundaryGrid();
+const details=new BoundaryGrid(id=>inventory[id]++);
 
 // Used on opening the editor only. A freestanding trim can be selected even
 // when the view ray never meets a solid voxel. Respect intervening surfaces.

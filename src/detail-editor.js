@@ -101,23 +101,24 @@ function selectPart(tab,i=0){
 }
 function buttonUnderAim(hit){
   if(!hit?.panel)return false;
-  const point=details.panels.get(hit.panel)?.button;
+  const face=details.panels.get(hit.panel);
+  if(face?.kind==='slider')return true;
+  const point=face?.button;
   if(!point)return false;
   const [a,...base]=gridParts(hit.panel);
   return panelAxes[a].every((dim,i)=>Math.abs(hit.spot[dim]-base[dim]-point[i])<=.14);
-}
-function changePass(key,channel){
-  const f=details.panels.get(key);
-  if(channel==='person'&&f.pass.person&&blocksBody(key))return bodyError;
-  f.pass[channel]=!f.pass[channel];details.rev++;
-  return '';
 }
 function useButton(){
   const hit=aim();
   if(!buttonUnderAim(hit)){toast('面のスイッチに照準を合わせてください');return;}
   const error=changePass(hit.panel,'person');
   if(error){toast(error);return;}
-  sfx('tap');toast(details.allows(hit.panel,'person')?'人を通します':'人を止めます');
+  const face=details.panels.get(hit.panel);
+  sfx('tap');
+  if(face.kind==='slider'){
+    slideGate(hit.panel,face,elapsed);
+    toast(face.pass.person?'門を開けました':'門を閉めました');
+  }else toast(face.pass.person?'人を通します':'人を止めます');
   storeGame();
 }
 function panelArt(kind,face=null){
@@ -129,6 +130,18 @@ function panelArt(kind,face=null){
       rect(i*20+4,9,12,89,'#eea74c');rect(i*20+4,9,3,89,'#ffd07b');
       rect(i*20+6,5,8,4,'#ffd07b');
       for(const y of [28,73])rect(i*20+8,y,4,4,'#582f29');
+    }
+  }else if(kind==='bars'||kind==='slider'){
+    const gate=kind==='slider',width=face?.pass.person&&gate?18:85;
+    for(const y of [15,78])rect(6,y,width,8,'#9db4bf');
+    for(let i=0;i<=5;i++){
+      const x=6+width*i/5;
+      rect(x,6,6,89,gate?'#218576':'#364759');rect(x,6,2,89,gate?'#48cbb0':'#738f9e');
+    }
+    if(gate){
+      for(const x of [0,91]){rect(x,0,9,100,'#115264');rect(x,0,9,7,'#e5ad48');}
+      rect(width,35,10,23,'#efa62a');
+      rect(width+2,42,6,9,face?.pass.person?'#42ffaf':'#f34922');
     }
   }else if(kind==='board'){
     for(let y=0;y<6;y++){
@@ -193,7 +206,7 @@ function panelTools(key,face) {
       },'', 'add-'+kind);
       b.insertAdjacentHTML('afterbegin',panelArt(kind));
     }
-    choice('柵は人を止め、水と銃弾を通します。取り付け後に通過条件を変更できます。');
+    choice('木柵・鉄格子・伸縮門は人を止め、水と銃弾を通します。通過条件は変更できます。');
     if(details.rack.length){
       const rack=choice('外した面を使う','label');
       const picker=options(rack,'rack',details.rack.map((kit,i)=>[i,(i+1)+'　'+panelKinds[kit.kind]+'・辺'+kit.edges.filter(Boolean).length+'本'+(kit.button?'・スイッチ':'')]),0,()=>{});
@@ -214,14 +227,18 @@ function panelTools(key,face) {
       finishAction(changePass(key,channel),name+'の設定を変更しました');
     },v?'allow':'deny','pass-'+channel);
   }
-  const buttons=choice('','div','actions');
-  addButton(buttons,edit.armed?'位置指定をやめる':(face.button?'スイッチを移す':'スイッチを付ける'),()=>{
-    edit.armed=!edit.armed;refreshEditor();
-  },edit.armed?'current':'','switchPlace');
-  if(face.button)addButton(buttons,'外す',()=>{
-    face.button=null;details.rev++;finishAction('','スイッチを外しました');
-  },'','switchOff');
-  choice(edit.armed?'図でスイッチを置く場所を選んでください。':'スイッチは人の通過を切り替えます。照準を合わせて R またはタッチで操作できます。');
+  if(face.kind==='slider'){
+    choice('伸縮門は枠の中を狙って R または画面のボタンで開閉できます。');
+  }else{
+    const buttons=choice('','div','actions');
+    addButton(buttons,edit.armed?'位置指定をやめる':(face.button?'スイッチを移す':'スイッチを付ける'),()=>{
+      edit.armed=!edit.armed;refreshEditor();
+    },edit.armed?'current':'','switchPlace');
+    if(face.button)addButton(buttons,'外す',()=>{
+      details.removeButton(key);finishAction('','スイッチを外しました');
+    },'','switchOff');
+    choice(edit.armed?'図でスイッチを置く場所を選んでください。':'スイッチは人の通過を切り替えます。照準を合わせて R またはタッチで操作できます。');
+  }
   addButton($('choices'),'面を部品ごと外す',()=>{
     details.take(key);edit.owner=defaultOwner();
     finishAction('','面の子だけを一緒に外しました。「外した面を使う」から再利用できます');
