@@ -278,6 +278,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality) {
         if(depth < -extent || Math.abs(dx*right[0]+dz*right[2])>12+(depth+extent)*angle*w/h) continue;
         m.draw();
       }
+      drawBoundaries();
       actors.update(models,true);actors.draw();
     }
   }

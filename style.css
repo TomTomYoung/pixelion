@@ -152,3 +152,79 @@ select{min-height:36px;padding:3px 14px;background:#254961;border:1px solid #729
   #thumb #down{top:-49px;width:49px} #toasts{top:23%}
   #packBelt{--size:37px}#panel{max-height:96%}
 }
+
+/* Detail editor. The plane at left uses the same local axes as the installed parts. */
+#editHud{min-height:42px;font-size:14px;padding:5px 12px}
+#editHud kbd{font:700 13px monospace;color:#ffdf70}
+#useSwitch{position:absolute;left:50%;top:calc(50% + 62px);transform:translateX(-50%);font-size:13px;min-height:36px}
+#panel.editing{width:min(94vw,820px);max-height:96%}
+.editing header{padding:10px 20px}
+.editing .scroll{padding:16px 20px}
+#editor{gap:12px}
+.editTop,#editor .row,#steps,#editTabs,#editor .actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.editTop,#editor .row{justify-content:space-between}
+#whichCell{font-size:15px;color:#ffe188}
+#editor button,#editor select{min-height:35px;border-radius:8px;box-shadow:none;font-size:14px;border:1px solid #608398;padding:5px 10px;gap:5px}
+#steps button{font-size:13px;padding:5px 9px;min-width:40px}
+#editor button.current{background:#ffda68;color:#462f13;border-color:#ffda68}
+#editor button.accent{background:#8ce6cd;color:#113737;border-color:#a3f1d5}
+#editGrid{display:grid;grid-template-columns: minmax(245px, .92fr) minmax(290px,1.15fr);gap:18px}
+#viewer{background:#112b3d;border-radius:14px;padding:12px 14px 10px;align-self:start;border:1px solid #385668}
+#editor label,#viewer .row{min-height:unset;font-size:13px}
+#direction{flex:1}
+#projection{position:relative;width:min(84%,238px);aspect-ratio:1;margin:22px auto 20px}
+#editor #surfaceTool{position:absolute;inset:0;padding:0;height:100%;border-radius:0;border:0;
+background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,transparent 1px),linear-gradient(90deg,#95bfd51c 1px,transparent 1px);background-size:12.5% 12.5%;color:#bed2df}
+#editor #surfaceTool:hover,#editor #projection button:active{transform:none}
+#surfaceTool.active{outline:2px solid #ffda68;outline-offset:3px}
+#surfaceTool.placePoint{cursor:crosshair}
+#surfaceTool svg{width:100%;height:100%;overflow:visible}
+#editor #parts button{position:absolute;min-height:0;border:0;padding:0;height:34px;width:34px;background:none;transform:translate(-50%,-50%);border-radius:4px;z-index:1}
+#editor #parts button.edge.h{width:calc(100% - 32px)}
+#editor #parts button.edge.v{height:calc(100% - 32px)}
+#editor #parts button:before{content:"";display:block;background:var(--part,#375a72);border:1px dashed #92b2c2;box-sizing:border-box;border-radius:3px}
+#parts .h:before{width:100%;height:12px}
+#parts .v:before{height:100%;width:12px}
+#parts .pin:before{width:23px;height:23px}
+#editor #parts button.occupied:before{border:2px solid #e0d4b6;box-shadow:inset 0 -3px #0003}
+#editor #parts button.active:before{border:2px solid #ffdd59;box-shadow:0 0 0 3px #ffce4752}
+#parts .joint:after{content:"";position:absolute;background:#a1ffe7;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1px #0a5540}
+#orient{text-align:center;font-size:12px;color:#adc8d4}
+#editTabs{display:grid;grid-template-columns:repeat(4,1fr)}
+#choices{display:flex;flex-direction:column;gap:10px;margin-top:13px}
+#choices b{font-size:15px;color:#ffde85}
+#choices small,#editFoot small{font-size:12px;color:#c2dbe3;line-height:1.65}
+#choices .actions button{flex:1;white-space:nowrap;min-height:39px}
+#choices .actions select,#choices label select{flex:1;max-width:100%;min-width:0}
+#choices .filters{display:flex;gap:6px}
+#choices .filters button{flex:1;font-size:13px;padding:5px}
+#choices .allow{background:#155355;color:#91efcf}
+#choices .deny{background:#593c3a;color:#ffbf9b}
+#choices .warn{color:#ffccad}
+#choices .partArt{width:48px;height:41px}
+#choices .pictures button{flex-direction:column;padding:8px}
+#editNote{font-size:13px;background:#0e293a;padding:9px 13px;border-radius:8px;color:#a5f4d7;line-height:1.6}
+#editNote.bad{color:#ffb891}
+#editFoot{padding:10px 20px 16px}
+#finishEdit{font-size:14px;min-height:38px}
+@media(max-width:690px){
+ #editor{gap:9px}#editGrid{grid-template-columns:1fr;gap:10px}
+ #viewer{padding:8px 12px}#projection{width:min(46vw,170px);margin:16px auto}
+ #orient{font-size:11px}.editing .scroll{padding:10px 12px}
+ #steps{gap:4px;justify-content:space-between;width:100%}
+ #editor #steps button{font-size:12px;min-width:0;flex:1;padding:4px}
+ #choices{gap:7px;margin-top:9px}
+ #editFoot,.editing header{padding:8px 13px 13px}
+ #editFoot small{font-size:11px}#finishEdit{padding:5px 10px;white-space:nowrap}
+ #editHud{padding:3px 8px;min-height:38px;font-size:13px}
+ #editor button,#editor select{font-size:13px}
+}
+@media(max-height:560px) and (min-width:691px){
+ #projection{width:140px;margin:18px auto}
+ .editing .scroll{padding:9px 14px}
+ #viewer{padding:6px 12px}
+ #editFoot,.editing header{padding:6px 14px 10px}
+}
+#editor svg,#parts button:before,#parts button:after{pointer-events:none}
+#editor #parts button{touch-action:manipulation}
+#editor .partArt{display:block}

@@ -53,6 +53,7 @@ function breakEffect(hit) {
 function interact(which){
   const hit=aim();
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
+  if(hit.panel){openEditor(hit);return;}
   const hadFlight=earned;
   if(which==='dig'){
     if(!dig(hit))return;
@@ -93,6 +94,11 @@ window.addEventListener('keydown',e=>{
     if(mode==='playing')showPage('pause');else back();
     return;
   }
+  if(k==='KeyB' && (mode==='playing'||mode==='editor')){
+    if(mode==='playing')openEditor();else closeEditor();
+    return;
+  }
+  if(mode==='editor' && k==='Escape'){e.preventDefault();closeEditor();return;}
   if(k==='KeyE' && (mode==='playing'||mode==='pack')){
     if(mode==='playing') showPage('pack');else back();
     return;
@@ -100,6 +106,7 @@ window.addEventListener('keydown',e=>{
   if((mode==='playing'||mode==='pack') && /^Digit[1-8]$/.test(k)){selectSlot(+k[5]-1);return;}
   if(mode!=='playing')return;
   if(k==='KeyF')flight();
+  if(k==='KeyR')useButton();
   if(k==='Space'){e.preventDefault();if(player.grounded&&!player.fly)sfx('jump');}
   keys.add(k);
 });
@@ -116,7 +123,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(mode!=='playing')return;
   if(e.button===1){
     const hit=aim();
-    if(hit && (free||inventory[hit.id])) {equip(hit.id);updateHud();}
+    if(hit && !hit.panel && (free||inventory[hit.id])) {equip(hit.id);updateHud();}
     return;
   }
   const which=e.button===2?'place':'dig';
@@ -205,8 +212,11 @@ function draw(t){
   }
   if(mode==='playing'){
     const hit=aim();
-    if(hit)outline(g,hit);
-    const text=hit?materials[hit.id][0]:'';
+    if(hit?.panel)markPanel(g,hit.panel);
+    else if(hit)outline(g,hit);
+    const ready=buttonUnderAim(hit);
+    $('useSwitch').hidden=!ready||!touch;
+    const text=hit?.panel ? panelKinds[details.panels.get(hit.panel).kind]+(ready?(touch?'':'　R スイッチ'):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]:'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);

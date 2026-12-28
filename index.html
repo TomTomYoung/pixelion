@@ -32,10 +32,12 @@
   </div>
   <div id="nav">
     <div id="watch" class="glass"><span id="weather"></span><span id="time"></span></div>
+    <button id="editHud" aria-label="細部編集">細部 <kbd>B</kbd></button>
     <button id="pauseButton" class="square" aria-label="メニュー"><span data-icon="pause"></span></button>
   </div>
   <div id="reticle"></div>
   <div id="target"></div>
+  <button id="useSwitch" hidden>スイッチ</button>
   <div id="toasts" role="status"></div>
   <div id="tip"></div>
   <div id="beltArea">
@@ -61,6 +63,7 @@
         <div id="progress"></div>
         <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
+        <button id="editPause">細部編集</button>
         <button id="return"><span data-icon="home"></span>最初の場所に戻る</button>
         <button id="quit"><span data-icon="save"></span>保存してタイトルへ</button>
         <div id="saveState"></div>
@@ -79,6 +82,27 @@
         <label>自由建築 <input type="checkbox" id="free"></label>
         <p class="note">自由建築では全素材が無制限になり、すぐに飛べます。建築したものは残ります。持ち物の数は変わりません。</p>
       </div>
+      <div id="editor" class="page">
+        <div class="editTop">
+          <strong id="whichCell"></strong>
+          <div id="steps" aria-label="隣のマスに移動"></div>
+        </div>
+        <div id="editGrid">
+          <div id="viewer">
+            <div class="row"><label for="direction">編集する面</label><select id="direction"></select><button id="otherSide">裏へ</button></div>
+            <div id="projection">
+              <button id="surfaceTool" aria-label="面を選択"></button>
+              <div id="parts"></div>
+            </div>
+            <div id="orient"></div>
+          </div>
+          <div id="inspector">
+            <div id="editTabs"></div>
+            <div id="choices"></div>
+          </div>
+        </div>
+        <div id="editNote" role="status"></div>
+      </div>
       <div id="pack" class="page">
         <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button></div>
         <div id="packHint"></div>
@@ -86,6 +110,7 @@
         <div id="packMessage" role="status"></div>
       </div>
     </div>
+    <footer id="editFoot" hidden><small>変更はその場で反映されます</small><button id="finishEdit" class="primary">ゲームに戻る</button></footer>
     <footer id="packFoot"><div id="packBelt" class="slots"></div><button class="primary" id="done">戻る</button></footer>
   </section>
 </div>
@@ -94,8 +119,10 @@
 <script src="src/art.js"></script>
 <script src="src/render.js"></script>
 <script src="src/actors.js"></script>
+<script src="src/boundaries.js"></script>
 <script src="src/play.js"></script>
 <script src="src/ui.js"></script>
+<script src="src/detail-editor.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

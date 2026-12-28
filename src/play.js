@@ -19,13 +19,14 @@ function setBlock(x,y,z,t){
 function storeGame(){
   try {
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      player,inventory,belt,chosen,day,free,earned,settings,changes:Array.from(changes)
+      player,inventory,belt,chosen,day,free,earned,settings,changes:Array.from(changes),details:details.serialize()
     }));
     loaded=true;saveOK=true;
   } catch { saveOK=false; }
   return saveOK;
 }
 function restoreGame(){
+  changes.clear();lights.clear();details.restore(null);
   generate();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
@@ -35,6 +36,7 @@ function restoreGame(){
     if(!Number.isInteger(key) || key<0 || key>=blocks.length || !Number.isInteger(t) || t<0 || t>=WATER)continue;
     setBlock(Math.floor(key/H)%N,key%H,Math.floor(key/(H*N)),t);
   }
+  details.restore(save.details);
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
   belt.forEach((_,i)=>belt[i]=clamp(save.belt[i]|0,1,WATER-1));
   chosen=clamp(save.chosen|0,0,7);
@@ -64,8 +66,13 @@ function overlaps(x,y,z) {
   return player.x+radius>x && player.x-radius<x+1 && player.z+radius>z &&
     player.z-radius<z+1 && player.y+bodyHeight>y && player.y<y+1;
 }
+function bodyBounds(x=player.x,y=player.y,z=player.z) {
+  return [[x-radius,y,z-radius],[x+radius,y+bodyHeight,z+radius]];
+}
+function blocksBody(key) { return intersectsPlane(key,...bodyBounds()); }
 function collides(x,y,z) {
   const eps=.00001;
+  if(details.panels.size && details.blocked(...bodyBounds(x,y,z)))return true;
   if(x<radius || z<radius || x>N-radius || z>N-radius || y+bodyHeight>=H) return true;
   for(let i=Math.floor(x-radius+eps);i<=Math.floor(x+radius-eps);i++)
     for(let k=Math.floor(z-radius+eps);k<=Math.floor(z+radius-eps);k++)
@@ -90,6 +97,10 @@ function moveSide(axis,step,careful){
     // When edging backwards over open air keep part of the foot on solid ground.
     if(careful && p.grounded && !collides(p.x,p.y-.1,p.z))p[axis]=old;
     return;
+  }
+  // An upright fence is a wall, not a block to auto-step onto.
+  if(details.panels.size && details.blocked(...bodyBounds(p.x,p.y,p.z),'person',axis==='x'?0:2)){
+    p[axis]=old;return;
   }
   if(p.grounded && !p.fly && !collides(p.x,p.y+1,p.z) && !collides(axis==='x'?old:p.x,p.y+1,axis==='z'?old:p.z)){
     p.y+=1;
@@ -117,32 +128,48 @@ function move(dt,forward,right,up,fast,careful=false){
   return false;
 }
 // Traverse cells exactly in ray order. "adj" is the last empty cell on the eye side.
-function raycast(origin,dir,range=reach){
+function raycast(origin,dir,range=reach,channel="edit"){
   const pos=origin.map(Math.floor), step=dir.map(Math.sign);
   const delta=dir.map(d=>d===0?Infinity:Math.abs(1/d));
   const dist=dir.map((d,i)=>d===0?Infinity:((d>0?1:0)+pos[i]-origin[i])/d);
   for(;;) {
     let axis=dist[0]<dist[1]?0:1;if(dist[2]<dist[axis])axis=2;
     if(dist[axis]>range) return null;
-    const adj=[...pos];pos[axis]+=step[axis];dist[axis]+=delta[axis];
+    const adj=[...pos],distance=dist[axis];
+    if(details.panels.size){
+      const key=gridSide(adj,axis,step[axis]>0);
+      if(details.panels.has(key) && (channel==='edit'||!details.allows(key,channel))){
+        const spot=origin.map((v,i)=>v+dir[i]*dist[axis]);
+        return {panel:key,adj,spot,axis,distance:dist[axis],positive:step[axis]>0};
+      }
+    }
+    pos[axis]+=step[axis];dist[axis]+=delta[axis];
     const id=get(...pos);
-    if(solid(id)) return {x:pos[0],y:pos[1],z:pos[2],adj,id};
+    if(solid(id)) return {x:pos[0],y:pos[1],z:pos[2],adj,id,distance};
   }
 }
 function dig(hit) {
-  if(!hit || !solid(get(hit.x,hit.y,hit.z)))return false;
+  if(!hit || hit.panel || !solid(get(hit.x,hit.y,hit.z)))return false;
   const {x,y,z}=hit;
   if(!free)inventory[get(x,y,z)]++;
+  details.removeCell([x,y,z]);
   setBlock(x,y,z,AIR);
   if(get(x,y+1,z)>=HERB)setBlock(x,y+1,z,AIR);
   return true;
 }
 function place(hit) {
-  if(!hit)return '置く面に近づいてください';
-  const t=belt[chosen],[x,y,z]=hit.adj;
+  if(!hit || hit.panel)return 'ブロックの面に近づいてください';
+  return installBlock(hit.adj,belt[chosen]);
+}
+function installBlock(cell,t,trim=null,skin=null) {
+  const [x,y,z]=cell;
   if(!inside(x,y,z))return '島の外には置けません';
   if(!free && !inventory[t])return materials[t][0]+'がありません';
   if(overlaps(x,y,z) || solid(get(x,y,z)))return '少し離れてください';
+  if(trim||skin){
+    const error=details.fitBlock(cell,trim,skin);
+    if(error)return error;
+  }
   if(!free)inventory[t]--;
   setBlock(x,y,z,t);
   if(t===LIGHT && lights.size>=3 && !free)earned=true;

@@ -56,3 +56,77 @@ function outline(g,hit) {
     g.cuboid(...center,...dims,'#fffad6',0,1);
   }
 }
+
+// One model per occupied slot, even with several parent claims. Timber,
+// glass and the fence slats below are visual details of the panel itself.
+const detailMesh=new Mesh();
+let meshedRevision=-1;
+function panelBox(g,key,x,y,z,w,h,d,color,kind=0) {
+  const [axis,...p]=gridParts(key),[u,v]=panelAxes[axis],size=[0,0,0];
+  p[u]+=x;p[v]+=y;p[axis]+=z;
+  size[u]=w;size[v]=h;size[axis]=d;
+  g.cuboid(...p,...size,color,0,kind);
+}
+function panelModel(g,key,f) {
+  const part=(...args)=>panelBox(g,key,...args);
+  if(f.kind==='fence'){
+    for(const h of [.25,.69]){
+      part(.5,h,0,1,.13,.085,'#81412c');
+      part(.5,h+.048,0,1,.025,.09,'#ffba67');
+    }
+    for(let i=0;i<5;i++){
+      const x=(i+.5)/5;
+      part(x,.465,0,.13,.9,.103,i%2?'#d78646':'#e89e53');
+      part(x,.93,0,.091,.045,.088,'#ffd486');
+      for(const h of [.25,.69])part(x,h,0,.039,.039,.117,'#573a36');
+    }
+  }else if(f.kind==='board'){
+    for(let i=0;i<6;i++){
+      part(.5,(i+.5)/6,0,1,.1667,.075,i%2?'#ac5037':'#bd6542');
+      part(.5,(i+.9)/6,0,1,.017,.079,'#ffac62');
+    }
+  }else{
+    for(const h of [.04,.5,.96]){
+      part(.5,h,0,1,.062,.08,'#74dbdc');
+      part(h,.5,0,.062,1,.08,'#369bb1');
+    }
+    for(const x of [.22,.69])for(const y of [.26,.74]) {
+      part(x,y,0,.042,.19,.022,'#cafffe');
+      part(x+.055,y+.046,0,.04,.09,.022,'#a6e5ed');
+    }
+  }
+  if(f.button){
+    const [x,y]=f.button;
+    part(x,y,0,.19,.23,.162,'#293d53');
+    part(x,y,0,.141,.173,.177,'#e2e6cc');
+    part(x,y+(f.pass.person?.025:-.025),0,.102,.087,.201,f.pass.person?'#47ff9d':'#ff7137',1);
+  }
+}
+function drawBoundaries(){
+  if(meshedRevision!==details.rev){
+    const g=new Geometry();
+    for(const [key,f] of details.panels)panelModel(g,key,f);
+    for(const [key,line] of details.edges) {
+      const [a,...p]=gridParts(key),dims=[.113,.113,.113];
+      dims[a]=1;p[a]+=.5;
+      g.cuboid(...p,...dims,frameColors[line.type]);
+      for(const offset of [-.427,.427]){
+        const band=[.125,.125,.125];band[a]=.044;
+        g.cuboid(...shiftCell(p,a,offset),...band,line.type==='iron'?'#a8d4df':'#643530');
+      }
+    }
+    for(const [key,point] of details.points){
+      const p=gridParts(key).slice(1);
+      g.cuboid(...p,.181,.181,.181,frameColors[point.type]);
+      g.cuboid(...p,.113,.113,.202,point.type==='wood'?'#ffc257':'#bdf7f6');
+    }
+    detailMesh.update(g);meshedRevision=details.rev;
+  }
+  detailMesh.draw();
+}
+function markPanel(g,key){
+  for(const offset of [0,1]){
+    panelBox(g,key,.5,offset,0,1,.022,.138,'#ffe389',1);
+    panelBox(g,key,offset,.5,0,.022,1,.138,'#ffe389',1);
+  }
+}

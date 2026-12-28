@@ -59,11 +59,11 @@ const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0
 document.body.classList.toggle('touch',touch);
 const controlRows=touch?[
   ['移動・視点','左スティック・画面をなぞる'],['採掘・設置','照準を合わせて「掘る」「置く」'],
-  ['素材を選ぶ','下の枠をタップ'],['持ち物・工作','かばん'],['飛行中','上昇・下降ボタン']
+  ['素材を選ぶ','下の枠をタップ'],['持ち物・工作','かばん'],['細部編集','右上の「細部」'],['飛行中','上昇・下降ボタン']
 ]:[
   ['移動・ダッシュ','W A S D ・ Shift'],['視点','マウス移動／ドラッグ'],['足場の端で止まる','C を押しながら移動'],
   ['掘る・置く','左クリック・右クリック'],['ジャンプ・水面へ','Space'],
-  ['素材を選ぶ','1〜8 ／ ホイール'],['持ち物・工作','E'],['飛行の切り替え','F'],
+  ['素材を選ぶ','1〜8 ／ ホイール'],['持ち物・工作','E'],['細部編集・スイッチ','B ・ R'],['飛行の切り替え','F'],
   ['飛行中の上昇・下降','Space ・ C'],['メニュー','Esc ／ P']
 ];
 $('controls').innerHTML=controlRows.map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
@@ -149,7 +149,9 @@ function showPage(next){
   if(document.pointerLockElement)document.exitPointerLock();
   $('overlay').hidden=false;$('corner').hidden=true;$('hud').hidden=true;
   $('panel').classList.toggle('wide',next==='pack');
-  $('heading').textContent={guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん'}[next];
+  $('panel').classList.toggle('editing',next==='editor');
+  $('editFoot').hidden=next!=='editor';
+  $('heading').textContent={guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('packFoot').hidden=next!=='pack';
   if(next==='pack'){
@@ -171,7 +173,7 @@ function start(){
   updateHud();resetInput();lockMouse();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 B 細部　 Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }
@@ -184,6 +186,7 @@ function title(){
   syncOptions();
 }
 function back(){
+  if(mode==='editor'){closeEditor();return;}
   sfx('tap');
   if(mode==='guide'||mode==='prefsPage'){
     if(previous==='title'){if(loaded)storeGame();title();}else showPage('pause');
