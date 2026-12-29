@@ -13,7 +13,6 @@ function wagonArt(g,d){
   const h=hauling?.key===d.key?hauling:null,back=h?.duration?h.delay/h.duration:0;
   const pos=[d.x,d.y,d.z].map((v,i)=>v+(back?(h.start[i]-v)*back:0)+(i===1?0:.5));
   atYaw(g,pos,h?.yaw||0,()=>{
-    if(d.id===WHEEL){rim(g,0,.47,0,.435,0);return;}
     const plank=(x,y,z,w,l,b,c)=>g.cuboid(x,y,z,w,l,b,c);
     plank(0,.35,0,.92,.13,.67,'#75442c');
     plank(0,.25,0,.1,.1,.94,'#473434');
@@ -32,6 +31,26 @@ function wagonArt(g,d){
 function driveArt(g,eye){
   for(const d of devices.values()){
     if(Math.hypot(d.x-eye[0],d.y-eye[1],d.z-eye[2])>44)continue;
-    if(d.id===WHEEL||d.id===CART)wagonArt(g,d);
+    if(d.id===CART)wagonArt(g,d);
+    if(rotary(d.id))rotaryArt(g,d);
+  }
+}
+// Build along local +Z, then map the right-handed frame onto the chosen world axis.
+function rotaryArt(g,d){
+  const begin=g.v.length,t=d.angle;
+  g.cuboid(0,0,0,.178,.178,1,'#ab693a',t);
+  g.cuboid(.089*Math.cos(t),.089*Math.sin(t),0,.031,.06,.98,'#f4c863',t);
+  for(const s of [-1,1]){
+    g.cuboid(0,0,s*.402,.256,.256,.12,'#455b70',t);
+    g.cuboid(.133*Math.cos(t),.133*Math.sin(t),s*.402,.05,.071,.14,d.jam?'#ff5745':d.rpm?'#56ffd3':'#b5c1c4',t,1);
+  }
+  if(d.id===WHEEL){
+    rim(g,0,0,0,.425,t);
+    g.cuboid(.31*Math.cos(t),.31*Math.sin(t),.1,.09,.09,.24,'#f6a530',t);
+  }
+  for(let i=begin;i<g.v.length;i+=9){
+    const [x,y,z]=[g.v[i],g.v[i+1],g.v[i+2]];
+    const v=d.axis===0?[z,y,-x]:d.axis===1?[x,z,-y]:[x,y,z];
+    g.v[i]=d.x+.5+v[0];g.v[i+1]=d.y+.5+v[1];g.v[i+2]=d.z+.5+v[2];
   }
 }

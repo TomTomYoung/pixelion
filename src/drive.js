@@ -1,0 +1,80 @@
+'use strict';
+// One centreline per voxel. A source has ports on all six faces.
+// Shaft orientation does not create or consume a decorative edge slot.
+const axisNames=['X 東西','Y 上下','Z 南北'];
+function saveDrive(){
+  return [...devices.values()].filter(d=>rotary(d.id)).map(({key,id,axis,angle,hand})=>({key,id,axis,angle,hand}));
+}
+function restoreDrive(records){
+  if(!Array.isArray(records))return;
+  for(const r of records){
+    const d=devices.get(r?.key);
+    if(!d||!rotary(d.id)||r.id!==d.id)continue;
+    d.axis=axes.includes(r.axis)?r.axis:0;
+    if(Number.isFinite(r.angle))d.angle=r.angle%(2*Math.PI);
+    if(d.id===WHEEL&&Number.isFinite(r.hand))d.hand=clamp(r.hand,0,20);
+  }
+}
+function sourceRPM(d){
+  if(d.id===WHEEL&&d.hand>0)return 30;
+  if(!activePower(d))return 0;
+  return d.id===WATERWHEEL?45:d.id===WIND?60:90;
+}
+function neighbour(d,axis,sign){
+  const n=shiftCell([d.x,d.y,d.z],axis,sign);
+  return inside(...n)&&devices.get(index(...n));
+}
+function driveLinks(d){
+  const links=[];
+  for(const sign of [-1,1]){
+    const b=neighbour(d,d.axis,sign);
+    if(b&&rotary(b.id)&&b.axis===d.axis)links.push([b,1]);
+  }
+  return links;
+}
+function driveInputs(d){
+  const inputs=[sourceRPM(d)];
+  for(const sign of [-1,1]){
+    const b=neighbour(d,d.axis,sign);
+    if(b&&!rotary(b.id))inputs.push(sourceRPM(b));
+  }
+  return inputs.filter(Boolean);
+}
+function solveDrive(){
+  const seen=new Set();
+  for(const first of devices.values()){
+    if(!rotary(first.id)||seen.has(first))continue;
+    const group=[first];seen.add(first);first.factor=1;
+    let speed=0,jam=false;
+    for(let i=0;i<group.length;i++){
+      const d=group[i];
+      for(const input of driveInputs(d)){
+        const target=input/d.factor;
+        if(speed&&Math.abs(speed-target)>.0001)jam=true;
+        else speed=target;
+      }
+      for(const [b,ratio] of driveLinks(d)){
+        const value=d.factor*ratio;
+        if(seen.has(b)){if(Math.abs(b.factor-value)>.0001)jam=true;continue;}
+        b.factor=value;group.push(b);seen.add(b);
+      }
+    }
+    for(const d of group){
+      d.jam=jam;d.rpm=jam?0:d.factor*speed;
+    }
+  }
+}
+function turnDrive(dt){
+  solveDrive();
+  let changed=false;
+  for(const d of devices.values()){
+    if(!rotary(d.id))continue;
+    if(d.rpm)d.angle=(d.angle+d.rpm*Math.PI*dt/30)%(Math.PI*2);
+    if(d.hand){d.hand=Math.max(0,d.hand-dt);changed||=!d.hand;}
+  }
+  if(changed)solveDrive();
+}
+function driveLabel(d){
+  if(!d)return '';
+  return 'XYZ'[d.axis]+'軸　'+(d.jam?'動力が競合':d.rpm?(d.rpm<0?'逆転 ':'正転 ')+Math.round(Math.abs(d.rpm)*10)/10+' rpm':'停止中');
+}

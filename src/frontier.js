@@ -7,7 +7,7 @@ function trackDevice(x,y,z,id){
   if(hauling?.key===k)unhitch();
   burning.delete(k);fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
   if(mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER].includes(id))
-    devices.set(k,{id,x,y,z,key:k});
+    devices.set(k,rotary(id)?{id,x,y,z,key:k,axis:0,angle:0,rpm:0}:{id,x,y,z,key:k});
 }
 // Store seconds of heat separately from the flame. A cold furnace can be refilled.
 const fuelSeconds=new Map(),fuelTime=new Map([[FUEL,60],[COAL,180]]);
@@ -311,14 +311,14 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   hauling=null;
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
-  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreCrops(saved?.crops);
+  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
       kindle(h,Math.min(12,h.life));
@@ -453,6 +453,7 @@ function tickFrontier(dt){
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   const counterMessage=tickCounters(dt);
   tickHerd(dt);rollCart(dt);tickCrops(dt);
+  turnDrive(dt);
   const fuelMessage=tickFuel(dt);
   let message=tickSpread(dt)||counterMessage||fuelMessage,dirty=!!message;
   for(let i=flights.length-1;i>=0;i--){

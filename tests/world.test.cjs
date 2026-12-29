@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('332 items in 17 groups, with 206 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('333 items in 17 groups, with 207 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,332);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,206);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,333);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,207);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,272);
+  assert.equal(recipes.length,273);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1097,4 +1097,18 @@ testGame('Cart hauls persistent cargo without tunnelling through a fence or dupl
   rollCart(1);assert.equal(hauling.key,index(64,46,85));
   unhitch();assert.equal(a.order,'stay');assert.equal(transferStack(index(64,46,85),LOG,false,true),13);
   assert.equal(inventory[LOG],13);
+});
+testGame('Rotary axes transmit power only end to end, remember axes, stop on disconnection and incompatible inputs',()=>{
+  const part=(x,id)=>{setBlock(x,45,85,id);return devices.get(index(x,45,85));};
+  const input=part(61,WIND),a=part(62,AXLE),b=part(63,AXLE),c=part(64,WHEEL);
+  turnDrive(.25);assert.equal(c.rpm,60);assert(Math.abs(c.angle-Math.PI/2)<1e-6);
+  b.axis=1;turnDrive(.25);assert.equal(a.rpm,60);assert.equal(b.rpm,0);assert.equal(c.rpm,0);
+  setBlock(63,46,85,AXLE);const y=devices.get(index(63,46,85));y.axis=1;
+  setBlock(63,44,85,WATERWHEEL);setBlock(63,44,86,WATER);solveDrive();assert.equal(y.rpm,45);
+  c.hand=20;turnDrive(.25);assert.equal(c.rpm,30);storeGame();restoreGame();
+  const out=devices.get(c.key);assert.equal(out.hand,19.75);assert.equal(devices.get(b.key).axis,1);
+  devices.get(b.key).axis=0;solveDrive();assert(out.jam);assert.equal(out.rpm,0);
+  setBlock(61,46,85,ROCK);solveDrive();assert.equal(out.rpm,30);assert(!out.jam);
+  turnDrive(20);assert.equal(out.rpm,0);setBlock(61,46,85,AIR);
+  setBlock(63,45,85,AIR);solveDrive();assert.equal(out.rpm,0);
 });

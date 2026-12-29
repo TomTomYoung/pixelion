@@ -418,9 +418,11 @@ kit('feet','flippers','ゴムの足ひれ','19bda5','ゴム加工','fins',{swim:
 kit('feet','springBoots','ばね靴','e65c35','機械工業','spring',{jump:28},[[SPRING_STEEL,2],[RUBBER,1],[LEATHER,1]]);
 const weapon=id=>equipment[id]?.slot==='hand',wearable=id=>!!equipment[id]&&!weapon(id);
 family='牧畜・動力';
-const WHEEL=product('wagonWheel','車輪','cd8538','wheel',2,[[WOOD,2],[STICK,2]],'木製の車輪。荷車や回転機構の部材',[MALLET]),
+const WHEEL=product('wagonWheel','車輪','cd8538','wheel',2,[[WOOD,2],[STICK,2]],'荷車の部材。設置後 R で20秒間手回しできる',[MALLET]),
   CART=product('handcart','荷車','cc7840','wagon',1,[[WHEEL,2],[WOOD,3],[ROPE,1]],'地面に置き、R で積み下ろし・手引き・馬や牛の牽引',[MALLET]);
-const mobileModel=id=>id===CART||id===WHEEL;
+const AXLE=product('axle','回転軸','be8048','axle',3,[[WOOD,2],[NAIL,2]],'同じ向きに並べ、車輪・風力発電機・水車・蒸気機関につなぐ',[POLISHED]);
+const rotary=id=>id===AXLE||id===WHEEL;
+const mobileModel=id=>id===CART||rotary(id);
 const isBox=id=>id===CHEST||id===CART;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
