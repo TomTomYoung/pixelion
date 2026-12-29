@@ -1514,3 +1514,41 @@ testGame('Random island starts retain a clear landing, water, all raw resources 
     assert(islands.length>6&&islands.length<=16);
   }
 });
+testGame('Biome generation guarantees distinct surface resources, landmarks, creatures and navigation per island',()=>{
+  for(const seed of [0,42,6666,4294967295]){
+    restoreGame({version:2,seed});
+    assert.equal(new Set(regions).size,7);assert.equal(islandAt(spawn.x,spawn.z),0);
+    assert.equal(islandAt(-1,2),-1);assert.equal(islandAt(N,3),-1);
+    assert.equal(habitatHomes.length,islands.length-1);assert.equal(herd.length,homes.length+habitatHomes.length);
+    assert.equal(destinations.length,islands.length+2);
+    const resources=regions.map(()=>new Set());
+    for(let x=0;x<N;x++)for(let z=0;z<N;z++){
+      const i=islandAt(x,z);if(i<1)continue;
+      resources[i].add(get(x,surface(x,z,true)-1,z));
+    }
+    for(let i=1;i<regions.length;i++){
+      const [x,z]=islands[i],kind=regions[i],h=habitats[kind];
+      assert.equal(islandAt(x,z),i);
+      assert.equal(herd[homes.length+i-1].species,h.animal);
+      assert.equal(destinations[i+2].x,x+.5);
+      for(const id of h.focus)assert(resources[i].has(id),seed+' '+h.name+' '+materials[id][0]);
+      if(kind==='marsh')assert(resources[i].has(WATER));
+      if(kind==='dune')assert(resources[i].has(SAND));
+      if(kind==='cherry')assert(resources[i].has(BLOOM));
+      if(kind==='taiga')assert(resources[i].has(LEAF));
+    }
+  }
+});
+testGame('Habitat saves retain tame wolves, player edits and region IDs without touching earlier generator saves',()=>{
+  const seed=42;
+  restoreGame({version:1,seed});inventory[MUD]=1;storeGame();
+  restoreGame({version:2,seed});assert.equal(inventory[MUD],0);
+  const list=regions.slice(),wolf=homes.length+regions.indexOf('taiga')-1;
+  assert.equal(herd[wolf].species,6);herd[wolf].bond=3;
+  setBlock(62,44,85,WOOD);inventory[MUD]=8;storeGame();
+  restoreGame({version:1,seed});assert.equal(inventory[MUD],1);assert.equal(get(62,44,85),AIR);
+  restoreGame({version:2,seed});assert.deepEqual(regions,list);
+  assert.equal(get(62,44,85),WOOD);assert.equal(inventory[MUD],8);
+  assert.equal(herd[wolf].bond,3);assert.equal(herd[wolf].species,6);
+  restoreGame(null);assert.equal(regions.length,0);assert.equal(destinations.length,3);
+});

@@ -79,6 +79,7 @@ function restoreGame(world=currentWorld){
   resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);loadOutfits(null);
   generate(world);
+  resetDestinations();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
   try { save=JSON.parse(localStorage.getItem(worldKey())); } catch {saveOK=false;}

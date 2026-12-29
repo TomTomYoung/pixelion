@@ -1,5 +1,5 @@
 'use strict';
-function worldName(w){return w?'群島　'+w.seed:'固定の14島';}
+function worldName(w){return w?(w.version===1?'旧群島':'群島')+'　'+w.seed:'固定の14島';}
 function savedWorlds(){
   const list=[];
   try{
@@ -18,7 +18,7 @@ function chooseWorld(w){
     hullSelection=null;movingGates.clear();dust.length=0;destination=0;zoomed=false;
     restoreGame(w);firstRun=!loaded;
     if(!loaded)player.pitch=-.5;
-    setupLandscape();drawAt=0;
+    lastIsland=-1;setupLandscape();drawAt=0;
   }
   title();draw(0);
 }

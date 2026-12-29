@@ -627,7 +627,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=1;
+const newestWorld=2;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;
@@ -647,17 +647,126 @@ function archipelago(){
   }
   return list;
 }
+// Version 2 gives each island a habitat. Keep the unmodified version 1
+// generator available: its saves contain terrain deltas rather than snapshots.
+const habitats={
+  meadow:{name:'風車の草原',color:'#8bd26b',focus:[WHEAT,SOY,FLINT],note:'風車の南に出発地点。池の岸で粘土を補給。'},
+  cherry:{name:'桜林',color:'#fa9bae',focus:[TEA,BAMBOO,COCOON],animal:4,note:'桜の林と茶畑。野鳥に小麦を与えられる。'},
+  dune:{name:'砂丘',color:'#f5ca71',focus:[BAUXITE,NATIVE,DUST_GOLD],animal:7,note:'砂の尾根にアルミニウムの原料が露出。馬が暮らす。'},
+  marsh:{name:'湿原',color:'#47ccbf',focus:[MUD,RICE,RUBBER_TREE],animal:5,note:'池の縁に粘土と米。ゴムノキと亀を探せる。'},
+  taiga:{name:'針葉樹林',color:'#4d9d76',focus:[HIVE,HEMP,POTATO],animal:6,note:'高い針葉樹の森。狼に魚を与えられる。'},
+  ridge:{name:'鉱山高地',color:'#b0bdce',focus:[IRON_ORE,NICKEL_ORE,TITAN_ORE],animal:2,note:'斜面に金属の鉱脈。岩棚に羊がいる。'},
+  crystal:{name:'星晶台地',color:'#ba98fb',focus:[ORE,METEOR,OBSIDIAN],animal:0,note:'青く光る星晶石の柱。星晶核に使う隕鉄を採れる。'}
+};
+const landIndex=new Int16Array(N*N);
+let regions=[],habitatHomes=[];
+function islandAt(x,z){
+  return x<0||z<0||x>=N||z>=N?-1:landIndex[Math.floor(x)+Math.floor(z)*N];
+}
+function assignRegions(enhanced){
+  landIndex.fill(-1);regions=[];habitatHomes=[];
+  if(!enhanced)return;
+  const kinds=Object.keys(habitats).slice(1);
+  // Guarantee every ecological niche once before allowing repetitions.
+  for(let i=kinds.length-1;i>0;i--){
+    const j=Math.floor(hash(433,i)*(i+1));
+    [kinds[i],kinds[j]]=[kinds[j],kinds[i]];
+  }
+  regions=islands.map((isle,i)=>i===0?'meadow':kinds[i-1]||kinds[Math.floor(hash(i,763)*kinds.length)]);
+}
+function regionSurface(kind,x,z,r,h,level){
+  const n=noise(x/4,z/4);
+  switch(kind){
+    case 'dune':return Math.round(level+1+1.7*Math.sin(x*.55+z*.24+n*1.2)+n);
+    case 'marsh':return level+(r<.46+(n-.5)*.41?-1:0);
+    case 'ridge':return Math.round(h+Math.max(0,(1-r)*10)+n*3);
+    case 'taiga':return Math.round(h+2.5*n);
+    case 'crystal':return level+(r<.53?3:r<.8?1:0);
+    default:return Math.round(h);
+  }
+}
+function regionForest(i){
+  const [cx,cz,rx,rz]=islands[i],kind=regions[i];
+  const trees=Math.min(Math.max(1,Math.floor(rx*rz/21)),kind==='taiga'?11:kind==='cherry'?6:kind==='marsh'?3:0);
+  const roots=[];
+  for(let j=0;j<trees*5&&roots.length<trees;j++){
+    const a=j*2.4+hash(i,103)*TAU,r=.29+hash(i,j,74)*.51;
+    const x=cx+Math.round(rx*r*Math.cos(a)),z=cz+Math.round(rz*r*Math.sin(a));
+    const y=surface(x,z);
+    if((kind!=='marsh'&&Math.max(Math.abs(x-cx),Math.abs(z-cz))<=2)||islandAt(x,z)!==i||get(x,y-1,z)!==GRASS||get(x,y,z)!==AIR||roots.some(p=>Math.hypot(p[0]-x,p[1]-z)<4))continue;
+    roots.push([x,z]);
+    if(kind==='taiga')pine(x,z);else tree(x,z,kind==='cherry'?BLOOM:LEAF,4+j%3);
+  }
+  // Even the smallest densely forested islands need clear ground for
+  // the regional crop, animal and player to stand on.
+  if(kind==='taiga'||kind==='cherry'){
+    for(let x=cx-2;x<=cx+2;x++)for(let z=cz-2;z<=cz+2;z++){
+      if(islandAt(x,z)!==i)continue;
+      let y=surface(x,z);
+      while(y>0&&get(x,y-1,z)!==GRASS){
+        if([LOG,LEAF,BLOOM].includes(get(x,y-1,z)))put(x,y-1,z,AIR);
+        y--;
+      }
+    }
+  }
+  if(kind==='crystal'||kind==='ridge'||kind==='dune'){
+    for(let j=0;j<5;j++){
+      const x=cx+Math.round(Math.cos(j*2.4)*rx*.47),z=cz+Math.round(Math.sin(j*2.4)*rz*.47),y=surface(x,z);
+      const high=2+Math.floor(hash(x,z,43)*5);
+      if(kind==='crystal'){
+        box(x,y,z,1,high,1,ORE);
+        box(x+1,surface(x+1,z),z,1,Math.ceil(high*.5),1,OBSIDIAN);
+      }else if(kind==='dune'){
+        box(x,y,z,1,Math.ceil(high/2),1,ROCK);
+        put(x,y+Math.ceil(high/2),z,SAND);
+      }else box(x,y,z,1,high,1,ROCK);
+    }
+  }
+}
+// Place deposits on real exposed columns. Do not replace planted trees,
+// the starting island, or the guaranteed tutorial caches.
+function regionalResources(){
+  if(!regions.length)return;
+  const sites=regions.map(()=>[]);
+  for(let z=0;z<N;z++)for(let x=0;x<N;x++){
+    const i=islandAt(x,z);if(i<1)continue;
+    const y=surface(x,z);
+    if(y<=0||y>=H-2||get(x,y,z)===WATER||![GRASS,ROCK,MOSS,SAND,OBSIDIAN].includes(get(x,y-1,z)))continue;
+    sites[i].push({x,y,z,score:hash(x,z,793)});
+  }
+  for(let i=1;i<sites.length;i++){
+    const type=regions[i],h=habitats[type],open=sites[i];
+    open.sort((a,b)=>a.score-b.score);
+    const home=open.pop();
+    if(!home)continue;
+    habitatHomes.push([home.x,home.y,home.z,h.animal]);
+    const count=Math.min(Math.floor(open.length/h.focus.length),clamp(Math.floor(open.length/24),2,12));
+    for(const id of h.focus){
+      const pivot=open[0];if(!pivot)break;
+      // Grow the deposit from its seed, with a broken edge.
+      const rank=p=>Math.hypot(p.x-pivot.x,p.z-pivot.z)+p.score*3;
+      open.sort((a,b)=>rank(a)-rank(b));
+      for(const p of open.splice(0,count)){
+        put(p.x,p.y-1,p.z,id);
+        if(grassOrFlower(get(p.x,p.y,p.z)))put(p.x,p.y,p.z,AIR);
+      }
+      open.sort((a,b)=>b.score-a.score);
+    }
+  }
+}
 const pathX = z => z>71 ? 64+14*clamp((87-z)/19,0,1) : 76+2*clamp((71-z)/6,0,1);
 const meadow = (x,z) => Math.hypot((x-64)/9,(z-88)/6);
 const lake = (x,z) => Math.hypot((x-61)/12,(z-70)/8);
 function terrain() {
-  for(const [cx,cz,rx,rz,level] of islands) {
+  for(const [i,[cx,cz,rx,rz,level]] of islands.entries()) {
+    const kind=regions[i];
     const main=cx===65&&cz===75;
     for(let x=cx-rx-4;x<=cx+rx+4;x++) for(let z=cz-rz-4;z<=cz+rz+4;z++) {
       if (!inside(x,0,z)) continue;
       const r=Math.hypot((x-cx)/rx,(z-cz)/rz);
       const edge=r+(noise(x/5,z/5)-.5)*.24+(hash(x,z)-.5)*.055;
       if(edge>1) continue;
+      landIndex[x+z*N]=i;
       const hill = noise(x/12,z/12)*4+noise(x/5,z/5)*1.6-2;
       let h=level+hill+(1-r)*2;
       let water=false, beach=false, trail=false;
@@ -676,14 +785,21 @@ function terrain() {
         h=Math.round(h);
         water=h<SEA && d<1.16;
         beach=d<1.21 && h<=SEA+1 && !trail;
-      } else h=Math.round(h);
+      } else h=regionSurface(kind,x,z,r,h,level);
       const bottom=Math.max(1,Math.min(h-3,Math.floor(level-3-(1-edge)*Math.min(17,rx*1.15)-noise(x/3,z/3)*4)));
       for(let y=bottom;y<h;y++) {
         let t=y>=h-3 ? SOIL : hash(x,y,z)>.97 ? ORE : ROCK;
         if(y===h-1) t=beach ? SAND : trail ? (hash(z,x)>.28 ? SAND : SOIL) : GRASS;
+        if(y===h-1){
+          if(kind==='dune')t=SAND;
+          if(kind==='ridge')t=hash(x,z,134)<.2?MOSS:ROCK;
+          if(kind==='crystal')t=hash(x,z,512)<.3?OBSIDIAN:ROCK;
+          if(kind==='marsh'&&h<level)t=MUD;
+        }
         if(y<h-2 && y===bottom && hash(x,z)>.68) t=MOSS;
         put(x,y,z,t);
       }
+      if(kind==='marsh'&&h<level)put(x,h,z,WATER);
       if(water) for(let y=h;y<SEA;y++) put(x,y,z,WATER);
     }
   }
@@ -712,7 +828,9 @@ function pine(x,z) {
   }
 }
 function forest() {
-  for(const [x,z,rx,rz,,type] of islands.slice(1)){
+  for(let i=1;i<islands.length;i++){
+    if(regions[i]){regionForest(i);continue;}
+    const [x,z,rx,rz,,type]=islands[i];
     if(rx<7) {tree(x,z,type,4);continue;}
     for(let i=0;i<7;i++){
       const a=x+Math.round(Math.cos(i*2.4)*rx*.69),b=z+Math.round(Math.sin(i*2.4)*rz*.68);
@@ -827,6 +945,7 @@ function scatterResources(){
     const open=[];
     for(let x=2;x<N-2;x++)for(let z=2;z<N-2;z++){
       const y=surface(x,z)-1;
+      if(regions.length&&islandAt(x,z)!==0)continue;
       if(![GRASS,SAND].includes(get(x,y,z))||get(x,y+1,z)!==AIR||keep.has(x+','+z))continue;
       if(Math.hypot(x-78,z-59)<9||Math.hypot(x-64,z-88)<5)continue;
       open.push([x,y,z]);
@@ -865,7 +984,9 @@ function generate(world=null) {
   terrainSalt=world?(Math.imul(world.seed,0x9e3779b1)^0x517cc1b7)||0x28372a53:0;
   try{
     islands=world?archipelago():fixedIslands;
+    assignRegions(world?.version===2);
     buildTerrain();
+    regionalResources();
   }finally{terrainSalt=0;}
 }
 function buildTerrain(){
@@ -875,4 +996,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

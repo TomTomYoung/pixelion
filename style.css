@@ -518,3 +518,17 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #savedSeeds{display:grid;gap:10px}
 @media(max-height:470px){#title{width:min(53vw,84vh)}.menu{margin-top:12px;gap:7px}.menu .primary{margin-bottom:1px}}
 @media(max-width:370px){#worldButton{font-size:14px;padding-inline:10px}#worldButton small{font-size:12px}}
+#atlas{gap:9px}
+.atlasSelect,.atlasTop,#supplies,#supplies span{display:flex;align-items:center}
+.atlasSelect,.atlasTop{justify-content:space-between;gap:5px}
+.atlasTop{font-size:13px;color:#c6e5ed;flex-wrap:wrap}
+#atlasMap{display:block;width:min(100%,42vh,380px);margin:auto;border:2px solid #50849b;cursor:pointer;border-radius:10px;touch-action:manipulation}
+.atlasSelect button{min-height:42px;min-width:42px;padding:5px}
+#isleName{text-align:center;font-size:16px}
+#supplies{gap:7px;flex-wrap:wrap;justify-content:center}
+#supplies span{font-size:13px;background:#112a3c;border-radius:6px;gap:4px;padding:4px 7px}
+#supplies img{width:24px;height:24px;image-rendering:pixelated}
+#atlas .note{margin:0;text-align:center}
+#setCourse{min-height:44px;font-size:15px}
+#setCourse:disabled{font-size:13px;padding:6px;color:#c4dbe4;background:#1f3e54;box-shadow:none}
+@media(max-height:520px){#atlas{display:grid;grid-template-columns:45% 1fr;gap:6px}#atlasMap{grid-column:1;grid-row:2/6;width:100%}.atlasTop{grid-column:1/-1}#isleName{font-size:13px}#supplies{gap:3px}#supplies span{font-size:12px;padding:2px 4px}#supplies img{width:18px;height:18px}}
