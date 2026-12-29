@@ -480,3 +480,13 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #works>h3{font-size:17px}
 #works{gap:7px}
 #works button{font-size:14px;padding:7px 10px}
+#furnace{gap:9px;font-size:14px;line-height:1.45}
+#furnace p{margin:0;overflow-wrap:anywhere}
+#furnace>div{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#furnace button,#furnace select{font-size:14px;min-height:44px;white-space:normal;height:auto;padding:6px 9px;flex:auto}
+#furnace select{width:100%;min-width:0;border:1px solid #718f9c;color:#f9f2d9;border-radius:8px;background:#213f53;font-weight:bold}
+#furnace .kilnHead img{width:44px;image-rendering:pixelated}
+#furnace .kilnHead div{flex:1}
+#furnace progress{display:block;accent-color:#ffa249;width:100%;height:16px}
+#furnace [role=status]{color:#8eebcb}
+@media(max-width:380px){#furnace{gap:6px}#furnace button,#furnace select{font-size:13px;padding:5px 6px}}

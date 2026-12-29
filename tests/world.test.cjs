@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul','machines','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul','metallurgy','machines','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,17 +238,17 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('340 items in 17 groups, with 214 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('343 items in 18 groups, with 217 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,340);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,214);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,343);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,217);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,280);
+  assert.equal(recipes.length,283);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
     if(!hearths.includes(id)){inventory[id]++;return;}
-    const x=63+hearths.indexOf(id);
-    inventory[FUEL]++;setBlock(x,28,88,id);assert(fireState({x,y:28,z:88,id},true));
+    const x=61+hearths.indexOf(id);
+    inventory[FUEL]++;setBlock(x,27,88,id);assert(fireState({x,y:27,z:88,id},true));
   };
   const {rows}=production;
   for(const r of [...recipes].sort((a,b)=>rows[a[0]].depth-rows[b[0]].depth)){
@@ -791,7 +791,7 @@ testGame('Execute every production plan in game, including shared ingredients an
   const {rows,plan}=production;
   for(const [goal] of recipes)for(const n of [1,2,3,9,99]){
     const {raw,steps,order,stock,tools}=plan(rows,goal,n);
-    for(let x=63;x<=66;x++)setBlock(x,28,88,AIR);
+    for(let x=61;x<61+hearths.length;x++)setBlock(x,27,88,AIR);
     inventory.fill(0);
     for(const [id,qty] of Object.entries(raw)){
       assert(itemGroups[0][1].includes(+id));
@@ -801,9 +801,9 @@ testGame('Execute every production plan in game, including shared ingredients an
       const recipe=recipes.find(([t])=>t===id);
       for(let k=0;k<steps[id];k++)assert(make(recipe),rows[id].name);
       if(tools.includes(id)&&hearths.includes(id)){
-        const x=63+hearths.indexOf(id);
-        assert.equal(installBlock([x,28,88],id),'');
-        equip(IGNITER);assert(heldTool());useNewTool(IGNITER,{x,y:28,z:88,id});
+        const x=61+hearths.indexOf(id);
+        assert.equal(installBlock([x,27,88],id),'');
+        equip(IGNITER);assert(heldTool());useNewTool(IGNITER,{x,y:27,z:88,id});
       }
     }
     for(const id of itemIds)assert.equal(inventory[id],(stock[id]||0)+(id===goal?n:0)+(tools.includes(id)&&!hearths.includes(id)?1:0),rows[id].name);
@@ -1194,4 +1194,17 @@ testGame('Iron plate always needs a live forge within reach, including a legacy 
   fireState(h,false);assert(!make(r));
   assert.equal(inventory[IRON],0);assert(fireState(h,true));assert(!make(old));assert(make(r));assert.equal(inventory[IRON],4);
   for(const [id] of r[2])assert.equal(inventory[id],0);
+});
+testGame('Ironworks tatara heats, accepts hand blast, pauses without fuel and refunds only unfinished batches',()=>{
+  const k=index(61,45,80),getF=()=>devices.get(k);setBlock(61,45,80,TATARA);
+  inventory[IRON_SAND]=6;inventory[COAL]=3;inventory[FUEL]=1;
+  assert.equal(loadHeat(getF(),'bloom',true),3);assert.equal(inventory[IRON_SAND],0);
+  assert.equal(loadHeat(getF(),'bogus'),0);assert(!dig(getF()));
+  tickHeat(50);assert.equal(getF().heat.temperature,0);assert(fireState(getF(),true));
+  getF().heat.air=15;tickHeat(15);assert.equal(getF().heat.progress,9.5);
+  tickHeat(3);assert.equal(getF().heat.ready,3);assert.equal(getF().heat.left,2);
+  fireState(getF(),false);tickHeat(10);assert.equal(getF().heat.progress,.5);
+  storeGame();restoreGame();assert.equal(getF().heat.progress,.5);
+  assert.equal(emptyHeat(getF(),true),2);assert.equal(inventory[IRON_SAND],4);assert.equal(inventory[COAL],2);
+  assert(!dig(getF()));assert.equal(emptyHeat(getF()),3);assert(!emptyHeat(getF()));assert(dig(getF()));
 });

@@ -1,0 +1,50 @@
+'use strict';
+function openFurnace(d){
+  showPage('furnace');
+  const root=$('furnace'),h=furnaceState(d);
+  let selected=h.key||[...programs.values()].find(p=>p.station===d.id).key;
+  function el(tag,text,parent=root){
+    const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;
+  }
+  function button(row,id,text,fn,disabled=false){
+    const n=el('button',text,row);n.id=id;n.disabled=disabled;
+    n.onclick=()=>{const message=fn();sfx('tap');refresh(storeGame()?message:'保存できませんでした');};
+    return n;
+  }
+  function refresh(message=''){
+    const p=programs.get(selected),hot=heatSource(d);
+    $('heading').textContent=materials[d.id][0]+' ・ '+heatStatus(d);
+    root.replaceChildren();
+    const head=el('div','');head.className='kilnHead';
+    const icon=el('img','',head);icon.src=cubeIcon(d.id);icon.alt='';
+    const display=el('div','炉熱 '+Math.floor(h.temperature)+' / 100　燃料 '+Math.ceil(fuelSeconds.get(d.key)||0)+'秒',head);
+    const progress=el('progress','',display);progress.max=100;progress.value=h.temperature;progress.ariaLabel='炉熱';
+    const fire=el('div','');
+    button(fire,'heatToggle',hot?'消火':'点火',()=>{
+      if(!hot&&!free&&!inventory[IGNITER])return '火打ち具を用意してください';
+      return fireState(d,!hot)?(hot?'火を止めました':'点火しました'):'薪か木炭が必要です';
+    });
+    button(fire,'heatFuel','燃料追加',()=>feedFire(d));
+    button(fire,'heatAir',airSource(d)?'動力送風中':h.air?'送風 '+Math.ceil(h.air)+'秒':'ふいごを踏む',()=>{
+      h.air=15;return '15秒間、予熱と加工を1.5倍にします';
+    },!hot||!!h.air||airSource(d));
+    const select=el('select','');select.ariaLabel='炉の加工品';select.id='heatItem';
+    for(const plan of programs.values())if(plan.station===d.id){
+      const option=el('option',materials[plan.item][0]+' × '+plan.output+'　炉熱 '+plan.threshold+' 以上 ・ '+plan.seconds+'秒',select);
+      option.value=plan.key;
+    }
+    select.value=selected;select.disabled=!!h.key;
+    select.onchange=()=>{selected=select.value;refresh();};
+    el('p',p.input.map(([id,n])=>materials[id][0]+' '+inventory[id]+'/'+n).concat(p.tools.map(id=>materials[id][0]+(inventory[id]||free?' ✓':' 必要'))).join('　'));
+    const row=el('div',''),can=heatAvailable(d,p);
+    button(row,'heatOne','1回分を投入',()=>loadHeat(d,selected)+'回分を入れました',!can);
+    button(row,'heatAll','まとめて投入',()=>loadHeat(d,selected,true)+'回分を入れました',can<2);
+    el('p','残り '+h.left+'回　進行 '+Math.floor(h.progress/p.seconds*100)+'%　完成 '+h.ready+'個');
+    const out=el('div','');
+    button(out,'takeHeat','完成品を受け取る',()=>emptyHeat(d)+'個受け取りました',!h.ready);
+    button(out,'returnHeat','材料を戻す',()=>emptyHeat(d,true)+'回分の材料を戻しました',!h.left);
+    el('p',message||'ゲームに戻ると炉の時間が進みます。').setAttribute('role','status');
+    const done=el('button','ゲームに戻る');done.id='finishHeat';done.className='primary';done.onclick=back;
+  }
+  refresh();
+}

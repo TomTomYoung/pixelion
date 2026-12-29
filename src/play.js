@@ -207,7 +207,7 @@ function dig(hit) {
   if(!hit || hit.panel || !solid(get(hit.x,hit.y,hit.z)))return false;
   const {x,y,z}=hit;
   if(isBox(get(x,y,z))&&boxTotal(index(x,y,z)))return false;
-  if(machineBusy(index(x,y,z)))return false;
+  if(furnaceBusy(index(x,y,z))||machineBusy(index(x,y,z)))return false;
   const crop=crops.get(index(x,y,z));
   if(crop?.paid&&!free)inventory[crop.id]++;
   if(!free)inventory[get(x,y,z)]++;

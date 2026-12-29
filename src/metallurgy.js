@@ -1,0 +1,97 @@
+'use strict';
+// Manual crafting uses the usual nearby station. A furnace batch reserves raw
+// materials once, then works on its own. Process IDs stay stable across saves.
+const programs=new Map();
+function registerHeat(key,station,item,threshold,seconds,output,input=null,tools=[]){
+  const recipe=recipes.find(r=>r[0]===item);
+  if(programs.has(key)||!recipe)throw Error('Invalid process '+key);
+  programs.set(key,{key,station,item,threshold,seconds,output,input:input||recipe[2],tools});
+}
+registerHeat('bloom',TATARA,KERA,65,12,3);
+registerHeat('jewel',TATARA,TAMA,75,9,3,null,[MALLET]);
+function furnaceState(d){
+  return d.heat??={temperature:0,air:0,key:'',left:0,progress:0,ready:0};
+}
+function furnaceBusy(key){
+  const h=devices.get(key)?.heat;
+  return !!(h?.left||h?.ready);
+}
+function heatAvailable(d,p){
+  if(!p||p.station!==d.id||!p.tools.every(id=>free||inventory[id]))return 0;
+  const h=furnaceState(d);
+  if(h.key&&h.key!==p.key)return 0;
+  return Math.min(16-h.left-Math.floor(h.ready/p.output),...p.input.map(([id,n])=>Math.floor(inventory[id]/n)));
+}
+function loadHeat(d,key,all=false){
+  const p=programs.get(key),count=Math.min(heatAvailable(d,p),all?16:1);
+  if(count<1)return 0;
+  for(const [id,n] of p.input)inventory[id]-=count*n;
+  const h=furnaceState(d);
+  h.key=key;h.left+=count;
+  return count;
+}
+function emptyHeat(d,cancel=false){
+  const h=furnaceState(d),p=programs.get(h.key);
+  if(!p)return 0;
+  const qty=cancel?h.left:h.ready;
+  if(cancel){
+    for(const [id,n] of p.input)inventory[id]+=qty*n;
+    h.left=0;h.progress=0;
+  }else{
+    inventory[p.item]+=qty;h.ready=0;
+  }
+  if(!h.left&&!h.ready)h.key='';
+  return qty;
+}
+function saveHeat(){
+  return [...devices.values()].filter(d=>d.heat).map(d=>[d.key,d.id,d.heat]);
+}
+function restoreHeat(records){
+  if(!Array.isArray(records))return;
+  for(const row of records){
+    if(!Array.isArray(row))continue;
+    const [key,id,h]=row,d=devices.get(key);
+    if(!d||d.id!==id||!isFurnace(id)||!h)continue;
+    const p=programs.get(h.key),state=furnaceState(d);
+    if(Number.isFinite(h.temperature))state.temperature=clamp(h.temperature,0,100);
+    if(Number.isFinite(h.air))state.air=clamp(h.air,0,15);
+    if(!p||p.station!==id||!Number.isInteger(h.left)||!Number.isInteger(h.ready)||
+       h.left<0||h.ready<0||h.ready%p.output||h.left+h.ready/p.output>16||!(h.ready||h.left))continue;
+    Object.assign(state,{key:h.key,left:h.left,ready:h.ready,
+      progress:h.left&&Number.isFinite(h.progress)?clamp(h.progress,0,p.seconds):0});
+  }
+}
+function heatSource(d){return fires.has(d.key);}
+function airSource(d){return false;}
+function heatStatus(d){
+  const h=furnaceState(d),p=programs.get(h.key);
+  if(!heatSource(d))return '消火中';
+  if(h.left&&h.temperature<p.threshold)return '予熱中';
+  if(h.left)return '加工 '+Math.floor(100*h.progress/p.seconds)+'%';
+  return h.ready?'完成 '+h.ready+'個':'投入待ち';
+}
+function tickHeat(dt){
+  for(const d of devices.values()){
+    if(!isFurnace(d.id))continue;
+    const h=furnaceState(d);
+    if(!heatSource(d)){
+      h.temperature=Math.max(0,h.temperature-7*dt);h.air=Math.max(0,h.air-dt);continue;
+    }
+    const powered=airSource(d);
+    const boost=powered?dt:Math.min(dt,h.air);
+    h.air=Math.max(0,h.air-dt);
+    heatStep(h,boost,powered?2:1.5);
+    heatStep(h,dt-boost,1);
+  }
+}
+function heatStep(h,dt,multiplier){
+  if(!dt)return;
+  const p=programs.get(h.key),before=h.temperature,rate=5*multiplier;
+  h.temperature=Math.min(100,before+dt*rate);
+  if(!h.left||!p)return;
+  h.progress+=Math.max(0,dt-Math.max(0,p.threshold-before)/rate)*multiplier;
+  while(h.left&&h.progress+1e-8>=p.seconds){
+    h.progress=Math.max(0,h.progress-p.seconds);h.left--;h.ready+=p.output;
+  }
+  if(!h.left)h.progress=0;
+}

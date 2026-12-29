@@ -311,14 +311,14 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   hauling=null;
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
-  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);restoreCrops(saved?.crops);
+  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
       kindle(h,Math.min(12,h.life));
@@ -458,9 +458,9 @@ function tickFrontier(dt){
     let step=left;
     for(const k of fires){
       const seconds=fuelSeconds.get(k);
-      if(devices.get(k)?.id===STEAM&&seconds>0)step=Math.min(seconds,step);
+      if(seconds>0)step=Math.min(seconds,step);
     }
-    turnDrive(step);
+    turnDrive(step);tickHeat(step);
     const count=fires.size;
     fuelMessage=tickFuel(step)||fuelMessage;
     if(fires.size!==count)solveDrive();
@@ -493,7 +493,7 @@ function useNewTool(id,h){
       if(!settings.spread)return '設定で「木材などの延焼」を有効にしてください';
       return kindle(h)?'着火！　4秒後に延焼。もう一度で消火':'水や部品のある場所には着火できません';
     }
-    if(!hearths.includes(h?.id))return '焚き火台・焼成窯・製錬炉・蒸気機関を狙おう';
+    if(!hearths.includes(h?.id))return '焚き火台・焼成窯・炉・蒸気機関を狙おう';
     const on=!fires.has(index(h.x,h.y,h.z));
     if(!fireState(h,on))return '点火には薪か木炭が必要です';
     return materials[h.id][0]+(on?'に点火　':'を消火　')+heatLabel(h);

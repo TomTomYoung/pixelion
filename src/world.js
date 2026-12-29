@@ -83,7 +83,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -437,6 +437,12 @@ const processing={
   [SPINNER]:{raw:COTTON,need:1,out:COTTON_YARN,give:5,min:30,max:120,turns:4},
   [LOOM]:{raw:COTTON_YARN,need:3,out:CLOTH,give:3,min:20,max:60,turns:4}
 };
+family='製鉄';
+const TATARA=product('tatara','たたら炉','ae5539','tatara',1,[[MUD,4],[FIREBRICK,2],[BELLOWS,1]],'砂鉄と木炭で鉧を作る。R で連続製鉄と送風',[IGNITER]),
+  KERA=product('bloom','鉧（けら）','68534c','ore',2,[[IRON_SAND,2],[COAL,1]],'たたら炉で作る鉄の塊。玉鋼の素材',[TATARA]),
+  TAMA=product('tamahagane','玉鋼','8da1c7','bar',2,[[KERA,2],[COAL,1]],'鉧を選別して鍛えた鋼',[TATARA,MALLET]);
+hearths.push(TATARA);
+const isFurnace=id=>id===TATARA;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
 const mobileModel=id=>id===CART||rotary(id);

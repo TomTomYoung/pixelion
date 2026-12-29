@@ -59,7 +59,11 @@ function materialArt(id,rect,edge){
   const c=materials[id][1],s=forms[id],h=tint(c,1.34),d=tint(c,.56),ink='#2a3442',pale='#ffefc4';
   const r=(x,y,w,m,col=c)=>rect(x,y,w,m,col);
   const dot=(x,y,col)=>r(x,y,1,1,col);
-  if(['motor','saw','mill','spinner','loom'].includes(s)){
+  if(s==='tatara'){
+    r(0,6,16,9,d);r(1,5,14,8,c);r(1,4,14,2,h);r(3,4,10,1,ink);
+    for(const x of [2,7,12]){r(x,8,2,5,ink);r(x,11,2,2,'#ffaa37');}
+    r(4,2,2,3,'#ee6530');r(9,1,2,4,'#ffc243');
+  }else if(['motor','saw','mill','spinner','loom'].includes(s)){
     r(1,2,14,12,ink);r(2,3,12,10,c);r(2,3,12,2,h);r(1,12,14,2,d);r(2,14,3,1,ink);r(11,14,3,1,ink);
     if(s==='mill'){r(4,6,8,5,ink);r(3,7,10,1,'#c0cedb');r(4,9,8,1,'#85949c');r(7,4,2,3,'#dba344');}
     if(s==='motor'){r(3,6,10,5,d);for(let x=4;x<13;x+=2)r(x,6,1,5,'#ff9732');r(6,7,4,3,pale);}

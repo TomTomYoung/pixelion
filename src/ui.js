@@ -123,6 +123,7 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id){
+  if(isFurnace(id))return '炉を開く';
   if(rotary(id))return '機構';
   if(hearths.includes(id))return '燃料追加';
   if(id===TRANSFER)return '転送';
@@ -135,6 +136,7 @@ function activateTarget(){
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   const pet=stockTarget(hit);if(pet)return openCare(pet);
+  if(isFurnace(hit?.id))return openFurnace(devices.get(heatKey(hit)));
   if(rotary(hit?.id))return openDrive(devices.get(heatKey(hit)));
   if(hit?.panel)return useButton();
   if(cropUnderAim(hit)){toast(harvest(hit));updateHud();storeGame();return;}
@@ -363,7 +365,7 @@ function showPage(next,filterItem=0){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={works:'動力機構',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={furnace:'炉の操作',works:'動力機構',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
