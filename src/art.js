@@ -59,7 +59,10 @@ function materialArt(id,rect,edge){
   const c=materials[id][1],s=forms[id],h=tint(c,1.34),d=tint(c,.56),ink='#2a3442',pale='#ffefc4';
   const r=(x,y,w,m,col=c)=>rect(x,y,w,m,col);
   const dot=(x,y,col)=>r(x,y,1,1,col);
-  if(s==='pan'||s==='stockpot'){
+  if(s==='wagon'){
+    r(1,3,12,7);r(0,5,14,1,d);r(0,8,14,2,d);r(2,2,1,7,h);r(10,2,1,7,h);r(12,7,4,1,h);
+    for(const x of [2,9]){r(x,10,4,4,ink);r(x+1,11,2,2,h);}
+  }else if(s==='pan'||s==='stockpot'){
     r(0,0,16,16,'#2c4754');
     if(s==='pan'){
       for(let x=0;x<11;x++)for(let y=4;y<15;y++){

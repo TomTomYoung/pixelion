@@ -116,8 +116,8 @@ function interact(which){
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
   if(hit.panel){openEditor(hit);return;}
   const hadFlight=earned;
-  if(which==='dig'&&hit.id===CHEST&&boxTotal(index(hit.x,hit.y,hit.z))){
-    toast('中身を取り出してから収納箱を掘ってください');return;
+  if(which==='dig'&&isBox(hit.id)&&boxTotal(index(hit.x,hit.y,hit.z))){
+    toast('先に中身を取り出してください');return;
   }
   if(which==='dig'){
     if(!dig(hit))return;

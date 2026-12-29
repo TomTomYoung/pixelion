@@ -186,7 +186,7 @@ function chunkGeometry(cx,cz){
     const roof=surface(x,z);
     for(let y=0;y<H;y++){
       const id=get(x,y,z);
-      if(!id) continue;
+      if(!id||mobileModel(id)) continue;
       if(grassOrFlower(id)){drawWildflower(g,x,y,z,id);continue;}
       const bright=id===ORE||lightSource(id), water=id===WATER;
       let shadow=1;

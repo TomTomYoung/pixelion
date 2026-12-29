@@ -127,7 +127,7 @@ function actionName(id){
   if(id===TRANSFER)return '転送';
   if(id===BRONZE_BELL)return '鳴らす';
   if([WIND,WEATHER,WATERWHEEL,SENSOR].includes(id))return '調べる';
-  return id===CHEST?'開ける':id===CLOCK?'時刻変更':id===GATE?'帰還':'';
+  return id===CART?'荷車':id===CHEST?'開ける':id===CLOCK?'時刻変更':id===GATE?'帰還':'';
 }
 function activateTarget(){
   if(mode!=='playing')return;
@@ -142,7 +142,7 @@ function activateTarget(){
   }
   if(!usable(hit?.id)){toast('収納箱・空時計・帰還石・スイッチに照準を合わせてください');return;}
   sfx('tap');
-  if(hit.id===CHEST){
+  if(isBox(hit.id)){
     openBox=index(hit.x,hit.y,hit.z);wholeStack=false;
     showPage('storage');refreshBox();
     return;
@@ -152,7 +152,24 @@ function activateTarget(){
   storeGame();
 }
 function refreshBox(message=''){
-  const box=chests.get(openBox)||[];
+  const box=chests.get(openBox)||[],cart=blocks[openBox]===CART;
+  const controls=$('haul');controls.replaceChildren();controls.hidden=!cart;
+  if(cart){
+    const d=devices.get(openBox),team=cartTeam(d)[0],active=hauling?.key===openBox;
+    $('heading').textContent='荷車 ・ '+boxTotal(openBox)+'個';
+    const control=(id,name,fn)=>{
+      const b=document.createElement('button');b.id=id;b.textContent=name;
+      b.onclick=()=>{const result=fn();storeGame();refreshBox(result);};
+      controls.append(b);
+    };
+    if(active)control('parkCart','牽引をやめる',()=>{unhitch();return 'ここに停めました';});
+    else{
+      const start=who=>hitch(openBox,who)?'移動すると荷車が続きます':'足場を確認し、荷車に付けた部品を外してください';
+      control('pullCart','手で引く',()=>start(-1));
+      if(team)control('hitchCart',gameSpecies[team.species][0]+'に引かせる',()=>start(herd.indexOf(team)));
+    }
+    message||=active?'移動すると荷車が続きます':'手引きは平地用。5マス以内の飼育中の馬や牛なら1段の坂も登れます。';
+  }
   $('one').classList.toggle('current',!wholeStack);
   $('stack').classList.toggle('current',wholeStack);
   $('boxMessage').textContent=message||(free?'冒険で集めた分だけを出し入れします。':'預けるか取り出すかを選びます。');

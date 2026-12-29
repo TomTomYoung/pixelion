@@ -93,6 +93,7 @@ function cropArt(g,t,c){
   if(p>=1)box(0,.94+.035*Math.sin(t*3),0,.095,.095,.095,'#ffe57c',.75);
 }
 function frontierArt(g,t,eye){
+  driveArt(g,eye);
   for(const c of crops.values())if(Math.hypot(c.x-eye[0],c.y-eye[1],c.z-eye[2])<36)cropArt(g,t,c);
   for(const a of flights)missileArt(g,a,false);
   for(const a of landed)missileArt(g,a,true);

@@ -13,7 +13,7 @@ function boxTotal(key){
   return chests.get(key)?.reduce((n,count)=>n+count,0)||0;
 }
 function transferStack(key,id,deposit,all){
-  if(blocks[key]!==CHEST || !collectible(id))return 0;
+  if(!isBox(blocks[key]) || !collectible(id))return 0;
   const box=chests.get(key)||Array(materials.length).fill(0);
   const [from,to]=deposit?[inventory,box]:[box,inventory];
   if(!from[id])return 0;
@@ -36,7 +36,7 @@ function setBlock(x,y,z,t){
   trackDevice(x,y,z,t);
   if(lightSource(t))litBlocks.set(key,[x+.5,y+.5,z+.5]);
   else litBlocks.delete(key);
-  if(t!==CHEST)chests.delete(key);
+  if(!isBox(t))chests.delete(key);
   if(t===LIGHT) lights.set(key,[x+.5,y+.5,z+.5]);
   else lights.delete(key);
   put(x,y,z,t);
@@ -70,7 +70,7 @@ function restoreGame(){
   if(Array.isArray(save.chests))for(const entry of save.chests){
     if(!Array.isArray(entry))continue;
     const [key,items]=entry;
-    if(!Number.isInteger(key)||blocks[key]!==CHEST||!Array.isArray(items))continue;
+    if(!Number.isInteger(key)||!isBox(blocks[key])||!Array.isArray(items))continue;
     chests.set(key,materials.map((_,id)=>collectible(id)?Math.max(0,items[id]|0):0));
   }
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
@@ -206,7 +206,7 @@ function raycast(origin,dir,range=reach,channel="edit"){
 function dig(hit) {
   if(!hit || hit.panel || !solid(get(hit.x,hit.y,hit.z)))return false;
   const {x,y,z}=hit;
-  if(get(x,y,z)===CHEST&&boxTotal(index(x,y,z)))return false;
+  if(isBox(get(x,y,z))&&boxTotal(index(x,y,z)))return false;
   const crop=crops.get(index(x,y,z));
   if(crop?.paid&&!free)inventory[crop.id]++;
   if(!free)inventory[get(x,y,z)]++;

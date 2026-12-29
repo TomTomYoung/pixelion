@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('330 items in 16 groups, with 204 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('332 items in 17 groups, with 206 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,330);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,204);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,332);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,206);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,270);
+  assert.equal(recipes.length,272);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1080,4 +1080,21 @@ testGame('Husbandry gives wool, fresh milk and eggs with a recovery interval',()
   for(const i of [2,3,4]){assert(collectStock(herd[i]));assert(!collectStock(herd[i]));}
   assert.equal(inventory[FLEECE],1);assert.equal(inventory[EGG],1);assert(mealActive('guard'));
   tickHerd(45);assert(collectStock(herd[2]));
+});
+testGame('Cart hauls persistent cargo without tunnelling through a fence or duplicating a load',()=>{
+  for(let z=82;z<=89;z++)setBlock(64,44,z,ROCK);
+  Object.assign(player,{x:64.5,y:45,z:88.5});
+  setBlock(64,45,83,CART);const k=index(64,45,83);
+  inventory[LOG]=13;assert.equal(transferStack(k,LOG,true,true),13);
+  assert(!dig({x:64,y:45,z:83}));assert(hitch(k));rollCart(.02);
+  const next=index(64,45,84);assert.equal(hauling.key,next);assert(!boxTotal(k));assert.equal(boxTotal(next),13);
+  const gate=gridKey(2,[64,45,85]);assert.equal(details.attach(gate,panelKit('fence'),loose),'');
+  rollCart(1);assert.equal(hauling.key,next);
+  storeGame();restoreGame();assert.equal(hauling.key,next);assert.equal(boxTotal(next),13);
+  details.take(gate);setBlock(64,45,85,ROCK);rollCart(.5);assert.equal(hauling.key,next);
+  const a=herd[13];positionFood(a,[64,46,85]);inventory[WHEAT]=1;feedStock(a);
+  positionFood(a,[64,45,82]);assert(hitch(next,13));positionFood(a,[64,45,87]);
+  rollCart(1);assert.equal(hauling.key,index(64,46,85));
+  unhitch();assert.equal(a.order,'stay');assert.equal(transferStack(index(64,46,85),LOG,false,true),13);
+  assert.equal(inventory[LOG],13);
 });

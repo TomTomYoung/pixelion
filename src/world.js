@@ -83,7 +83,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -417,6 +417,11 @@ kit('feet','sabatons','鋼の鉄靴','859cbc','製鋼','plate',{resist:30,walk:-
 kit('feet','flippers','ゴムの足ひれ','19bda5','ゴム加工','fins',{swim:45,walk:-14},[[RUBBER,2],[LEATHER,1]]);
 kit('feet','springBoots','ばね靴','e65c35','機械工業','spring',{jump:28},[[SPRING_STEEL,2],[RUBBER,1],[LEATHER,1]]);
 const weapon=id=>equipment[id]?.slot==='hand',wearable=id=>!!equipment[id]&&!weapon(id);
+family='牧畜・動力';
+const WHEEL=product('wagonWheel','車輪','cd8538','wheel',2,[[WOOD,2],[STICK,2]],'木製の車輪。荷車や回転機構の部材',[MALLET]),
+  CART=product('handcart','荷車','cc7840','wagon',1,[[WHEEL,2],[WOOD,3],[ROPE,1]],'地面に置き、R で積み下ろし・手引き・馬や牛の牽引',[MALLET]);
+const mobileModel=id=>id===CART||id===WHEEL;
+const isBox=id=>id===CHEST||id===CART;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
 const isGear=id=>forms[id]?.startsWith('tool:')||false;
@@ -428,9 +433,9 @@ const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||i
 const isPart = id => (id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
 const collectible = id => wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
-const opaque = id => solid(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
+const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
 const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
-const usable = id => id===CHEST||id===CLOCK||id===GATE;
+const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
   ['建材',[WOOD,BRICK,TILE,WHITE,PANE,DARK,CYAN,IRON,COPPER,MARBLE,STAINED,SAKURA,ROAD,PARQUET,CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,FLOWER_BOX]],
