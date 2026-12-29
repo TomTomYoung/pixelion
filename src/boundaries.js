@@ -10,8 +10,8 @@ const axes = [0,1,2];
 const shiftCell = (cell,axis,d=1) => cell.map((x,i)=>i===axis?x+d:x);
 const gridSide = (cell,axis,positive) => gridKey(axis,positive?shiftCell(cell,axis):cell);
 const panelAxes = [[2,1],[0,2],[0,1]];
-const frameColors={wood:'#b96d32',iron:'#627f99'};
-const panelKinds={fence:'木柵',board:'羽目板',glass:'格子窓',bars:'鉄格子',slider:'伸縮門'};
+const frameColors={wood:'#b96d32',iron:'#627f99',bone:'#e8dcc0',copper:'#d97542',rope:'#c99858'};
+const panelKinds={fence:'木柵',board:'羽目板',glass:'格子窓',bars:'鉄格子',slider:'伸縮門',tent:'革の天幕',net:'麻の網',bone:'骨の柵',mirror:'銀の鏡板'};
 const channels=['person','water','bullet'];
 const slotError='違う種類の部品が同じ位置にあります';
 const faceError='ここにはすでに面があります';
@@ -39,7 +39,7 @@ function boxSlots(cell) {
   return {faces,edges:[...edges],points:[...points]};
 }
 function panelKit(kind,trim=null) {
-  const porous=['fence','bars','slider'].includes(kind);
+  const porous=['fence','bars','slider','net','bone'].includes(kind);
   return {kind,pass:{person:false,water:porous,bullet:porous},
     edges:Array(4).fill(trim),points:Array(4).fill(null),button:null};
 }
@@ -81,7 +81,9 @@ class BoundaryGrid {
     const part=map.get(key);
     if(!part?.parents.delete(parent))return false;
     if(part.paid?.delete(parent)&&!pack){
-      this.refund(map===this.edges?(part.type==='wood'?OAK_RAIL:STEEL_RAIL):(part.type==='wood'?OAK_PIN:STEEL_PIN));
+      const ids=map===this.edges?{wood:OAK_RAIL,iron:STEEL_RAIL,bone:BONE_EDGE,copper:CU_EDGE,rope:ROPE_EDGE}:
+        {wood:OAK_PIN,iron:STEEL_PIN,bone:BONE_PIN,copper:CU_PIN,rope:ROPE_PIN};
+      this.refund(ids[part.type]);
     }
     if(!part.parents.size)map.delete(key);
     this.rev++;

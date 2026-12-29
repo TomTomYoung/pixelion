@@ -1,6 +1,7 @@
 'use strict';
 // A part is carried as an item but occupies one of the existing shared slots.
 const faceItems={
+  [CANVAS_FACE]:['tent'],[BONE_FACE]:['bone'],[WEB_FACE]:['net'],[MIRROR_FACE]:['mirror'],
   [FENCE]:['fence'],[BOARD]:['board'],[WINDOW]:['glass'],[BARS]:['bars'],
   [SLIDER]:['slider'],[OAK_WINDOW]:['glass','wood'],[STEEL_WINDOW]:['glass','iron']
 };
@@ -89,9 +90,10 @@ function placement(hit,mode=mountMode){
     if(spec[1])p.merged=squareSlots(p.key).edges.some(k=>details.edges.has(k));
     return p;
   }
-  const pin=id===OAK_PIN||id===STEEL_PIN;
+  const pin=[OAK_PIN,STEEL_PIN,BONE_PIN,ROPE_PIN,CU_PIN].includes(id);
   p.group=pin?'points':'edges';
-  p.type=(id===OAK_PIN||id===OAK_RAIL)?'wood':'iron';
+  p.type=[BONE_PIN,BONE_EDGE].includes(id)?'bone':[ROPE_PIN,ROPE_EDGE].includes(id)?'rope':
+    [CU_PIN,CU_EDGE].includes(id)?'copper':(id===OAK_PIN||id===OAK_RAIL)?'wood':'iron';
   const index=pin?(v>=.5?(u<.5?0:1):(u<.5?3:2)):closestEdge(u,v);
   p.key=squareSlots(key)[p.group][index];
   if(!slotInReach(p.key,p.group))return fail('手が届きません');

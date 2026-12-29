@@ -3,8 +3,8 @@
 const sideNames=['東','西','上','下','南','北'];
 const edgeLabels=['上辺','右辺','下辺','左辺'];
 const pointLabels=['左上','右上','右下','左下'];
-const kindLabels={wood:'木',iron:'鉄'};
-const channelLabels={person:'人',water:'水',bullet:'銃弾'};
+const kindLabels={wood:'木',iron:'鉄',rope:'縄',bone:'骨',copper:'銅'};
+const channelLabels={person:'人',water:'水',bullet:'矢・銃弾'};
 const tabNames=['面','辺','点','本体'];
 const coordLabel=c=>c.join(', ');
 const solidAt=cell=>solid(get(...cell));
@@ -124,7 +124,13 @@ function useButton(){
 function panelArt(kind,face=null){
   let art='';
   const rect=(x,y,w,h,fill)=>{art+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/>';};
-  if(kind==='fence'){
+  if(kind==='tent'||kind==='mirror'){
+    rect(0,0,100,100,kind==='tent'?'#b86639':'#99cde1');
+    for(let i=0;i<8;i++)rect(5+12*i,kind==='tent'?90:90-12*i,8,5,'#ffeec1');
+  }else if(kind==='net'||kind==='bone'){
+    for(let i=2;i<100;i+=15){rect(i,0,5,100,'#ebdcca');if(kind==='net')rect(0,i,100,5,'#cc9d68');}
+    if(kind==='bone')for(const y of [22,72])rect(0,y,100,8,'#99583c');
+  }else if(kind==='fence'){
     for(const y of [24,69])rect(0,y,100,13,'#96502d');
     for(let i=0;i<5;i++){
       rect(i*20+4,9,12,89,'#eea74c');rect(i*20+4,9,3,89,'#ffd07b');

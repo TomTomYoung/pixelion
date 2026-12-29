@@ -76,7 +76,7 @@
 </div>
 <div id="overlay" hidden>
   <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
-    <header><h2 id="heading"></h2><button class="square" id="close" aria-label="戻る"><span data-icon="close"></span></button></header>
+    <header><input id="findItem" type="search" placeholder="アイテム名で検索" aria-label="アイテム名で検索" hidden><h2 id="heading"></h2><button class="square" id="close" aria-label="戻る"><span data-icon="close"></span></button></header>
     <div id="packBar" hidden>
       <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button></div>
       <div id="groups" role="group" aria-label="絞り込み"></div>
@@ -100,6 +100,8 @@
         <p class="note">豆腐に近づくか、狙って R または「つつく」を押すと赤く点滅します。2.6秒後に爆発するので、4.5マス以上離れましょう。建物は壊れません。</p>
         <p class="note">T キーか右上の「道具」で工作一覧を開きます。橋かけ槌で足場の端を狙うと、前方に敷ける木板が緑の枠で見えます。右クリックか「使う」で設置します。</p>
         <p class="note">G キーか右上の「部品」で木柵や伸縮門を作れます。地面の縁を狙って右クリックか「取付」で立てます。Q または「取付先」で本体・独立を選べます。門は枠内を狙って R か「開ける」で通れます。</p>
+        <p class="note"><b>弓を試す</b>　Y キーか「工作」の「弓矢」で木の弓と矢を作ります。木の矢なら「石・骨」の木の棒から矢柄を作るだけ。右クリックか「射る」で発射、Q か「矢を替える」で切り替え。弓の的に当てると矢が戻ります。</p>
+        <p class="note"><b>火を使う</b>　出発地点の左前で火打石、右前で黄鉄鉱を掘り、「火・炉」で火打ち具を工作。焚き火台や窯を置いて火打ち具で使うと点火・消火できます。点火した設備から4マス以内で工作してください。</p>
         <div id="controls"></div>
         <p class="note">西の洞窟で鉄鉱石・銅鉱石・藍晶石を探しましょう。収納箱・空時計・帰還石は置いたあとに照準を合わせて使えます。三人称では背後が狭いと一時的に一人称に戻ります。</p>
         <p class="note">足元の1段は自動で登れます。落下すると持ち物を残して最初の場所に戻ります。進み具合はこのブラウザに自動保存されます。</p>
@@ -158,6 +160,8 @@
 <script src="src/parts.js"></script>
 <script src="src/camera.js"></script>
 <script src="src/food.js"></script>
+<script src="src/frontier.js"></script>
+<script src="src/frontier-art.js"></script>
 <script src="src/food-art.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/detail-editor.js"></script>

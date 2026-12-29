@@ -8,7 +8,7 @@ function sfx(name){
     if(ctx.state==='suspended')ctx.resume();
     const now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();
     const [f,to,duration,volume]={
-      pet:[595,1185,.155,.069],eat:[352,106,.23,.1],warn:[780,525,.097,.06],
+      shoot:[460,75,.105,.075],impact:[202,80,.15,.07],pet:[595,1185,.155,.069],eat:[352,106,.23,.1],warn:[780,525,.097,.06],
       burst:[141,22,.55,.19],tap:[680,390,.065,.044],dig:[176,42,.13,.095],place:[230,77,.09,.082],
       craft:[510,1140,.17,.052],fly:[290,1250,.38,.055],jump:[165,340,.125,.04]
     }[name];
@@ -52,6 +52,13 @@ function breakEffect(hit) {
 function useHandTool(hit){
   const id=heldTool();
   if(!id){toast('手元に道具がありません');return;}
+  if(isGear(id)&&!miningMaterials[id]){
+    const msg=useNewTool(id,hit);
+    if(!msg)return;
+    if((id===HOE||id===DAGGER)&&hit&&!hit.panel)invalidate(hit.x,hit.z);
+    sfx(isBow(id)?'shoot':'tap');swingTime=elapsed;updateHud();toast(msg,1400);
+    if(!storeGame())toast('保存できませんでした');return;
+  }
   if(id===SUSHI_BELL||id===CHILLER){
     const count=useCreatureTool(id);
     const bell=id===SUSHI_BELL;
@@ -82,6 +89,10 @@ function useHandTool(hit){
 }
 function interact(which){
   const hit=aim();
+  if(which==='place'&&belt[chosen]===SOUP){
+    if(!free&&!inventory[SOUP]){toast('魚の煮込みがありません');return;}
+    if(!free)inventory[SOUP]--;mealTime=20;updateHud();sfx('eat');toast('魚の煮込み　20秒間加速');storeGame();return;
+  }
   if(which==='place'&&isPart(belt[chosen])){
     const p=installPart(hit);
     if(p.error){toast(p.error,1100);return;}
@@ -117,7 +128,7 @@ function interact(which){
   swingTime=elapsed;updateHud();
 }
 function hold(which){
-  action=which==='place'&&!solid(belt[chosen])?null:which;
+  action=which==='place'&&(!solid(belt[chosen])||belt[chosen]===SOUP)?null:which;
   interact(which);nextHit=performance.now()+380;
 }
 function flight(){
@@ -131,6 +142,7 @@ function selectSlot(i){
   if(mode==='pack') refreshPack();else updateHud();
 }
 window.addEventListener('keydown',e=>{
+  if(e.target===$('findItem')&&e.code!=='Escape')return;
   if(e.metaKey||e.ctrlKey||e.altKey || e.repeat)return;
   const k=e.code;
   if(mode==='title') {
@@ -147,8 +159,8 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='editor' && k==='Escape'){e.preventDefault();closeEditor();return;}
-  if((k==='KeyT'||k==='KeyG')&&(mode==='playing'||mode==='pack')){
-    const item=k==='KeyG'?FENCE:PICK;
+  if((k==='KeyT'||k==='KeyG'||k==='KeyY')&&(mode==='playing'||mode==='pack')){
+    const item=k==='KeyG'?FENCE:k==='KeyY'?BOW:PICK;
     if(mode==='pack'&&itemGroups[group]?.[1].includes(item))back();
     else showPage('pack',item);
     return;
@@ -257,7 +269,10 @@ function tick(dt,now) {
   stride=(stride+Math.min(travel,1)*3.9)%TAU;
   walking=mix(walking,travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   const target=foodTarget();
-  let saveFoodNow=tickFood(dt,target);
+  const event=tickFrontier(dt);
+  if(event.dirty)updateHud();
+  if(event.message){toast(event.message,1450);sfx('impact');}
+  let saveFoodNow=tickFood(dt,target)||event.dirty;
   if(bite){
     const name=foodTypes[bite.o.kind];
     if(advanceBite(dt,foodTarget())){
@@ -293,7 +308,7 @@ function draw(t){
     yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:followCamera(sight,innerWidth/innerHeight);
   const {eye,yaw,pitch}=cam;
   const g=new Geometry();
-  sails(g,t);wildlife(g,t,eye);foodArt(g,t,cam);
+  sails(g,t);wildlife(g,t,eye);foodArt(g,t,cam);frontierArt(g,t,eye);
   for(let i=dust.length-1;i>=0;i--){
     const p=dust[i],time=t-p.birth;
     if(time>.46){dust.splice(i,1);continue;}
@@ -321,7 +336,7 @@ function draw(t){
   drawMovingGates(g,t);
   if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
-  const sources=Array.from(litBlocks.values()).filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
+  const sources=[...litBlocks.values(),...deviceLights()].filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
   render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality,!onTitle&&magnified()?3:1);
 }
 let prev=0,drawAt=0,stride=0,walking=0,swingTime=-1;

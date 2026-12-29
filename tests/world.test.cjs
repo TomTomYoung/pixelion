@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','tools','parts','camera','food'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','tools','parts','camera','food','frontier'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -235,12 +235,18 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('72 items in six groups, with 52 blocks, eight hand tools and 12 parts. All recipes debit correctly',()=>{
+testGame('240 items in 11 groups, with 181 blocks, 23 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,72);assert.equal(ids.filter(isPart).length,12);assert.equal(ids.filter(solid).length,52);assert.equal(ids.filter(isTool).length,8);
+  assert.equal(ids.length,240);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,181);assert.equal(ids.filter(isTool).length,23);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,59);
+  assert.equal(recipes.length,194);
+  assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
+  const enable=id=>{
+    if(!hearths.includes(id)){inventory[id]++;return;}
+    const x=63+hearths.indexOf(id);
+    setBlock(x,28,88,id);assert(fireState({x,y:28,z:88,id},true));
+  };
   for(const r of recipes){
     const [id,count,cost]=r;
     assert(collectible(id));
@@ -249,9 +255,11 @@ testGame('72 items in six groups, with 52 blocks, eight hand tools and 12 parts.
     inventory.fill(0);
     assert(!make(r));
     for(const [t,n] of cost)inventory[t]=n;
-    assert(make(r));assert.equal(belt[chosen],id);
+    const gear=requires[id]||[];
+    for(const m of gear){assert(reachable.has(m));enable(m);}
+    assert(make(r));assert.equal(isArrow(id)?selectedArrow:belt[chosen],id);
     assert.equal(inventory[id],count);
-    assert.equal(inventory.reduce((a,b)=>a+b),count);
+    assert.equal(inventory.reduce((a,b)=>a+b),count+gear.filter(m=>!hearths.includes(m)).length);
   }
   for(const id of itemIds)assert(reachable.has(id),materials[id][0]);
   for(let id=WATER;id<=BELL;id++)assert(!solid(id));
@@ -367,8 +375,8 @@ testGame('A tool is a reusable stack, never terrain. Storage and slot survive re
     assert.equal(heldTool(),0);
   }
   assert(storeGame());restoreGame();
-  assert.equal(boxTotal(chestKey),8);
-  assert.equal(belt[chosen],CHILLER);
+  assert.equal(boxTotal(chestKey),23);
+  assert.equal(belt[chosen],LAMINATED);
   equip(COMPASS);
   assert.equal(transferStack(chestKey,COMPASS,false,false),1);
   assert.equal(heldTool(),COMPASS);
@@ -475,9 +483,9 @@ testGame('New building blocks persist. The lattice has holes, and pink light can
   assert(!opaque(LATTICE));assert(solid(LATTICE));
   assert.equal(litBlocks.size,1);assert.equal(lights.size,0);
 });
-testGame('Twelve non-voxel parts can be crafted, equipped, stored and recovered',()=>{
-  assert.equal(itemIds.filter(isPart).length,12);
-  assert.equal(recipes.filter(([id])=>isPart(id)).length,12);
+testGame('Twenty-two non-voxel parts can be crafted, equipped, stored and recovered',()=>{
+  assert.equal(itemIds.filter(isPart).length,22);
+  assert.equal(recipes.filter(([id])=>isPart(id)).length,22);
   assert(make(recipes.find(([id])=>id===CHEST)));
   assert.equal(installBlock([63,26,86],CHEST),'');
   const key=index(63,26,86);
@@ -491,7 +499,7 @@ testGame('Twelve non-voxel parts can be crafted, equipped, stored and recovered'
     assert(installBlock([64,26,86],id));
   }
   assert(storeGame());restoreGame();
-  assert.equal(belt[chosen],SWITCH);
+  assert.equal(belt[chosen],CU_PIN);
   for(const [id,n] of recipes.filter(([id])=>isPart(id)))assert.equal(transferStack(key,id,false,true),n);
 });
 testGame('Automatic ground placement selects the far rim or aimed side. Explicit modes lay the panel flat',()=>{
@@ -767,7 +775,7 @@ testGame('Chiller requires line of sight, cancels a fuse and delays chain igniti
 });
 testGame('All natural sources in the tree exist on a new island and feed recipes',()=>{
   const {rows,natural}=production;
-  assert.equal(natural.length,13);
+  assert.equal(natural.length,46);
   for(const id of natural){
     const [where,x,y,z]=rows[id].site;
     assert(where&&rows[id].uses.length&&!rows[id].cost);
@@ -778,7 +786,8 @@ testGame('All natural sources in the tree exist on a new island and feed recipes
 testGame('Execute every production plan in game, including shared ingredients and surplus',()=>{
   const {rows,plan}=production;
   for(const [goal] of recipes)for(const n of [1,2,3,9,99]){
-    const {raw,steps,order,stock}=plan(rows,goal,n);
+    const {raw,steps,order,stock,tools}=plan(rows,goal,n);
+    for(let x=63;x<=66;x++)setBlock(x,28,88,AIR);
     inventory.fill(0);
     for(const [id,qty] of Object.entries(raw)){
       assert(itemGroups[0][1].includes(+id));
@@ -787,11 +796,110 @@ testGame('Execute every production plan in game, including shared ingredients an
     for(const id of order){
       const recipe=recipes.find(([t])=>t===id);
       for(let k=0;k<steps[id];k++)assert(make(recipe),rows[id].name);
+      if(tools.includes(id)&&hearths.includes(id)){
+        const x=63+hearths.indexOf(id);
+        assert.equal(installBlock([x,28,88],id),'');
+        equip(IGNITER);assert(heldTool());useNewTool(IGNITER,{x,y:28,z:88,id});
+      }
     }
-    for(const id of itemIds)assert.equal(inventory[id],(stock[id]||0)+(id===goal?n:0),rows[id].name);
+    for(const id of itemIds)assert.equal(inventory[id],(stock[id]||0)+(id===goal?n:0)+(tools.includes(id)&&!hearths.includes(id)?1:0),rows[id].name);
   }
   const bell=plan(rows,SUSHI_BELL,1);
   assert.equal(bell.raw[LOG],1);assert.equal(bell.stock[WOOD],1);
   assert.equal(plan(rows,CHILLER,1).raw[SAND],2);
   assert.equal(plan(rows,STAR_LAMP,1).raw[SAND],3);
+});
+testGame('Every arrow follows a ballistic arc. A target scores and refunds once, even for gold',()=>{
+  Object.assign(player,{y:45,pitch:0,yaw:0});equip(BOW);inventory[BOW]=1;
+  for(const y of [45,46])setBlock(64,y,82,TARGET);
+  for(const id of ammoIds){
+    inventory[id]=1;armArrow(id);
+    assert(launch());assert.equal(inventory[id],0);assert.equal(flights.length,1);
+    assert.equal(launch(),'');
+    tickFrontier(.1);assert(flights[0].p[1]<eyePos()[1]);assert.equal(flights[0].id,id);
+    tickFrontier(.4);assert(!flights.length&&bestScore>0);
+    assert.equal(inventory[id],1,materials[id][0]);inventory[id]=0;
+  }
+  assert(launch().includes('矢がありません'));
+  storeGame();restoreGame();assert(bestScore&&selectedArrow===WHISTLE_ARROW);
+  free=true;equip(LAMINATED);launch();tickFrontier(.5);
+  assert(ammoIds.every(id=>!inventory[id]));
+});
+testGame('Shots respect bullet filters, hit switches and cannot close a panel on the player',()=>{
+  Object.assign(player,{y:45,pitch:0,yaw:0});
+  const key='2:64:46:87',kit=panelKit('fence');kit.button=[.5,.6];details.attach(key,kit);
+  const face=details.panels.get(key);setBlock(64,46,84,TARGET);
+  equip(BOW);inventory[BOW]=1;inventory[WOOD_ARROW]=3;
+  launch();tickFrontier(.4);assert(bestScore>0);
+  face.pass.bullet=false;bestScore=0;
+  launch();tickFrontier(.4);assert.equal(bestScore,0);assert(!face.pass.person);
+  inventory[COPPER_ARROW]=3;armArrow(COPPER_ARROW);face.pass.bullet=true;
+  launch();tickFrontier(.4);assert(face.pass.person);
+  player.z=87.1;launch();tickFrontier(.4);assert(face.pass.person);
+});
+testGame('Light, return, fragile and recoverable arrows have distinct impact behaviour',()=>{
+  Object.assign(player,{y:45,pitch:0,yaw:0});
+  setBlock(64,46,84,ROCK);equip(BOW);inventory[BOW]=1;
+  for(const id of [BLACK_ARROW,GOLD_ARROW,LIGHT_ARROW,IRON_ARROW]){
+    inventory[id]=1;armArrow(id);launch();tickFrontier(.45);
+  }
+  assert.equal(landed.length,2);assert.equal(inventory[GOLD_ARROW],1);assert(!inventory[BLACK_ARROW]);
+  assert.equal(deviceLights().length,1);storeGame();restoreGame();
+  assert.equal(landed.length,2);
+  player.z=85.65;tickFrontier(.1);assert.equal(inventory[IRON_ARROW],1);
+  tickFrontier(30);assert(!landed.length&&!deviceLights().length);
+});
+testGame('Ignition tool, fire arrow, ice arrow, distance from station, save and removal',()=>{
+  Object.assign(player,{y:45,pitch:0,yaw:0});
+  setBlock(64,46,85,CAMP);inventory[FUEL]=10;inventory[IGNITER]=1;equip(IGNITER);
+  const recipe=recipes.find(([id])=>id===COAL);
+  assert(!make(recipe));assert.equal(inventory[FUEL],10);
+  useNewTool(IGNITER,aim());assert(make(recipe));assert.equal(inventory[COAL],4);
+  player.x+=5;assert(!make(recipe));player.x-=5;
+  inventory[BOW]=inventory[ICE_ARROW]=inventory[FIRE_ARROW]=1;equip(BOW);
+  armArrow(ICE_ARROW);launch();tickFrontier(.4);assert(!fires.size&&!litBlocks.size);
+  armArrow(FIRE_ARROW);launch();tickFrontier(.4);assert(nearbyFire(CAMP));
+  storeGame();restoreGame();assert(nearbyFire(CAMP)&&litBlocks.size===1);
+  assert(dig(aim()));assert(!fires.size&&!devices.size&&!litBlocks.size);
+});
+testGame('Fire and ice hit tofu, whistling attracts sushi to the impact, waiting and tamed sushi survive',()=>{
+  const [tuna,pet,,tofu]=foodActors;
+  pet.bond=3;pet.stay=true;
+  positionFood(tofu,[64,26,86]);positionFood(tuna,[61,26,86]);
+  player.pitch=-.5;equip(BOW);inventory[BOW]=inventory[FIRE_ARROW]=inventory[ICE_ARROW]=1;
+  armArrow(FIRE_ARROW);launch();tickFrontier(.4);assert(tofu.fuse);
+  armArrow(ICE_ARROW);launch();tickFrontier(.4);assert(!tofu.fuse&&tofu.chill===12);
+  const p=[61.5,26,88.5];hitArrow({id:WHISTLE_ARROW,p},{});
+  assert(!pet.call&&pet.stay&&pet.bond===3);assert.deepEqual(tuna.beacon,p);
+  storeGame();restoreGame();assert.deepEqual(foodActors[0].beacon,p);
+  tickFood(.1,null);assert(foodActors[0].to);assert.equal(foodActors[0].to[2],87);
+});
+testGame('Hunting, fishing, bellows, electricity, transfers and resource protection',()=>{
+  const a=herd[0];hunt(a,5);assert(inventory[BONE]&&inventory[HIDE]&&inventory[SINEW]&&inventory[ANTLER]);assert(a.gone);
+  free=true;hunt(herd[1],5);assert(!inventory[TUSK]);free=false;
+  Object.assign(player,{x:64.5,y:45,z:88.5,pitch:-.5});
+  setBlock(64,45,86,WATER);useNewTool(ROD,null);assert.equal(inventory[FISH],2);useNewTool(ROD,null);assert.equal(inventory[FISH],2);
+  setBlock(64,45,86,WIND);setBlock(65,45,86,SENSOR);assert.equal(deviceLights().length,1);
+  setBlock(64,48,86,ROCK);assert(!deviceLights().length);
+  setBlock(64,45,86,TRANSFER);setBlock(68,45,86,TRANSFER);
+  setBlock(68,46,86,ROCK);const t={x:64,y:45,z:86,id:TRANSFER};
+  assert(useDevice(t).includes('空けて'));assert.equal(player.x,64.5);
+  setBlock(68,46,86,AIR);useDevice(t);assert.equal(player.x,68.5);
+});
+testGame('Tent kit: real panel, rope edge and bone pin persist, detach and refund by original type',()=>{
+  const ground={x:64,y:25,z:86,id:GRASS,adj:[64,26,86],distance:2};
+  player.pitch=-Math.atan(1.62/2);
+  for(const id of [CANVAS_FACE,WEB_FACE,BONE_FACE,MIRROR_FACE]){
+    equip(id);inventory[id]=1;
+    const p=installPart(ground);assert(!p.error);
+    assert.equal(details.allows(p.key,'bullet'),[WEB_FACE,BONE_FACE].includes(id));
+    assert(!details.allows(p.key,'person'));details.take(p.key);
+  }
+  for(const id of [BONE_PIN,ROPE_PIN,CU_PIN,BONE_EDGE,ROPE_EDGE,CU_EDGE]){
+    equip(id);inventory[id]=1;
+    const p=installPart(ground,1);assert(!p.error);assert(!inventory[id]);
+    assert.equal(details[p.group].get(p.key).type,p.type);
+    details.release(details[p.group],p.key,p.parent);
+    assert.equal(inventory[id],1);
+  }
 });

@@ -31,6 +31,7 @@ function nextSkyTime(){
 let loaded=false, saveOK=true;
 function setBlock(x,y,z,t){
   const key=index(x,y,z);
+  trackDevice(x,y,z,t);
   if(lightSource(t))litBlocks.set(key,[x+.5,y+.5,z+.5]);
   else litBlocks.delete(key);
   if(t!==CHEST)chests.delete(key);
@@ -42,27 +43,27 @@ function setBlock(x,y,z,t){
 function storeGame(){
   try {
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      player,inventory,belt,chosen,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),food:saveFood(),chests:[...chests]
+      player,inventory,belt,chosen,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests]
     }));
     loaded=true;saveOK=true;
   } catch { saveOK=false; }
   return saveOK;
 }
 function restoreGame(){
-  changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
+  resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);
   generate();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
   try { save=JSON.parse(localStorage.getItem(SAVE_KEY)); } catch {saveOK=false;}
   if(!save || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || save.belt?.length!==8){
-    loadFood(null);return;
+    loadFood(null);loadFrontier(null);return;
   }
   for(const [key,t] of save.changes){
     if(!Number.isInteger(key) || key<0 || key>=blocks.length || !Number.isInteger(t) || (t!==AIR&&!solid(t)))continue;
     setBlock(Math.floor(key/H)%N,key%H,Math.floor(key/(H*N)),t);
   }
-  details.restore(save.details);loadFood(save.food);
+  details.restore(save.details);loadFood(save.food);loadFrontier(save.frontier);
   if(Array.isArray(save.chests))for(const entry of save.chests){
     if(!Array.isArray(entry))continue;
     const [key,items]=entry;
@@ -80,12 +81,13 @@ function restoreGame(){
   loaded=true;
 }
 function equip(t) {
+  if(isArrow(t)){armArrow(t);return;}
   const i=belt.indexOf(t);
   if(i>=0) chosen=i;
   else belt[chosen]=t;
 }
 function canMake(recipe) {
-  return recipe[2].every(([t,n])=>inventory[t]>=n);
+  return (requires[recipe[0]]||[]).every(gearReady)&&recipe[2].every(([t,n])=>inventory[t]>=n);
 }
 function make(recipe) {
   if(!canMake(recipe) || free) return false;
@@ -145,7 +147,8 @@ function move(dt,forward,right,up,fast,careful=false){
   const wet=get(Math.floor(p.x),Math.floor(p.y+.15),Math.floor(p.z))===WATER;
   const floor=get(Math.floor(p.x),Math.floor(p.y-.01),Math.floor(p.z));
   const standing=p.grounded&&!p.fly&&Math.abs(p.y-Math.round(p.y))<.001;
-  if(standing&&floor===DASH)dashTime=2;
+  if(standing&&floor===LIFT){p.vy=18;p.grounded=false;}
+  if(standing&&(floor===DASH||floor===RAIL))dashTime=2;
   else dashTime=Math.max(0,dashTime-dt);
   mealTime=Math.max(0,mealTime-dt);
   moveBlast(dt);
@@ -153,6 +156,7 @@ function move(dt,forward,right,up,fast,careful=false){
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
   if(p.fly) p.vy=up*7;
+  else if(up>0&&facesAround.some(([dx,dy,dz])=>!dy&&get(Math.floor(p.x+dx*.7),Math.floor(p.y+.2),Math.floor(p.z+dz*.7))===LADDER))p.vy=4;
   else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
   else if(up>0 && p.grounded) p.vy=8.4;
   else if(up>0 && wet) p.vy=4;
@@ -179,14 +183,16 @@ function raycast(origin,dir,range=reach,channel="edit"){
     const adj=[...pos],distance=dist[axis];
     if(details.panels.size){
       const key=gridSide(adj,axis,step[axis]>0);
-      if(details.panels.has(key) && (channel==='edit'||!details.allows(key,channel))){
+      if(details.panels.has(key)){
         const spot=origin.map((v,i)=>v+dir[i]*dist[axis]);
-        return {panel:key,adj,spot,axis,distance:dist[axis],positive:step[axis]>0};
+        const face=details.panels.get(key);
+        const switchHit=channel==='switch'&&face.button&&panelAxes[axis].every((v,i)=>Math.abs(spot[v]-gridParts(key)[v+1]-face.button[i])<=.14);
+        if(switchHit||channel==='edit'||channel==='fishing'||!details.allows(key,channel==='switch'?'bullet':channel))return {panel:key,adj,spot,axis,distance:dist[axis],positive:step[axis]>0};
       }
     }
     pos[axis]+=step[axis];dist[axis]+=delta[axis];
     const id=get(...pos);
-    if(solid(id)) return {x:pos[0],y:pos[1],z:pos[2],adj,id,distance};
+    if(solid(id)||(channel==='fishing'&&id===WATER)) return {x:pos[0],y:pos[1],z:pos[2],adj,id,distance};
   }
 }
 function dig(hit) {

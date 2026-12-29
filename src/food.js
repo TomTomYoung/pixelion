@@ -64,12 +64,12 @@ function resetFood(o,home){
   const a=freeNode(home,o);
   if(!a){o.gone=2;return;}
   positionFood(o,a);
-  o.gone=0;o.chill=0;o.call=0;o.fuse=0;o.joy=0;o.pause=.5+o.id*.17;o.walk=0;o.scared=0;
+  o.gone=0;o.beacon=null;o.chill=0;o.call=0;o.fuse=0;o.joy=0;o.pause=.5+o.id*.17;o.walk=0;o.scared=0;
 }
 function saveFood(){
   return {mealTime,knockX,knockZ,list:foodActors.map(o=>({
     kind:o.kind,node:o.node,to:o.to,progress:o.progress,yaw:o.yaw,bond:o.bond,stay:o.stay,
-    gone:o.gone,fuse:o.fuse,pause:o.pause,chill:o.chill,call:o.call
+    gone:o.gone,fuse:o.fuse,pause:o.pause,chill:o.chill,call:o.call,beacon:o.beacon
   }))};
 }
 function loadFood(data){
@@ -88,6 +88,7 @@ function loadFood(data){
       o.stay=o.bond===3&&!!r.stay;
       o.chill=o.tofu&&!o.gone?num(r.chill,0,12):0;
       o.call=!o.tofu&&!o.stay&&!o.gone?num(r.call,0,10):0;
+      if(o.call&&Array.isArray(r.beacon)&&r.beacon.length===3&&r.beacon.every(Number.isFinite)&&inside(...r.beacon.map(Math.floor)))o.beacon=r.beacon;
       o.fuse=o.tofu&&!o.gone&&!o.chill?num(r.fuse,0,fuseSeconds):0;
       o.pause=num(r.pause,0,8);
       if(!o.gone&&valid(r.to)&&foodStep(o.node,r.to)&&!takenNode(r.to,o)){
@@ -124,13 +125,13 @@ function foodVisible(o){
 }
 // Bounded breadth-first search. Replan at each landing so a gate that just
 // closed cannot leave a stale path through a wall. Never teleport to catch up.
-function chaseStep(o){
-  const start=o.node,score=n=>sq(n[0]+.5-player.x)+sq(n[2]+.5-player.z)+sq(n[1]-player.y);
+function chaseStep(o,goal=player){
+  const start=o.node,score=n=>sq(n[0]+.5-goal.x)+sq(n[2]+.5-goal.z)+sq(n[1]-goal.y);
   const q=[{n:start,first:null}],seen=new Set([index(...start)]);
   let best=score(start),step=null;
   for(let i=0;i<q.length&&i<380;i++){
     const {n,first}=q[i];
-    if(first&&score(n)<=1.8&&clearSight([n[0]+.5,n[1]+.45,n[2]+.5],[player.x,player.y+.55,player.z]))return first;
+    if(first&&score(n)<=1.8&&clearSight([n[0]+.5,n[1]+.45,n[2]+.5],[goal.x,goal.y+.55,goal.z]))return first;
     const adj=foodNeighbors(n).sort((a,b)=>score(a)-score(b));
     for(const b of adj){
       const k=index(...b);
@@ -169,7 +170,7 @@ function useCreatureTool(id){
     if(o.gone)continue;
     if(id===SUSHI_BELL){
       if(o.tofu||o.stay||foodDistance(o)>12)continue;
-      o.call=10;o.pause=0;
+      o.call=10;o.beacon=null;o.pause=0;
     }else{
       if(!o.tofu||foodDistance(o)>6||!foodVisible(o))continue;
       o.chill=12;o.fuse=0;
@@ -217,12 +218,12 @@ function tofuBlast(o){
   if(d<16)foodSounds.push('burst');
   const hit=d<tofuRadius&&foodVisible(o);
   if(hit){
-    const power=1-d/tofuRadius;
+    const power=1-d/tofuRadius,armor=inventory[LEATHER_COAT]&&!free?.5:1;
     let dx=player.x-o.x,dz=player.z-o.z;
     if(Math.hypot(dx,dz)<.02){dx=-Math.sin(player.yaw);dz=Math.cos(player.yaw);}
-    const scale=(4+12*power)/Math.hypot(dx,dz);
+    const scale=armor*(4+12*power)/Math.hypot(dx,dz);
     knockX=dx*scale;knockZ=dz*scale;
-    if(!player.fly){player.vy=Math.max(player.vy,4+7*power);player.grounded=false;}
+    if(!player.fly){player.vy=Math.max(player.vy,armor*(4+7*power));player.grounded=false;}
   }
   for(const other of foodActors){
     if(other.gone||Math.hypot(other.x-o.x,other.y-o.y,other.z-o.z)>=tofuRadius||
@@ -256,11 +257,12 @@ function walkFood(o,dt,focus){
   if(o.to&&!foodStep(o.node,o.to))positionFood(o,o.node);
   const dist=foodDistance(o),close=dist<3.8,friend=o.bond===3;
   o.pause=Math.max(0,o.pause-dt);o.joy=Math.max(0,o.joy-dt);o.scared=Math.max(0,o.scared-dt);
-  const chasing=(friend||o.call>0)&&!o.stay&&(dist>1.75||!foodVisible(o));
+  const goal=o.beacon&&o.call?{x:o.beacon[0],y:o.beacon[1],z:o.beacon[2]}:player;
+  const chasing=goal!==player?Math.hypot(goal.x-o.x,goal.z-o.z)>1.35:(friend||o.call>0)&&!o.stay&&(dist>1.75||!foodVisible(o));
   const stalking=o.tofu&&!o.fuse&&!o.chill&&dist<3.55&&foodVisible(o);
   if(!o.to&&o.pause<=0&&!o.fuse&&!o.chill&&bite?.o!==o&&!o.stay){
     if(chasing||stalking){
-      if(dist<36)o.to=chaseStep(o);
+      if(dist<36)o.to=chaseStep(o,goal);
       if(!o.to)o.pause=.45;
     }else if(!friend&&!o.call&&(o.scared>0||(focus!==o&&dist>(o.tofu?3.8:2.1)))){
       o.to=wanderStep(o);

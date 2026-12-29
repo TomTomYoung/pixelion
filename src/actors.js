@@ -87,7 +87,22 @@ function drawMovingGates(g,t){
 }
 function panelModel(g,key,f,opened=Number(f.pass.person)) {
   const part=(...args)=>panelBox(g,key,...args);
-  if(f.kind==='fence'){
+  if(f.kind==='net'||f.kind==='bone'){
+    const bone=f.kind==='bone';
+    for(let i=0;i<7;i++){
+      const a=.035+.155*i;
+      part(a,.5,0,bone?.076:.03,1,.048,bone?'#e7dabb':'#d0a167');
+      if(!bone)part(.5,a,0,1,.03,.052,'#e3b57c');
+    }
+    if(bone)for(const y of [.25,.75])part(.5,y,0,1,.06,.068,'#935539');
+  }else if(f.kind==='mirror'||f.kind==='tent'){
+    const silver=f.kind==='mirror';
+    part(.5,.5,0,1,1,.04,silver?'#99cde1':'#b86639');
+    for(let i=0;i<8;i++){
+      if(silver)part(.23+i*.065,.27+i*.065,0,.13,.065,.05,'#d6f9ff');
+      else for(const y of [.04,.96])part(.07+.123*i,y,0,.067,.025,.056,'#ffcf72');
+    }
+  }else if(f.kind==='fence'){
     for(const h of [.25,.69]){
       part(.5,h,0,1,.13,.085,'#81412c');
       part(.5,h+.048,0,1,.025,.09,'#ffba67');

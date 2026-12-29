@@ -380,3 +380,16 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
  #foodPanel button{min-height:32px;font-size:12px;margin-top:2px;padding:2px 9px}
  #fuse{top:18%;font-size:13px;padding:4px 10px}
 }
+/* Two compact rows of filters keep the catalogue usable on narrow screens. */
+#groups{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.55fr)}
+#groups button{min-width:0;white-space:normal;line-height:1.18}
+#groups button:last-child{color:#ffda80}
+#findItem{order:1;min-width:0;flex:1;max-width:275px;font:inherit;font-size:14px;color:#f7fdff;background:#0f293a;border:1px solid #5c8798;border-radius:8px;padding:7px 9px}
+#findItem::placeholder{color:#abcedb}
+#panel.wide header .square{order:2}
+#panel.wide header h2{white-space:nowrap}
+#packBar{flex-shrink:0}
+#pack .gear{color:#ffdf97}
+#pack .recipe,#pack .tile,#pack .recipe>span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:520px){#groups{grid-template-columns:1.1fr 1.2fr .9fr 1.1fr .93fr 1fr}#groups button{font-size:11px}#findItem{font-size:12px}}
+@media(max-height:530px){#groups button{min-height:26px}#packBar .tabs{width:26%}#packMessage{clear:both}#panel.wide header{padding-block:4px}}

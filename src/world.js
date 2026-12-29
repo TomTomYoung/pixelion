@@ -80,24 +80,230 @@ const recipes = [
   [SUSHI_BELL,1,[[GEARS,1],[COIL,1],[WOOD,1]]],
   [CHILLER,1,[[GLOWSTONE,1],[REEL,1],[SWITCH,1]]]
 ];
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP);
-const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER;
-const isPart = id => id>=FENCE && id<=SWITCH;
-const collectible = id => solid(id)||isTool(id)||isPart(id);
+// Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
+// Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
+const age={},forms={},requires={},sources={},arrows={},hearths=[];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢'];
+const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
+function register(key,label,color,form,category,output,cost,help='',gear=[]){
+  const id=materials.length;
+  if(id>=255||age[key]||materials.some(([n])=>n===label))throw Error('Duplicate or full: '+label);
+  age[key]=id;materials.push([label,'#'+color]);forms[id]=form;
+  if(category){
+    byCategory[category].push(id);
+    recipes.push([id,output,cost]);
+  }
+  if(gear.length)requires[id]=gear;
+  if(help)ageHelp[id]=help;
+  return id;
+}
+const ageHelp={};
+function resource(k,n,c,shape='ore'){
+  const id=register(k,n,c,shape);
+  sources[id]=null;return id;
+}
+const FLINT=resource('flint','火打石','384563','flint'),PYRITE=resource('pyrite','黄鉄鉱','d6aa51'),
+  BONE=resource('bone','骨','ece0bf','bone'),ANTLER=resource('antler','鹿角','d9a779','antler'),
+  FEATHER=resource('feather','羽根','f8ece0','feather'),HIDE=resource('hide','獣皮','b97040','hide'),
+  SINEW=resource('sinew','腱','e1b098','rope'),TUSK=resource('tusk','牙','fff2d8','antler'),
+  SHELL=resource('shell','貝殻','f9bc9a','shell'),MUD=resource('mud','粘土','b47c63','soil'),
+  OBSIDIAN=resource('obsidian','黒曜石','403576','flint'),NATIVE=resource('native','自然銅','df8861'),
+  TIN_ORE=resource('tinOre','錫鉱石','a9cdde'),DUST_GOLD=resource('dustGold','砂金','ffd13f'),
+  SILVER_ORE=resource('silverOre','銀鉱石','e6eaff'),METEOR=resource('meteor','隕鉄','8455af'),
+  IRON_SAND=resource('ironSand','砂鉄','4e5663'),HEMP=resource('hemp','麻','85b34b','fiber'),
+  COTTON=resource('cotton','綿','fff8d4','fiber'),BAMBOO=resource('bamboo','竹','82ac41','bamboo'),
+  FAT=resource('fat','動物脂','ffe4ac','hide'),FLEECE=resource('fleece','羊毛','f1ebe7','fiber'),
+  HIVE=resource('hive','蜂の巣','eda733','honey'),COCOON=resource('cocoon','繭','e5e2bf','fiber'),
+  WEB=resource('web','蜘蛛糸','b7cee1','rope'),FISH=resource('fish','魚','70becb','fish'),
+  ZINC_ORE=resource('zincOre','亜鉛鉱石','8ab3b7'),LEAD_ORE=resource('leadOre','鉛鉱石','687893'),
+  NICKEL_ORE=resource('nickelOre','ニッケル鉱石','83b796'),CHROME_ORE=resource('chromeOre','クロム鉱石','b6c278'),
+  BAUXITE=resource('bauxite','ボーキサイト','d46039'),TITAN_ORE=resource('titanOre','チタン鉱石','8596bd'),
+  CINNABAR=resource('cinnabar','辰砂','e63b35');
+let family=categories[0];
+function product(k,n,c,shape,count,cost,help='',gear=[]){
+  return register(k,n,c,shape,family,count,cost,help,gear);
+}
+function implement(k,n,c,shape,cost,help,gear=[]){
+  const id=product(k,n,c,'tool:'+shape,1,cost,help,gear);
+  return id;
+}
+const CHOPPER=implement('chopper','打製石器','8094ac','chip',[[ROCK,1]],'葉・皮・骨の採取と加工に使う'),
+  FLAKE=product('flake','石片','8b97ac','flint',4,[[ROCK,2]]),
+  BLADE=product('blade','石刃','8298b1','blade',2,[[FLAKE,2]],'', [CHOPPER]),
+  STICK=product('stick','木の棒','d08b44','stick',4,[[WOOD,1]]),
+  CORD=product('cord','草紐','9dbe5e','rope',3,[[LEAF,1]]),
+  STONE_PICK=implement('pick','石のつるはし','99a1ad','pick',[[ROCK,2],[STICK,1]],'岩や鉱石を奥へ2マス掘る'),
+  STONE_AXE=implement('axe','石斧','949bb2','axe',[[ROCK,1],[STICK,1]],'原木を上へ3マス切る'),
+  MALLET=implement('mallet','石槌','8e8494','hammer',[[ROCK,2],[STICK,1]],'岩を左右に3マス砕く。自然銅を加工できる'),
+  HOE=implement('hoe','石の鍬','87899e','hoe',[[FLAKE,2],[STICK,1]],'草地を耕し、麻を収穫する'),
+  POLISHED=implement('polished','磨製石斧','557e82','axe',[[STONE_AXE,1],[SAND,1]],'原木を上へ4マス切る。精密木工に使う'),
+  NEEDLE=product('needle','骨針','fff5d2','pin',2,[[BONE,1]],'革や布を縫う。工作時はかばんに残る',[CHOPPER]),
+  AWL=product('awl','骨錐','ead8ac','blade',1,[[BONE,1],[STICK,1]],'穴を開ける工具',[CHOPPER]),
+  HOOK=product('hook','骨の釣り針','ece6c5','hook',3,[[BONE,1]],'釣り竿の先端',[CHOPPER]),
+  SPEAR=implement('spear','骨槍','efe5d2','spear',[[BONE,1],[STICK,2],[CORD,1]],'近くの獲物を狙う。水辺では魚を獲る'),
+  HORN_PICK=implement('hornPick','鹿角のつるはし','e5b486','pick',[[ANTLER,1],[STICK,1]],'土・砂・粘土を奥へ3マス掘る'),
+  PRESS=product('press','鹿角の押圧具','dba979','antler',1,[[ANTLER,1],[STICK,1]],'黒曜石の精密加工に使う'),
+  OBS_BLADE=product('obsBlade','黒曜石の刃','9577e9','blade',4,[[OBSIDIAN,1]],'黒曜石の矢に使う',[PRESS]),
+  DAGGER=implement('dagger','牙の短剣','ffefc8','knife',[[TUSK,1],[CORD,1]],'獲物を近くで狙う。皮や腱の束も切れる'),
+  SHELL_KNIFE=product('shellKnife','貝刃','f4cdad','blade',2,[[SHELL,1]]),
+  POWDER=product('powder','骨粉','eddebc','soil',4,[[BONE,1]],'肥料に加工できる',[MALLET]),
+  GLUE=product('glue','膠','da8b35','jar',4,[[BONE,1],[HIDE,1]],'合成弓や家具用の接着剤');
+family=categories[1];
+const ROPE=product('rope','ロープ','deae62','rope',2,[[CORD,3]]),
+  BARK=product('bark','樹皮','a96542','wood',4,[[LOG,1]]),
+  SAP=product('sap','樹脂','f1a02d','jar',2,[[BARK,2]]),
+  THREAD=product('thread','縫い糸','fff0ca','rope',4,[[SINEW,1]]),
+  LEATHER=product('leather','なめし革','af6532','hide',2,[[HIDE,1],[BARK,1]],'革袋やふいごに使う',[CHOPPER]),
+  BAG=product('bag','革袋','bc7545','bag',1,[[LEATHER,1],[THREAD,1]],'送風用の革袋',[NEEDLE]),
+  BELLOWS=product('bellows','ふいご','b5653d','bellows',1,[[BAG,1],[WOOD,2],[BAMBOO,1]],'製錬炉に取り付ける送風器'),
+  LEATHER_COAT=product('coat','革鎧','b97040','coat',1,[[LEATHER,3],[THREAD,2]],'携帯中は豆腐の爆風による吹き飛びが半減',[NEEDLE]),
+  HEMP_YARN=product('hempYarn','麻糸','c4bf89','rope',4,[[HEMP,1]]),
+  LINEN=product('linen','麻布','cec18f','cloth',2,[[HEMP_YARN,3]]),
+  COTTON_YARN=product('cottonYarn','綿糸','f7ebcb','rope',4,[[COTTON,1]]),
+  CLOTH=product('cloth','綿布','eae8d6','cloth',2,[[COTTON_YARN,3]]),
+  SILK=product('silk','絹糸','ffdfed','rope',3,[[COCOON,1]]),
+  NET=product('net','漁網','699bab','net',1,[[HEMP_YARN,2],[WEB,1]]),
+  ROD=implement('rod','釣り竿','76d6e0','rod',[[BAMBOO,1],[HOOK,1],[HEMP_YARN,1]],'水面を狙って魚を釣る'),
+  BASKET=product('basket','竹籠','dfac6a','net',2,[[BAMBOO,1],[CORD,1]]),
+  FISH_OIL=product('fishOil','魚油','daaa34','jar',2,[[FISH,1]],'', [SHELL_KNIFE]),
+  HONEY=product('honey','蜂蜜','f8b730','jar',3,[[HIVE,1]]),
+  WAX=product('wax','蜜蝋','e6a348','soil',3,[[HIVE,1]]),
+  PAPER=product('paper','樹皮紙','efd7a3','cloth',4,[[BARK,2]]),
+  TENT=product('tent','天幕生地','c17d58','cloth',4,[[LINEN,1],[LEATHER,1],[ROPE,1]],'革と麻を縫い合わせた天幕用の建材',[NEEDLE]),
+  BLANKET=product('blanket','毛織物','c24c4b','cloth',3,[[FLEECE,1],[THREAD,1]],'赤い織り模様の内装材',[NEEDLE]),
+  SOIL_RICH=product('soilRich','培養土','684132','soil',4,[[SOIL,2],[POWDER,1]]),
+  LADDER=product('ladder','梯子足場','b98a55','ladder',4,[[STICK,4],[ROPE,1]],'隣で上昇操作を続けると登れる'),
+  RAFT=product('raft','竹の足場','9ca947','bamboo',6,[[BAMBOO,2],[ROPE,1]]);
+family=categories[2];
+const IGNITER=implement('igniter','火打ち具','f5ae44','spark',[[FLINT,1],[PYRITE,1]],'焚き火・窯・炉に点火。もう一度で消火'),
+  FUEL=product('fuel','薪','bb7441','wood',4,[[LOG,1]]),
+  CAMP=product('camp','焚き火台','845036','camp',1,[[FUEL,2],[ROCK,2]],'設置して火打ち具で点火。4マス以内で調理・炭焼き',[IGNITER]),
+  COAL=product('coal','木炭','404458','soil',4,[[FUEL,2]],'窯と製錬炉の燃料',[CAMP]),
+  ASH=product('ash','灰','a7a2a1','soil',3,[[FUEL,1]],'石鹸の材料',[CAMP]),
+  SOAP=product('soap','石鹸','f7dab0','bar',3,[[FAT,1],[ASH,1]],'乳白色の装飾ブロック',[CAMP]),
+  ADOBE=product('adobe','日干しレンガ','c59564','brick',4,[[MUD,1],[CORD,1]]),
+  KILN=product('kiln','焼成窯','ae6347','kiln',1,[[ADOBE,4],[ROCK,2]],'設置後に点火。土器・耐火レンガ・瓶を焼く',[IGNITER]),
+  FIREBRICK=product('firebrick','耐火レンガ','8e493e','brick',6,[[MUD,2],[COAL,1]],'',[KILN]),
+  POT=product('pot','土鍋','cc7852','pot',1,[[MUD,1],[COAL,1]],'焚き火で煮炊きする',[KILN]),
+  VASE=product('vase','甕','468aa1','jar',2,[[MUD,2],[COAL,1]],'青い釉薬の壺',[KILN]),
+  CRUCIBLE=product('crucible','るつぼ','665368','pot',1,[[MUD,1],[FIREBRICK,1]],'合金を作る容器',[KILN]),
+  MOLD=product('mold','鋳型','776553','mold',1,[[MUD,1],[SAND,1]],'鋳物を作る型',[KILN]),
+  BOTTLE=product('bottle','ガラス瓶','70cacc','jar',4,[[SAND,2],[COAL,1]],'液体の容器',[KILN]),
+  PIPE=product('pipe','陶管','cb6b48','pipe',4,[[MUD,1],[COAL,1]],'煙突の材料',[KILN]),
+  CHIMNEY=product('chimney','煙突','8a615a','pipe',2,[[PIPE,2],[FIREBRICK,1]]),
+  FORGE=product('forge','製錬炉','4f5968','forge',1,[[FIREBRICK,4],[BELLOWS,1],[CHIMNEY,1]],'設置後に点火。鉱石・合金・鋼の加工に使う',[IGNITER]),
+  TORCH=product('torch','松明','ea8043','torch',4,[[STICK,2],[SAP,1]],'暖かい光の照明',[CAMP]),
+  CANDLE=product('candle','蜜蝋灯','ffc151','candle',4,[[WAX,1],[COTTON_YARN,1]],'小さな炎が光る',[CAMP]),
+  SOUP=product('soup','魚の煮込み','fd9254','pot',2,[[FISH,1],[HONEY,1]],'携帯して使うと20秒間、陸上で加速',[POT,CAMP]);
+hearths.push(CAMP,KILN,FORGE);
+family=categories[3];
+const CU=product('cu','銅塊','d67c46','bar',3,[[NATIVE,1]],'自然銅を石槌で加工',[MALLET]),
+  TIN=product('tin','錫','aed8e5','bar',4,[[TIN_ORE,1],[COAL,1]],'', [FORGE]),
+  BRONZE=product('bronze','青銅','54ab8f','bar',4,[[CU,3],[TIN,1]],'', [CRUCIBLE,FORGE]),
+  GOLD_BAR=product('goldBar','金塊','ffbf2d','bar',1,[[DUST_GOLD,2]],'砂金を集めて成形',[MALLET]),
+  SILVER=product('silver','銀塊','e4ebff','bar',3,[[SILVER_ORE,1],[COAL,1]],'鏡・銀線・銀の矢に使う',[FORGE]),
+  FE=product('fe','鉄塊','8591ab','bar',4,[[IRON_SAND,2],[COAL,1]],'砂鉄から製錬する',[FORGE]),
+  STEEL=product('steel','鋼','61799a','bar',4,[[FE,2],[COAL,1]],'鋼のつるはしやばね鋼に使う',[FORGE]),
+  ZINC=product('zinc','亜鉛','9bbcb6','bar',3,[[ZINC_ORE,1],[COAL,1]],'真鍮の材料',[FORGE]),
+  BRASS=product('brass','真鍮','d7a443','bar',4,[[CU,2],[ZINC,1]],'歯車や鏑矢の材料',[CRUCIBLE,FORGE]),
+  LEAD=product('lead','鉛','5d6d7f','bar',3,[[LEAD_ORE,1],[COAL,1]],'重りや電池に使う',[FORGE]),
+  NICKEL=product('nickel','ニッケル','9db9a6','bar',3,[[NICKEL_ORE,1],[COAL,1]],'電池用の金属',[FORGE]),
+  CHROME=product('chrome','クロム','c8ccbd','bar',3,[[CHROME_ORE,1],[COAL,1]],'ステンレス鋼に使う',[FORGE]),
+  STAINLESS=product('stainless','ステンレス鋼','ced9e1','bar',4,[[STEEL,2],[CHROME,1]],'光沢のある建材',[FORGE]),
+  ELECTRUM=product('electrum','エレクトラム','f4d78a','bar',3,[[GOLD_BAR,1],[SILVER,1]],'金と銀の合金',[CRUCIBLE,FORGE]),
+  MERCURY=product('mercury','水銀','9cbbde','jar',2,[[CINNABAR,1],[BOTTLE,1]],'空の温度計の材料',[FORGE]),
+  NEEDLE_CU=product('needleCu','銅針','d47244','pin',6,[[CU,1]]),
+  GOLD_FOIL=product('foil','金箔','efb741','cloth',8,[[GOLD_BAR,1]],'装飾用の薄い金',[MALLET]),
+  MIRROR=product('mirror','銀鏡','b3e0f3','mirror',2,[[SILVER,1],[PANE,1]]),
+  SILVER_WIRE=product('wire','銀線','dde6f1','rope',4,[[SILVER,1]]),
+  CURRENCY=product('coin','金銀貨','ffda97','coin',6,[[ELECTRUM,1]],'星の刻印の貨幣',[MOLD]),
+  BRONZE_BELL=product('bronzeBell','青銅の鐘','559781','bell',1,[[BRONZE,2],[ROPE,1]],'置いて鳴らすと寿司が集まる',[MOLD]),
+  BRONZE_AXE=implement('bronzeAxe','青銅斧','57c1a1','axe',[[BRONZE,2],[STICK,1]],'上へ6マス伐採',[MOLD]),
+  STEEL_PICK=implement('steelPick','鋼のつるはし','a5cee9','pick',[[STEEL,2],[STICK,1]],'岩と鉱石を奥へ5マス掘る'),
+  NAIL=product('nail','鉄釘','98aabb','pin',8,[[IRON,1]]),
+  SOLDER=product('solder','はんだ','b3b7b9','rope',4,[[TIN,1],[CU,1]],'電子部品の接合用',[FORGE]),
+  SPRING_STEEL=product('springSteel','ばね鋼','55778a','coil',3,[[STEEL,1],[NICKEL,1]],'', [FORGE]),
+  RAIL=product('rail','レール','a5adbc','track',6,[[IRON,2],[STICK,2],[NAIL,2]],'直線上を走ると加速'),
+  GEARBOX=product('gearbox','真鍮の歯車箱','d49a51','gear',2,[[BRASS,1],[GEARS,1]],'動力機械の歯車',[MOLD]),
+  WATERWHEEL=product('waterwheel','水車','aa6942','wheel',1,[[WOOD,4],[NAIL,2]],'水の隣に置くと回転して発電',[POLISHED]),
+  WIND=product('wind','風力発電機','76aca9','wheel',1,[[CLOTH,2],[GEARBOX,1],[REEL,1]],'頭上が開けていれば発電'),
+  STEAM=product('steam','蒸気機関','456071','engine',1,[[STEEL,2],[PIPE,2],[GEARBOX,1]],'点火して発電する',[FORGE]),
+  BATTERY=product('battery','蓄電池','4f7185','cell',2,[[LEAD,1],[NICKEL,1],[REEL,1]]),
+  ALU=product('aluminium','アルミニウム','b1ceda','bar',4,[[BAUXITE,1],[BATTERY,1]],'飛行装置の軽量部材',[FORGE]),
+  TI=product('titanium','チタン','8995cc','bar',3,[[TITAN_ORE,1],[ALU,1]],'浮遊装置の軽量部材',[FORGE]),
+  CIRCUIT=product('circuit','電子回路','207c6c','chip',2,[[SOLDER,1],[SILVER_WIRE,1],[GOLD_FOIL,1]]),
+  SENSOR=product('sensor','感知灯','42bfc9','cell',2,[[CIRCUIT,1],[LENS,1]],'発電機の近くで人が近づくと光る'),
+  WEATHER=product('weather','空の温度計','bb5e46','dial',1,[[MERCURY,1],[PANE,1]],'設置して調べると高度と時刻から気温を表示'),
+  STAR_CORE=product('core','星晶核','3de9ec','core',1,[[METEOR,1],[ORE,2],[CIRCUIT,1]]),
+  LIFT=product('lift','浮遊装置','8492de','core',1,[[STAR_CORE,1],[TI,1],[SPRING_STEEL,1]],'上に乗ると上空へ浮かび上がる'),
+  TRANSFER=product('transfer','転送台','b176e5','core',2,[[STAR_CORE,1],[STAINLESS,1],[BATTERY,1]],'2台以上置いて使うと次の台へ転送');
+hearths.push(STEAM);
+family=categories[4];
+const BOW=implement('bow','木の弓','e4a356','bow',[[WOOD,2],[CORD,1]],'右クリックで発射。Qで矢を選ぶ'),
+  LAMINATED=implement('laminated','合成弓','7fe1d7','bow',[[BOW,1],[ANTLER,1],[GLUE,1],[SINEW,1]],'初速が上がり矢が遠くまで届く',[AWL]),
+  TARGET=product('target','弓の的','c64133','target',2,[[WOOD,1],[PAPER,1]],'中心に近いほど高得点。的に当たった矢は戻る'),
+  SHAFT=product('shaft','矢柄','d69248','stick',8,[[STICK,2]]),
+  FLETCH=product('fletch','羽根付きの矢柄','cc9957','feather',8,[[SHAFT,8],[FEATHER,1]]);
+function arrow(k,n,c,num,cost,speed,damage,effect,desc){
+  const id=product(k,n,c,'arrow',num,cost,desc);
+  arrows[id]={speed,damage,effect};return id;
+}
+const WOOD_ARROW=arrow('woodArrow','木の矢','cca46e',8,[[SHAFT,8]],18,1,'plain','羽根なしで作れる練習用'),
+  STONE_ARROW=arrow('stoneArrow','石の矢','95a0ad',8,[[FLETCH,8],[FLAKE,2]],21,2,'plain','石片を使う狩りの矢'),
+  BONE_ARROW=arrow('boneArrow','骨の矢','f3e4bb',8,[[FLETCH,8],[BONE,1]],26,2,'plain','軽く、石よりも速い'),
+  FLINT_ARROW=arrow('flintArrow','火打石の矢','6783b6',8,[[FLETCH,8],[FLINT,1]],24,3,'plain','火打石の鋭い矢じり。着火はしない'),
+  BLACK_ARROW=arrow('blackArrow','黒曜石の矢','ab77e8',8,[[FLETCH,8],[OBS_BLADE,2]],27,5,'fragile','高威力。地面に当たると割れる'),
+  COPPER_ARROW=arrow('cuArrow','銅の矢','e4814b',8,[[FLETCH,8],[CU,1]],24,2,'switch','面スイッチの中心を射ると作動'),
+  BRONZE_ARROW=arrow('bronzeArrow','青銅の矢','63c19b',8,[[FLETCH,8],[BRONZE,1]],28,4,'plain','速さと威力に優れる'),
+  IRON_ARROW=arrow('ironArrow','鉄の矢','bdcbd9',8,[[FLETCH,8],[IRON,1]],25,5,'plain','重く、威力が高い'),
+  GOLD_ARROW=arrow('goldArrow','金の矢','ffca33',4,[[FLETCH,4],[GOLD_BAR,1]],20,3,'return','命中時に手元へ戻る'),
+  SILVER_ARROW=arrow('silverArrow','銀の矢','daeafb',6,[[FLETCH,6],[SILVER,1]],34,4,'plain','最も速く、落下が小さい'),
+  FIRE_ARROW=arrow('fireArrow','火矢','ff6526',4,[[WOOD_ARROW,4],[FISH_OIL,1],[CLOTH,1]],21,1,'fire','焚き火台や炉に点火。豆腐の導火線にも着火'),
+  ICE_ARROW=arrow('iceArrow','氷の矢','48e4ff',4,[[STONE_ARROW,4],[GLOWSTONE,1]],22,1,'ice','火を消し、豆腐を12秒冷却'),
+  LIGHT_ARROW=arrow('lightArrow','光の矢','fff27c',4,[[WOOD_ARROW,4],[ORE,1]],25,1,'light','着弾点を30秒照らす'),
+  WHISTLE_ARROW=arrow('whistleArrow','鏑矢','f27899',4,[[BONE_ARROW,4],[BRASS,1]],23,0,'call','着弾点に近い寿司を10秒間呼ぶ');
+// Attachments are stored on slots, not as volume blocks.
+requires[FIRE_ARROW]=[IGNITER];
+function fitting(k,n,color,form,count,cost,help){
+  const id=register(k,n,color,form,null);
+  recipes.push([id,count,cost]);ageHelp[id]=help;return id;
+}
+const CANVAS_FACE=fitting('tentFace','革の天幕','d28558','cover',4,[[TENT,1]],'人・水・矢を遮る革の面'),
+  WEB_FACE=fitting('netFace','麻の網','ceb482','netFace',3,[[NET,1]],'人を止め、水と矢を通す'),
+  BONE_FACE=fitting('boneFace','骨の柵','ebdec1','fence',3,[[BONE,2],[CORD,1]],'人を止め、水と矢を通す骨の柵'),
+  MIRROR_FACE=fitting('mirrorFace','銀の鏡板','99d7ec','cover',2,[[MIRROR,1]],'遮蔽用の銀色の面'),
+  ROPE_EDGE=fitting('ropeEdge','縄の線','d39f51','line',4,[[ROPE,1]],'辺に沿わせる縄'),
+  BONE_EDGE=fitting('boneEdge','骨の線','e3d6b7','line',4,[[BONE,1]],'辺に取り付ける骨組み'),
+  CU_EDGE=fitting('cuEdge','銅の線','e98953','line',8,[[REEL,1]],'辺に沿わせる銅線'),
+  ROPE_PIN=fitting('ropePin','縄の結び目','c99e5f','pin',4,[[CORD,1]],'頂点の結び目'),
+  BONE_PIN=fitting('bonePin','骨釘','e5dfce','pin',4,[[BONE,1]],'頂点の骨製の留め具'),
+  CU_PIN=fitting('cuPin','銅端子','d77040','pin',4,[[NEEDLE_CU,1]],'頂点の銅製の留め具');
+const ammoIds=Object.keys(arrows).map(Number);
+const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
+const isGear=id=>forms[id]?.startsWith('tool:')||false;
+const resourceIds=Object.keys(sources).map(Number);
+// Groups added after the legacy categories. Preserve numerical IDs across saves.
+
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(id<CANVAS_FACE&&forms[id]&&!isGear(id)&&!isArrow(id));
+const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
+const isPart = id => (id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
+const collectible = id => solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
-const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP;
+const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => id===CHEST||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
   ['建材',[WOOD,BRICK,TILE,WHITE,PANE,DARK,CYAN,IRON,COPPER,MARBLE,STAINED,SAKURA,ROAD,PARQUET,CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,FLOWER_BOX]],
   ['加工品',[REEL,GEARS,COIL,LENS,GOLD_PAPER,GLOWSTONE]],
   ['道具',[HAMMER,SCOPE,SPADE,AXE,PICK,COMPASS,SUSHI_BELL,CHILLER]],
-  ['部品',[FENCE,SLIDER,BOARD,WINDOW,BARS,OAK_RAIL,STEEL_RAIL,OAK_PIN,STEEL_PIN,OAK_WINDOW,STEEL_WINDOW,SWITCH]],
+  ['部品',[FENCE,SLIDER,BOARD,WINDOW,BARS,OAK_RAIL,STEEL_RAIL,OAK_PIN,STEEL_PIN,OAK_WINDOW,STEEL_WINDOW,SWITCH,CANVAS_FACE,WEB_FACE,BONE_FACE,MIRROR_FACE,ROPE_EDGE,BONE_EDGE,CU_EDGE,ROPE_PIN,BONE_PIN,CU_PIN]],
   ['家具・仕掛け',[LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP,PAPER_LAMP,STAR_LAMP]]
 ];
+itemGroups[0][1].push(...resourceIds);
+for(const label of categories)itemGroups.push([label,byCategory[label]]);
 const itemIds=materials.map((m,id)=>id).filter(collectible);
-const itemHelp={
+const itemHelp={...ageHelp,
   [REEL]:'星見灯と豆腐冷却器の配線に使う', [GEARS]:'寿司の呼び鈴の歯車',
   [COIL]:'寿司の呼び鈴のばね', [LENS]:'星見灯のレンズ。窓にも使える',
   [GOLD_PAPER]:'行灯の金色の紙。壁にも使える', [GLOWSTONE]:'緑色に光る。星見灯や豆腐冷却器の材料',
@@ -344,10 +550,47 @@ function oreVeins(){
     }
   }
 }
+// Cache the choice of exposed cells. Keep their height and all original landmarks.
+// A surface cache gives a first route to every material, independent of hunting.
+let veins=null;
+function scatterResources(){
+  if(!veins){
+    veins=[];
+    const keep=new Set(['64,88','65,86','67,93','71,96','71,86','59,85','64,87','61,83','61,93','66,94','47,78','59,92','48,65']);
+    const open=[];
+    for(let x=2;x<N-2;x++)for(let z=2;z<N-2;z++){
+      const y=surface(x,z)-1;
+      if(![GRASS,SAND].includes(get(x,y,z))||get(x,y+1,z)!==AIR||keep.has(x+','+z))continue;
+      if(Math.hypot(x-78,z-59)<9||Math.hypot(x-64,z-88)<5)continue;
+      open.push([x,y,z]);
+    }
+    const origins=[[59,82],[68,82],[57,87],[57,91],[70,87],[70,93],[54,90],[50,90],[58,77],[67,77],[50,75],[49,78],
+      [51,82],[69,74],[49,69],[83,79],[54,75],[65,96],[60,98],[75,86],[51,93],[72,98],[53,85],[54,95],[76,92],[60,78]];
+    const used=new Set();
+    for(let i=0;i<resourceIds.length;i++){
+      const id=resourceIds[i],[cx,cz]=origins[i]||[48+i-26,62];
+      const score=([x,y,z])=>Math.hypot(x-cx,z-cz)+(Math.abs(y-25)*.3);
+      const ranked=open.filter(p=>!used.has(p)).sort((a,b)=>score(a)-score(b));
+      const [x,y,z]=ranked[0];
+      sources[id]=[(z<79?'池・洞窟側':z>92?'南の草原':x<64?'西の草原':'東の草原'),x,y,z];
+      for(const p of ranked.slice(0,4)){used.add(p);veins.push([...p,id]);}
+    }
+    for(const p of open)if(!used.has(p)&&hash(p[0],p[2],73)<.12)
+      veins.push([...p,resourceIds[Math.floor(hash(p[0],p[2],872)*resourceIds.length)]]);
+  }
+  for(const cell of veins)put(...cell);
+  // Additional ore underground, without changing the exposed cave or its seams.
+  for(let x=2;x<N-2;x++)for(let z=2;z<N-2;z++)for(let y=4;y<19;y++){
+    if(get(x,y,z)!==ROCK||hash(x,z,y+451)>.043)continue;
+    const ores=[FLINT,PYRITE,NATIVE,TIN_ORE,OBSIDIAN,DUST_GOLD,SILVER_ORE,IRON_SAND,ZINC_ORE,LEAD_ORE,NICKEL_ORE,CHROME_ORE,BAUXITE,TITAN_ORE,CINNABAR];
+    put(x,y,z,ores[Math.floor(hash(x,z,y+762)*ores.length)]);
+  }
+}
 function generate() {
   blocks.fill(0);
   terrain(); cavern(); forest(); windmill(); flowers(); oreVeins();
   box(63,25,88,3,1,2,GRASS);
   box(64,26,88,1,3,1,AIR);
+  scatterResources();
 }
-if(typeof module!=='undefined') module.exports={generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,N,H};
+if(typeof module!=='undefined') module.exports={generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};

@@ -1,6 +1,7 @@
 // Single source of truth for the production tree, the Page tables and tests.
 'use strict';
-const {materials,recipes,itemGroups,itemIds}=require('./src/world.js');
+const {materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate}=require('./src/world.js');
+generate();
 const names=Object.fromEntries(itemIds.map(id=>[id,materials[id][0]]));
 const natural=itemGroups[0][1];
 const rows=Object.fromEntries(itemIds.map(id=>[id,{name:names[id],uses:[],depth:0}]));
@@ -12,11 +13,16 @@ const sites={
   16:['南東の岩場',66,26,94],24:['西の洞窟の入り口',47,24,78],25:['出発地点の南西',59,26,92],
   26:['西の洞窟の床',48,22,65]
 };
-for(const id of natural)rows[id].site=sites[id];
+for(const id of natural)rows[id].site=sites[id]||sources[id];
 for(const [id,output,cost] of recipes){
   if(!rows[id]||rows[id].cost||natural.includes(id)||!Number.isInteger(output)||output<1||!cost.length)
     throw Error('Invalid recipe for '+id);
-  Object.assign(rows[id],{output,cost});
+  const gear=requires[id]||[];
+  Object.assign(rows[id],{output,cost,gear});
+  for(const m of gear){
+    rows[m].uses.push(id);
+    rows[m].facility=hearths.includes(m);
+  }
   for(const [m,n] of cost){
     if(!rows[m]||!Number.isInteger(n)||n<1)throw Error('Invalid ingredient '+m);
     rows[m].uses.push(id);
@@ -25,7 +31,7 @@ for(const [id,output,cost] of recipes){
 function depth(id,path=[]){
   if(natural.includes(id))return 0;
   if(path.includes(id)||!rows[id].cost)throw Error('Broken dependency at '+id);
-  return rows[id].depth|| (rows[id].depth=1+Math.max(...rows[id].cost.map(([m])=>depth(m,[...path,id]))));
+  return rows[id].depth|| (rows[id].depth=1+Math.max(...[...rows[id].cost.map(x=>x[0]),...rows[id].gear].map(m=>depth(m,[...path,id]))));
 }
 itemIds.forEach(id=>depth(id));
 
@@ -33,7 +39,7 @@ itemIds.forEach(id=>depth(id));
 // branch, so shared materials don't cause another purchase of the same inputs.
 function plan(data,target,count){
   if(!data[target]||!Number.isSafeInteger(count)||count<1||count>99)throw Error('Invalid target or count');
-  const raw={},steps={},stock={};
+  const raw={},steps={},stock={},tools=new Set();
   function take(id,qty){
     const row=data[id],node={id,qty,used:0,children:[]};
     if(!row.cost){
@@ -44,6 +50,10 @@ function plan(data,target,count){
     const times=Math.ceil((qty-node.used)/row.output);
     if(times){
       node.children=row.cost.map(([m,n])=>take(m,n*times));
+      for(const m of row.gear)if(!tools.has(m)){
+        tools.add(m);
+        node.children.push({...take(m,1),reusable:true});
+      }
       steps[id]=(steps[id]||0)+times;
     }
     stock[id]=(stock[id]||0)+times*row.output-qty;
@@ -51,13 +61,13 @@ function plan(data,target,count){
   }
   const tree=take(target,count);
   const order=Object.keys(steps).map(Number).sort((a,b)=>data[a].depth-data[b].depth);
-  return {tree,raw,steps,stock,order};
+  return {tree,raw,steps,stock,order,tools:[...tools]};
 }
 function tables(){
   const groups=Array.from({length:Math.max(...itemIds.map(id=>rows[id].depth))},()=>[]);
   const master=[];
   for(const [id,n,cost] of recipes){
-    const input=cost.map(([m,q])=>names[m]+q+'個').join(' ＋ ');
+    const input=cost.map(([m,q])=>names[m]+q+'個').join(' ＋ ')+rows[id].gear.map(m=>' （'+names[m]+(hearths.includes(m)?'・点火':'・携帯')+'）').join('');
     const line='| '+names[id]+' | '+input+' | '+n+' |';
     master.push(line);
     groups[rows[id].depth-1].push(line);

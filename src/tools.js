@@ -25,11 +25,15 @@ function advanceTool(id){
   return true;
 }
 const miningMaterials={
-  [PICK]:[ROCK,MOSS,ORE,IRON_ORE,COPPER_ORE,AZURE],
+  [PICK]:[ROCK,MOSS,ORE,IRON_ORE,COPPER_ORE,AZURE,...resourceIds.filter(i=>['ore','flint'].includes(forms[i]))],
+  [CHOPPER]:[LEAF,BLOOM,GOLD,HIDE,BONE,ANTLER,SINEW,FEATHER],
+  [STONE_AXE]:[LOG], [POLISHED]:[LOG], [BRONZE_AXE]:[LOG],
+  [HORN_PICK]:[GRASS,SOIL,SAND,MUD], [MALLET]:[ROCK,MOSS],
   [AXE]:[LOG],
   [SPADE]:[SOIL,GRASS,SAND]
 };
-const toolHint={
+miningMaterials[STONE_PICK]=miningMaterials[STEEL_PICK]=miningMaterials[PICK];
+const toolHint={...ageHelp,
   [SUSHI_BELL]:'寿司を呼ぶ（12マス）', [CHILLER]:'豆腐を冷やす（6マス）',
   [HAMMER]:'足場の端を狙う', [PICK]:'岩や鉱石を狙う', [AXE]:'原木を狙う',
   [SPADE]:'草地・土・砂を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'
@@ -92,12 +96,12 @@ function planTool(hit){
       cells.push(cell);
     }
   }
-  if(id===AXE)extend(1,1,4);
-  if(id===PICK){
+  if([AXE,STONE_AXE,POLISHED,BRONZE_AXE].includes(id))extend(1,1,id===AXE?4:id===POLISHED?3:id===STONE_AXE?2:5);
+  if([PICK,STONE_PICK,STEEL_PICK,HORN_PICK].includes(id)){
     const axis=start.findIndex((v,i)=>v!==hit.adj[i]);
-    if(axis>=0)extend(axis,Math.sign(start[axis]-hit.adj[axis]),2);
+    if(axis>=0)extend(axis,Math.sign(start[axis]-hit.adj[axis]),id===STONE_PICK?1:id===STEEL_PICK?4:2);
   }
-  if(id===SPADE)for(const d of [-1,1])extend(2-forward,d,1);
+  if([SPADE,MALLET,CHOPPER].includes(id))for(const d of [-1,1])extend(2-forward,d,1);
   return result;
 }
 // Recompute on input. The last rendered preview may be stale after changing

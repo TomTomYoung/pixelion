@@ -1,0 +1,283 @@
+'use strict';
+// Facilities share their cell with terrain. Extinguish and unregister on removal.
+const fires=new Set(),devices=new Map(),flights=[],landed=[],herd=[];
+let selectedArrow=WOOD_ARROW,shotDelay=0,fishDelay=0,bestScore=0;
+function trackDevice(x,y,z,id){
+  const k=index(x,y,z);
+  fires.delete(k);devices.delete(k);
+  if(hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER].includes(id))
+    devices.set(k,{id,x,y,z,key:k});
+}
+function fireState(hit,on){
+  if(!hit||!hearths.includes(hit.id)||get(hit.x,hit.y,hit.z)!==hit.id)return false;
+  const k=index(hit.x,hit.y,hit.z);
+  if(on){
+    fires.add(k);litBlocks.set(k,[hit.x+.5,hit.y+.5,hit.z+.5]);
+  }else{
+    fires.delete(k);litBlocks.delete(k);
+  }
+  return true;
+}
+function nearbyFire(id){
+  for(const k of fires){
+    const d=devices.get(k);
+    if(d?.id===id&&Math.hypot(d.x+.5-player.x,d.y+.5-player.y,d.z+.5-player.z)<=4)return true;
+  }
+  return false;
+}
+function gearReady(id){return hearths.includes(id)?nearbyFire(id):inventory[id]>0;}
+function activePower(d){
+  if(d.id===STEAM)return fires.has(d.key);
+  if(d.id===WIND)return surface(d.x,d.z)===d.y+1;
+  if(d.id!==WATERWHEEL)return false;
+  return facesAround.some(([x,y,z])=>get(d.x+x,d.y+y,d.z+z)===WATER);
+}
+const facesAround=[[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
+function deviceLights(){
+  const lights=[],power=[...devices.values()].filter(activePower);
+  for(const d of devices.values())if(d.id===SENSOR&&Math.hypot(player.x-d.x-.5,player.y-d.y,player.z-d.z-.5)<6&&
+    power.some(p=>Math.hypot(p.x-d.x,p.y-d.y,p.z-d.z)<=8))lights.push([d.x+.5,d.y+.5,d.z+.5]);
+  for(const a of landed)if(arrows[a.id].effect==='light')lights.push(a.p);
+  return lights;
+}
+function useDevice(h){
+  if(h.id===BRONZE_BELL){
+    const n=signalSushi([h.x+.5,h.y+1,h.z+.5]);
+    return '鐘のそばへ寿司を'+n+'匹呼びました';
+  }
+  if(h.id===WEATHER)return '気温 '+Math.round(18+7*Math.sin(TAU*day)-(h.y-23)*.6)+' ℃';
+  if(h.id===TRANSFER){
+    const list=[...devices.values()].filter(d=>d.id===TRANSFER).sort((a,b)=>a.key-b.key);
+    if(list.length<2)return '転送台をもう1台置いてください';
+    const i=list.findIndex(d=>d.key===index(h.x,h.y,h.z)),d=list[(i+1)%list.length];
+    if(collides(d.x+.5,d.y+1,d.z+.5))return '次の転送台の上を空けてください';
+    Object.assign(player,{x:d.x+.5,y:d.y+1,z:d.z+.5,vy:0});return '次の転送台へ移動しました';
+  }
+  if([WIND,WATERWHEEL,STEAM].includes(h.id))
+    return activePower(devices.get(index(h.x,h.y,h.z)))?'発電中　8マス以内の感知灯に給電':'停止中　'+itemHelp[h.id];
+  return '';
+}
+const gameSpecies=[
+  ['鹿',4,'#ab6739',[BONE,HIDE,ANTLER,SINEW]],['猪',5,'#774437',[BONE,HIDE,TUSK,FAT]],
+  ['羊',3,'#f7eddb',[FLEECE,HIDE,BONE]],['牛',5,'#513b37',[HIDE,BONE,FAT,SINEW]],
+  ['野鳥',1,'#498ead',[FEATHER,FEATHER,BONE]],['亀',3,'#68974b',[SHELL,BONE]]
+];
+const homes=[[54,87],[51,77],[74,94],[80,78],[69,86],[63,79],[81,88],[47,95],[59,98],[73,70],[54,81],[70,74]];
+function stockHerd(saved=[]){
+  herd.length=0;
+  for(const [i,[x,z]] of homes.entries()){
+    const species=i%gameSpecies.length,limit=gameSpecies[species][1],record=saved?.[i];
+    const node=[x,surface(x,z),z];
+    const a={species,node,home:node,hp:limit,wait:i*.21,gone:0,yaw:i,phase:0};
+    if(Number.isFinite(record?.gone))a.gone=clamp(record.gone,0,55);
+    if(Number.isInteger(record?.hp))a.hp=clamp(record.hp,1,limit);
+    positionFood(a,node);
+    herd.push(a);
+  }
+}
+function tickHerd(dt){
+  for(const a of herd){
+    if(a.gone){a.gone=Math.max(0,a.gone-dt);continue;}
+    if(foodDistance(a)>36)continue;
+    if(!foodFloor(a.node)){
+      const [x,,z]=a.home;
+      const spot=freeNode([x,surface(x,z),z],a);
+      if(!spot){a.gone=2;continue;}
+      positionFood(a,spot);
+    }
+    if(a.to&&!foodStep(a.node,a.to))positionFood(a,a.node);
+    if(a.to){
+      a.progress=Math.min(1,a.progress+dt*1.35);locateWalker(a);a.phase+=dt*9;
+      if(a.progress===1)positionFood(a,a.to);
+    }else if((a.wait-=dt)<=0){
+      const options=foodNeighbors(a.node).filter(n=>Math.hypot(n[0]-a.home[0],n[2]-a.home[2])<5&&
+        !herd.some(b=>b!==a&&!b.gone&&[b.node,b.to].some(m=>m&&n[0]===m[0]&&n[2]===m[2])));
+      a.to=options[Math.floor(hash(a.node[0],a.node[2],Math.floor(a.phase))*options.length)]||null;
+      if(a.to)a.yaw=Math.atan2(a.to[0]-a.node[0],a.to[2]-a.node[2]);
+      a.wait=1.6+hash(a.species,Math.floor(a.phase))*3;
+    }
+  }
+}
+function hunt(a,damage){
+  const [name,max,,items]=gameSpecies[a.species];
+  if(!damage)return name+'が振り向いた';
+  a.hp-=damage;
+  if(a.hp>0){a.wait=0;return name+'　残り '+a.hp+' / '+max;}
+  a.gone=55;a.hp=max;
+  if(!free)for(const id of items)inventory[id]++;
+  return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
+}
+function saveFrontier(){
+  return {selectedArrow,bestScore,fires:[...fires],herd:herd.map(({hp,gone})=>({hp,gone})),landed};
+}
+function resetFrontier(){
+  fires.clear();devices.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
+}
+function loadFrontier(saved){
+  stockHerd(saved?.herd);
+  if(isArrow(saved?.selectedArrow)&&Number.isInteger(saved.selectedArrow))selectedArrow=saved.selectedArrow;
+  if(Number.isInteger(saved?.bestScore))bestScore=clamp(saved.bestScore,0,10);
+  if(Array.isArray(saved?.fires))for(const key of saved.fires){
+    const d=devices.get(key);if(d)fireState(d,true);
+  }
+  if(Array.isArray(saved?.landed))for(const a of saved.landed.slice(-48)){
+    if(!Number.isInteger(a?.id)||!isArrow(a.id)||!Number.isFinite(a.life)||a.life<=0||
+      ![a.p,a.v].every(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite))||!inside(...a.p.map(Math.floor)))continue;
+    landed.push({id:a.id,p:a.p,v:a.v,life:Math.min(a.life,30),paid:a.paid===true});
+  }
+}
+function availableAmmo(){return ammoIds.filter(i=>free||inventory[i]>0);}
+function chooseAmmo(step=0){
+  const ids=availableAmmo();
+  if(!ids.length)return 0;
+  const at=ids.indexOf(selectedArrow);
+  selectedArrow=ids[at<0?0:(at+step)%ids.length];return selectedArrow;
+}
+function armArrow(id){
+  selectedArrow=id;
+  const bow=heldTool();
+  if(isBow(bow))return;
+  if(!free&&inventory[LAMINATED])equip(LAMINATED);
+  else if(free||inventory[BOW])equip(BOW);
+}
+function signalSushi(point){
+  let count=0;
+  for(const o of foodActors)if(!o.tofu&&!o.stay&&!o.gone&&Math.hypot(o.x-point[0],o.y-point[1],o.z-point[2])<=12){
+    o.beacon=point.slice();o.call=10;o.pause=0;count++;
+  }
+  return count;
+}
+function launch(){
+  const bow=heldTool();
+  if(!isBow(bow))return '弓を手に持ってください';
+  if(shotDelay>0)return '';
+  const id=chooseAmmo();
+  if(!id)return '矢がありません。工作の「弓矢」で矢を作ろう';
+  const speed=arrows[id].speed*(bow===LAMINATED?1.3:1);
+  if(!free)inventory[id]--;
+  flights.push({id,p:eyePos(),v:look(player.yaw,player.pitch).map(x=>x*speed),life:6,paid:!free});
+  shotDelay=.32;
+  return materials[id][0]+'　'+(free?'∞':'残り '+inventory[id]+'本');
+}
+// Continuous testing of every crossed voxel/face plus segment vs creature spheres.
+function lineTarget(p,dir,limit,animalsOnly=false){
+  let result=null;
+  for(const o of animalsOnly?herd:[...foodActors,...herd]){
+    if(o.gone)continue;
+    const v=foodCentre(o).map((x,i)=>x-p[i]);
+    const b=v.reduce((s,n,i)=>s+n*dir[i],0);
+    const r=o.species===4?.34:.45;
+    const q=b*b-v.reduce((s,n)=>s+n*n,0)+r*r;
+    if(q<0||b+Math.sqrt(q)<0)continue;
+    const distance=Math.max(0,b-Math.sqrt(q));
+    if(distance<limit){limit=distance;result={actor:o,distance};}
+  }
+  return result;
+}
+function hitArrow(a,h){
+  const {effect,damage}=arrows[a.id],o=h.actor;
+  let message='',recover=effect==='plain'||effect==='switch';
+  const refund=()=>{if(a.paid)inventory[a.id]++;};
+  if(effect==='return')refund();
+  if(h.id===TARGET){
+    const coords=[h.x,h.y,h.z],axis=coords.findIndex((x,i)=>x!==h.adj[i]);
+    const d=Math.hypot(...a.p.map((v,i)=>i===axis?0:v-coords[i]-.5));
+    const score=Math.max(1,10-Math.floor(18*d));bestScore=Math.max(score,bestScore);
+    if(effect!=='return')refund();
+    return score+'点　最高 '+bestScore+'点　矢を返却';
+  }
+  if(effect==='call'){
+    const count=signalSushi(a.p);
+    return '鏑矢の着弾点へ寿司を'+count+'匹呼びました';
+  }
+  if(o){
+    if(o.tofu){
+      if(effect==='ice'){o.fuse=0;o.chill=12;message='豆腐を12秒冷却しました';}
+      else if(armTofu(o))message='豆腐が点火しました！';
+      else message=o.chill?'豆腐は冷却中です':'豆腐は点火済みです';
+    }else if(o.species!==undefined)message=hunt(o,damage);
+    else{
+      if(!o.bond){o.scared=1.15;o.fearX=player.x;o.fearZ=player.z;o.pause=0;}
+      message='寿司に当たりました';
+    }
+  }else if(h.panel){
+    const f=details.panels.get(h.panel),[axis,...base]=gridParts(h.panel);
+    if(effect==='switch'&&f?.button&&panelAxes[axis].every((k,i)=>Math.abs(a.p[k]-base[k]-f.button[i])<=.14)){
+      const error=changePass(h.panel,'person');
+      message=error||('スイッチ　'+(f.pass.person?'人を通す':'人を止める'));
+    }else message=panelKinds[f.kind]+'で止まりました';
+  }else if((effect==='fire'||effect==='ice')&&fireState(h,effect==='fire')){
+    message=materials[h.id][0]+(effect==='fire'?'に点火しました':'を消火しました');
+  }
+  if((recover&&!o)||effect==='light'){
+    a.life=30;a.p=a.p.map((v,i)=>v-.018*a.v[i]/Math.hypot(...a.v));
+    landed.push(a);if(landed.length>48)landed.shift();
+  }
+  return message||({light:'着弾点を30秒照らします',fragile:'黒曜石の矢が砕けました',return:'金の矢が戻りました'}[effect]||'');
+}
+function advanceArrow(a,dt){
+  const shift=a.v.map((v,i)=>v*dt-(i===1?4.9*dt*dt:0));
+  const len=Math.hypot(...shift),dir=shift.map(v=>v/len);
+  let hit=raycast(a.p,dir,len,'bullet');
+  // A copper tip may hit a physical switch even on an otherwise permeable panel.
+  if(a.id===COPPER_ARROW&&details.panels.size){
+    const button=raycast(a.p,dir,len,'switch');
+    if(button?.panel&&button.distance<=(hit?.distance??len))hit=button;
+  }
+  hit=lineTarget(a.p,dir,hit?.distance??len)||hit;
+  a.p=a.p.map((x,i)=>x+dir[i]*(hit?.distance??len));
+  a.v[1]-=9.8*dt;a.life-=dt;
+  if(hit){a.life=0;const message=hitArrow(a,hit);return {done:true,message};}
+  return {done:a.life<=0||!inside(...a.p.map(Math.floor))};
+}
+function tickFrontier(dt){
+  shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
+  tickHerd(dt);
+  let message='',dirty=false;
+  for(let i=flights.length-1;i>=0;i--){
+    const a=flights[i],steps=Math.ceil(dt*120);
+    for(let k=0;k<steps;k++){
+      const hit=advanceArrow(a,dt/steps);
+      if(hit.done){flights.splice(i,1);message=hit.message||message;dirty=true;break;}
+    }
+  }
+  for(let i=landed.length-1;i>=0;i--){
+    const a=landed[i];a.life-=dt;
+    if(a.life<=0){landed.splice(i,1);continue;}
+    if(a.paid&&!free&&a.id!==LIGHT_ARROW&&Math.hypot(...a.p.map((v,k)=>v-eyePos()[k]))<=2&&clearSight(eyePos(),a.p,'bullet')){
+      landed.splice(i,1);inventory[a.id]++;dirty=true;
+      message=message||materials[a.id][0]+'を回収しました';
+    }
+  }
+  return {message,dirty};
+}
+function useNewTool(id,h){
+  if(isBow(id))return launch();
+  if(id===IGNITER){
+    if(!hearths.includes(h?.id))return '焚き火台・焼成窯・製錬炉・蒸気機関を狙おう';
+    const on=!fires.has(index(h.x,h.y,h.z));
+    fireState(h,on);return materials[h.id][0]+(on?'に点火しました':'を消火しました');
+  }
+  if(id===HOE){
+    if(h?.id!==GRASS||carriesDetail([h.x,h.y,h.z]))return '部品の付いていない草地を狙おう';
+    setBlock(h.x,h.y,h.z,SOIL);
+    if(!free)inventory[HEMP]++;
+    return free?'草地を耕しました':'草地を耕しました　麻 ＋1';
+  }
+  const dir=look(player.yaw,player.pitch);
+  if(id===SPEAR||id===DAGGER){
+    const animal=lineTarget(eyePos(),dir,Math.min(id===SPEAR?3.6:2,h?.distance??reach),true);
+    if(animal)return hunt(animal.actor,id===SPEAR?4:3);
+    if(id===DAGGER&&[HIDE,SINEW].includes(h?.id)&&!carriesDetail([h.x,h.y,h.z])&&dig(h))return materials[h.id][0]+'を切り出しました';
+    if(id===DAGGER)return '2マス以内の獲物か皮・腱を狙おう';
+  }
+  if(id===ROD||id===SPEAR){
+    if(fishDelay>0)return '魚が戻るまで '+Math.ceil(fishDelay)+'秒';
+    const water=raycast(eyePos(),dir,id===ROD?reach:3.6,'fishing');
+    if(water?.id!==WATER)return '池の水面を狙おう';
+    const count=id===ROD?(inventory[NET]?3:2):1;
+    if(!free)inventory[FISH]+=count;
+    fishDelay=4;return free?'魚を獲りました':'魚 ＋'+count;
+  }
+  return '';
+}
