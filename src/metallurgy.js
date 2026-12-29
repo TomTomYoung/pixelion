@@ -9,6 +9,10 @@ function registerHeat(key,station,item,threshold,seconds,output,input=null,tools
 }
 registerHeat('bloom',TATARA,KERA,65,12,3);
 registerHeat('jewel',TATARA,TAMA,75,9,3,null,[MALLET]);
+registerHeat('iron',FORGE,FE,60,10,5);
+registerHeat('bloomIron',FORGE,FE,55,8,4,[[KERA,2]]);
+registerHeat('plates',FORGE,IRON,50,6,5,null,[MALLET]);
+registerHeat('steel',FORGE,STEEL,80,14,5);
 function furnaceState(d){
   return d.heat??={temperature:0,air:0,key:'',left:0,progress:0,ready:0};
 }

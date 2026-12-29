@@ -191,21 +191,19 @@ const IGNITER=implement('igniter','火打ち具','f5ae44','spark',[[FLINT,1],[PY
   BOTTLE=product('bottle','ガラス瓶','70cacc','jar',4,[[SAND,2],[COAL,1]],'液体の容器',[KILN]),
   PIPE=product('pipe','陶管','cb6b48','pipe',4,[[MUD,1],[COAL,1]],'煙突の材料',[KILN]),
   CHIMNEY=product('chimney','煙突','8a615a','pipe',2,[[PIPE,2],[FIREBRICK,1]]),
-  FORGE=product('forge','製錬炉','4f5968','forge',1,[[FIREBRICK,4],[BELLOWS,1],[CHIMNEY,1]],'設置後に点火。鉱石・合金・鋼の加工に使う',[IGNITER]),
+  FORGE=product('forge','製錬炉','4f5968','forge',1,[[FIREBRICK,4],[BELLOWS,1],[CHIMNEY,1]],'点火して鉄鉱石や鉧を鉄塊に。鋼と鉄板も連続加工できる',[IGNITER]),
   TORCH=product('torch','松明','ea8043','torch',4,[[STICK,2],[SAP,1]],'暖かい光の照明',[CAMP]),
   CANDLE=product('candle','蜜蝋灯','ffc151','candle',4,[[WAX,1],[COTTON_YARN,1]],'小さな炎が光る',[CAMP]),
   SOUP=product('soup','魚の煮込み','fd9254','pot',2,[[FISH,1],[HONEY,1]],'地上の移動速度1.4倍・20秒',[POT,CAMP]);
 hearths.push(CAMP,KILN,FORGE);
-recipes.push([IRON,4,[[IRON_ORE,2],[COAL,1]]]);
-requires[IRON]=[FORGE];
-ageHelp[IRON]='点火した製錬炉から4マス以内で加工する';
+
 family=categories[3];
 const CU=product('cu','銅塊','d67c46','bar',3,[[NATIVE,1]],'自然銅を石槌で加工',[MALLET]),
   TIN=product('tin','錫','aed8e5','bar',4,[[TIN_ORE,1],[COAL,1]],'', [FORGE]),
   BRONZE=product('bronze','青銅','54ab8f','bar',4,[[CU,3],[TIN,1]],'', [CRUCIBLE,FORGE]),
   GOLD_BAR=product('goldBar','金塊','ffbf2d','bar',1,[[DUST_GOLD,2]],'砂金を集めて成形',[MALLET]),
   SILVER=product('silver','銀塊','e4ebff','bar',3,[[SILVER_ORE,1],[COAL,1]],'鏡・銀線・銀の矢に使う',[FORGE]),
-  FE=product('fe','鉄塊','8591ab','bar',4,[[IRON_SAND,2],[COAL,1]],'砂鉄から製錬する',[FORGE]),
+  FE=product('fe','鉄塊','8591ab','bar',4,[[IRON_ORE,2],[COAL,1]],'鉄鉱石を製錬する。炉内では鉧からも作れる',[FORGE]),
   STEEL=product('steel','鋼','61799a','bar',4,[[FE,2],[COAL,1]],'鋼のつるはしやばね鋼に使う',[FORGE]),
   ZINC=product('zinc','亜鉛','9bbcb6','bar',3,[[ZINC_ORE,1],[COAL,1]],'真鍮の材料',[FORGE]),
   BRASS=product('brass','真鍮','d7a443','bar',4,[[CU,2],[ZINC,1]],'歯車や鏑矢の材料',[CRUCIBLE,FORGE]),
@@ -441,8 +439,13 @@ family='製鉄';
 const TATARA=product('tatara','たたら炉','ae5539','tatara',1,[[MUD,4],[FIREBRICK,2],[BELLOWS,1]],'砂鉄と木炭で鉧を作る。R で連続製鉄と送風',[IGNITER]),
   KERA=product('bloom','鉧（けら）','68534c','ore',2,[[IRON_SAND,2],[COAL,1]],'たたら炉で作る鉄の塊。玉鋼の素材',[TATARA]),
   TAMA=product('tamahagane','玉鋼','8da1c7','bar',2,[[KERA,2],[COAL,1]],'鉧を選別して鍛えた鋼',[TATARA,MALLET]);
+// Preserve all legacy IDs. The bloom is the metal fitting for a new forge.
+recipes.find(r=>r[0]===FORGE)[2].push([KERA,1]);
+recipes.push([IRON,4,[[FE,2]]]);
+requires[IRON]=[FORGE,MALLET];
+ageHelp[IRON]='点火した製錬炉から4マス以内で鉄塊を石槌で打つ';
 hearths.push(TATARA);
-const isFurnace=id=>id===TATARA;
+const isFurnace=id=>id===TATARA||id===FORGE;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
 const mobileModel=id=>id===CART||rotary(id);
@@ -497,7 +500,7 @@ const itemHelp={...ageHelp,
   [AXE]:'狙った原木から上へ最大5本切る',
   [PICK]:'岩や鉱石を奥に最大3マス掘る',
   [COMPASS]:'出発地点・西の洞窟・風車へ案内',
-  [IRON_ORE]:'洞窟や地下の銀色の鉱脈。鉄板の材料',
+  [IRON_ORE]:'洞窟や地下の銀色の鉱脈。製錬炉で鉄塊にする',
   [COPPER_ORE]:'洞窟や地下の橙色の鉱脈。銅板の材料',
   [AZURE]:'青い鉱脈。帰還石・青灯り・ステンドグラスの材料',
   [IRON]:'跳躍台の材料', [COPPER]:'加速床・角ランタンの材料',

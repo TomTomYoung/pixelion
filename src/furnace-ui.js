@@ -30,7 +30,7 @@ function openFurnace(d){
     },!hot||!!h.air||airSource(d));
     const select=el('select','');select.ariaLabel='炉の加工品';select.id='heatItem';
     for(const plan of programs.values())if(plan.station===d.id){
-      const option=el('option',materials[plan.item][0]+' × '+plan.output+'　炉熱 '+plan.threshold+' 以上 ・ '+plan.seconds+'秒',select);
+      const option=el('option',(plan.key==='bloomIron'?'鉧 → ':'')+materials[plan.item][0]+' × '+plan.output+'　炉熱 '+plan.threshold+' 以上 ・ '+plan.seconds+'秒',select);
       option.value=plan.key;
     }
     select.value=selected;select.disabled=!!h.key;

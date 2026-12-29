@@ -1208,3 +1208,16 @@ testGame('Ironworks tatara heats, accepts hand blast, pauses without fuel and re
   assert.equal(emptyHeat(getF(),true),2);assert.equal(inventory[IRON_SAND],4);assert.equal(inventory[COAL],2);
   assert(!dig(getF()));assert.equal(emptyHeat(getF()),3);assert(!emptyHeat(getF()));assert(dig(getF()));
 });
+testGame('Ironworks smelter accepts both ore and bloom, requires a mallet for plates and never refunds finished steel',()=>{
+  const {rows,plan}=production;
+  const route=plan(rows,IRON,4);assert(route.tools.includes(TATARA)&&route.tools.includes(FORGE));
+  assert(route.raw[IRON_SAND]&&route.raw[IRON_ORE]);
+  setBlock(63,45,81,FORGE);const d=devices.get(index(63,45,81));
+  inventory[FUEL]=2;inventory[KERA]=2;inventory[COAL]=2;inventory[IRON_ORE]=2;
+  assert(fireState(d,true));assert(loadHeat(d,'bloomIron'));assert(!loadHeat(d,'iron'));
+  tickHeat(19);assert.equal(emptyHeat(d),4);
+  assert(!loadHeat(d,'plates'));inventory[MALLET]=1;assert(loadHeat(d,'plates'));
+  tickHeat(8);assert.equal(emptyHeat(d),5);
+  assert(loadHeat(d,'steel'));tickHeat(14);assert(!emptyHeat(d,true));assert.equal(emptyHeat(d),5);
+  assert(loadHeat(d,'iron'));tickHeat(10);assert.equal(emptyHeat(d),5);assert(!inventory[COAL]);
+});
