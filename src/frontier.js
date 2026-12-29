@@ -311,14 +311,14 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {shots:saveShots(),heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   hauling=null;
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
-  loadShots(saved?.shots);
+  loadShots(saved?.shots);loadPieces(saved?.pieces);
   stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
@@ -429,7 +429,7 @@ function hitArrow(a,h){
   }
   return message||({light:'着弾点を30秒照らします',fragile:'黒曜石の矢が砕けました',return:'金の矢が戻りました'}[effect]||'');
 }
-function advanceArrow(a,dt){
+function stepProjectile(a,dt){
   const shift=a.v.map((v,i)=>v*dt-(i===1?4.9*dt*dt:0));
   const len=Math.hypot(...shift),dir=shift.map(v=>v/len);
   let hit=raycast(a.p,dir,len,'bullet');
@@ -441,11 +441,16 @@ function advanceArrow(a,dt){
   hit=lineTarget(a.p,dir,hit?.distance??len)||hit;
   a.p=a.p.map((x,i)=>x+dir[i]*(hit?.distance??len));
   a.v[1]-=9.8*dt;a.life-=dt;
-  if(hit){a.life=0;const message=a.gun?impactGun(a,hit):hitArrow(a,hit);return {done:true,message};}
+  return hit;
+}
+function advanceArrow(a,dt){
+  const hit=stepProjectile(a,dt);
+  if(hit){a.life=0;const message=a.cannon?impactShell(a,hit):a.gun?impactGun(a,hit):hitArrow(a,hit);return {done:true,message};}
   return {done:a.life<=0||!inside(...a.p.map(Math.floor))};
 }
 function tickFrontier(dt){
   tickShots(dt);
+  for(const d of devices.values())if(d.aim?.wait)d.aim.wait=Math.max(0,d.aim.wait-dt);
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   const counterMessage=tickCounters(dt);
   tickHerd(dt);rollCart(dt);

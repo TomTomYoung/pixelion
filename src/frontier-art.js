@@ -12,6 +12,10 @@ function missileArt(g,a,stuck){
   const [x,y,z]=a.v,pitch=Math.atan2(y,Math.hypot(x,z)),c=Math.cos(pitch),s=Math.sin(pitch);
   atYaw(g,a.p,Math.atan2(-z,x),()=>{
     const along=(u,w,h,color,lit=0)=>g.cuboid(-u*c,-u*s,0,w,h,h,color,pitch,lit);
+    if(a.cannon){
+      along(.185,.35,.09,materials[a.id][1],1);along(0,.218,.226,'#283946');
+      along(-.04,.072,.235,materials[a.id][1],1);return;
+    }
     if(a.gun){
       along(.21,.38,.034,materials[a.id][1],1);along(0,.1,.066,'#fff6ca',1);return;
     }
@@ -121,6 +125,7 @@ function frontierArt(g,t,eye){
   for(const d of devices.values()){
     const x=d.x+.5,y=d.y+1,z=d.z+.5;
     if(Math.hypot(eye[0]-x,eye[1]-y,eye[2]-z)>36)continue;
+    if(isCannon(d.id))pieceArt(g,d);
     if([TATARA,FORGE,KILN].includes(d.id))hearthArt(g,d,t);
     if(d.id===EAF)arcArt(g,d,t);
     if(d.id===CONVERTER)converterArt(g,d,t);
@@ -220,4 +225,33 @@ function hearthArt(g,d,t){
     for(const x of [-.355,.355])box(x,.61,0,.137,.75,.179,'#43434e');
     box(0,.96,0,.568,.059,.575,'#30333c');
   }else box(0,.929,0,.279,.069,.276,'#7b3726');
+}
+function pieceArt(g,d){
+  const a=train(d),heavy=d.id===MORTAR,c=materials[d.id][1],phi=a.angle*TAU/360;
+  const flashTime=pieces[d.id].wait-a.wait,kick=Math.max(0,1-flashTime*3.4);
+  atYaw(g,[d.x+.5,d.y,d.z+.5],Math.PI/2-a.yaw*TAU/360,()=>{
+    const box=(...p)=>g.cuboid(...p);
+    const trim=heavy?'#70ffff':'#ecae52',bed=heavy?'#245061':'#a85431';
+    box(0,.163,0,.82,.126,.72,'#343a45');
+    box(-.075,.307,0,.826,.21,.585,bed);
+    if(!heavy){
+      for(const z of [-.353,.353])rim(g,-.073,.268,z,.226,0);
+    }else for(const x of [-.31,.31])for(const z of [-.31,.31])box(x,.094,z,.205,.17,.193,'#b58b44');
+    const barrel=(x,w,h,color,lit=0)=>{
+      const dx=x-kick*.118;
+      g.cuboid(dx*Math.cos(phi),.68+dx*Math.sin(phi),0,w,h,h,color,phi,lit);
+    };
+    const end=heavy?.427:.648,width=heavy?.393:.262;
+    barrel((end-.28)/2,end+.28,width,c);
+    barrel(-.242,.114,width+.058,'#263747');
+    for(const x of [-.168,.157,end-.068])barrel(x,.069,width+.052,trim);
+    barrel(end,.05,width+.044,'#394558');barrel(end+.027,.016,width*.73,'#142331');
+    if(kick>0)barrel(end+.108,.18*kick,.342*kick,'#ffcc65',1);
+    for(const side of [-1,1]){
+      box(0,.512,side*.25,.219,.459,.087,bed);
+      box(0,.678,side*.301,.157,.15,.046,trim);
+      box(0,.678,side*.337,.097,.097,.046,'#465565');
+    }
+    box(-.343,.39,0,.128,.05,.12,a.wait?'#ff6146':'#56ffb7',0,1);
+  });
 }

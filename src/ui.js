@@ -123,6 +123,7 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id){
+  if(isCannon(id))return '照準';
   if(isFurnace(id))return '炉を開く';
   if(rotary(id))return '機構';
   if(hearths.includes(id))return '燃料追加';
@@ -136,6 +137,7 @@ function activateTarget(){
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   const pet=stockTarget(hit);if(pet)return openCare(pet);
+  if(isCannon(hit?.id))return openPiece(devices.get(heatKey(hit)));
   if(isFurnace(hit?.id))return openFurnace(devices.get(heatKey(hit)));
   if(rotary(hit?.id))return openDrive(devices.get(heatKey(hit)));
   if(hit?.panel)return useButton();
@@ -330,6 +332,7 @@ function refreshPack(message=''){
       if(wearable(i)){
         equip(i);sfx('tap');refreshPack(storeGame()?materials[i][0]+'を装備しました':'保存できませんでした');return;
       }
+      if(shellRound(i)){refreshPack('設置した砲を狙って「照準」を開き、弾を選びます');return;}
       if(gunRound(i)){
         if(!free&&!inventory[i]){refreshPack('先に弾を作ってください');return;}
         equip(i);storeGame();refreshPack(materials[i][0]+'を選択しました。銃を持つと使えます。');return;
@@ -352,7 +355,7 @@ function refreshPack(message=''){
     button.className='recipe';button.disabled=!canMake(r);
     button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small>'+(need?'<small class="gear">'+need+'</small>':'')+'<small class="effect">'+itemInfo(id)+'</small></span><span class="plus">'+(button.disabled?'不足':isDish(id)?'調理':'作る')+'</span>';
     button.onclick=()=>{
-      if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(wearable(id)?wearSlots[equipment[id].slot]+'に装備中':gunRound(id)?'使用する弾に設定しました':isArrow(id)?isBow(heldTool())?'弓にセット':'弓も作ってください':(chosen+1)+' 番に装備中'));}
+      if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(wearable(id)?wearSlots[equipment[id].slot]+'に装備中':shellRound(id)?'砲の照準画面から選択':gunRound(id)?'使用する弾に設定しました':isArrow(id)?isBow(heldTool())?'弓にセット':'弓も作ってください':(chosen+1)+' 番に装備中'));}
     };
     craft.append(button);
   }
@@ -378,7 +381,7 @@ function showPage(next,filterItem=0){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={furnace:'炉の操作',works:'動力機構',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';

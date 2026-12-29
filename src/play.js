@@ -89,6 +89,7 @@ function equip(t) {
     if(free||inventory[t])outfits[+free][equipment[t].slot]=t;
     return;
   }
+  if(shellRound(t))return;
   if(gunRound(t)){chosenRound=t;return;}
   if(isArrow(t)){armArrow(t);return;}
   const i=belt.indexOf(t);
@@ -234,6 +235,7 @@ function installBlock(cell,t,trim=null,skin=null) {
   }
   if(!free)inventory[t]--;
   setBlock(x,y,z,t);
+  if(isCannon(t))train(devices.get(index(x,y,z))).yaw=bearing(player.yaw*360/TAU);
   if(t===LIGHT && lights.size>=3 && !free)earned=true;
   return '';
 }

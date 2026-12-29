@@ -242,7 +242,7 @@ hearths.push(STEAM);
 family=categories[4];
 const BOW=implement('bow','木の弓','e4a356','bow',[[WOOD,2],[CORD,1]],'右クリックで発射。Qで矢を選ぶ'),
   LAMINATED=implement('laminated','合成弓','7fe1d7','bow',[[BOW,1],[ANTLER,1],[GLUE,1],[SINEW,1]],'初速が上がり矢が遠くまで届く',[AWL]),
-  TARGET=product('target','弓の的','c64133','target',2,[[WOOD,1],[PAPER,1]],'中心に近いほど高得点。的に当たった矢は戻る'),
+  TARGET=product('target','弓の的','c64133','target',2,[[WOOD,1],[PAPER,1]],'中心に近いほど高得点。的に当たった矢・弾は戻る'),
   SHAFT=product('shaft','矢柄','d69248','stick',8,[[STICK,2]]),
   FLETCH=product('fletch','羽根付きの矢柄','cc9957','feather',8,[[SHAFT,8],[FEATHER,1]]);
 function arrow(k,n,c,num,cost,speed,damage,effect,desc){
@@ -505,12 +505,18 @@ const SPARK_SHOT=product('sparkShot','星晶弾','ffcd5e','shot',12,[[ORE,1],[IR
   FROST_SHOT=product('frostShot','冷気弾','62e2ff','shot',8,[[AZURE,1],[SILVER,1]],'豆腐を冷やし、着弾点の火を消す'),
   MATCH_GUN=implement('matchGun','火縄銃','bd673b','matchGun',[[WOOD,2],[IRON_ROD,2],[WOOD_SCREW,2],[IGNITER,1]],'単発。威力8。自動装填1.8秒。Q で弾を切替',[METAL_VISE]),
   REPEATER=implement('repeater','星晶連発銃','338f95','repeater',[[STEEL_ROD,1],[FINE_GEAR,2],[BOLT,2],[STAR_CORE,1]],'威力5。0.25秒ごとに5連射、以降は自動装填2秒',[METAL_VISE]);
+const CANNON_BALL=product('cannonBall','衝撃砲弾','f9943e','ballShot',4,[[PIG_IRON,1],[ORE,1]],'命中地点の周囲に衝撃。地形を壊さない'),
+  QUARRY_BALL=product('quarryBall','採掘砲弾','64eaca','ballShot',3,[[TAMA,1],[AZURE,1]],'天然の岩や鉱石を最大7マス回収。建築と設備は保護'),
+  FIELD_GUN=product('fieldGun','鋳鉄砲','617487','fieldGun',1,[[PIG_IRON,2],[BOLT,2],[WHEEL,2],[WASHER,2]],'R で照準。低い弾道で直線に近い射撃。再装填3秒',[METAL_VISE]),
+  MORTAR=product('mortar','星晶臼砲','377d82','mortar',1,[[BILLET,2],[FINE_GEAR,2],[NUT,2],[STAR_CORE,1]],'R で照準。高い弾道で障害物の向こうへ。再装填4秒',[METAL_VISE]);
+const isCannon=id=>id===FIELD_GUN||id===MORTAR;
+const shellRound=id=>id===CANNON_BALL||id===QUARRY_BALL;
 const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;
 const isGun=id=>id===MATCH_GUN||id===REPEATER;
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>pottery(id)||isFurnace(id)||id===CART||rotary(id);
+const mobileModel=id=>isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
 const isBox=id=>id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
@@ -518,10 +524,10 @@ const isGear=id=>forms[id]?.startsWith('tool:')||false;
 const resourceIds=Object.keys(sources).map(Number);
 // Groups added after the legacy categories. Preserve numerical IDs across saves.
 
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&!gunRound(id)&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id));
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&!gunRound(id)&&!shellRound(id)&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id));
 const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
 const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
-const collectible = id => gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
+const collectible = id => shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
 const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;

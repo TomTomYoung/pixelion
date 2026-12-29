@@ -74,6 +74,19 @@ function materialArt(id,rect,edge){
   if(mobileModel(id)||s==='scrap'){
     r(0,0,16,16,'#213740');edge(0,0,16,16,'#172937');
   }
+  if(isCannon(id)){
+    const trim=id===MORTAR?'#76e4ed':'#edba66';
+    r(1,11,14,3,'#86452d');r(2,13,3,2,ink);r(11,13,3,2,ink);
+    if(id===MORTAR){for(let i=0;i<5;i++)r(3+i,8-i*2,6,3,i%3?c:trim);r(6,1,8,2,trim);}
+    else{r(1,5,14,4);r(1,5,14,1,h);for(const x of [2,8,13])r(x,4,2,6,trim);
+      r(3,9,6,6,ink);r(4,10,4,4,trim);r(5,11,2,2,c);}
+    return;
+  }
+  if(shellRound(id)){
+    r(1,4,14,8,ink);r(4,1,8,14,ink);r(3,3,10,10,'#475869');r(4,4,3,2,pale);
+    if(id===QUARRY_BALL){r(5,8,6,2);r(7,6,2,6);}else r(1,8,14,3);
+    return;
+  }
   if(gunRound(id)){
     r(3,4,10,8,ink);r(5,2,6,12,ink);r(4,5,8,6,c);r(6,3,4,10,c);
     r(5,5,3,3,pale);r(8,10,3,2,d);
@@ -456,7 +469,7 @@ function tileArt(id){
   // Auxiliary tiles share numbers with non-block items, never their pixels.
   let base=(id<turfSide||id>=REEL)&&materials[id]?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
-  if(gunRound(id)){materialArt(id,rect,edge);paint.restore();return;}
+  if(gunRound(id)||shellRound(id)){materialArt(id,rect,edge);paint.restore();return;}
   if(isTool(id)||isArrow(id)||wearable(id)&&id!==LEATHER_COAT){paintTool(id,rect);paint.restore();return;}
   if(id>=HERB && id<=BELL) {
     for(let i=0;i<6;i++) {
@@ -829,7 +842,7 @@ function cubeIcon(id) {
     paintTool(id,(x,y,w,h,color)=>{p.fillStyle=color;p.fillRect(x,y,w,h);});
     g.drawImage(c2,0,0,64,64);return icons[id]=c.toDataURL();
   }
-  if(gunRound(id)||isTool(id)||isArrow(id)||wearable(id)||isDish(id)||isCookware(id)||mobileModel(id)||id===SCRAP){
+  if(shellRound(id)||gunRound(id)||isTool(id)||isArrow(id)||wearable(id)||isDish(id)||isCookware(id)||mobileModel(id)||id===SCRAP){
     g.drawImage(atlas,id%8*16,(id>>3)*16,16,16,0,0,64,64);
     return icons[id]=c.toDataURL();
   }

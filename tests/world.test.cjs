@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('388 items in 21 groups, with 254 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('392 items in 21 groups, with 256 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,388);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,254);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,392);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,256);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,328);
+  assert.equal(recipes.length,332);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -261,7 +261,10 @@ testGame('388 items in 21 groups, with 254 blocks, 39 tools, 14 arrows and 25 pa
     for(const [t,n] of cost)inventory[t]=n;
     const gear=requires[id]||[];
     for(const m of gear){assert(reachable.has(m));enable(m);}
-    assert(make(r));assert.equal(gunRound(id)?chosenRound:isArrow(id)?selectedArrow:wearable(id)?wearing(equipment[id].slot):belt[chosen],id);
+    const prev=belt[chosen];
+    assert(make(r));
+    if(shellRound(id))assert.equal(belt[chosen],prev);
+    else assert.equal(gunRound(id)?chosenRound:isArrow(id)?selectedArrow:wearable(id)?wearing(equipment[id].slot):belt[chosen],id);
     assert.equal(inventory[id],count);
     assert.equal(inventory.reduce((a,b)=>a+b),count+gear.filter(m=>!hearths.includes(m)).length);
   }
@@ -380,7 +383,7 @@ testGame('A tool is a reusable stack, never terrain. Storage and slot survive re
   }
   assert(storeGame());restoreGame();
   assert.equal(boxTotal(chestKey),itemIds.filter(isTool).length);
-  assert.equal(belt[chosen],age.starSpear);
+  assert.equal(belt[chosen],itemIds.filter(isTool).at(-1));
   equip(COMPASS);
   assert.equal(transferStack(chestKey,COMPASS,false,false),1);
   assert.equal(heldTool(),COMPASS);
@@ -1354,4 +1357,44 @@ testGame('Firearms five shot lock, cold rounds, free mode and selected ammunitio
   assert.equal(inventory[FROST_SHOT],0);assert.equal(selectRound(),SPARK_SHOT);
   free=true;tickShots(1);assert(fireGun(REPEATER));assert.equal(inventory[SPARK_SHOT],1);
   const pet={species:0,bond:1,hp:3};impactGun(flights.pop(),{actor:pet});assert.equal(pet.hp,3);
+});
+testGame('Artillery firing, predicted contact, target credit, cooldown and ammunition persistence',()=>{
+  const key=index(64,45,86);
+  setBlock(64,45,86,FIELD_GUN);setBlock(64,46,78,TARGET);
+  const d=devices.get(key),a=train(d),p=previewShell(d);
+  assert.equal(p.h.id,TARGET);assert.equal(p.name,materials[TARGET][0]);assert(!firePiece(d));
+  inventory[CANNON_BALL]=2;assert(firePiece(d));assert(!firePiece(d));
+  assert.equal(inventory[CANNON_BALL],1);tickFrontier(.5);
+  assert(bestScore>0);assert.equal(inventory[CANNON_BALL],2);assert(!flights.length);
+  a.angle=21;a.yaw=92;a.round=QUARRY_BALL;
+  storeGame();restoreGame();assert(!firePiece(d));
+  const q=devices.get(key);assert.deepEqual(train(q),{angle:21,yaw:92,wait:2.5,round:QUARRY_BALL});
+  free=true;assert(!firePiece(q));tickFrontier(2.51);assert(firePiece(q));assert.equal(inventory[QUARRY_BALL],0);
+});
+testGame('Artillery arc clears a wall, respects panel filters and cannot leak an impact through a wall',()=>{
+  setBlock(64,45,86,FIELD_GUN);const key=index(64,45,86),d=devices.get(key);
+  const k=gridSide([64,45,86],2,false),cover=panelKit('fence');
+  details.attach(k,cover);details.panels.get(k).pass.bullet=false;
+  assert.equal(previewShell(d).h.panel,k);details.panels.get(k).pass.bullet=true;
+  for(let y=44;y<49;y++)setBlock(64,y,83,ROCK);
+  assert.equal(previewShell(d).h.id,ROCK);
+  setBlock(64,45,86,MORTAR);const high=previewShell(devices.get(key));
+  assert(high.range>10&&Math.max(...high.path.map(t=>t[1]))>10);
+  const wild={species:0,hp:10,x:64.5,y:45,z:82.7},friend={...wild,z:84.6,bond:1};
+  herd.splice(0,herd.length,wild,friend);
+  impactShell({p:[64.5,45.6,84],v:[0,0,-10],id:CANNON_BALL},{x:64,y:45,z:83,id:ROCK});
+  assert.equal(wild.hp,10);assert.equal(friend.hp,10);assert.equal(get(64,45,83),ROCK);
+});
+testGame('Artillery quarry shells collect only unmodified exposed resources with no paid attachments',()=>{
+  const x=64,y=45,z=82,h={x,y,z,id:ROCK};
+  put(x,y,z,ROCK);
+  for(const [a,b,c] of facesAround)put(x+a,y+b,z+c,IRON_ORE);
+  setBlock(x+1,y,z,ROCK);setBlock(x-1,y,z,CHEST);
+  const face=gridSide([x,y,z],1,true);
+  details.attach(face,panelKit('board'));
+  const initial=inventory[IRON_ORE];
+  assert.equal(quarryHit(h),4);assert.equal(inventory[IRON_ORE]-initial,3);
+  assert.equal(get(x,y+1,z),IRON_ORE);assert.equal(get(x+1,y,z),ROCK);assert.equal(get(x-1,y,z),CHEST);
+  assert.equal(quarryHit(h),0);assert.equal(quarryHit({...h,x:x+1}),0);
+  assert.equal(quarryHit({panel:face}),0);
 });

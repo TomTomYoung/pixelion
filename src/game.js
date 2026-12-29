@@ -92,6 +92,7 @@ function useHandTool(hit){
 }
 function interact(which){
   const hit=aim();
+  if(which==='place'&&shellRound(belt[chosen])){toast('設置した砲を狙い、R か「照準」で弾を選びます');return;}
   if(which==='place'&&wearable(belt[chosen])){
     action=null;equip(belt[chosen]);updateHud();storeGame();return;
   }
