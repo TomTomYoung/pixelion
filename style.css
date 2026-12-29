@@ -196,7 +196,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #choices small,#editFoot small{font-size:12px;color:#c2dbe3;line-height:1.65}
 #choices .actions button{flex:1;white-space:nowrap;min-height:39px}
 #choices .actions select,#choices label select{flex:1;max-width:100%;min-width:0}
-#choices .filters{display:flex;gap:6px}
+#choices .filters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #choices .filters button{flex:1;font-size:13px;padding:5px}
 #choices .allow{background:#155355;color:#91efcf}
 #choices .deny{background:#593c3a;color:#ffbf9b}
@@ -532,3 +532,12 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #setCourse{min-height:44px;font-size:15px}
 #setCourse:disabled{font-size:13px;padding:6px;color:#c4dbe4;background:#1f3e54;box-shadow:none}
 @media(max-height:520px){#atlas{display:grid;grid-template-columns:45% 1fr;gap:6px}#atlasMap{grid-column:1;grid-row:2/6;width:100%}.atlasTop{grid-column:1/-1}#isleName{font-size:13px}#supplies{gap:3px}#supplies span{font-size:12px;padding:2px 4px}#supplies img{width:18px;height:18px}}
+#ship{gap:10px}
+#ship strong{color:#ffdb81;font-size:17px}
+#ship .good,#ship .bad,#ship .shipMsg{padding:9px 11px;background:#0d2737;border-radius:9px;line-height:1.5;overflow-wrap:anywhere}
+#ship .good{color:#7aead0}
+#ship .bad{color:#ffb698}
+#ship .shipMsg{color:#ffdc8c;font-size:14px}
+#ship button{min-height:42px;font-size:14px}
+#ship button:disabled{opacity:.6}
+#ship .note{margin:0;line-height:1.55}

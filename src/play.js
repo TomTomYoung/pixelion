@@ -63,7 +63,7 @@ function setBlock(x,y,z,t){
 function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
-      world:currentWorld,
+      world:currentWorld,vessel:saveVessel(),
       player,inventory,belt,chosen,outfits,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests]
     }));
     loaded=true;saveOK=true;
@@ -73,7 +73,7 @@ function storeGame(){
 }
 function restoreGame(world=currentWorld){
   if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
-  currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
+  resetVessel();currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);
   resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
@@ -107,7 +107,7 @@ function restoreGame(world=currentWorld){
   Object.assign(player,save.player);
   if(![player.x,player.y,player.z,player.yaw,player.pitch].every(Number.isFinite) ||
     !inside(player.x,player.y,player.z) || collides(player.x,player.y,player.z)) goHome();
-  loaded=true;
+  loadVessel(save.vessel);loaded=true;
 }
 function equip(t) {
   if(wearable(t)){

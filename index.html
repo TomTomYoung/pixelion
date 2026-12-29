@@ -104,10 +104,12 @@
         <div id="isleNote" class="note"></div>
         <button id="setCourse" class="primary">コンパスで案内</button>
       </div>
+      <div id="ship" class="page" hidden></div>
       <div id="pause" class="page">
         <div id="progress"></div><div id="mapInfo"></div>
         <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
+        <button id="shipButton">船室の点検　H</button>
         <button id="mapButton">群島図 ・ 島の資源を探す</button>
         <button id="editPause">細部編集</button>
         <button id="return"><span data-icon="home"></span>最初の場所に戻る</button>
@@ -134,6 +136,7 @@
         <p class="note"><b>転炉</b>　石槌で鉄板を鉄くずに。銑鉄・鉄くず・石灰を転炉で吹錬すると転炉鋼塊になります。製錬炉の「鋼塊 → 鋼」で仕上げます。</p>
         <p class="note"><b>高炉</b>　貝殻を焼成窯で石灰に加工し、鉄鉱石・木炭と合わせて銑鉄を作ります。連続加工で「送風待ち」と出たらふいごを踏みます。</p>
         <p class="note"><b>製錬炉</b>　耐火レンガ4・ふいご・煙突・鉧で製錬炉を作ります。鉄鉱石と木炭から鉄塊へ。石槌で鉄板、木炭を加えて鋼に加工します。R で鉧から鉄塊を作ることもできます。</p>
+        <p class="note"><b>気密点検</b>　室内に立ち H または一時停止の「船室の点検」。漏れの経路を表示して開口部を塞ぎます。B の面設定で空気を止められます。船体はねじジャッキで範囲を取り「船体に登録」。</p>
         <p class="note"><b>群島図</b>　一時停止から群島図を開き、島を選ぶと特産品が分かります。コンパスがあれば目的地に指定できます。M でも開けます（ねじジャッキを持つ場合は一体移動）。</p>
         <p class="note"><b>構造物の一体移動</b>　ねじジャッキを手に持ち、対角のブロックを R か「始点」「終点」で指定。範囲内の設置物とその上の乗員を6方向に移動できます。空を狙って R で始点を解除。地面、範囲外と共有する線・点、けん引中の荷車は外します。</p>
         <p class="note"><b>粘土の補給</b>　木板4と岩2で沈殿槽を作り、水の横か真上に置きます。R か「機構」で土を入れて画面を閉じ、6秒後に土2個分の粘土1個を回収。動力軸で加速できます。</p>
@@ -229,6 +232,7 @@
 <script src="src/screws.js"></script>
 <script src="src/drive.js"></script>
 <script src="src/assembly.js"></script>
+<script src="src/cabin.js"></script>
 <script src="src/drive-art.js"></script>
 <script src="src/frontier-art.js"></script>
 <script src="src/food-art.js"></script>
@@ -241,6 +245,7 @@
 <script src="src/detail-editor.js"></script>
 <script src="src/world-menu.js"></script>
 <script src="src/atlas.js"></script>
+<script src="src/ship-ui.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

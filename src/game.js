@@ -199,6 +199,7 @@ window.addEventListener('keydown',e=>{
   }
   if((mode==='playing'||mode==='pack') && /^Digit[1-8]$/.test(k)){selectSlot(+k[5]-1);return;}
   if(mode!=='playing')return;
+  if(k==='KeyH')return openShip();
   if(k==='KeyM')return holdingJack()?selectHull():openAtlas();
   if(k==='KeyQ')cycleMount();
   if(k==='KeyV')switchView();
@@ -369,6 +370,7 @@ function draw(t){
   }
   if(holdingJack()&&!onTitle)drawHull(g,hit);
   else hullSelection=null;
+  if(mode==='playing')drawLeak(g);
   drawMovingGates(g,t);
   if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -609,7 +609,7 @@ testGame('A sliding gate stops walking in either direction, protects the player 
   walk(15);assert(player.z<85.7);assert.equal(changePass(key,'person'),'');
   player.yaw=Math.PI;walk(30);assert(player.z>85.6&&player.z<85.7);
   assert(storeGame());restoreGame();
-  assert.deepEqual(details.panels.get(key).pass,{person:false,water:true,bullet:false});
+  assert.deepEqual(details.panels.get(key).pass,{person:false,water:true,bullet:false,air:false});
 });
 testGame('Editor and free placements never create inventory. Unheld, obstructed or distant parts cannot be spent',()=>{
   player.pitch=-Math.atan(1.62/2);
@@ -1551,4 +1551,30 @@ testGame('Habitat saves retain tame wolves, player edits and region IDs without 
   assert.equal(get(62,44,85),WOOD);assert.equal(inventory[MUD],8);
   assert.equal(herd[wolf].bond,3);assert.equal(herd[wolf].species,6);
   restoreGame(null);assert.equal(regions.length,0);assert.equal(destinations.length,3);
+});
+testGame('Airtight cabin flood fill tracks a second cell, porous panels, doors, holes and water independently',()=>{
+  const a=[61,45,83],b=shiftCell(a,1),v={lo:a,hi:b};
+  for(const p of [a,b])for(const k of boxSlots(p).faces)if(k!==gridSide(a,1,true))details.attach(k,panelKit('board'));
+  const test=()=>checkCabin(a,v);
+  assert(test().sealed);assert.equal(test().cells.size,2);
+  const top=gridSide(b,1,true);details.take(top);assert.equal(test().opening,top);
+  details.attach(top,panelKit('fence'));assert(!test().sealed);
+  changePass(top,'air');assert(test().sealed&&details.allows(top,'water'));
+  details.take(top);details.attach(top,panelKit('slider'));assert(test().sealed);
+  changePass(top,'person');assert(!test().sealed);changePass(top,'person');assert(test().sealed);
+  setBlock(...b,WATER);assert.equal(test().reason,'浸水');
+  setBlock(...b,AIR);details.take(top);setBlock(...shiftCell(b,1),WOOD);
+  assert(checkCabin(a).sealed);assert(!test().sealed);
+});
+testGame('Legacy panels and loose stored panels keep switches and air defaults; hull registration persists and moves',()=>{
+  const p=[63,43,80],k=gridSide(p,1,true);
+  setBlock(...p,WOOD);assert.equal(registerVessel(p,p),'');
+  const f=panelKit('fence');delete f.pass.air;f.button=[.2,.6];
+  const r=panelKit('board');delete r.pass.air;
+  details.restore({version:1,panels:[[k,{kind:'fence',button:f.button,pass:f.pass,parent:loose}]],rack:[r]});
+  assert(details.allows(k,'air'));assert.equal(details.rack[0].pass.air,false);
+  changePass(k,'air');assert(storeGame());restoreGame();assert(!details.allows(k,'air'));
+  assert.deepEqual(details.panels.get(k).button,f.button);
+  assert.equal(shiftHull(p,p,1,1),'');assert.deepEqual(vessel.lo,shiftCell(p,1));
+  assert(!checkCabin([75,51,90]).sealed);
 });

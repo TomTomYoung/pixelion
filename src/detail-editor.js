@@ -4,7 +4,7 @@ const sideNames=['東','西','上','下','南','北'];
 const edgeLabels=['上辺','右辺','下辺','左辺'];
 const pointLabels=['左上','右上','右下','左下'];
 const kindLabels={screw:'木ねじ',bolt:'ボルト',thread:'ねじ棒',wood:'木',iron:'鉄',rope:'縄',bone:'骨',copper:'銅'};
-const channelLabels={person:'人',water:'水',bullet:'矢・銃弾・砲弾'};
+const channelLabels={person:'人',water:'水',bullet:'矢・銃弾・砲弾',air:'空気'};
 const tabNames=['面','辺','点','本体'];
 const coordLabel=c=>c.join(', ');
 const solidAt=cell=>solid(get(...cell));
@@ -225,10 +225,10 @@ function panelTools(key,face) {
     return;
   }
   choice(panelKinds[face.kind]+'　・　'+parentLabel(face.parent),'b');
-  choice('通過条件を押すと切り替わります。水は揚水機の取水に、矢・銃弾・砲弾は飛行中の判定に使います。');
+  choice('空気を止めた面は船室の気密を保ちます。開いた伸縮門は常に空気を通します。水は取水、弾は飛行中の判定に使います。');
   const filters=choice('','div','filters');
   for(const channel of channels){
-    const name=channelLabels[channel],v=face.pass[channel];
+    const name=channel==='air'&&face.kind==='slider'?'閉門時の空気':channelLabels[channel],v=face.pass[channel];
     addButton(filters,name+(v?' ✓ 通す':' × 止める'),()=>{
       finishAction(changePass(key,channel),name+'の設定を変更しました');
     },v?'allow':'deny','pass-'+channel);
