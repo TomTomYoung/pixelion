@@ -15,10 +15,20 @@ const foodActors=[],foodEffects=[],foodSounds=[];
 const tofuRadius=4.5, fuseSeconds=2.6, biteSeconds=.85;
 let mealEffect='speed';
 function mealActive(effect){return mealTime>0&&mealEffect===effect;}
+function servingWare(id){
+  if(forms[id]==='cup')return TEACUP;
+  return id===SOUP||forms[id]==='stew'||id===age.riceBall||id===age.friedRice?BOWL:PLATE;
+}
+function servedNearby(id){
+  const ware=servingWare(id);
+  for(const d of devices.values())if(d.id===ware&&Math.hypot(player.x-d.x-.5,player.z-d.z-.5,player.y-d.y)<=2.5&&
+    clearSight([d.x+.5,d.y+.25,d.z+.5],eyePos(),'person'))return true;
+  return false;
+}
 function eatDish(id){
   if(!isDish(id)||(!free&&!inventory[id]))return false;
   if(!free)inventory[id]--;
-  mealTime=dishes[id].seconds;mealEffect=dishes[id].effect;
+  mealTime=dishes[id].seconds*(servedNearby(id)?1.5:1);mealEffect=dishes[id].effect;
   return true;
 }
 let mealTime=0,knockX=0,knockZ=0,bite=null;

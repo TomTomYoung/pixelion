@@ -101,7 +101,7 @@ function interact(which){
   if(which==='place'&&isDish(belt[chosen])){
     const id=belt[chosen];
     if(!eatDish(id)){toast(materials[id][0]+'がありません');return;}
-    updateHud();sfx('eat');toast(materials[id][0]+'　'+itemInfo(id));storeGame();return;
+    updateHud();sfx('eat');toast(materials[id][0]+'　'+dishEffects[mealEffect]+' '+mealTime+'秒'+(mealTime>dishes[id].seconds?' ・ '+materials[servingWare(id)][0]:''));storeGame();return;
   }
   if(which==='place'&&isPart(belt[chosen])){
     const p=installPart(hit);
@@ -352,7 +352,7 @@ function draw(t){
     $('useSwitch').hidden=!!focus||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
     const warning=cropUnderAim(hit)?'　'+cropLabel(hit):plant[belt[chosen]]&&soilReady(hit)?(touch?'　置く → 植える':'　右クリックで植える'):isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
-    const text=focus?'':pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+warning+(rotary(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit))):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
+    const text=focus?'':pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+warning+(rotary(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   drawMovingGates(g,t);

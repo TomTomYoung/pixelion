@@ -1,6 +1,6 @@
 'use strict';
 function openFurnace(d){
-  updateGrid();showPage('furnace');
+  solveDrive();showPage('furnace');
   const root=$('furnace'),h=furnaceState(d);
   let selected=h.key||[...programs.values()].find(p=>p.station===d.id).key;
   function el(tag,text,parent=root){
@@ -29,7 +29,7 @@ function openFurnace(d){
         return fireState(d,!hot)?(hot?'火を止めました':'点火しました'):'薪か木炭が必要です';
       });
       button(fire,'heatFuel','燃料追加',()=>feedFire(d));
-      button(fire,'heatAir',airSource(d)?'動力送風中':h.air?'送風 '+Math.ceil(h.air)+'秒':d.id===CONVERTER?'吹錬する':'ふいごを踏む',()=>{
+      if(d.id!==KILN)button(fire,'heatAir',airSource(d)?'動力送風中':h.air?'送風 '+Math.ceil(h.air)+'秒':d.id===CONVERTER?'吹錬する':'ふいごを踏む',()=>{
         h.air=15;return '15秒間、予熱と加工を1.5倍にします';
       },!hot||!!h.air||airSource(d));
     }

@@ -17,8 +17,13 @@ registerHeat('pig',BLAST,PIG_IRON,90,15,7);
 registerHeat('refine',CONVERTER,BILLET,80,12,5);
 registerHeat('billetSteel',FORGE,STEEL,70,8,4,[[BILLET,2]]);
 registerHeat('arcSteel',EAF,STEEL,85,8,2,[[SCRAP,6]]);
-registerHeat('arcPot',EAF,FE,65,6,1,[[IRON_POT,1]]);
-registerHeat('arcPan',EAF,FE,65,6,1,[[PAN,2]]);
+registerHeat('arcPot',EAF,FE,65,6,1,[[IRON_POT,2]]);
+registerHeat('arcPan',EAF,FE,65,6,1,[[PAN,4]]);
+registerHeat('bisque',KILN,BISQUE,45,8,3);
+registerHeat('bowl',KILN,BOWL,70,9,2);
+registerHeat('plate',KILN,PLATE,75,10,2);
+registerHeat('cup',KILN,TEACUP,70,9,2);
+registerHeat('crock',KILN,STORAGE_JAR,85,15,2);
 function needsAir(d){return d.id===BLAST||d.id===CONVERTER;}
 function furnaceState(d){
   return d.heat??={temperature:0,air:0,key:'',left:0,progress:0,ready:0};
@@ -75,10 +80,10 @@ function restoreHeat(records){
 function heatSource(d){return d.id===EAF?poweredLoads.has(d.key):fires.has(d.key);}
 function canBlow(d){return d.id===BLOWER&&Math.abs(d.rpm)>=20&&Math.abs(d.rpm)<=120&&!d.jam;}
 function blastTargets(d){
-  return axes.flatMap(axis=>[-1,1].map(s=>neighbour(d,axis,s))).filter(b=>b&&isFurnace(b.id)&&b.id!==EAF);
+  return axes.flatMap(axis=>[-1,1].map(s=>neighbour(d,axis,s))).filter(b=>b&&isFurnace(b.id)&&b.id!==EAF&&b.id!==KILN);
 }
 function airSource(d){
-  return d.id!==EAF&&axes.some(axis=>[-1,1].some(s=>{
+  return d.id!==EAF&&d.id!==KILN&&axes.some(axis=>[-1,1].some(s=>{
     const b=neighbour(d,axis,s);return b&&canBlow(b);
   }));
 }

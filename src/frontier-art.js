@@ -110,6 +110,7 @@ function frontierArt(g,t,eye){
   for(const d of devices.values()){
     const x=d.x+.5,y=d.y+1,z=d.z+.5;
     if(Math.hypot(eye[0]-x,eye[1]-y,eye[2]-z)>36)continue;
+    if([TATARA,FORGE,KILN].includes(d.id))hearthArt(g,d,t);
     if(d.id===EAF)arcArt(g,d,t);
     if(d.id===CONVERTER)converterArt(g,d,t);
     if(d.id===BLAST)blastArt(g,d,t);
@@ -173,4 +174,39 @@ function arcArt(g,d,t){
     if(on)for(let n=0;n<4;n++)box(u+.028*Math.sin(t*13+n*2),.57+n*.038,w,.055,.053,.057,n%2?'#ebfbff':'#73bfff',1);
   }
   for(const s of [-1,1])box(s*.426,.31,0,.066,.115,.46,'#c5823d');
+}
+// Low clay trough, vaulted pottery kiln and banded metal forge.
+function hearthArt(g,d,t){
+  const hot=heatSource(d),glow=hot?'#ff9331':'#372827',clay=d.id===KILN?'#bd6440':'#586478';
+  const box=(x,y,z,w,h,b,c,lit=0)=>g.cuboid(d.x+.5+x,d.y+y,d.z+.5+z,w,h,b,c,0,lit);
+  box(0,.075,0,.98,.15,.96,'#493537');
+  if(d.id===TATARA){
+    for(const s of [-1,1]){
+      box(0,.412,s*.315,.96,.57,.15,'#a35433');
+      box(0,.714,s*.315,.98,.082,.19,'#dc9157');
+      box(s*.395,.407,0,.158,.595,.528,'#bc6036');
+      for(let i=-1;i<=1;i++){
+        box(i*.286,.297,s*.411,.162,.166,.13,'#543832');
+        box(i*.286,.303,s*.48,.104,.095,.025,glow,hot?1:0);
+      }
+    }
+    box(0,.649,0,.68,.044,.46,glow,hot?1:0);
+    for(let i=0;i<4;i++)box(-.242+i*.158,.696,(i%2-.5)*.24,.127,.095,.157,'#403a3e');
+    return;
+  }
+  for(let i=0;i<6;i++){
+    const r=i<3?.91:.91-(i-2)*(d.id===KILN?.167:.074);
+    box(0,.198+i*.139,0,r,.137,r,clay);
+    box(0,.255+i*.139,0,r+.014,.022,r+.014,d.id===KILN?'#8e4d31':'#364155');
+  }
+  for(const s of [-1,1]){
+    box(0,.302,s*.459,.435,.31,.044,'#302531');
+    box(0,.48,s*.459,.304,.084,.049,'#302531');
+    box(0,.238,s*.486,.35,.123,.022,glow,hot?1:0);
+    if(hot)for(let i=-1;i<2;i++)box(.098*i,.302,s*.486,.059,.165+.075*Math.sin(t*6+i),.024,'#ffd963',1);
+  }
+  if(d.id===FORGE){
+    for(const x of [-.355,.355])box(x,.61,0,.137,.75,.179,'#43434e');
+    box(0,.96,0,.568,.059,.575,'#30333c');
+  }else box(0,.929,0,.279,.069,.276,'#7b3726');
 }

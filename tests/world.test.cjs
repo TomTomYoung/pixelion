@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('352 items in 18 groups, with 226 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('360 items in 19 groups, with 234 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,352);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,226);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,360);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,234);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,292);
+  assert.equal(recipes.length,300);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1253,7 +1253,10 @@ testGame('Ironworks electric furnace runs only on a complete live copper circuit
   storeGame();restoreGame();details.claim(details.edges,cut,'copper',loose);tickHeat(22);
   assert.equal(emptyHeat(arc()),2);assert.equal(inventory[STEEL],2);
   assert.equal(inventory[FUEL],1);assert.equal(inventory[COAL],1);
-  inventory[PAN]=2;assert(loadHeat(arc(),'arcPan'));tickHeat(6);assert.equal(emptyHeat(arc()),1);assert(!inventory[PAN]);
+  // Recasting utensils should cost at least the three plates made from one iron lump at a powered hammer.
+  inventory[IRON_POT]=1;assert(!loadHeat(arc(),'arcPot'));assert.equal(inventory[IRON_POT],1);
+  inventory[PAN]=3;assert(!loadHeat(arc(),'arcPan'));assert.equal(inventory[PAN],3);
+  inventory[PAN]=4;assert(loadHeat(arc(),'arcPan'));tickHeat(6);assert.equal(emptyHeat(arc()),1);assert(!inventory[PAN]);
 });
 testGame('Ironworks bellows need speed and face adjacency, hammer needs a lit forge and switches stock safely',()=>{
   const add=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
@@ -1271,4 +1274,21 @@ testGame('Ironworks bellows need speed and face adjacency, hammer needs a lit fo
   assert(switchHammer(press));inventory[BILLET]=2;feedMachine(press);turnDrive(3);
   storeGame();restoreGame();const loaded=devices.get(press.key);assert(loaded.billet);assert.equal(loaded.bin.work,3);
   turnDrive(3);assert.equal(unloadMachine(loaded),6);assert.equal(inventory[STEEL],6);
+});
+testGame('Ironworks pottery wheel, bisque, glaze, functional dishes and full storage jar survive reload',()=>{
+  setBlock(61,45,84,WIND);setBlock(62,45,84,POTTER_WHEEL);
+  const wheel=devices.get(index(62,45,84));inventory[MUD]=1;feedMachine(wheel);turnDrive(3);
+  assert.equal(unloadMachine(wheel),4);
+  setBlock(63,45,85,KILN);const kiln=devices.get(index(63,45,85));
+  inventory[FUEL]=1;fireState(kiln,true);assert.equal(loadHeat(kiln,'bisque',true),2);tickHeat(25);
+  assert.equal(emptyHeat(kiln),6);assert(!loadHeat(kiln,'bowl'));inventory[GLAZE]=1;
+  assert(loadHeat(kiln,'bowl'));tickHeat(9);assert.equal(emptyHeat(kiln),2);
+  const k=index(65,45,84);setBlock(65,45,84,STORAGE_JAR);assert.equal(transferStack(k,BOWL,true,true),2);
+  assert(!dig({x:65,y:45,z:84}));storeGame();restoreGame();assert.equal(transferStack(k,BOWL,false,true),2);
+  Object.assign(player,{x:64.5,y:45,z:88.5});
+  inventory[age.teaCup]=2;inventory[SOUP]=1;inventory[FRIED_EGG]=1;
+  setBlock(64,45,87,BOWL);assert(eatDish(SOUP));assert.equal(mealTime,30);
+  assert(eatDish(age.teaCup));assert.equal(mealTime,40);
+  setBlock(64,45,87,TEACUP);assert(eatDish(age.teaCup));assert.equal(mealTime,60);
+  setBlock(64,45,87,PLATE);assert(eatDish(FRIED_EGG));assert.equal(mealTime,52.5);
 });

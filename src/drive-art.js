@@ -32,6 +32,7 @@ function driveArt(g,eye){
   for(const d of devices.values()){
     if(Math.hypot(d.x-eye[0],d.y-eye[1],d.z-eye[2])>44)continue;
     if(d.id===CART)wagonArt(g,d);
+    if(pottery(d.id))vesselArt(g,d.x+.5,d.y,d.z+.5,d.id);
     if(rotary(d.id))rotaryArt(g,d);
   }
 }
@@ -45,7 +46,8 @@ function rotaryArt(g,d){
     g.cuboid(.133*Math.cos(t),.133*Math.sin(t),s*.402,.05,.071,.14,d.jam?'#ff5745':d.rpm?'#56ffd3':'#b5c1c4',t,1);
   }
   if(gearTeeth(d.id))gearArt(g,d);
-  if(d.id===POWER_HAMMER||d.id===BLOWER)pressArt(g,d,t);
+  if(d.id===POTTER_WHEEL)wheelArt(g,d,t);
+  else if(d.id===POWER_HAMMER||d.id===BLOWER)pressArt(g,d,t);
   else if(processing[d.id]||d.id===MOTOR)machineArt(g,d,t);
   if(d.id===WHEEL){
     rim(g,0,0,0,.425,t);
@@ -138,5 +140,37 @@ function pressArt(g,d,t){
     if(d.bin?.stock)box(.132,-.26,.111,.32,.068,.46,active?'#ffa54b':'#7a8189',0,active?1:0);
     if(active&&d.bin?.stock&&y<.1)for(let i=0;i<3;i++)
       box(.32+i*.061,-.198+(1-y*10)*i*.09,.25,.047,.044,.04,'#fff591',0,1);
+  }
+}
+// Stack rings with open centres for a readable rim, shoulder and foot.
+function clayRing(g,x,y,z,r,h,color,t=0){
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6+t;
+    atYaw(g,[x+r*Math.sin(a),y,z+r*Math.cos(a)],a,()=>g.cuboid(0,0,0,.555*r,h,.052,color));
+  }
+}
+function vesselArt(g,x,y,z,id){
+  const c=materials[id][1],jar=id===STORAGE_JAR;
+  const profile=jar?[.244,.301,.348,.35,.314,.248,.188]:id===TEACUP?[.157,.165,.17,.176,.19]:
+    id===PLATE?[.26,.34,.416]:[.168,.218,.268,.31];
+  const height=jar?.104:id===TEACUP?.081:id===PLATE?.036:.065;
+  const trim=jar?'#f2e7c9':id===BOWL?'#345886':id===PLATE?'#d7efcb':id===TEACUP?'#f4ba62':c;
+  clayRing(g,x,y+.045,z,profile[0]*.77,.087,c);
+  for(let i=0;i<3;i++)atYaw(g,[x,y+.09,z],i*Math.PI/3,()=>g.cuboid(0,0,0,profile[0]*1.92,.055,profile[0]*1.07,c));
+  profile.forEach((r,i)=>clayRing(g,x,y+.1+(i+.5)*height,z,r,height+.008,i===profile.length-1||jar&&i%2===1?trim:c));
+  if(jar){
+    for(let i=0;i<3;i++)atYaw(g,[x,y+.864,z],i*Math.PI/3,()=>g.cuboid(0,0,0,.483,.079,.279,c));
+    g.cuboid(x,y+.935,z,.12,.085,.12,trim);
+  }
+}
+function wheelArt(g,d,t){
+  const spin=d.rpm?t:0;
+  g.cuboid(0,0,0,.56,.56,.34,'#78422f',t);
+  for(let i=0;i<3;i++)g.cuboid(0,0,.198,.86,.49,.087,'#dca456',spin+i*Math.PI/3);
+  if(d.bin?.stock){
+    for(let i=0;i<12;i++){
+      const a=spin+i*Math.PI/6;
+      g.cuboid(.196*Math.cos(a),.196*Math.sin(a),.332,.071,.114,.171,i%2?'#b96943':'#c7814e',a);
+    }
   }
 }

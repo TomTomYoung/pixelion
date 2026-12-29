@@ -129,7 +129,7 @@ function actionName(id){
   if(id===TRANSFER)return '転送';
   if(id===BRONZE_BELL)return '鳴らす';
   if([WIND,WEATHER,WATERWHEEL,SENSOR].includes(id))return '調べる';
-  return id===CART?'荷車':id===CHEST?'開ける':id===CLOCK?'時刻変更':id===GATE?'帰還':'';
+  return id===CART?'荷車':isBox(id)?'開ける':id===CLOCK?'時刻変更':id===GATE?'帰還':'';
 }
 function activateTarget(){
   if(mode!=='playing')return;
@@ -157,6 +157,7 @@ function activateTarget(){
 }
 function refreshBox(message=''){
   const box=chests.get(openBox)||[],cart=blocks[openBox]===CART;
+  if(blocks[openBox]===STORAGE_JAR)$('heading').textContent='絵付けの保存壺 ・ '+boxTotal(openBox)+'個';
   const controls=$('haul');controls.replaceChildren();controls.hidden=!cart;
   if(cart){
     const d=devices.get(openBox),team=cartTeam(d)[0],active=hauling?.key===openBox;

@@ -83,7 +83,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -457,11 +457,22 @@ const BLOWER=product('powerBellows','動力ふいご','ba7449','blower',1,[[BELL
 processing[POWER_HAMMER]={raw:FE,need:2,out:IRON,give:6,min:30,max:90,turns:5};
 const steelPress={raw:BILLET,need:2,out:STEEL,give:6,min:30,max:90,turns:6};
 hearths.push(TATARA,BLAST,CONVERTER);
-const isFurnace=id=>id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
+family='陶器';
+const POTTER_WHEEL=product('potterWheel','動力ろくろ','975639','potter',1,[[WHEEL,1],[AXLE,1],[WOOD,2]],'粘土1個で生素地4個。30〜90 rpm、3回転ごとに成形',[POLISHED]),
+  GREENWARE=product('greenware','生素地','b67957','greenware',2,[[MUD,1]],'粘土を手びねりで成形。動力ろくろなら同じ粘土から4個'),
+  BISQUE=product('bisque','素焼きの器','da9363','bisque',2,[[GREENWARE,2]],'焼成窯で素焼きし、釉薬をかけて本焼きする',[KILN]),
+  GLAZE=product('glaze','灰釉','77a98a','jar',6,[[ASH,1],[SAND,1],[LIME,1]],'灰・砂・石灰を混ぜた陶器用の釉薬'),
+  BOWL=product('riceBowl','白釉の飯碗','f5e0b3','riceBowl',1,[[BISQUE,1],[GLAZE,1]],'2.5マス以内で食べる米料理・汁物・鍋の効果が1.5倍長持ち',[KILN]),
+  PLATE=product('plate','青磁の大皿','63b5ab','plate',1,[[BISQUE,1],[GLAZE,1],[CU,1]],'2.5マス以内で食べる米料理・汁物・鍋・飲み物以外の効果が1.5倍長持ち',[KILN]),
+  TEACUP=product('yunomi','飴釉の湯呑み','ba6633','yunomi',1,[[BISQUE,1],[GLAZE,1],[IRON_SAND,1]],'2.5マス以内で飲むお茶やコーヒーの効果が1.5倍長持ち',[KILN]),
+  STORAGE_JAR=product('crock','絵付けの保存壺','7397c4','crock',1,[[BISQUE,2],[GLAZE,2],[AZURE,1]],'R で出し入れするふた付きの壺。中身も保存される',[KILN]);
+const pottery=id=>id>=GREENWARE&&id<=STORAGE_JAR&&id!==GLAZE;
+processing[POTTER_WHEEL]={raw:MUD,need:1,out:GREENWARE,give:4,min:30,max:90,turns:3};
+const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>id===EAF||id===CART||rotary(id)||id===BLAST||id===CONVERTER;
-const isBox=id=>id===CHEST||id===CART;
+const mobileModel=id=>pottery(id)||isFurnace(id)||id===CART||rotary(id);
+const isBox=id=>id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
 const isGear=id=>forms[id]?.startsWith('tool:')||false;
