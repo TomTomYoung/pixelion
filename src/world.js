@@ -509,6 +509,11 @@ const CANNON_BALL=product('cannonBall','衝撃砲弾','f9943e','ballShot',4,[[PI
   QUARRY_BALL=product('quarryBall','採掘砲弾','64eaca','ballShot',3,[[TAMA,1],[AZURE,1]],'天然の岩や鉱石を最大7マス回収。建築と設備は保護'),
   FIELD_GUN=product('fieldGun','鋳鉄砲','617487','fieldGun',1,[[PIG_IRON,2],[BOLT,2],[WHEEL,2],[WASHER,2]],'R で照準。低い弾道で直線に近い射撃。再装填3秒',[METAL_VISE]),
   MORTAR=product('mortar','星晶臼砲','377d82','mortar',1,[[BILLET,2],[FINE_GEAR,2],[NUT,2],[STAR_CORE,1]],'R で照準。高い弾道で障害物の向こうへ。再装填4秒',[METAL_VISE]);
+// Append only: older saves store numeric IDs.
+family='陶器';
+const SETTLER=product('settler','沈殿槽','b97148','settler',1,[[WOOD,4],[ROCK,2]],'水の横か真上に置き、R で土2個を入れる。6秒で粘土1個。軸動力で加速');
+processing[SETTLER]={raw:SOIL,need:2,out:MUD,give:1,min:0,max:120,turns:3};
+ageHelp[MUD]='水辺で採取。沈殿槽なら土2個から粘土1個を繰り返し作れる';
 const isCannon=id=>id===FIELD_GUN||id===MORTAR;
 const shellRound=id=>id===CANNON_BALL||id===QUARRY_BALL;
 const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;

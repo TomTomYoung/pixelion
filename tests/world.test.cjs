@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('392 items in 21 groups, with 256 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('393 items in 21 groups, with 257 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,392);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,256);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,393);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,257);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,332);
+  assert.equal(recipes.length,333);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1397,4 +1397,25 @@ testGame('Artillery quarry shells collect only unmodified exposed resources with
   assert.equal(get(x,y+1,z),IRON_ORE);assert.equal(get(x+1,y,z),ROCK);assert.equal(get(x-1,y,z),CHEST);
   assert.equal(quarryHit(h),0);assert.equal(quarryHit({...h,x:x+1}),0);
   assert.equal(quarryHit({panel:face}),0);
+});
+testGame('Before iron, a waterside settler replenishes clay; filters, power, bins and work survive saving',()=>{
+  const k=blocks.findIndex((v,i)=>v===WATER&&blocks[i+1]===AIR);
+  assert(k>0);const x=Math.floor(k/H)%N,z=Math.floor(k/H/N),y=k%H+1;
+  const at=[x,y,z],key=index(...at);
+  inventory[ROCK]=2;inventory[SOIL]=40;inventory[MUD]=0;
+  assert(make(recipes.find(([id])=>id===SETTLER)));
+  assert.equal(installBlock(at,SETTLER),'');
+  let d=devices.get(key);
+  assert.equal(feedMachine(d,true),40);
+  const bottom=gridSide(at,1,false);
+  assert.equal(details.attach(bottom,panelKit('board')),'');
+  turnDrive(10);assert.equal(d.bin.work,0);
+  details.panels.get(bottom).pass.water=true;
+  turnDrive(3);assert.equal(d.bin.work,1.5);
+  assert(!dig(d));assert(storeGame());restoreGame();d=devices.get(key);
+  turnDrive(3);assert.equal(d.bin.ready,1);
+  d.rpm=60;runMachine(d,2);assert.equal(d.bin.ready,2);
+  turnDrive(108);assert.equal(unloadMachine(d),20);assert.equal(inventory[MUD],20);
+  assert.equal(unloadMachine(d),0);assert.equal(inventory[SOIL],0);
+  assert.equal(production.plan(production.rows,EAF,1).raw[MUD],19);
 });
