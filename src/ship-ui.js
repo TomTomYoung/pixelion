@@ -22,7 +22,7 @@ function shipPanel(message=''){
       leakTrace={path:air.path,opening:air.opening,until:performance.now()+15000,rev:details.rev};start();
     });
   }
-  if(vessel)powerPanel();
+  if(vessel){powerPanel();lifePanel();}
   if(message)shipLine('div',message,'shipMsg').setAttribute('role','status');
   if(!vessel)shipLine('p','自作の船はねじジャッキを手に持ち、対角のブロック2個を R で指定して「船体に登録」。','note');
   else shipAction('releaseVessel','船体の登録だけを解除',()=>{vessel=null;storeGame();shipPanel('建物と積荷はそのままです');});
@@ -53,4 +53,14 @@ function powerPanel(){
     vessel.isolated=!vessel.isolated;storeGame();shipPanel();
   });
   shipLine('p',vessel.isolated?'船内の端子と銅の線だけで給電します。':count?'ゲームに戻ると1台あたり毎秒30充電します。':'発電機の稼働と、別々の頂点に付けた銅端子を確認してください。','note');
+}
+function lifePanel(){
+  if(!shipDevices(AIR_UNIT).length){
+    shipLine('p','船室の壁に空気循環器を置き、船内電源の頂点から銅の線と端子で結びます。','note');return;
+  }
+  const supply=airSupply();
+  shipLine('div','空気　'+Math.floor(vessel.oxygen)+'%　'+(supply.error||'循環中 ・ 電力 −1/秒'),supply.error?'bad':'good');
+  shipAction('pump',vessel.pump?'循環を止める':'循環を再開',()=>{
+    vessel.pump=!vessel.pump;storeGame();shipPanel();
+  });
 }

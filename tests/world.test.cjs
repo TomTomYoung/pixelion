@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('394 items in 22 groups, with 258 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('395 items in 22 groups, with 259 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,394);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,258);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,395);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,259);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,334);
+  assert.equal(recipes.length,335);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1593,4 +1593,25 @@ testGame('Ship charger uses real pins, wind and a separate breaker. Energy moves
   assert.equal(shiftHull(vessel.lo,vessel.hi,1,-1),'');
   vessel.isolated=false;tickVessel(100);assert.equal(devices.get(key).charge,CELL_MAX);
   setBlock(...p,AIR);setBlock(...p,SHIP_CELL);assert.equal(storedEnergy(shipDevices(SHIP_CELL)),0);
+});
+testGame('Life support needs an exposed vent and a sealed, wired room. Loss, reserve and air persist',()=>{
+  const p=[61,43,88],q=shiftCell(p,1);
+  for(const a of [p,q])for(const k of boxSlots(a).faces)
+    if(k!==gridSide(p,1,true)&&!(a===p&&gridParts(k)[0]===0))details.attach(k,panelKit('board'));
+  setBlock(60,43,88,SHIP_CELL);setBlock(62,43,88,AIR_UNIT);
+  const cell=devices.get(index(60,43,88));cell.charge=10;
+  Object.assign(player,{x:61.5,y:43,z:88.5});
+  assert.equal(registerVessel([60,43,88],[62,44,88]),'');vessel.isolated=true;
+  for(const x of [61,62])details.claim(details.points,gridKey(3,[x,43,88]),'copper',loose);
+  tickVessel(2);assert.equal(vessel.oxygen,0);assert.equal(cell.charge,10);
+  const link=gridKey(0,p);details.claim(details.edges,link,'copper',loose);
+  tickVessel(5);assert.equal(vessel.oxygen,100);assert.equal(cell.charge,5);
+  const vent=gridSide(p,0,true);
+  details.attach(vent,panelKit('board'));tickVessel(1);assert.equal(vessel.oxygen,98);
+  details.take(vent);tickVessel(1);assert.equal(vessel.oxygen,100);
+  vessel.pump=false;tickVessel(1);assert.equal(vessel.oxygen,98);
+  assert(storeGame());restoreGame();assert.equal(vessel.oxygen,98);assert(!vessel.pump);
+  vessel.pump=true;tickVessel(7);assert.equal(vessel.oxygen,94);
+  assert.equal(storedEnergy(shipDevices(SHIP_CELL)),0);
+  details.take(gridSide(q,1,true));tickVessel(.1);assert.equal(vessel.oxygen,0);
 });
