@@ -43,7 +43,7 @@ function openFurnace(d){
     const out=el('div','');
     button(out,'takeHeat','完成品を受け取る',()=>emptyHeat(d)+'個受け取りました',!h.ready);
     button(out,'returnHeat','材料を戻す',()=>emptyHeat(d,true)+'回分の材料を戻しました',!h.left);
-    el('p',message||'ゲームに戻ると炉の時間が進みます。').setAttribute('role','status');
+    el('p',message||(needsAir(d)&&!airSource(d)?'連続加工には送風が必要です。ふいごを踏んでゲームに戻ります。':'ゲームに戻ると炉の時間が進みます。')).setAttribute('role','status');
     const done=el('button','ゲームに戻る');done.id='finishHeat';done.className='primary';done.onclick=back;
   }
   refresh();

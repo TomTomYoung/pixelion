@@ -444,11 +444,14 @@ recipes.find(r=>r[0]===FORGE)[2].push([KERA,1]);
 recipes.push([IRON,4,[[FE,2]]]);
 requires[IRON]=[FORGE,MALLET];
 ageHelp[IRON]='点火した製錬炉から4マス以内で鉄塊を石槌で打つ';
-hearths.push(TATARA);
-const isFurnace=id=>id===TATARA||id===FORGE;
+const LIME=product('lime','石灰','ebdfc6','bag',3,[[SHELL,2]],'貝殻を焼成窯で焼く。製鉄の副原料や釉薬に使う',[KILN]),
+  BLAST=product('blastFurnace','高炉','92584b','blast',1,[[FIREBRICK,8],[STEEL,2],[BELLOWS,2],[CHIMNEY,2]],'鉄鉱石を木炭と石灰で銑鉄に。連続操業には送風が必要',[IGNITER]),
+  PIG_IRON=product('pigIron','銑鉄','574c59','bar',4,[[IRON_ORE,3],[COAL,2],[LIME,1]],'高炉で作る炭素の多い鉄。転炉で精錬する',[BLAST]);
+hearths.push(TATARA,BLAST);
+const isFurnace=id=>id===TATARA||id===FORGE||id===BLAST;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>id===CART||rotary(id);
+const mobileModel=id=>id===CART||rotary(id)||id===BLAST;
 const isBox=id=>id===CHEST||id===CART;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;

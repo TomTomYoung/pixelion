@@ -13,6 +13,8 @@ registerHeat('iron',FORGE,FE,60,10,5);
 registerHeat('bloomIron',FORGE,FE,55,8,4,[[KERA,2]]);
 registerHeat('plates',FORGE,IRON,50,6,5,null,[MALLET]);
 registerHeat('steel',FORGE,STEEL,80,14,5);
+registerHeat('pig',BLAST,PIG_IRON,90,15,7);
+function needsAir(d){return d.id===BLAST;}
 function furnaceState(d){
   return d.heat??={temperature:0,air:0,key:'',left:0,progress:0,ready:0};
 }
@@ -71,6 +73,7 @@ function heatStatus(d){
   const h=furnaceState(d),p=programs.get(h.key);
   if(!heatSource(d))return '消火中';
   if(h.left&&h.temperature<p.threshold)return '予熱中';
+  if(h.left&&needsAir(d)&&!h.air&&!airSource(d))return '送風待ち';
   if(h.left)return '加工 '+Math.floor(100*h.progress/p.seconds)+'%';
   return h.ready?'完成 '+h.ready+'個':'投入待ち';
 }
@@ -85,14 +88,14 @@ function tickHeat(dt){
     const boost=powered?dt:Math.min(dt,h.air);
     h.air=Math.max(0,h.air-dt);
     heatStep(h,boost,powered?2:1.5);
-    heatStep(h,dt-boost,1);
+    heatStep(h,dt-boost,1,!needsAir(d));
   }
 }
-function heatStep(h,dt,multiplier){
+function heatStep(h,dt,multiplier,advancing=true){
   if(!dt)return;
   const p=programs.get(h.key),before=h.temperature,rate=5*multiplier;
   h.temperature=Math.min(100,before+dt*rate);
-  if(!h.left||!p)return;
+  if(!advancing||!h.left||!p)return;
   h.progress+=Math.max(0,dt-Math.max(0,p.threshold-before)/rate)*multiplier;
   while(h.left&&h.progress+1e-8>=p.seconds){
     h.progress=Math.max(0,h.progress-p.seconds);h.left--;h.ready+=p.output;

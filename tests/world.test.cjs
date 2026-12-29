@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('343 items in 18 groups, with 217 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('346 items in 18 groups, with 220 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,343);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,217);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,346);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,220);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,283);
+  assert.equal(recipes.length,286);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1220,4 +1220,13 @@ testGame('Ironworks smelter accepts both ore and bloom, requires a mallet for pl
   tickHeat(8);assert.equal(emptyHeat(d),5);
   assert(loadHeat(d,'steel'));tickHeat(14);assert(!emptyHeat(d,true));assert.equal(emptyHeat(d),5);
   assert(loadHeat(d,'iron'));tickHeat(10);assert.equal(emptyHeat(d),5);assert(!inventory[COAL]);
+});
+testGame('Ironworks blast furnace waits for air after heating and conserves charge on a fuel cutoff',()=>{
+  setBlock(65,45,80,BLAST);const d=devices.get(index(65,45,80));
+  inventory[IRON_ORE]=3;inventory[LIME]=1;inventory[COAL]=2;inventory[FUEL]=1;
+  assert(loadHeat(d,'pig'));assert(fireState(d,true));tickHeat(23);assert.equal(heatStatus(d),'送風待ち');
+  d.heat.air=4;tickHeat(9);assert.equal(d.heat.progress,6);assert.equal(heatStatus(d),'送風待ち');
+  fuelSeconds.set(d.key,.05);d.heat.air=15;tickFrontier(.1);
+  assert(Math.abs(d.heat.progress-6.075)<1e-8);assert(!heatSource(d));assert(!emptyHeat(d));
+  inventory[FUEL]=1;fireState(d,true);tickHeat(6);assert.equal(emptyHeat(d),7);assert(!emptyHeat(d,true));
 });
