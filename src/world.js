@@ -421,7 +421,10 @@ family='牧畜・動力';
 const WHEEL=product('wagonWheel','車輪','cd8538','wheel',2,[[WOOD,2],[STICK,2]],'荷車の部材。設置後 R で20秒間手回しできる',[MALLET]),
   CART=product('handcart','荷車','cc7840','wagon',1,[[WHEEL,2],[WOOD,3],[ROPE,1]],'地面に置き、R で積み下ろし・手引き・馬や牛の牽引',[MALLET]);
 const AXLE=product('axle','回転軸','be8048','axle',3,[[WOOD,2],[NAIL,2]],'同じ向きに並べ、車輪・風力発電機・水車・蒸気機関につなぐ',[POLISHED]);
-const rotary=id=>id===AXLE||id===WHEEL;
+const PINION=product('pinion','小歯車','cf773f','pinion',1,[[AXLE,1],[GEARS,1],[BRASS,1]],'12歯。横に並べた平行な大歯車へ逆転・半速で伝える',[MOLD]),
+  BULL_GEAR=product('bullGear','大歯車','dbaa41','bullGear',1,[[AXLE,1],[GEARS,2],[BRASS,2]],'24歯。横に並べた平行な小歯車へ逆転・倍速で伝える',[MOLD]);
+const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
+const rotary=id=>id===AXLE||id===WHEEL||!!gearTeeth(id);
 const mobileModel=id=>id===CART||rotary(id);
 const isBox=id=>id===CHEST||id===CART;
 const ammoIds=Object.keys(arrows).map(Number);

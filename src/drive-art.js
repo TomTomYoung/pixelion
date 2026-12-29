@@ -44,6 +44,7 @@ function rotaryArt(g,d){
     g.cuboid(0,0,s*.402,.256,.256,.12,'#455b70',t);
     g.cuboid(.133*Math.cos(t),.133*Math.sin(t),s*.402,.05,.071,.14,d.jam?'#ff5745':d.rpm?'#56ffd3':'#b5c1c4',t,1);
   }
+  if(gearTeeth(d.id))gearArt(g,d);
   if(d.id===WHEEL){
     rim(g,0,0,0,.425,t);
     g.cuboid(.31*Math.cos(t),.31*Math.sin(t),.1,.09,.09,.24,'#f6a530',t);
@@ -53,4 +54,15 @@ function rotaryArt(g,d){
     const v=d.axis===0?[z,y,-x]:d.axis===1?[x,z,-y]:[x,y,z];
     g.v[i]=d.x+.5+v[0];g.v[i+1]=d.y+.5+v[1];g.v[i+2]=d.z+.5+v[2];
   }
+}
+function gearArt(g,d){
+  const teeth=gearTeeth(d.id),r=teeth/36,t=d.angle+(teeth===24?Math.PI/24:0);
+  const metal=d.jam?'#d56345':teeth===24?'#e5ae4a':'#cf7242';
+  for(let i=0;i<teeth;i++){
+    const a=t+i*2*Math.PI/teeth,c=Math.cos(a),s=Math.sin(a);
+    g.cuboid((r-.085)*c,(r-.085)*s,0,.093,(r-.077)*6.5/teeth,.22,metal,a);
+    g.cuboid(r*c,r*s,0,.095,.071,.19,i?metal:'#fff4cb',a);
+  }
+  for(let i=0;i<3;i++)g.cuboid(0,0,0,r*2-.18,.083,.13,'#aa6739',t+i*Math.PI/3);
+  g.cuboid(0,0,0,.27,.27,.24,metal,t);
 }

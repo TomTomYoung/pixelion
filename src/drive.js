@@ -30,6 +30,15 @@ function driveLinks(d){
     const b=neighbour(d,d.axis,sign);
     if(b&&rotary(b.id)&&b.axis===d.axis)links.push([b,1]);
   }
+  // Pitch radii 1/3 and 2/3 add to the one-cell shaft separation.
+  const teeth=gearTeeth(d.id);
+  if(teeth)for(const axis of axes)if(axis!==d.axis)for(const sign of [-1,1]){
+    const b=neighbour(d,axis,sign);
+    if(!b||b.axis!==d.axis||!gearTeeth(b.id))continue;
+    const other=gearTeeth(b.id);
+    if(teeth+other===36)links.push([b,-teeth/other]);
+    else if(teeth===24)links.push([d,-1]); // coincident large rims lock the drive
+  }
   return links;
 }
 function driveInputs(d){
@@ -56,11 +65,18 @@ function solveDrive(){
       for(const [b,ratio] of driveLinks(d)){
         const value=d.factor*ratio;
         if(seen.has(b)){if(Math.abs(b.factor-value)>.0001)jam=true;continue;}
+        // Index a newly meshed gear by at most half a tooth. Do not
+        // rewind slow shafts when the fast shaft wraps through a full turn.
+        if(ratio<0){
+          const pitch=2*Math.PI/gearTeeth(b.id);
+          b.angle=d.angle*ratio+pitch*Math.round((b.angle-d.angle*ratio)/pitch);
+        }
         b.factor=value;group.push(b);seen.add(b);
       }
     }
+    if(group.some(d=>!Number.isFinite(speed*d.factor)||Math.abs(speed*d.factor)>360))jam=true;
     for(const d of group){
-      d.jam=jam;d.rpm=jam?0:d.factor*speed;
+      d.jam=jam;d.rpm=jam||!speed?0:d.factor*speed;
     }
   }
 }
@@ -76,5 +92,5 @@ function turnDrive(dt){
 }
 function driveLabel(d){
   if(!d)return '';
-  return 'XYZ'[d.axis]+'軸　'+(d.jam?'動力が競合':d.rpm?(d.rpm<0?'逆転 ':'正転 ')+Math.round(Math.abs(d.rpm)*10)/10+' rpm':'停止中');
+  return 'XYZ'[d.axis]+'軸　'+(d.jam?'干渉・競合・過回転':d.rpm?(d.rpm<0?'逆転 ':'正転 ')+Math.round(Math.abs(d.rpm)*10)/10+' rpm':'停止中');
 }

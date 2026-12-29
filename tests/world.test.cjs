@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('333 items in 17 groups, with 207 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('335 items in 17 groups, with 209 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,333);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,207);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,335);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,209);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,273);
+  assert.equal(recipes.length,275);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1111,4 +1111,16 @@ testGame('Rotary axes transmit power only end to end, remember axes, stop on dis
   setBlock(61,46,85,ROCK);solveDrive();assert.equal(out.rpm,30);assert(!out.jam);
   turnDrive(20);assert.equal(out.rpm,0);setBlock(61,46,85,AIR);
   setBlock(63,45,85,AIR);solveDrive();assert.equal(out.rpm,0);
+});
+testGame('Gears reverse speed by tooth ratio across parallel shafts and preserve it along the same axis',()=>{
+  const part=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
+  part(60,85,WIND);const a=part(61,85,PINION),b=part(61,86,BULL_GEAR),c=part(62,86,AXLE),e=part(61,87,PINION);
+  turnDrive(.125);assert.equal(a.rpm,60);assert.equal(b.rpm,-30);assert.equal(c.rpm,-30);assert.equal(e.rpm,60);
+  assert(Math.abs(b.angle*2+a.angle)<1e-7);
+  c.axis=2;solveDrive();assert.equal(c.rpm,0);b.axis=1;solveDrive();assert.equal(e.rpm,0);
+  b.axis=0;part(61,87,BULL_GEAR);solveDrive();assert(b.jam);assert.equal(a.rpm,0);
+  setBlock(61,45,87,AIR);const small=part(61,86,PINION);solveDrive();assert.equal(small.rpm,0);
+  const big=part(61,85,BULL_GEAR);solveDrive();assert.equal(small.rpm,-120);assert.equal(big.rpm,60);
+  part(60,86,WIND);solveDrive();assert(big.jam);assert.equal(small.rpm,0);
+  setBlock(60,45,86,AIR);solveDrive();assert.equal(small.rpm,-120);
 });

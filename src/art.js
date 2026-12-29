@@ -59,7 +59,13 @@ function materialArt(id,rect,edge){
   const c=materials[id][1],s=forms[id],h=tint(c,1.34),d=tint(c,.56),ink='#2a3442',pale='#ffefc4';
   const r=(x,y,w,m,col=c)=>rect(x,y,w,m,col);
   const dot=(x,y,col)=>r(x,y,1,1,col);
-  if(s==='axle'){
+  if(s==='pinion'||s==='bullGear'){
+    const size=s==='pinion'?4:6;
+    for(let x=0;x<16;x++)for(let y=0;y<16;y++){
+      const len=Math.hypot(x-7.5,y-7.5),angle=Math.atan2(y-7.5,x-7.5);
+      if(len>1.5&&len<size+(Math.cos(angle*(size===4?8:12))>0?1.5:0))dot(x,y,len>size-.5?h:x+y<15?c:d);
+    }
+  }else if(s==='axle'){
     r(0,6,16,4);r(0,6,16,1,h);r(0,9,16,1,d);
     for(const x of [2,11]){r(x,4,3,8,ink);r(x,4,2,6,'#7795ac');r(x,5,2,1,'#bfeaff');}
   }else if(s==='wagon'){
