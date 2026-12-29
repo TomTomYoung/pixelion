@@ -115,5 +115,6 @@ function stepDrive(dt){
 function driveLabel(d){
   if(!d)return '';
   const state=screwMotion(d.id)?'　'+screwStatus(d):d.id===SCREW_PUMP?(pumping(d)?'　揚水中':!pumpSource(d)?'　水源なし':'　20〜120 rpm 必要'):d.id===BLOWER?'　'+blowerLabel(d):processing[d.id]?'　'+machineState(d):d.id===MOTOR?(poweredLoads.has(d.key)?'　通電':'　未通電'):'';
+  if(d.id===SETTLER)return (settlingRate(d)>0.5?'動力補助':'自然沈殿')+state;
   return 'XYZ'[d.axis]+'軸　'+(d.jam?'干渉・競合・過回転':d.rpm?(d.rpm<0?'逆転 ':'正転 ')+Math.round(Math.abs(d.rpm)*10)/10+' rpm':'停止中')+state;
 }

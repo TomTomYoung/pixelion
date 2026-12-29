@@ -118,6 +118,11 @@ function materialArt(id,rect,edge){
     }
     return;
   }
+  if(s==='settler'){
+    r(1,3,14,12,d);r(2,4,12,9,'#54c4dd');r(3,9,10,4,'#bb714b');r(1,6,14,1,h);
+    r(1,2,14,2,c);r(1,12,14,2,c);r(4,5,4,1,pale);r(9,10,3,1,h);
+    return;
+  }
   if(pottery(id)||s==='potter'){
     if(s==='potter'){
       r(6,5,4,10,d);r(1,12,14,3,c);r(0,4,16,2,h);r(5,1,6,3,'#de9166');

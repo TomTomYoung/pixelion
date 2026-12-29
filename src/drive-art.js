@@ -110,7 +110,13 @@ function machineArt(g,d,t){
     box(.27,.303,s*.461,.124,.066,.026,lamp,0,1);
     for(const r of [-1,1])box(s*.416,0,r*.447,.06,.075,.028,brass);
   }
-  if(d.id===MOTOR){
+  if(d.id===SETTLER){
+    box(0,-.30,0,.75,.16,.70,wood);
+    if(pumpSource(d))box(0,-.10,0,.74,.20,.70,'#47b5cd');
+    if(b?.ready)box(0,-.20,0,.76,.14,.76,'#dd9368');
+    box(0,.02,0,.59,.074,.494,brass,t);
+    for(const s of [-1,1])box(0,.318,s*.457,.66,.082,.04,!pumpSource(d)?'#ff8048':b?.ready?'#ffcb5e':'#6ddff7',0,1);
+  }else if(d.id===MOTOR){
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4;
       box(.284*Math.cos(a),.284*Math.sin(a),0,.109,.185,.684,i%2?trim:metal,a);

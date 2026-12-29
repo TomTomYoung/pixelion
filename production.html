@@ -143,8 +143,15 @@
     }else{
       const source=create('div','viz-row');
       const [place,...xyz]=row.site;
-      source.append(name(id,32),'× '+n,create('span','',place+' （'+xyz.join(', ')+'）'));
+      source.append(name(id,32),'× '+n,create('span','','固定の14島 ・ '+place+' （'+xyz.join(', ')+'）'));
       box.append(source);
+    }
+    const clay=Object.keys(rows).find(i=>rows[i].name==='粘土');
+    if(raw[clay]){
+      const vat=Object.keys(rows).find(i=>rows[i].name==='沈殿槽');
+      const hint=create('div','viz-row');
+      hint.append(link(vat),'水辺で土'+(2*raw[clay])+'個から粘土'+raw[clay]+'個。採れた分だけ必要な土が減ります。');
+      box.append(hint);
     }
     if(row.uses.length){
       const usage=create('div'),buttons=create('div','viz-row');
