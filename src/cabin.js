@@ -1,12 +1,12 @@
 'use strict';
 // A registered volume moves with the assembly. A room can also be inspected
 // without one. In that case stop at the scan limit rather than claim a seal.
-let vessel=null,leakTrace=null;
-function resetVessel(){vessel=null;leakTrace=null;}
+let vessel=null,leakTrace=null,hullRevision=0,systemCache=null;
+function resetVessel(){vessel=null;leakTrace=null;systemCache=null;}
 function registerVessel(a,b){
   const hull=inspectHull(a,b);
   if(hull.error)return hull.error;
-  vessel={lo:hull.lo,hi:hull.hi,isolated:false};
+  vessel={lo:hull.lo,hi:hull.hi,isolated:false,oxygen:0,pump:true};
   return '';
 }
 function inVessel(p,v=vessel){
@@ -31,7 +31,8 @@ function loadVessel(data){
   }
   const v=data?.bounds;
   if(v&&[v.lo,v.hi].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&inside(...p))
-    &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi,isolated:v.isolated===true};
+    &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi,isolated:v.isolated===true,
+      oxygen:Number.isFinite(v.oxygen)?clamp(v.oxygen,0,100):0,pump:v.pump!==false};
 }
 function cabinCell(){return [Math.floor(player.x),Math.floor(player.y+.1),Math.floor(player.z)];}
 function airSpace(id){
@@ -95,4 +96,47 @@ function tickVessel(dt){
     for(const d of shipDevices(SHIP_CELL))if(poweredLoads.has(d.key))
       d.charge=Math.min(CELL_MAX,(d.charge||0)+30*dt);
   }
+  lifeStep(dt);
+}
+
+// Cache the room and wire topology, never the energy available on a wire.
+function shipSystems(){
+  const p=cabinCell();
+  if(!inVessel(p))return {error:'船室に乗り込んでください'};
+  const stamp=[hullRevision,details.rev,...p].join(',');
+  if(systemCache?.v===vessel&&systemCache.stamp===stamp)return systemCache;
+  const room=checkCabin(p,vessel),plan=inspectHull(vessel.lo,vessel.hi);
+  const state=systemCache={v:vessel,stamp,room,plan,nets:[],error:plan.error||(!room.sealed?'気密を確認してください':'')};
+  if(state.error)return state;
+  if(!room.cells.has(index(...shiftCell(p,1)))){state.error='頭上と足元を同じ船室にしてください';return state;}
+  state.nets=shipCircuit(plan);
+  return state;
+}
+function ventsInto(d,room){
+  const p=[d.x,d.y,d.z];
+  for(const i of axes)for(const sign of [-1,1]){
+    const q=shiftCell(p,i,sign);
+    if(inVessel(q)&&room.cells.has(index(...q))&&details.allows(gridSide(p,i,sign>0),'air'))return true;
+  }
+  return false;
+}
+function airSupply(s=shipSystems()){
+  if(s.error)return {error:s.error};
+  if(!vessel.pump)return {error:'循環停止中'};
+  const pumps=shipDevices(AIR_UNIT).filter(d=>ventsInto(d,s.room));
+  if(!pumps.length)return {error:'室内に面した循環器が必要です'};
+  const nets=s.nets.filter(r=>r.parts.some(d=>pumps.includes(d)));
+  if(!nets.length)return {error:'循環器と船内電源の配線を確認してください'};
+  const net=nets.find(r=>storedEnergy(r.cells)>0);
+  return net||{error:'船内電源の残量がありません'};
+}
+function lifeStep(dt){
+  if(!inVessel(cabinCell()))return;
+  const s=shipSystems();
+  if(!s.room.sealed){vessel.oxygen=0;return;}
+  const supply=airSupply(s);
+  // While occupied the recycler draws one unit per second, even when full.
+  const powered=supply.cells?Math.min(dt,storedEnergy(supply.cells)):0;
+  if(powered)drawEnergy(supply.cells,powered);
+  vessel.oxygen=Math.max(0,Math.min(100,vessel.oxygen+powered*20)-2*(dt-powered));
 }
