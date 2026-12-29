@@ -450,11 +450,12 @@ const LIME=product('lime','石灰','ebdfc6','bag',3,[[SHELL,2]],'貝殻を焼成
 const SCRAP=product('scrap','鉄くず','6a737f','scrap',2,[[IRON,1]],'鉄板を石槌で細かくした転炉・電気炉の原料',[MALLET]),
   CONVERTER=product('converter','転炉','577684','converter',1,[[PIG_IRON,3],[FIREBRICK,4],[GEARBOX,1],[PIPE,2]],'銑鉄に鉄くずと石灰を加え、送風して転炉鋼塊を作る',[IGNITER]),
   BILLET=product('billet','転炉鋼塊','7c94a6','bar',3,[[PIG_IRON,3],[SCRAP,1],[LIME,1]],'製錬炉で鋼に加工できる半製品',[CONVERTER]);
+const EAF=product('arcFurnace','電気炉','3f7694','arc',1,[[BILLET,2],[FIREBRICK,6],[REEL,3],[CU_PIN,2]],'銅端子で電源につなぎ、鉄くずを鋼に再生。薪や木炭は不要',[MOLD]);
 hearths.push(TATARA,BLAST,CONVERTER);
-const isFurnace=id=>id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
+const isFurnace=id=>id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>id===CART||rotary(id)||id===BLAST||id===CONVERTER;
+const mobileModel=id=>id===EAF||id===CART||rotary(id)||id===BLAST||id===CONVERTER;
 const isBox=id=>id===CHEST||id===CART;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;

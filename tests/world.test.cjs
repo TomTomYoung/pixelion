@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('349 items in 18 groups, with 223 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('350 items in 18 groups, with 224 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,349);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,223);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,350);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,224);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,289);
+  assert.equal(recipes.length,290);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1238,4 +1238,20 @@ testGame('Ironworks converter blows pig iron into billets and hot forge finishes
   tickHeat(20);assert.equal(heatStatus(d),'送風待ち');d.heat.air=15;tickHeat(8);
   assert.equal(emptyHeat(d),5);assert.equal(loadHeat(f,'billetSteel',true),2);
   tickHeat(16);assert.equal(emptyHeat(f),8);assert.equal(inventory[BILLET],1);
+});
+testGame('Ironworks electric furnace runs only on a complete live copper circuit and melts scrap without charcoal',()=>{
+  setBlock(52,45,85,WIND);setBlock(60,45,85,EAF);
+  const k=index(60,45,85),arc=()=>devices.get(k);
+  inventory[FUEL]=1;inventory[COAL]=1;inventory[SCRAP]=6;
+  assert(!fireState(arc(),true));assert(loadHeat(arc(),'arcSteel'));tickHeat(30);
+  assert.equal(arc().heat.temperature,0);
+  for(let x=53;x<60;x++)details.claim(details.edges,gridKey(0,[x,46,85]),'copper',loose);
+  for(const x of [53,60])details.claim(details.points,gridKey(3,[x,46,85]),'copper',loose);
+  tickHeat(20);assert.equal(arc().heat.progress,3);
+  const cut=gridKey(0,[55,46,85]);details.release(details.edges,cut,loose);
+  tickHeat(40);assert.equal(arc().heat.progress,3);assert.equal(heatStatus(arc()),'未通電');
+  storeGame();restoreGame();details.claim(details.edges,cut,'copper',loose);tickHeat(22);
+  assert.equal(emptyHeat(arc()),2);assert.equal(inventory[STEEL],2);
+  assert.equal(inventory[FUEL],1);assert.equal(inventory[COAL],1);
+  inventory[PAN]=2;assert(loadHeat(arc(),'arcPan'));tickHeat(6);assert.equal(emptyHeat(arc()),1);assert(!inventory[PAN]);
 });

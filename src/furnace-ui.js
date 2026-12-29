@@ -1,6 +1,6 @@
 'use strict';
 function openFurnace(d){
-  showPage('furnace');
+  updateGrid();showPage('furnace');
   const root=$('furnace'),h=furnaceState(d);
   let selected=h.key||[...programs.values()].find(p=>p.station===d.id).key;
   function el(tag,text,parent=root){
@@ -17,20 +17,25 @@ function openFurnace(d){
     root.replaceChildren();
     const head=el('div','');head.className='kilnHead';
     const icon=el('img','',head);icon.src=cubeIcon(d.id);icon.alt='';
-    const display=el('div','炉熱 '+Math.floor(h.temperature)+' / 100　燃料 '+Math.ceil(fuelSeconds.get(d.key)||0)+'秒',head);
+    const supply=d.id===EAF?(hot?'通電中':'電源なし'):'燃料 '+Math.ceil(fuelSeconds.get(d.key)||0)+'秒';
+    const display=el('div','炉熱 '+Math.floor(h.temperature)+' / 100　'+supply,head);
     const progress=el('progress','',display);progress.max=100;progress.value=h.temperature;progress.ariaLabel='炉熱';
-    const fire=el('div','');
-    button(fire,'heatToggle',hot?'消火':'点火',()=>{
-      if(!hot&&!free&&!inventory[IGNITER])return '火打ち具を用意してください';
-      return fireState(d,!hot)?(hot?'火を止めました':'点火しました'):'薪か木炭が必要です';
-    });
-    button(fire,'heatFuel','燃料追加',()=>feedFire(d));
-    button(fire,'heatAir',airSource(d)?'動力送風中':h.air?'送風 '+Math.ceil(h.air)+'秒':d.id===CONVERTER?'吹錬する':'ふいごを踏む',()=>{
-      h.air=15;return '15秒間、予熱と加工を1.5倍にします';
-    },!hot||!!h.air||airSource(d));
+    if(d.id===EAF){
+      el('p',hot?'電力で予熱・再溶解します。':'発電機と電気炉の頂点に銅端子を付け、銅の線でつないでください。');
+    }else{
+      const fire=el('div','');
+      button(fire,'heatToggle',hot?'消火':'点火',()=>{
+        if(!hot&&!free&&!inventory[IGNITER])return '火打ち具を用意してください';
+        return fireState(d,!hot)?(hot?'火を止めました':'点火しました'):'薪か木炭が必要です';
+      });
+      button(fire,'heatFuel','燃料追加',()=>feedFire(d));
+      button(fire,'heatAir',airSource(d)?'動力送風中':h.air?'送風 '+Math.ceil(h.air)+'秒':d.id===CONVERTER?'吹錬する':'ふいごを踏む',()=>{
+        h.air=15;return '15秒間、予熱と加工を1.5倍にします';
+      },!hot||!!h.air||airSource(d));
+    }
     const select=el('select','');select.ariaLabel='炉の加工品';select.id='heatItem';
     for(const plan of programs.values())if(plan.station===d.id){
-      const option=el('option',(plan.key==='bloomIron'?'鉧 → ':plan.key==='billetSteel'?'鋼塊 → ':'')+materials[plan.item][0]+' × '+plan.output+'　炉熱 '+plan.threshold+' 以上 ・ '+plan.seconds+'秒',select);
+      const option=el('option',({bloomIron:'鉧 → ',billetSteel:'鋼塊 → ',arcPot:'鉄鍋 → ',arcPan:'フライパン → '}[plan.key]||'')+materials[plan.item][0]+' × '+plan.output+'　炉熱 '+plan.threshold+' 以上 ・ '+plan.seconds+'秒',select);
       option.value=plan.key;
     }
     select.value=selected;select.disabled=!!h.key;

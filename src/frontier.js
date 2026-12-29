@@ -185,7 +185,7 @@ function traceWires(){
 function updateGrid(){
   const supply=[],loads=[];
   for(const d of devices.values()){
-    if(d.id===SENSOR||d.id===MOTOR)loads.push(d);
+    if(d.id===SENSOR||d.id===MOTOR||d.id===EAF)loads.push(d);
     else if(activePower(d))supply.push(d);
   }
   const stamp=supply.map(d=>d.key).join(',')+'|'+loads.map(d=>d.key).join(',');
@@ -488,6 +488,7 @@ function useNewTool(id,h){
   if(weapon(id))return swingWeapon(id,h);
   if(isBow(id))return launch();
   if(id===IGNITER){
+    if(h?.id===EAF)return '電気炉は銅端子からの電力で動きます';
     if(isBurning(h)){putOut(h);return '消火しました';}
     if(flammable.has(h?.id)){
       if(!settings.spread)return '設定で「木材などの延焼」を有効にしてください';

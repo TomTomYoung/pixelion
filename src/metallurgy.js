@@ -16,6 +16,9 @@ registerHeat('steel',FORGE,STEEL,80,14,5);
 registerHeat('pig',BLAST,PIG_IRON,90,15,7);
 registerHeat('refine',CONVERTER,BILLET,80,12,5);
 registerHeat('billetSteel',FORGE,STEEL,70,8,4,[[BILLET,2]]);
+registerHeat('arcSteel',EAF,STEEL,85,8,2,[[SCRAP,6]]);
+registerHeat('arcPot',EAF,FE,65,6,1,[[IRON_POT,1]]);
+registerHeat('arcPan',EAF,FE,65,6,1,[[PAN,2]]);
 function needsAir(d){return d.id===BLAST||d.id===CONVERTER;}
 function furnaceState(d){
   return d.heat??={temperature:0,air:0,key:'',left:0,progress:0,ready:0};
@@ -69,17 +72,18 @@ function restoreHeat(records){
       progress:h.left&&Number.isFinite(h.progress)?clamp(h.progress,0,p.seconds):0});
   }
 }
-function heatSource(d){return fires.has(d.key);}
+function heatSource(d){return d.id===EAF?poweredLoads.has(d.key):fires.has(d.key);}
 function airSource(d){return false;}
 function heatStatus(d){
   const h=furnaceState(d),p=programs.get(h.key);
-  if(!heatSource(d))return '消火中';
+  if(!heatSource(d))return d.id===EAF?'未通電':'消火中';
   if(h.left&&h.temperature<p.threshold)return '予熱中';
   if(h.left&&needsAir(d)&&!h.air&&!airSource(d))return '送風待ち';
   if(h.left)return '加工 '+Math.floor(100*h.progress/p.seconds)+'%';
   return h.ready?'完成 '+h.ready+'個':'投入待ち';
 }
 function tickHeat(dt){
+  updateGrid();
   for(const d of devices.values()){
     if(!isFurnace(d.id))continue;
     const h=furnaceState(d);
