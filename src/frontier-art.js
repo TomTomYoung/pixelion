@@ -20,8 +20,8 @@ function missileArt(g,a,stuck){
   });
 }
 function animalArt(g,a,t){
-  const bird=a.species===4,turtle=a.species===5,deer=!a.species,cow=a.species===3,pig=a.species===1;
-  const color=gameSpecies[a.species][2],height=turtle?.22:bird?.34:.6;
+  const horse=a.species===7,canine=[6,9].includes(a.species),bird=[4,10].includes(a.species),turtle=a.species===5,deer=!a.species,cow=a.species===3,pig=[1,8].includes(a.species);
+  const color=gameSpecies[a.species][2],height=horse?.76:turtle?.22:bird?.34:.6;
   const step=a.to?Math.sin(a.phase):0;
   if(a.counter){
     const h=a.y+1.39+Math.sin(22*t)*.045;
@@ -29,7 +29,15 @@ function animalArt(g,a,t){
     g.cuboid(a.x,h-.25,a.z,.12,.12,.12,'#fff298',0,1);
   }
   atYaw(g,[a.x,a.y,a.z],a.yaw,()=>{
-    const part=(...args)=>g.cuboid(...args);
+    const part=(...args)=>g.cuboid(...args.map((v,i)=>a.growth&&i<6?v*.66:v));
+    if(a.bond)part(0,height+.035,.24,bird?.3:.43,bird?.11:.4,.1,'#1abbab');
+    if(canine||horse){
+      part(0,height+.06,-.43,.12,.31,.15,canine?'#f0e0ca':'#422c33');
+      part(0,height+.25,.24,.25,horse?.56:.31,.27,color);
+    }
+    if(horse)part(0,height+.39,.1,.16,.52,.13,'#402731');
+    if(a.species===10)part(0,height+.31,.17,.1,.12,.16,'#ef4831');
+    if(a.species===1)for(const s of [-1,1])part(s*.13,height+.12,.587,.052,.16,.053,'#ffe4a7',-s*.19);
     for(const side of [-1,1]){
       for(const front of [-1,1])if(!bird||front>0){
         const w=bird?.06:turtle?.11:.125;
@@ -37,8 +45,9 @@ function animalArt(g,a,t){
           (bird?0:front*.23)+side*front*step*.11,w,height*.84,w,bird?'#ef9f2c':turtle?'#568c42':'#623d32');
       }
     }
-    const y=height+.044*Math.abs(step),head=y+(deer?.38:bird?.16:turtle?0:.14),z=bird?.16:.388;
+    const y=height+.044*Math.abs(step),head=y+(horse?.52:deer?.38:bird?.16:turtle?0:.14),z=bird?.16:.388;
     part(0,y,0,bird?.35:.55,bird?.31:turtle?.31:.46,bird?.43:.73,color);
+    if(a.bond&&!bird)part(0,y+.02,.24,.569,.481,.09,'#1abbab');
     if(cow)part(0,y,.026,.57,.471,.224,'#fbf0db');
     if(turtle)part(0,y+.15,0,.46,.14,.51,'#3a7144');
     if(deer)part(0,y+.2,.28,.23,.48,.23,color);
@@ -47,7 +56,7 @@ function animalArt(g,a,t){
     part(0,head-.045,z+w*.53,w*.68,w*.4,.127,bird?'#ffc345':pig?'#ee8678':turtle?'#81ba49':'#c79061');
     for(const s of [-1,1]){
       part(w*.312*s,head+.022,z+w*.5,.048,.062,.03,'#191930');
-      if(bird)part(.187*s,y,.02,.109,.14,.251,'#98d4f6',s*.25);
+      if(bird)part(.187*s,y,.02,.109,.14,.251,a.species===10?'#ddaf87':'#98d4f6',s*.25);
       if(deer||cow){
         part(.13*s,head+.234,z,.05,.21,.05,'#f4d1a0',-s*.36);
         if(deer)part(.209*s,head+.306,z,.14,.055,.05,'#f4d1a0',s*.32);

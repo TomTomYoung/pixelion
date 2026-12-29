@@ -249,37 +249,48 @@ function useDevice(h){
 const gameSpecies=[
   ['鹿',4,'#ab6739',[BONE,HIDE,ANTLER,SINEW]],['猪',5,'#774437',[BONE,HIDE,TUSK,FAT]],
   ['羊',3,'#f7eddb',[FLEECE,HIDE,BONE]],['牛',5,'#513b37',[HIDE,BONE,FAT,SINEW]],
-  ['野鳥',1,'#498ead',[FEATHER,FEATHER,BONE,EGG]],['亀',3,'#68974b',[SHELL,BONE]]
+  ['野鳥',1,'#498ead',[FEATHER,FEATHER,BONE,EGG]],['亀',3,'#68974b',[SHELL,BONE]],
+  ['狼',5,'#858da0',[HIDE,BONE]],['馬',6,'#a05c35',[HIDE,SINEW]],
+  ['豚',5,'#f49390',[BONE,HIDE,FAT]],['犬',5,'#e4a24b',[BONE]],['鶏',2,'#fff3dc',[FEATHER,EGG]]
 ];
-const homes=[[54,87],[51,77],[74,94],[80,78],[69,86],[63,79],[81,88],[47,95],[59,98],[73,70],[54,81],[70,74]];
+const homes=[[54,87],[51,77],[74,94],[80,78],[69,86],[63,79],[81,88],[47,95],[59,98],[73,70],[54,81],[70,74],[58,84],[72,87],[49,78],[78,80]];
 function stockHerd(saved=[]){
   herd.length=0;
   for(const [i,[x,z]] of homes.entries()){
-    const species=i%gameSpecies.length,limit=gameSpecies[species][1],record=saved?.[i];
-    const node=[x,surface(x,z),z];
-    const a={species,node,home:node,hp:limit,wait:i*.21,gone:0,yaw:i,phase:0};
-    if(Number.isFinite(record?.gone))a.gone=clamp(record.gone,0,55);
-    if(Number.isInteger(record?.hp))a.hp=clamp(record.hp,1,limit);
-    positionFood(a,node);
-    herd.push(a);
+    const origin=i<12?i%6:i%2?7:6,record=saved?.[i]||{};
+    const species=record.bond&&livestock[origin]?.to===record.species?record.species:origin;
+    herd.push(stockAnimal(species,[x,surface(x,z),z],record,i));
+  }
+  if(Array.isArray(saved))for(const r of saved.slice(homes.length,48)){
+    if(r?.bond&&livestock[r.species]&&Array.isArray(r.node)&&r.node.length===3&&r.node.every(Number.isInteger)&&inside(...r.node))
+      herd.push(stockAnimal(r.species,r.node,r));
   }
 }
 function tickHerd(dt){
   for(const a of herd){
     if(a.gone){a.gone=Math.max(0,a.gone-dt);continue;}
+    if(a.bond)for(const key of ['growth','rest','produce'])a[key]=Math.max(0,a[key]-dt);
     if(a.counter)continue;
     if(foodDistance(a)>36)continue;
     if(!foodFloor(a.node)){
-      const [x,,z]=a.home;
+      const [x,,z]=a.bond?a.node:a.home;
       const spot=freeNode([x,surface(x,z),z],a);
       if(!spot){a.gone=2;continue;}
       positionFood(a,spot);
     }
     if(a.to&&!foodStep(a.node,a.to))positionFood(a,a.node);
     if(a.to){
-      a.progress=Math.min(1,a.progress+dt*1.35);locateWalker(a);a.phase+=dt*9;
+      a.progress=Math.min(1,a.progress+dt*(a.order==='follow'?(a.species===7?5:3.2):1.35));locateWalker(a);a.phase+=dt*9;
       if(a.progress===1)positionFood(a,a.to);
     }else if((a.wait-=dt)<=0){
+      if(a.bond&&a.order==='stay')continue;
+      if(a.bond&&a.order==='follow'){
+        const next=foodDistance(a)>1.7?chaseStep(a):null;
+        if(next&&!occupiedByStock(next,a)){
+          a.to=next;a.yaw=Math.atan2(next[0]-a.node[0],next[2]-a.node[2]);
+        }else a.wait=.3;
+        continue;
+      }
       const options=foodNeighbors(a.node).filter(n=>Math.hypot(n[0]-a.home[0],n[2]-a.home[2])<5&&
         !herd.some(b=>b!==a&&!b.gone&&[b.node,b.to].some(m=>m&&n[0]===m[0]&&n[2]===m[2])));
       a.to=options[Math.floor(hash(a.node[0],a.node[2],Math.floor(a.phase))*options.length)]||null;
@@ -290,6 +301,7 @@ function tickHerd(dt){
 }
 function hunt(a,damage){
   const [name,max,,items]=gameSpecies[a.species];
+  if(a.bond)return name+'は飼育中です';
   if(!damage)return name+'が振り向いた';
   a.hp-=damage;
   if(a.hp>0){a.wait=0;return name+'　残り '+a.hp+' / '+max;}
@@ -298,7 +310,7 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(({hp,gone})=>({hp,gone})),landed};
+  return {crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -1056,4 +1056,28 @@ testGame('Footwear changes ground speed, jump and swimming. Walking modifiers do
   assert(probe(age.springBoots)[1]>probe(0)[1]);
   assert(probe(age.clothShoes)[0]>probe(0)[0]);
   assert.deepEqual(probe(age.clothShoes,false,true),probe(0,false,true));
+});
+testGame('Husbandry preserves wild lineage through feeding, birth, time and saves until explicit conversion',()=>{
+  for(let x=61;x<=69;x++)for(let z=83;z<=88;z++)setBlock(x,44,z,ROCK);
+  for(const [i,j,from,to,feed] of [[1,7,1,8,LEAF],[12,14,6,9,FISH]]){
+    const a=herd[i],b=herd[j];positionFood(a,[63,45,86]);positionFood(b,[65,45,86]);
+    inventory[feed]=10;assert(feedStock(a));assert(!convertStock(a,to));assert(feedStock(b));
+    for(let k=0;k<5;k++)assert(feedStock(a));
+    assert.equal(a.species,from);assert.equal(a.bond,3);hunt(a,99);assert(!a.gone);
+    assert(breedStock(a));assert(!breedStock(a));assert.equal(inventory[feed],1);
+    tickHerd(70);assert.equal(herd.at(-1).species,from);assert.equal(herd.at(-1).growth,0);
+    orderStock(a,'follow');stockHerd(JSON.parse(JSON.stringify(saveFrontier().herd)));
+    assert.equal(herd[i].order,'follow');assert.equal(herd[i].species,from);assert.equal(herd.at(-1).species,from);
+    assert(!convertStock(herd[i],10));assert(convertStock(herd[i],to));
+    stockHerd(saveFrontier().herd);assert.equal(herd[i].species,to);assert.equal(herd[j].species,from);
+  }
+  stockHerd([{hp:2,gone:3}]);assert.equal(herd[0].hp,2);assert.equal(herd[7].species,1);
+});
+testGame('Husbandry gives wool, fresh milk and eggs with a recovery interval',()=>{
+  inventory[LEAF]=2;inventory[WHEAT]=3;
+  for(const i of [2,3,4])assert(feedStock(herd[i]));
+  assert(!collectStock(herd[4]));feedStock(herd[4]);feedStock(herd[4]);assert(convertStock(herd[4],10));
+  for(const i of [2,3,4]){assert(collectStock(herd[i]));assert(!collectStock(herd[i]));}
+  assert.equal(inventory[FLEECE],1);assert.equal(inventory[EGG],1);assert(mealActive('guard'));
+  tickHerd(45);assert(collectStock(herd[2]));
 });

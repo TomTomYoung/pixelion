@@ -97,6 +97,7 @@
       <div id="guide" class="page">
         <div class="guideGoal"><img id="sample" alt=""><div><b>星灯りを3つ置いて、空を飛ぼう</b>
           <p>水色の星晶石と木の幹を掘ると、星晶石と原木が手に入ります。かばんの「工作」で1個ずつ組み合わせ、星灯りを作って地面に置きましょう。</p></div></div>
+        <p class="note"><b>牧畜</b>　動物を狙い R か「世話」。猪・羊・牛は葉、狼は魚、馬・野鳥は小麦。餌を1回与えれば飼えます。3回与えても「家畜化」を選んで確定するまで猪や狼のままです。</p>
         <p class="note"><b>お寿司と豆腐</b>　寿司を狙い、R または「なでる」を3回で仲間に。もう一度押すと「待て」「おいで」を切り替えます。X または「食べる」の長押しで寿司を食べると、30秒間、陸で足が速くなります。</p>
         <p class="note">豆腐に近づくか、狙って R または「つつく」を押すと赤く点滅します。2.6秒後に爆発するので、4.5マス以上離れましょう。建物は壊れません。</p>
         <p class="note">T キーか右上の「道具」で工作一覧を開きます。橋かけ槌で足場の端を狙うと、前方に敷ける木板が緑の枠で見えます。右クリックか「使う」で設置します。</p>
@@ -157,6 +158,7 @@
         </div>
         <div id="items"></div><div id="craft"></div>
       </div>
+      <div id="care" class="page" hidden></div>
       <div id="storage" class="page">
         <div class="tabs"><button id="one">1個ずつ</button><button id="stack">まとめて</button></div>
         <div id="boxMessage" role="status"></div>
@@ -180,9 +182,11 @@
 <script src="src/camera.js"></script>
 <script src="src/food.js"></script>
 <script src="src/frontier.js"></script>
+<script src="src/husbandry.js"></script>
 <script src="src/frontier-art.js"></script>
 <script src="src/food-art.js"></script>
 <script src="src/ui.js"></script>
+<script src="src/care-ui.js"></script>
 <script src="src/wardrobe.js"></script>
 <script src="src/detail-editor.js"></script>
 <script src="src/game.js"></script>

@@ -469,3 +469,9 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
  #kitLabel{font-size:12px}
  #kitOptions button{min-height:31px}
 }
+#care,#works{display:flex;flex-direction:row;flex-wrap:wrap;gap:10px;align-items:center;padding:4px 0 10px}
+#care>:is(h3,p),#works>:is(h3,p){width:100%;line-height:1.55;margin:0;overflow-wrap:anywhere}
+#care>button,#works>button{flex:1 1 auto;min-height:44px;height:auto;white-space:normal}
+#care>[role=status],#works>[role=status]{color:#83eed3;min-height:1.6em}
+#care .primary,#works .primary{flex-basis:100%}
+@media(max-width:359px),(max-height:580px){#care,#works{gap:6px;font-size:14px}#care>:is(h3,p),#works>:is(h3,p){line-height:1.4}}

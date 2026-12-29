@@ -50,7 +50,7 @@ function meleeTargets(id){
   const d=equipment[id],eye=eyePos(),dir=look(player.yaw,player.pitch);
   const hits=[];
   for(const a of herd){
-    if(a.gone)continue;
+    if(a.gone||a.bond)continue;
     const point=foodCentre(a),v=point.map((x,i)=>x-eye[i]);
     const length=Math.hypot(...v),depth=v.reduce((s,x,i)=>s+x*dir[i],0);
     const radius=a.species===4?.34:.45;
