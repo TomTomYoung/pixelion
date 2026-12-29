@@ -89,9 +89,13 @@ function useHandTool(hit){
 }
 function interact(which){
   const hit=aim();
-  if(which==='place'&&belt[chosen]===SOUP){
-    if(!free&&!inventory[SOUP]){toast('魚の煮込みがありません');return;}
-    if(!free)inventory[SOUP]--;mealTime=20;updateHud();sfx('eat');toast('魚の煮込み　20秒間加速');storeGame();return;
+  if(which==='place'&&isCookware(belt[chosen])){
+    showPage('pack',PAN);return;
+  }
+  if(which==='place'&&isDish(belt[chosen])){
+    const id=belt[chosen];
+    if(!eatDish(id)){toast(materials[id][0]+'がありません');return;}
+    updateHud();sfx('eat');toast(materials[id][0]+'　'+itemInfo(id));storeGame();return;
   }
   if(which==='place'&&isPart(belt[chosen])){
     const p=installPart(hit);
@@ -128,7 +132,7 @@ function interact(which){
   swingTime=elapsed;updateHud();
 }
 function hold(which){
-  action=which==='place'&&(!solid(belt[chosen])||belt[chosen]===SOUP)?null:which;
+  action=which==='place'&&(!solid(belt[chosen])||isDish(belt[chosen]))?null:which;
   interact(which);nextHit=performance.now()+380;
 }
 function flight(){
@@ -159,8 +163,8 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='editor' && k==='Escape'){e.preventDefault();closeEditor();return;}
-  if((k==='KeyT'||k==='KeyG'||k==='KeyY')&&(mode==='playing'||mode==='pack')){
-    const item=k==='KeyG'?FENCE:k==='KeyY'?BOW:PICK;
+  if((k==='KeyT'||k==='KeyG'||k==='KeyY'||k==='KeyJ')&&(mode==='playing'||mode==='pack')){
+    const item=k==='KeyG'?FENCE:k==='KeyY'?BOW:k==='KeyJ'?PAN:PICK;
     if(mode==='pack'&&itemGroups[group]?.[1].includes(item))back();
     else showPage('pack',item);
     return;
@@ -284,7 +288,7 @@ function tick(dt,now) {
   for(const sound of foodSounds)sfx(sound);
   foodSounds.length=0;
   $('boost').hidden=!(Math.max(dashTime,mealTime)>0&&!player.fly);
-  const boost=dashTime>0?'加速中':'寿司パワー　'+Math.ceil(mealTime)+'秒';
+  const boost=dashTime>0?'加速中':dishEffects[mealEffect]+'　'+Math.ceil(mealTime)+'秒';
   if($('boost').textContent!==boost)$('boost').textContent=boost;
   if(action==='place'&&!solid(belt[chosen]))action=null;
   if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}

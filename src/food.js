@@ -13,6 +13,14 @@ const foodHomes=[
 ];
 const foodActors=[],foodEffects=[],foodSounds=[];
 const tofuRadius=4.5, fuseSeconds=2.6, biteSeconds=.85;
+let mealEffect='speed';
+function mealActive(effect){return mealTime>0&&mealEffect===effect;}
+function eatDish(id){
+  if(!isDish(id)||(!free&&!inventory[id]))return false;
+  if(!free)inventory[id]--;
+  mealTime=dishes[id].seconds;mealEffect=dishes[id].effect;
+  return true;
+}
 let mealTime=0,knockX=0,knockZ=0,bite=null;
 const foodSteps=[[1,0],[-1,0],[0,1],[0,-1]];
 function clearBite(){bite=null;}
@@ -67,7 +75,7 @@ function resetFood(o,home){
   o.gone=0;o.beacon=null;o.chill=0;o.call=0;o.fuse=0;o.joy=0;o.pause=.5+o.id*.17;o.walk=0;o.scared=0;
 }
 function saveFood(){
-  return {mealTime,knockX,knockZ,list:foodActors.map(o=>({
+  return {mealTime,mealEffect,knockX,knockZ,list:foodActors.map(o=>({
     kind:o.kind,node:o.node,to:o.to,progress:o.progress,yaw:o.yaw,bond:o.bond,stay:o.stay,
     gone:o.gone,fuse:o.fuse,pause:o.pause,chill:o.chill,call:o.call,beacon:o.beacon
   }))};
@@ -76,7 +84,8 @@ function loadFood(data){
   foodActors.length=foodEffects.length=foodSounds.length=0;clearBite();
   const num=(v,lo,hi,def=0)=>Number.isFinite(v)?clamp(v,lo,hi):def;
   const valid=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isInteger)&&inside(...a);
-  mealTime=num(data?.mealTime,0,30);knockX=num(data?.knockX,-16,16);knockZ=num(data?.knockZ,-16,16);
+  mealEffect=Object.hasOwn(dishEffects,data?.mealEffect)?data.mealEffect:'speed';
+  mealTime=num(data?.mealTime,0,300);knockX=num(data?.knockX,-16,16);knockZ=num(data?.knockZ,-16,16);
   for(const [id,[kind,...home]] of foodHomes.entries()){
     const o={id,kind,home,tofu:kind==='tofu',node:home,to:null,bond:0,stay:false,yaw:0,
       step:id*3,progress:0,walk:0,joy:0,scared:0,fuse:0,pause:0,gone:0,turns:0};
@@ -209,7 +218,7 @@ function advanceBite(dt,target){
   bite.age+=dt;
   if(bite.age<biteSeconds)return false;
   clearBite();foodEffect(o,'crumbs');foodSounds.push('eat');
-  o.gone=35;o.bond=0;o.stay=false;o.to=null;mealTime=30;
+  o.gone=35;o.bond=0;o.stay=false;o.to=null;mealEffect='speed';mealTime=30;
   return true;
 }
 function tofuBlast(o){
@@ -218,7 +227,7 @@ function tofuBlast(o){
   if(d<16)foodSounds.push('burst');
   const hit=d<tofuRadius&&foodVisible(o);
   if(hit){
-    const power=1-d/tofuRadius,armor=inventory[LEATHER_COAT]&&!free?.5:1;
+    const power=1-d/tofuRadius,armor=(inventory[LEATHER_COAT]&&!free?.5:1)*(mealActive('guard')?.5:1);
     let dx=player.x-o.x,dz=player.z-o.z;
     if(Math.hypot(dx,dz)<.02){dx=-Math.sin(player.yaw);dz=Math.cos(player.yaw);}
     const scale=armor*(4+12*power)/Math.hypot(dx,dz);

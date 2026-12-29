@@ -83,11 +83,11 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
-  if(id>=255||age[key]||materials.some(([n])=>n===label))throw Error('Duplicate or full: '+label);
+  if(id>=511||age[key]||materials.some(([n])=>n===label))throw Error('Duplicate or full: '+label);
   age[key]=id;materials.push([label,'#'+color]);forms[id]=form;
   if(category){
     byCategory[category].push(id);
@@ -194,7 +194,7 @@ const IGNITER=implement('igniter','火打ち具','f5ae44','spark',[[FLINT,1],[PY
   FORGE=product('forge','製錬炉','4f5968','forge',1,[[FIREBRICK,4],[BELLOWS,1],[CHIMNEY,1]],'設置後に点火。鉱石・合金・鋼の加工に使う',[IGNITER]),
   TORCH=product('torch','松明','ea8043','torch',4,[[STICK,2],[SAP,1]],'暖かい光の照明',[CAMP]),
   CANDLE=product('candle','蜜蝋灯','ffc151','candle',4,[[WAX,1],[COTTON_YARN,1]],'小さな炎が光る',[CAMP]),
-  SOUP=product('soup','魚の煮込み','fd9254','pot',2,[[FISH,1],[HONEY,1]],'携帯して使うと20秒間、陸上で加速',[POT,CAMP]);
+  SOUP=product('soup','魚の煮込み','fd9254','pot',2,[[FISH,1],[HONEY,1]],'地上の移動速度1.4倍・20秒',[POT,CAMP]);
 hearths.push(CAMP,KILN,FORGE);
 family=categories[3];
 const CU=product('cu','銅塊','d67c46','bar',3,[[NATIVE,1]],'自然銅を石槌で加工',[MALLET]),
@@ -278,16 +278,34 @@ const CANVAS_FACE=fitting('tentFace','革の天幕','d28558','cover',4,[[TENT,1]
   ROPE_PIN=fitting('ropePin','縄の結び目','c99e5f','pin',4,[[CORD,1]],'頂点の結び目'),
   BONE_PIN=fitting('bonePin','骨釘','e5dfce','pin',4,[[BONE,1]],'頂点の骨製の留め具'),
   CU_PIN=fitting('cuPin','銅端子','d77040','pin',4,[[NEEDLE_CU,1]],'発電機・感知灯の頂点に付けて銅の線と接続');
+// Portable cookware and meals never occupy a grid cell. Keep the original clay pot and stew IDs.
+const EGG=resource('egg','鳥の卵','ffebbe','egg'),MUSHROOM=resource('mushroom','キノコ','cc5339','mushroom');
+family='料理';
+const IRON_POT=product('ironPot','鉄鍋','435369','stockpot',1,[[IRON,2],[STICK,1]],'持って使うと料理を開く。煮込み用'),
+  PAN=product('pan','フライパン','43566f','pan',1,[[IRON,1],[STICK,1]],'持って使うと料理を開く。炒め物と焼き物用');
+const dishEffects={speed:'地上の移動速度1.4倍',jump:'ジャンプ強化',guard:'爆風の勢い半減',swim:'泳ぐ速さ2倍',glow:'周囲を照らす'};
+const dishes={[SOUP]:{effect:'speed',seconds:20}};
+function dish(k,n,c,form,count,cost,vessel,effect,seconds,station=CAMP){
+  const id=product(k,n,c,form,count,cost,dishEffects[effect]+'・'+seconds+'秒',[vessel,station].filter(Boolean));
+  dishes[id]={effect,seconds};return id;
+}
+const FRIED_EGG=dish('friedEgg','目玉焼き','ffc344','fried',1,[[EGG,1]],PAN,'jump',35),
+  HOTPOT=dish('hotpot','キノコ鍋','d58447','stew',2,[[MUSHROOM,2],[FISH,1]],IRON_POT,'guard',60),
+  BROTH=dish('broth','魚のあら汁','f9b14a','stew',2,[[FISH,1],[BONE,1]],IRON_POT,'swim',60),
+  FRIED_FISH=dish('friedFish','魚のソテー','ff8852','fried',2,[[FISH,1],[FISH_OIL,1]],PAN,'speed',50),
+  OMELET=dish('omelet','キノコオムレツ','ffe173','fried',2,[[EGG,2],[MUSHROOM,1]],PAN,'jump',75),
+  PUDDING=dish('pudding','蜂蜜プリン','ffbe58','dessert',2,[[EGG,1],[HONEY,1]],POT,'glow',60);
+const isDish=id=>!!dishes[id],isCookware=id=>id===PAN||id===IRON_POT;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
 const isGear=id=>forms[id]?.startsWith('tool:')||false;
 const resourceIds=Object.keys(sources).map(Number);
 // Groups added after the legacy categories. Preserve numerical IDs across saves.
 
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(id<CANVAS_FACE&&forms[id]&&!isGear(id)&&!isArrow(id));
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!((id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id))&&forms[id]&&!isGear(id)&&!isArrow(id));
 const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
 const isPart = id => (id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
-const collectible = id => solid(id)||isTool(id)||isPart(id)||isArrow(id);
+const collectible = id => isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
 const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
@@ -359,7 +377,7 @@ function noise(x,z) {
 }
 const inside = (x,y,z) => x>=0 && x<N && z>=0 && z<N && y>=0 && y<H;
 const index = (x,y,z) => (z*N+x)*H+y;
-const blocks = new Uint8Array(N*N*H);
+const blocks = new Uint16Array(N*N*H);
 const get = (x,y,z) => inside(x,y,z) ? blocks[index(x,y,z)] : AIR;
 function put(x,y,z,id) { if(inside(x,y,z)) blocks[index(x,y,z)]=id; }
 function surface(x,z,withWater=false) {
@@ -593,4 +611,4 @@ function generate() {
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};

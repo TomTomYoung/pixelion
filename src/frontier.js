@@ -179,6 +179,7 @@ function gridLabel(h){
 }
 function deviceLights(){
   const lights=[];updateGrid();
+  if(mealActive('glow'))lights.push(eyePos());
   for(const key of poweredLoads){
     const d=devices.get(key);
     if(Math.hypot(player.x-d.x-.5,player.y-d.y,player.z-d.z-.5)<6)lights.push([d.x+.5,d.y+.5,d.z+.5]);
@@ -206,7 +207,7 @@ function useDevice(h){
 const gameSpecies=[
   ['鹿',4,'#ab6739',[BONE,HIDE,ANTLER,SINEW]],['猪',5,'#774437',[BONE,HIDE,TUSK,FAT]],
   ['羊',3,'#f7eddb',[FLEECE,HIDE,BONE]],['牛',5,'#513b37',[HIDE,BONE,FAT,SINEW]],
-  ['野鳥',1,'#498ead',[FEATHER,FEATHER,BONE]],['亀',3,'#68974b',[SHELL,BONE]]
+  ['野鳥',1,'#498ead',[FEATHER,FEATHER,BONE,EGG]],['亀',3,'#68974b',[SHELL,BONE]]
 ];
 const homes=[[54,87],[51,77],[74,94],[80,78],[69,86],[63,79],[81,88],[47,95],[59,98],[73,70],[54,81],[70,74]];
 function stockHerd(saved=[]){

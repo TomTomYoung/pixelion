@@ -153,13 +153,13 @@ function move(dt,forward,right,up,fast,careful=false){
   else dashTime=Math.max(0,dashTime-dt);
   mealTime=Math.max(0,mealTime-dt);
   moveBlast(dt);
-  const speed=(p.fly?8:wet?3:4.75*(dashTime>0?1.65:mealTime>0?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
+  const speed=(p.fly?8:wet?(mealActive('swim')?6:3):4.75*(dashTime>0?1.65:mealActive('speed')?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
   if(p.fly) p.vy=up*7;
   else if(up>0&&facesAround.some(([dx,dy,dz])=>!dy&&get(Math.floor(p.x+dx*.7),Math.floor(p.y+.2),Math.floor(p.z+dz*.7))===LADDER))p.vy=4;
   else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
-  else if(up>0 && p.grounded) p.vy=8.4;
+  else if(up>0 && p.grounded) p.vy=mealActive('jump')?11.5:8.4;
   else if(up>0 && wet) p.vy=4;
   else p.vy=Math.max(wet?-3:-30,p.vy-23*dt);
   const y=p.y+p.vy*dt;

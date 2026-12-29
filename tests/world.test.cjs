@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('240 items in 11 groups, with 181 blocks, 23 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('250 items in 12 groups, with 183 blocks, 23 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,240);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,181);assert.equal(ids.filter(isTool).length,23);
+  assert.equal(ids.length,250);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,183);assert.equal(ids.filter(isTool).length,23);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,194);
+  assert.equal(recipes.length,202);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -775,7 +775,7 @@ testGame('Chiller requires line of sight, cancels a fuse and delays chain igniti
 });
 testGame('All natural sources in the tree exist on a new island and feed recipes',()=>{
   const {rows,natural}=production;
-  assert.equal(natural.length,46);
+  assert.equal(natural.length,48);
   for(const id of natural){
     const [where,x,y,z]=rows[id].site;
     assert(where&&rows[id].uses.length&&!rows[id].cost);
@@ -958,4 +958,17 @@ testGame('Grid requires two copper terminals, follows turns beyond eight cells a
   tickFuel(61);assert(!deviceLights().length&&!liveEdges.size);
   setBlock(50,45,85,WATERWHEEL);assert(!deviceLights().length);put(49,45,85,WATER);assert.equal(deviceLights().length,1);
   details.release(details.points,pin(51),loose);assert(!deviceLights().length);
+});
+
+testGame('Cooking consumes ingredients, requires a nearby fire and the correct pan, and saves effects',()=>{
+  const h={id:CAMP,x:64,y:27,z:86};setBlock(h.x,h.y,h.z,h.id);inventory[FUEL]=1;
+  const egg=recipes.find(([t])=>t===FRIED_EGG);
+  inventory[EGG]=2;inventory[IRON_POT]=1;assert(!make(egg));
+  fireState(h,true);assert(!make(egg));inventory[PAN]=1;assert(make(egg));
+  assert.equal(inventory[EGG],1);assert.equal(inventory[PAN],1);
+  assert(eatDish(FRIED_EGG));assert(!eatDish(FRIED_EGG));assert(mealActive('jump'));
+  storeGame();restoreGame();assert.equal(mealTime,35);assert(mealActive('jump'));
+  inventory[PUDDING]=1;assert(eatDish(PUDDING));assert.equal(deviceLights().length,1);
+  assert(!mealActive('jump'));tickFuel(61);assert(!make(egg));
+  assert(!solid(PUDDING)&&!solid(PAN));assert(collectible(PAN));
 });

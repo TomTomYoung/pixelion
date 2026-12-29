@@ -1,11 +1,11 @@
 // Original 16 × 16 tile atlas. The same tiles also form the isometric inventory icons.
 'use strict';
 const turfSide=54,logEnd=55,flat=56,shelfCap=57,boxLid=58,clockCap=59,
-  padSide=60,grate=61,flue=62,flowerTop=255;
+  padSide=60,grate=61,flue=62,flowerTop=511;
 const lampTint=id=>id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
   id===STAR_LAMP?[.58,.41,1.3]:id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
 const atlas=document.createElement('canvas');
-atlas.width=128; atlas.height=512;
+atlas.width=128; atlas.height=1024;
 const paint=atlas.getContext('2d');
 function rgb(c) {return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);}
 function tint(c,f) {return 'rgb('+rgb(c).map(x=>Math.round(clamp(x*f*255,0,255))).join(',')+')';}
@@ -59,6 +59,35 @@ function materialArt(id,rect,edge){
   const c=materials[id][1],s=forms[id],h=tint(c,1.34),d=tint(c,.56),ink='#2a3442',pale='#ffefc4';
   const r=(x,y,w,m,col=c)=>rect(x,y,w,m,col);
   const dot=(x,y,col)=>r(x,y,1,1,col);
+  if(s==='pan'||s==='stockpot'){
+    r(0,0,16,16,'#2c4754');
+    if(s==='pan'){
+      for(let x=0;x<11;x++)for(let y=4;y<15;y++){
+        const dist=Math.hypot(x-5,y-9);
+        if(dist<5.4)dot(x,y,dist>4?'#aac9cf':'#1c2638');
+      }
+      for(let i=0;i<6;i++){r(9+i,5-i,2,2,'#c97b38');dot(9+i,5-i,'#ffcb75');}
+      r(2,7,1,4,'#628ba3');
+    }else{
+      r(2,6,12,8,ink);r(0,6,16,2,'#a0bcc5');r(3,3,10,2,'#839eb3');
+      r(6,1,4,2,'#eea453');r(3,8,2,5,'#576986');r(5,12,8,1,'#556274');
+    }
+    return;
+  }
+  if(isDish(id)){
+    const plate=s==='fried';
+    r(0,0,16,16,'#233846');
+    for(let y=4;y<=13;y++){
+      const w=plate?(y<6||y>11?5:7):y<10?7:15-y;
+      r(8-w,y,w*2,1,y>10&&!plate?'#a44d30':'#f0d8ac');
+      if(y>4&&y<(plate?12:10))r(9-w,y,w*2-2,1,id===FRIED_EGG?'#fffaf0':c);
+    }
+    if(id===FRIED_EGG)bandEgg();
+    else if(s==='dessert'){r(5,3,6,7,c);r(5,3,6,2,'#9d4c24');}
+    else for(let k=0;k<5;k++)r(3+(k*7+id)%10,6+(k+id)%3,2,2,['#fff7bd','#4c9850','#ad4b22'][k%3]);
+    function bandEgg(){r(6,6,4,4,c);r(7,6,2,1,'#fff1a6');}
+    return;
+  }
   if(['ore','flint'].includes(s)&&id!==FLINT&&id!==OBSIDIAN){
     r(0,0,16,16,'#5c6273');
     for(let k=0;k<26;k++)r(Math.floor(15*hash(id,k)),Math.floor(15*hash(k,id)),3,2,k%2?'#64697e':'#4e5662');
@@ -90,7 +119,10 @@ function materialArt(id,rect,edge){
   r(0,0,16,16,ground?'#55784e':d);edge(0,0,16,16,ground?'#61834f':ink);
   if(ground)for(let i=0;i<18;i++)r(Math.floor(hash(i,id)*16),Math.floor(hash(id,i)*16),2,1,'#839454');
   const band=(x,y,w,m)=>{r(x,y,w,m);r(x,y,w,1,h);};
-  if(s==='camp'||s==='kiln'||s==='forge'||s==='engine'){
+  if(s==='egg'||s==='mushroom'){
+    if(s==='egg'){r(5,3,6,10);r(4,6,8,6);r(6,3,2,5,h);r(7,11,3,1,d);}
+    else {r(6,7,4,7,pale);r(2,5,12,4);r(4,3,8,3);r(5,4,2,2,pale);r(10,6,2,1,pale);}
+  }else if(s==='camp'||s==='kiln'||s==='forge'||s==='engine'){
     for(let y=0;y<16;y+=4)for(let x=-(y%8);x<16;x+=8)band(x,y,7,3);
     r(3,6,10,8,ink);r(5,4,6,3,ink);r(4,12,8,2,'#683c2c');r(6,11,5,1,'#ce7e46');
     if(s==='forge'||s==='engine')for(let x=4;x<14;x+=3)r(x,5,1,9,'#9da0a9');
@@ -587,7 +619,7 @@ function cubeIcon(id) {
   const c=document.createElement('canvas');c.width=c.height=64;
   const g=c.getContext('2d');g.imageSmoothingEnabled=false;
   if(isPart(id)){partIcon(g,id);return icons[id]=c.toDataURL();}
-  if(isTool(id)||isArrow(id)){
+  if(isTool(id)||isArrow(id)||isDish(id)||isCookware(id)){
     g.drawImage(atlas,id%8*16,(id>>3)*16,16,16,0,0,64,64);
     return icons[id]=c.toDataURL();
   }

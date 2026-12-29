@@ -94,10 +94,10 @@ function updateHud(){
   $('itemTitle').textContent=materials[id][0];
   const tool=heldTool();
   if(tool!==SCOPE)zoomed=false;
-  $('build').textContent=isBow(id)?'射る':id===SOUP?'食べる':isPart(id)?'取付':isTool(id)?'使う':'置く';
+  $('build').textContent=isBow(id)?'射る':isDish(id)?'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
   $('mount').hidden=!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
   $('mountName').textContent=isBow(tool)?'矢を替える':'取付先　'+mountNames[mountMode];
-  $('toolAction').hidden=!isTool(id)&&!isPart(id)&&id!==SOUP;
+  $('toolAction').hidden=!isTool(id)&&!isPart(id)&&!isDish(id)&&!isCookware(id);
   $('task').hidden=tool===COMPASS;
   $('bearing').hidden=tool!==COMPASS;
   if(tool||isPart(id))$('heldSprite').src=cubeIcon(id);
@@ -213,7 +213,7 @@ function showToolState(cam,plan,t,part){
     return;
   }
   $('toolAction').classList.remove('invalid');
-  if(belt[chosen]===SOUP)$('toolAction').textContent=touch?'食べて加速':'右クリックで食べる';
+  if(isDish(belt[chosen])||isCookware(belt[chosen]))$('toolAction').textContent=(touch?'':'右クリック　')+itemInfo(belt[chosen]);
   if(!isTool(belt[chosen]))return;
   let desc='';
   if(id===COMPASS){
@@ -245,8 +245,9 @@ function refreshPack(message=''){
   $('items').hidden=crafting;$('craft').hidden=!crafting;
   const toolsSelected=itemGroups[group]?.[1].includes(PICK);
   const partsSelected=itemGroups[group]?.[1].includes(FENCE);
+  const cooking=itemGroups[group]?.[1].includes(PAN);
   const arrowTab=itemGroups[group]?.[1].includes(BOW);
-  $('packHint').textContent=arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
+  $('packHint').textContent=cooking?(free?'料理を選び、食べて効果を試せます。':nearbyFire(CAMP)?'焚き火あり。鍋・フライパンは繰り返し使えます。':'焚き火台に点火して4マス以内で調理。鍋は携帯。'):arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
     toolsSelected?(touch?'「使う」をタップ。':'右クリックで使います。')+'道具は何度でも使えます。':
@@ -265,6 +266,7 @@ function refreshPack(message=''){
   function match(id,recipe){
     if(!materials[id][0].includes($('findItem').value.trim()))return false;
     if(group<0)return true;
+    if(cooking&&(isDish(id)||id===POT))return true;
     if(toolsSelected)return isTool(id);
     if(crafting&&group===0)return canMake(recipe);
     return itemGroups[group][1].includes(id);
@@ -286,14 +288,14 @@ function refreshPack(message=''){
     };
     items.append(button);
   }
-  const order=arrowTab?[CORD,BOW,STICK,SHAFT,WOOD_ARROW,FLETCH,TARGET,LAMINATED,...ammoIds.slice(1)]:null;
+  const order=cooking?[IRON_POT,PAN,FRIED_EGG,HOTPOT,POT,SOUP,...itemIds.filter(i=>(isDish(i)||itemGroups[group][1].includes(i))&&![IRON_POT,PAN,POT,SOUP,FRIED_EGG,HOTPOT].includes(i))]:arrowTab?[CORD,BOW,STICK,SHAFT,WOOD_ARROW,FLETCH,TARGET,LAMINATED,...ammoIds.slice(1)]:null;
   if(crafting)for(const r of order?order.map(i=>recipes.find(r=>r[0]===i)):recipes){
-    if(!order&&!match(r[0],r))continue;
+    if(!order&&!match(r[0],r)||order&&!materials[r[0]][0].includes($('findItem').value.trim()))continue;
     const [id,n,cost]=r,button=document.createElement('button');
     const desc=cost.map(([t,k])=>materials[t][0]+' '+inventory[t]+'/'+k).join('　');
     const need=(requires[id]||[]).map(m=>(gearReady(m)?'✓ ':'必要　')+materials[m][0]+(hearths.includes(m)?'（点火・近く）':'（携帯）')).join('　');
     button.className='recipe';button.disabled=!canMake(r);
-    button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small>'+(need?'<small class="gear">'+need+'</small>':'')+'<small class="effect">'+itemInfo(id)+'</small></span><span class="plus">'+(button.disabled?'不足':'作る')+'</span>';
+    button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small>'+(need?'<small class="gear">'+need+'</small>':'')+'<small class="effect">'+itemInfo(id)+'</small></span><span class="plus">'+(button.disabled?'不足':isDish(id)?'調理':'作る')+'</span>';
     button.onclick=()=>{
       if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(isArrow(id)?isBow(heldTool())?'弓にセット':'弓も作ってください':(chosen+1)+' 番に装備中'));}
     };
@@ -344,7 +346,7 @@ function start(){
   updateHud();resetInput();lockMouse();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 T 道具　 Y 弓矢　 G 部品　 V 視点　 R 仕掛け　 B 細部　 Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 T 道具　 Y 弓矢　 J 料理　 G 部品　 V 視点　 R 仕掛け　 B 細部　 Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }
