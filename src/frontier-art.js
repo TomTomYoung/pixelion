@@ -51,7 +51,35 @@ function animalArt(g,a,t){
     }
   });
 }
+// The crop is rooted on a single soil face. Stems, leaves and fruit grow in place.
+function cropArt(g,t,c){
+  const kind=plant[c.id],p=c.age/kind.seconds,color=materials[c.id][1];
+  const x=c.x+.5,y=c.y+1,z=c.z+.5,h=.12+.56*p;
+  const fruit=p>=1?color:'#76ad47',leaf=p>=1?'#77bf40':'#4da64f';
+  const box=(a,b,d,w,v,l,tone,angle=0)=>g.cuboid(x+a,y+b,z+d,w,v,l,tone,angle);
+  const stem=(a,d,H,w=.046)=>box(a,H/2,d,w,H,w,'#619936');
+  if(kind.shape==='tree'||kind.shape==='bush'){
+    const tree=kind.shape==='tree';
+    box(0,h*.5,0,.1,h,.1,'#744430');
+    box(0,h*.86,0,.25+p*.35,h*.47,.25+p*.35,leaf);
+    box(0,h*1.12,0,.19+p*.25,h*.38,.19+p*.25,'#40964a');
+    if(p>.6)for(let i=0;i<7;i++)box(.31*Math.cos(i*2),h*(.8+i%2*.2),.31*Math.sin(i*2),.093,tree?.16:.096,.093,fruit);
+  }else for(let i=0;i<4;i++){
+    const a=i%2?.21:-.21,d=i>1?.21:-.21,H=h*(1-.08*i);
+    stem(a,d,H,kind.shape==='cane'?.1:.046);
+    for(const s of [-1,1])box(a+.08*s,H*.63+s*.05,d,.18,.046,.11,leaf,s*.57);
+    if(p<.43)continue;
+    if(kind.shape==='grain'){
+      for(let j=0;j<4;j++)box(a+(j%2?.03:-.03),H+j*.045,d,.08,.065,.09,fruit);
+    }else if(kind.shape==='root')box(a,.08,d,.21,.16,.24,fruit);
+    else if(kind.shape==='cane')for(let j=1;j<=3;j++)box(a,H*j/3,d,.12,.055,.12,fruit);
+    else if(kind.shape==='cob')box(a+.04,H*.85,d,.135,.26,.15,fruit,.22);
+    else for(let j=0;j<3;j++)box(a+.055,H-j*.085,d,.09,.093,.09,fruit);
+  }
+  if(p>=1)box(0,.94+.035*Math.sin(t*3),0,.095,.095,.095,'#ffe57c',.75);
+}
 function frontierArt(g,t,eye){
+  for(const c of crops.values())if(Math.hypot(c.x-eye[0],c.y-eye[1],c.z-eye[2])<36)cropArt(g,t,c);
   for(const a of flights)missileArt(g,a,false);
   for(const a of landed)missileArt(g,a,true);
   for(const a of herd)if(!a.gone&&Math.hypot(a.x-eye[0],a.z-eye[2])<38)animalArt(g,a,t);

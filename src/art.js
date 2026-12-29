@@ -82,7 +82,12 @@ function materialArt(id,rect,edge){
       r(8-w,y,w*2,1,y>10&&!plate?'#a44d30':'#f0d8ac');
       if(y>4&&y<(plate?12:10))r(9-w,y,w*2-2,1,id===FRIED_EGG?'#fffaf0':c);
     }
-    if(id===FRIED_EGG)bandEgg();
+    if(s==='cup'){r(2,6,11,8,'#f1e5c7');r(3,5,9,3,c);edge(12,7,4,5,pale);r(5,1,1,3,pale);r(8,2,1,2,pale);}
+    else if(s==='choco'){for(let x=2;x<13;x+=4)for(let y=4;y<13;y+=3){r(x,y,4,3,d);r(x,y,3,2,c);r(x,y,3,1,h);}}
+    else if(s==='ball'){r(5,3,6,9,c);r(3,6,10,6,c);r(6,9,4,4,'#264238');}
+    else if(s==='yam'){r(3,6,10,5,c);r(5,5,6,7,c);r(4,7,3,3,'#ffcf65');}
+    else if(s==='bread'){r(3,5,10,6,c);for(let x=4;x<=10;x+=3)r(x,6,1,3,d);}
+    else if(id===FRIED_EGG)bandEgg();
     else if(s==='dessert'){r(5,3,6,7,c);r(5,3,6,2,'#9d4c24');}
     else for(let k=0;k<5;k++)r(3+(k*7+id)%10,6+(k+id)%3,2,2,['#fff7bd','#4c9850','#ad4b22'][k%3]);
     function bandEgg(){r(6,6,4,4,c);r(7,6,2,1,'#fff1a6');}
@@ -119,7 +124,17 @@ function materialArt(id,rect,edge){
   r(0,0,16,16,ground?'#55784e':d);edge(0,0,16,16,ground?'#61834f':ink);
   if(ground)for(let i=0;i<18;i++)r(Math.floor(hash(i,id)*16),Math.floor(hash(id,i)*16),2,1,'#839454');
   const band=(x,y,w,m)=>{r(x,y,w,m);r(x,y,w,1,h);};
-  if(s==='egg'||s==='mushroom'){
+  if(plant[id]){
+    const k=plant[id].shape;
+    r(2,13,12,1,'#384f32');r(7,4,2,10,'#97cf50');r(3,8,4,3,'#8ad243');r(9,7,4,3,'#a3df4d');
+    if(k==='grain')for(let i=0;i<5;i++){r(5+i%2*3,2+i,3,2);dot(6+i%2*3,2+i,h);}
+    else if(k==='root'){r(2,9,8,4);r(5,8,8,4);r(5,10,4,1,h);}
+    else if(k==='cob'){r(6,2,5,9);for(let i=3;i<11;i+=2)r(7,i,3,1,h);}
+    else if(k==='cane'){for(let x=4;x<12;x+=3){r(x,2,2,11);for(let y=4;y<13;y+=3)r(x,y,2,1,d);}}
+    else {r(3,4,10,4,'#388843');for(let x=3;x<13;x+=3){r(x,x%4+3,3,3);dot(x,x%4+3,h);}}
+  }else if(s==='rubber'){
+    edge(1,1,14,14,ink);for(let a=2;a<14;a+=4)for(let b=2;b<14;b+=4)r(a,b,3,2,h);
+  }else if(s==='egg'||s==='mushroom'){
     if(s==='egg'){r(5,3,6,10);r(4,6,8,6);r(6,3,2,5,h);r(7,11,3,1,d);}
     else {r(6,7,4,7,pale);r(2,5,12,4);r(4,3,8,3);r(5,4,2,2,pale);r(10,6,2,1,pale);}
   }else if(s==='camp'||s==='kiln'||s==='forge'||s==='engine'){

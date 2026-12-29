@@ -83,7 +83,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -296,6 +296,50 @@ const FRIED_EGG=dish('friedEgg','目玉焼き','ffc344','fried',1,[[EGG,1]],PAN,
   OMELET=dish('omelet','キノコオムレツ','ffe173','fried',2,[[EGG,2],[MUSHROOM,1]],PAN,'jump',75),
   PUDDING=dish('pudding','蜂蜜プリン','ffbe58','dessert',2,[[EGG,1],[HONEY,1]],POT,'glow',60);
 const isDish=id=>!!dishes[id],isCookware=id=>id===PAN||id===IRON_POT;
+// The same crop is seed and harvest. The soil remains the collision/raycast target.
+const plant={};
+function variety(key,name,color,shape,seconds,history,existing){
+  const id=existing||resource(key,name,color,'crop');
+  plant[id]={shape,seconds,history};
+  ageHelp[id]='土の上面で植える・'+seconds+'秒　'+history;
+  return id;
+}
+const RICE=variety('rice','米','efdc87','grain',50,'稲作と主食'),
+  WHEAT=variety('wheat','小麦','ffbb45','grain',45,'製粉とパン食'),
+  MAIZE=variety('maize','トウモロコシ','ffcf22','cob',50,'アメリカ大陸から世界へ'),
+  POTATO=variety('potato','ジャガイモ','daa258','root',40,'アンデスから欧州へ'),
+  YAM=variety('yam','サツマイモ','ac4459','root',35,'江戸の飢饉に備えた救荒作物'),
+  SOY=variety('soy','大豆','e4be73','pod',45,'豆腐とみその原料'),
+  CANE=variety('cane','サトウキビ','b1d853','cane',60,'砂糖と大西洋貿易'),
+  TEA=variety('tea','茶葉','67ba48','bush',55,'東インド会社の茶貿易'),
+  COFFEE=variety('coffee','コーヒーの実','e74738','bush',65,'世界に広がった嗜好品'),
+  CACAO=variety('cacao','カカオ','b25631','tree',75,'豆はかつて通貨にもなった'),
+  PEPPER=variety('pepper','コショウ','493d37','vine',55,'香辛料貿易と航路開拓'),
+  RUBBER_TREE=variety('rubberTree','ゴムノキ','e0f5df','tree',90,'東南アジアの天然ゴム産業');
+variety('cotton','綿',null,'bush',50,'機械紡績と産業革命',COTTON);
+family='農産加工';
+const FLOUR=product('flour','小麦粉','ffeec7','bag',3,[[WHEAT,2]],'薄焼きパンの材料',[MALLET]),
+  MEAL=product('meal','トウモロコシ粉','ffd46c','bag',3,[[MAIZE,2]],'トルティーヤの材料',[MALLET]),
+  SUGAR=product('sugar','砂糖','fff0d1','soil',3,[[CANE,2]],'紅茶とチョコの材料',[IRON_POT,CAMP]),
+  COCOA=product('cocoa','カカオペースト','73412e','jar',2,[[CACAO,1]],'チョコの材料',[MALLET]),
+  BEANS=product('beans','焙煎豆','693725','bag',3,[[COFFEE,2]],'コーヒーの材料',[PAN,CAMP]),
+  MILK=product('soyMilk','豆乳','f4e1ab','jar',3,[[SOY,2]],'豆乳鍋の材料',[IRON_POT,CAMP]),
+  SPICE=product('spice','挽きコショウ','605148','jar',4,[[PEPPER,1]],'魚の胡椒焼きの材料',[MALLET]),
+  RUBBER=product('rubber','天然ゴム','9f8d67','bar',3,[[RUBBER_TREE,1]],'ゴム床に加工できる',[BLADE]),
+  MAT=product('mat','ゴム床','467b83','rubber',4,[[RUBBER,2],[WOOD,1]],'乗ってジャンプすると高く跳べる。歩いても跳ねない');
+family='料理';
+dish('riceBall','おにぎり','fff5d9','ball',2,[[RICE,1]],POT,'speed',45);
+dish('friedRice','卵チャーハン','ffd964','fried',2,[[RICE,1],[EGG,1]],PAN,'jump',70);
+dish('bread','薄焼きパン','dd994a','bread',3,[[FLOUR,2]],PAN,'speed',55);
+dish('tortilla','トルティーヤ','edcc7a','bread',3,[[MEAL,2]],PAN,'guard',55);
+dish('fries','フライドポテト','ffbc46','fried',2,[[POTATO,1],[FISH_OIL,1]],PAN,'jump',65);
+dish('bakedYam','焼き芋','c35362','yam',2,[[YAM,1]],null,'speed',35);
+dish('soyStew','豆乳鍋','fff4d2','stew',2,[[MILK,1],[MUSHROOM,1]],IRON_POT,'guard',90);
+dish('spicyFish','魚の胡椒焼き','ee7b41','fried',2,[[FISH,1],[SPICE,1]],PAN,'swim',95);
+dish('teaCup','緑茶','8fce5b','cup',2,[[TEA,1]],POT,'swim',40);
+dish('milkTea','豆乳紅茶','d39255','cup',2,[[TEA,1],[MILK,1],[SUGAR,1]],POT,'guard',100);
+dish('coffeeCup','コーヒー','653926','cup',2,[[BEANS,1]],IRON_POT,'speed',100);
+dish('chocolate','チョコレート','924226','choco',3,[[COCOA,1],[SUGAR,1]],POT,'glow',110);
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
 const isGear=id=>forms[id]?.startsWith('tool:')||false;
@@ -584,6 +628,8 @@ function scatterResources(){
     }
     const origins=[[59,82],[68,82],[57,87],[57,91],[70,87],[70,93],[54,90],[50,90],[58,77],[67,77],[50,75],[49,78],
       [51,82],[69,74],[49,69],[83,79],[54,75],[65,96],[60,98],[75,86],[51,93],[72,98],[53,85],[54,95],[76,92],[60,78]];
+    // Preserve all previous source coordinates. Distribute the new plants around the island.
+    for(let i=0;i<14;i++)origins[35+i]=[[58,76],[74,89],[57,94],[72,90],[67,97],[61,80],[76,74],[53,82],[76,85],[69,98],[45,90],[73,95],[84,79],[55,97]][i];
     const used=new Set();
     for(let i=0;i<resourceIds.length;i++){
       const id=resourceIds[i],[cx,cz]=origins[i]||[48+i-26,62];
@@ -611,4 +657,4 @@ function generate() {
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};

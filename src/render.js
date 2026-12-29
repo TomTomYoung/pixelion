@@ -172,7 +172,7 @@ class Mesh {
   }
 }
 const shadeAt=(x,y,z)=>+opaque(get(x,y,z));
-function plant(g,x,y,z,id) {
+function drawWildflower(g,x,y,z,id) {
   const h=id===HERB?.38:.72;
   for(const i of [-1,1]){
     const pts=[[x,y,z+.5-.5*i],[x+1,y,z+.5+.5*i],[x+1,y+h,z+.5+.5*i],[x,y+h,z+.5-.5*i]];
@@ -187,7 +187,7 @@ function chunkGeometry(cx,cz){
     for(let y=0;y<H;y++){
       const id=get(x,y,z);
       if(!id) continue;
-      if(grassOrFlower(id)){plant(g,x,y,z,id);continue;}
+      if(grassOrFlower(id)){drawWildflower(g,x,y,z,id);continue;}
       const bright=id===ORE||lightSource(id), water=id===WATER;
       let shadow=1;
       if(!bright){

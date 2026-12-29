@@ -31,6 +31,7 @@ function nextSkyTime(){
 let loaded=false, saveOK=true;
 function setBlock(x,y,z,t){
   const key=index(x,y,z);
+  crops.delete(key);
   trackDevice(x,y,z,t);
   if(lightSource(t))litBlocks.set(key,[x+.5,y+.5,z+.5]);
   else litBlocks.delete(key);
@@ -159,7 +160,7 @@ function move(dt,forward,right,up,fast,careful=false){
   if(p.fly) p.vy=up*7;
   else if(up>0&&facesAround.some(([dx,dy,dz])=>!dy&&get(Math.floor(p.x+dx*.7),Math.floor(p.y+.2),Math.floor(p.z+dz*.7))===LADDER))p.vy=4;
   else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
-  else if(up>0 && p.grounded) p.vy=mealActive('jump')?11.5:8.4;
+  else if(up>0 && p.grounded) p.vy=floor===MAT?14:mealActive('jump')?11.5:8.4;
   else if(up>0 && wet) p.vy=4;
   else p.vy=Math.max(wet?-3:-30,p.vy-23*dt);
   const y=p.y+p.vy*dt;
@@ -200,6 +201,8 @@ function dig(hit) {
   if(!hit || hit.panel || !solid(get(hit.x,hit.y,hit.z)))return false;
   const {x,y,z}=hit;
   if(get(x,y,z)===CHEST&&boxTotal(index(x,y,z)))return false;
+  const crop=crops.get(index(x,y,z));
+  if(crop?.paid&&!free)inventory[crop.id]++;
   if(!free)inventory[get(x,y,z)]++;
   details.removeCell([x,y,z]);
   setBlock(x,y,z,AIR);
@@ -212,6 +215,7 @@ function place(hit) {
 }
 function installBlock(cell,t,trim=null,skin=null) {
   const [x,y,z]=cell;
+  if(y>0&&crops.has(index(x,y-1,z)))return '先に作物を収穫してください';
   if(!solid(t))return '設置できない素材です';
   if(!inside(x,y,z))return '島の外には置けません';
   if(!free && !inventory[t])return materials[t][0]+'がありません';

@@ -89,6 +89,9 @@ function useHandTool(hit){
 }
 function interact(which){
   const hit=aim();
+  if(which==='place'&&plant[belt[chosen]]&&soilReady(hit)){
+    action=null;toast(sow(hit,belt[chosen]));updateHud();storeGame();return;
+  }
   if(which==='place'&&isCookware(belt[chosen])){
     showPage('pack',PAN);return;
   }
@@ -330,11 +333,11 @@ function draw(t){
     const ready=buttonUnderAim(hit);
     const panel=hit?.panel&&details.panels.get(hit.panel);
     const cmd=panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
-      ready?'スイッチ':isBurning(hit)?'消火':actionName(hit?.id);
+      ready?'スイッチ':cropUnderAim(hit)?(cropUnderAim(hit).age>=plant[cropUnderAim(hit).id].seconds?'収穫':'生育状況'):isBurning(hit)?'消火':actionName(hit?.id);
     foodHud(focus);
     $('useSwitch').hidden=!!focus||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
-    const warning=isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
+    const warning=cropUnderAim(hit)?'　'+cropLabel(hit):plant[belt[chosen]]&&soilReady(hit)?(touch?'　置く → 植える':'　右クリックで植える'):isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
     const text=focus?'':hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+warning+([WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }

@@ -132,6 +132,7 @@ function activateTarget(){
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   if(hit?.panel)return useButton();
+  if(cropUnderAim(hit)){toast(harvest(hit));updateHud();storeGame();return;}
   if(isBurning(hit)){putOut(hit);toast('消火しました');storeGame();return;}
   if(hit&&!usable(hit.id)&&actionName(hit.id)){
     toast(useDevice(hit));updateHud();sfx('tap');storeGame();return;
@@ -245,9 +246,10 @@ function refreshPack(message=''){
   $('items').hidden=crafting;$('craft').hidden=!crafting;
   const toolsSelected=itemGroups[group]?.[1].includes(PICK);
   const partsSelected=itemGroups[group]?.[1].includes(FENCE);
+  const farming=itemGroups[group]?.[1].includes(FLOUR);
   const cooking=itemGroups[group]?.[1].includes(PAN);
   const arrowTab=itemGroups[group]?.[1].includes(BOW);
-  $('packHint').textContent=cooking?(free?'料理を選び、食べて効果を試せます。':nearbyFire(CAMP)?'焚き火あり。鍋・フライパンは繰り返し使えます。':'焚き火台に点火して4マス以内で調理。鍋は携帯。'):arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
+  $('packHint').textContent=farming?'作物を土の上面に植えます。培養土と水辺で早く成長。':cooking?(free?'料理を選び、食べて効果を試せます。':nearbyFire(CAMP)?'焚き火あり。鍋・フライパンは繰り返し使えます。':'焚き火台に点火して4マス以内で調理。鍋は携帯。'):arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
     toolsSelected?(touch?'「使う」をタップ。':'右クリックで使います。')+'道具は何度でも使えます。':
@@ -266,6 +268,7 @@ function refreshPack(message=''){
   function match(id,recipe){
     if(!materials[id][0].includes($('findItem').value.trim()))return false;
     if(group<0)return true;
+    if(farming&&plant[id])return true;
     if(cooking&&(isDish(id)||id===POT))return true;
     if(toolsSelected)return isTool(id);
     if(crafting&&group===0)return canMake(recipe);

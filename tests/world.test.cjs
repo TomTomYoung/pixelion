@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('250 items in 12 groups, with 183 blocks, 23 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('283 items in 13 groups, with 204 blocks, 23 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,250);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,183);assert.equal(ids.filter(isTool).length,23);
+  assert.equal(ids.length,283);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,204);assert.equal(ids.filter(isTool).length,23);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,202);
+  assert.equal(recipes.length,223);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -775,7 +775,7 @@ testGame('Chiller requires line of sight, cancels a fuse and delays chain igniti
 });
 testGame('All natural sources in the tree exist on a new island and feed recipes',()=>{
   const {rows,natural}=production;
-  assert.equal(natural.length,48);
+  assert.equal(natural.length,60);
   for(const id of natural){
     const [where,x,y,z]=rows[id].site;
     assert(where&&rows[id].uses.length&&!rows[id].cost);
@@ -971,4 +971,19 @@ testGame('Cooking consumes ingredients, requires a nearby fire and the correct p
   inventory[PUDDING]=1;assert(eatDish(PUDDING));assert.equal(deviceLights().length,1);
   assert(!mealActive('jump'));tickFuel(61);assert(!make(egg));
   assert(!solid(PUDDING)&&!solid(PAN));assert(collectible(PAN));
+});
+
+testGame('All thirteen crops plant, grow, reload, harvest once and respect occupied soil and creative mode',()=>{
+  const h={x:60,y:45,z:84,id:SOIL,adj:[60,46,84]};
+  setBlock(60,45,84,SOIL);assert.equal(Object.keys(plant).length,13);
+  for(const id of Object.keys(plant).map(Number)){
+    inventory[id]=1;sow(h,id);assert.equal(inventory[id],0);
+    assert(cropUnderAim(h));tickCrops(2);harvest(h);assert.equal(inventory[id],0);
+    assert(installBlock(h.adj,WOOD));tickCrops(100);harvest(h);harvest(h);assert.equal(inventory[id],3);
+  }
+  h.id=SOIL_RICH;setBlock(60,45,84,SOIL_RICH);sow(h,RICE);tickCrops(5);storeGame();restoreGame();
+  assert.equal(cropUnderAim(h).age,10);put(61,45,84,WATER);tickCrops(14);harvest(h);assert.equal(inventory[RICE],6);
+  free=true;sow(h,WHEAT);tickCrops(100);free=false;harvest(h);assert.equal(inventory[WHEAT],3);
+  sow(h,WHEAT);dig(h);assert.equal(inventory[WHEAT],3);assert(!cropUnderAim(h));
+  setBlock(60,45,84,MAT);storeGame();restoreGame();assert.equal(get(60,45,84),MAT);assert(MAT>255);
 });

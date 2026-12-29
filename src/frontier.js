@@ -11,6 +11,48 @@ function trackDevice(x,y,z,id){
 // Store seconds of heat separately from the flame. A cold furnace can be refilled.
 const fuelSeconds=new Map(),fuelTime=new Map([[FUEL,60],[COAL,180]]);
 // Only a direct hit can start a building fire. Enclosed hearths never seed one.
+const crops=new Map();
+function cropUnderAim(h){return h&&!h.panel?crops.get(heatKey(h)):null;}
+function soilReady(h){
+  return h&&!h.panel&&[SOIL,SOIL_RICH].includes(get(h.x,h.y,h.z))&&h.adj?.[1]===h.y+1;
+}
+function sow(h,id){
+  if(!plant[id]||!soilReady(h))return '土か培養土の上面を狙おう';
+  if(!free&&!inventory[id])return materials[id][0]+'がありません';
+  const {x,y,z}=h,k=heatKey(h);
+  if(crops.has(k))return 'ここには作物があります';
+  if(!inside(x,y+1,z)||get(x,y+1,z)!==AIR||details.panels.has(gridSide([x,y,z],1,true)))return '土の上を空けてください';
+  if(!free)inventory[id]--;
+  crops.set(k,{x,y,z,id,age:0,paid:!free});
+  return materials[id][0]+'を植えました　'+cropLabel(h);
+}
+function cropRate(c){return (get(c.x,c.y,c.z)===SOIL_RICH?2:1)*(adjacentWater(c)?1.5:1);}
+function cropLabel(h){
+  const c=cropUnderAim(h);if(!c)return '';
+  const left=plant[c.id].seconds-c.age;
+  return materials[c.id][0]+(left<=0?'　収穫できます':'　あと'+Math.ceil(left/cropRate(c))+'秒');
+}
+function tickCrops(dt){
+  for(const c of crops.values())c.age=Math.min(plant[c.id].seconds,c.age+dt*cropRate(c));
+}
+function harvest(h){
+  const c=cropUnderAim(h);
+  if(!c)return '';
+  if(c.age<plant[c.id].seconds)return cropLabel(h);
+  crops.delete(heatKey(h));
+  const count=get(c.x,c.y,c.z)===SOIL_RICH?4:3;
+  if(!free&&c.paid)inventory[c.id]+=count;
+  return materials[c.id][0]+'を収穫'+(free||!c.paid?'':'　＋'+count);
+}
+function restoreCrops(data){
+  if(!Array.isArray(data))return;
+  for(const c of data){
+    if(!c||![c.id,c.x,c.y,c.z].every(Number.isInteger)||!plant[c.id]||
+       !inside(c.x,c.y+1,c.z)||![SOIL,SOIL_RICH].includes(get(c.x,c.y,c.z))||
+       get(c.x,c.y+1,c.z)!==AIR||!Number.isFinite(c.age))continue;
+    crops.set(heatKey(c),{x:c.x,y:c.y,z:c.z,id:c.id,age:clamp(c.age,0,plant[c.id].seconds),paid:c.paid===true});
+  }
+}
 const burning=new Map();
 const flammable=new Set([LOG,LEAF,BLOOM,GOLD,WOOD,DARK,SAKURA,PARQUET,BOOKS,GOLD_PAPER,
   PAPER,BARK,FUEL,STICK,HEMP,BAMBOO,COTTON,LINEN,CLOTH,FLEECE,BLANKET,RAFT,ROPE]);
@@ -255,13 +297,13 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(({hp,gone})=>({hp,gone})),landed};
+  return {crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(({hp,gone})=>({hp,gone})),landed};
 }
 function resetFrontier(){
-  burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
+  crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
-  stockHerd(saved?.herd);
+  stockHerd(saved?.herd);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
       kindle(h,Math.min(12,h.life));
@@ -394,7 +436,7 @@ function advanceArrow(a,dt){
 }
 function tickFrontier(dt){
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
-  tickHerd(dt);
+  tickHerd(dt);tickCrops(dt);
   const fuelMessage=tickFuel(dt);
   let message=tickSpread(dt)||fuelMessage,dirty=!!message;
   for(let i=flights.length-1;i>=0;i--){
@@ -430,6 +472,7 @@ function useNewTool(id,h){
   if(id===HOE){
     if(h?.id!==GRASS||carriesDetail([h.x,h.y,h.z]))return '部品の付いていない草地を狙おう';
     setBlock(h.x,h.y,h.z,SOIL);
+    if(grassOrFlower(get(h.x,h.y+1,h.z)))setBlock(h.x,h.y+1,h.z,AIR);
     if(!free)inventory[HEMP]++;
     return free?'草地を耕しました':'草地を耕しました　麻 ＋1';
   }

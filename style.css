@@ -175,7 +175,7 @@ select{min-height:36px;padding:3px 14px;background:#254961;border:1px solid #729
 #projection{position:relative;width:min(84%,238px);aspect-ratio:1;margin:22px auto 20px}
 #editor #surfaceTool{position:absolute;inset:0;padding:0;height:100%;border-radius:0;border:0;
 background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,transparent 1px),linear-gradient(90deg,#95bfd51c 1px,transparent 1px);background-size:12.5% 12.5%;color:#bed2df}
-#editor #surfaceTool:hover,#editor #projection button:active{transform:none}
+#editor #surfaceTool:hover,#editor #surfaceTool:active{transform:none}
 #surfaceTool.active{outline:2px solid #ffda68;outline-offset:3px}
 #surfaceTool.placePoint{cursor:crosshair}
 #surfaceTool svg{width:100%;height:100%;overflow:visible}
