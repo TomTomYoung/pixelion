@@ -6,7 +6,7 @@ function resetVessel(){vessel=null;leakTrace=null;}
 function registerVessel(a,b){
   const hull=inspectHull(a,b);
   if(hull.error)return hull.error;
-  vessel={lo:hull.lo,hi:hull.hi};
+  vessel={lo:hull.lo,hi:hull.hi,isolated:false};
   return '';
 }
 function inVessel(p,v=vessel){
@@ -18,11 +18,20 @@ function shiftRegistration(lo,hi,move){
   }
   leakTrace=null;
 }
-function saveVessel(){return {bounds:vessel};}
+function saveVessel(){
+  const charges=[];
+  for(const d of devices.values())if(d.id===SHIP_CELL&&d.charge>0)charges.push([d.key,d.charge]);
+  return {bounds:vessel,charges};
+}
 function loadVessel(data){
+  if(Array.isArray(data?.charges))for(const pair of data.charges){
+    if(!Array.isArray(pair))continue;
+    const d=devices.get(pair[0]);
+    if(d?.id===SHIP_CELL&&Number.isFinite(pair[1]))d.charge=clamp(pair[1],0,CELL_MAX);
+  }
   const v=data?.bounds;
   if(v&&[v.lo,v.hi].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&inside(...p))
-    &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi};
+    &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi,isolated:v.isolated===true};
 }
 function cabinCell(){return [Math.floor(player.x),Math.floor(player.y+.1),Math.floor(player.z)];}
 function airSpace(id){
@@ -54,4 +63,36 @@ function checkCabin(origin=cabinCell(),bounds=inVessel(origin)?vessel:null){
     }
   }
   return {sealed:true,cells,path};
+}
+
+// The charger is a load on the world grid. Only copper carried in the hull
+// can join its output to equipment. A wire returning via land cannot count.
+const CELL_MAX=600;
+function shipDevices(id){
+  return [...devices.values()].filter(d=>d.id===id&&inVessel([d.x,d.y,d.z]));
+}
+const storedEnergy=cells=>cells.reduce((n,d)=>n+(d.charge||0),0);
+function drawEnergy(cells,amount){
+  if(!Number.isFinite(amount)||amount<0||storedEnergy(cells)+1e-8<amount)return false;
+  for(const d of cells){
+    const n=Math.min(d.charge||0,amount);
+    d.charge=(d.charge||0)-n;amount-=n;if(amount<=0)break;
+  }
+  return true;
+}
+function shipCircuit(plan=inspectHull(vessel.lo,vessel.hi)){
+  if(plan.error)return [];
+  const gear=[...plan.cells.values()].filter(c=>isShipDevice(c.id)).map(c=>c.device);
+  return copperRuns(plan.edges,plan.points).filter(r=>r.pins.length>=2).map(r=>{
+    const parts=gear.filter(d=>(d.ports??=boxSlots([d.x,d.y,d.z]).points).some(p=>r.pins.includes(p)));
+    return {...r,parts,cells:parts.filter(d=>d.id===SHIP_CELL)};
+  }).filter(r=>r.cells.length);
+}
+function tickVessel(dt){
+  if(!vessel)return;
+  if(!vessel.isolated){
+    updateGrid();
+    for(const d of shipDevices(SHIP_CELL))if(poweredLoads.has(d.key))
+      d.charge=Math.min(CELL_MAX,(d.charge||0)+30*dt);
+  }
 }

@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('393 items in 21 groups, with 257 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('394 items in 22 groups, with 258 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,393);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,257);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,394);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,258);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,333);
+  assert.equal(recipes.length,334);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1577,4 +1577,20 @@ testGame('Legacy panels and loose stored panels keep switches and air defaults; 
   assert.deepEqual(details.panels.get(k).button,f.button);
   assert.equal(shiftHull(p,p,1,1),'');assert.deepEqual(vessel.lo,shiftCell(p,1));
   assert(!checkCabin([75,51,90]).sealed);
+});
+testGame('Ship charger uses real pins, wind and a separate breaker. Energy moves and cannot duplicate',()=>{
+  const p=[63,48,83],key=index(...p);
+  setBlock(...p,SHIP_CELL);setBlock(61,48,83,WIND);
+  assert.equal(registerVessel(p,p),'');
+  for(const x of [61,62])details.claim(details.edges,gridKey(0,[x,48,83]),'copper',cellParent([61,48,83]));
+  const pin=x=>details.claim(details.points,gridKey(3,[x,48,83]),'copper',cellParent([61,48,83]));
+  pin(61);tickVessel(1);assert.equal(storedEnergy(shipDevices(SHIP_CELL)),0);
+  pin(63);tickVessel(2);assert.equal(devices.get(key).charge,60);assert.equal(shipCircuit().length,0);
+  vessel.isolated=true;tickVessel(1);assert.equal(devices.get(key).charge,60);
+  assert(!drawEnergy(shipDevices(SHIP_CELL),61));assert(drawEnergy(shipDevices(SHIP_CELL),10));
+  assert(storeGame());restoreGame();assert(vessel.isolated);
+  assert.equal(shiftHull(p,p,1,1),'');assert.equal(storedEnergy(shipDevices(SHIP_CELL)),50);
+  assert.equal(shiftHull(vessel.lo,vessel.hi,1,-1),'');
+  vessel.isolated=false;tickVessel(100);assert.equal(devices.get(key).charge,CELL_MAX);
+  setBlock(...p,AIR);setBlock(...p,SHIP_CELL);assert.equal(storedEnergy(shipDevices(SHIP_CELL)),0);
 });

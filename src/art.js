@@ -74,6 +74,15 @@ function materialArt(id,rect,edge){
   if(mobileModel(id)||s==='scrap'){
     r(0,0,16,16,'#213740');edge(0,0,16,16,'#172937');
   }
+  if(isShipDevice(id)){
+    r(0,0,16,16,d);r(1,1,14,14);r(2,2,12,12,ink);
+    for(const x of [1,13])for(const y of [1,13])r(x,y,2,2,'#b1ceda');
+    if(id===SHIP_CELL){
+      r(6,3,4,1,pale);r(4,4,8,9,h);r(5,5,6,7,ink);
+      for(const y of [6,8,10])r(6,y,4,1,'#6affe0');
+    }
+    return;
+  }
   if(isCannon(id)){
     const trim=id===MORTAR?'#76e4ed':'#edba66';
     r(1,11,14,3,'#86452d');r(2,13,3,2,ink);r(11,13,3,2,ink);
