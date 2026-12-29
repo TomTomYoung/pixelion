@@ -16,6 +16,7 @@
     <div class="subtitle"><i></i>星灯りの浮島<i></i></div>
     <div class="menu">
       <button id="start" class="primary"><span data-icon="play"></span><span id="startLabel">冒険をはじめる</span></button>
+      <button id="worldButton"><span>世界を選ぶ</span><small id="worldName"></small></button>
       <button id="guideButton"><span data-icon="book"></span>遊び方</button>
       <button id="configButton"><span data-icon="gear"></span>設定</button>
     </div>
@@ -85,8 +86,18 @@
       <div id="packMessage" role="status"></div>
     </div>
     <div class="scroll">
+      <div id="worlds" class="page" hidden>
+        <strong>ランダム生成</strong>
+        <label for="seedBox">シード値（0〜4294967295）</label>
+        <div class="seedLine"><input id="seedBox" inputmode="numeric" autocomplete="off" maxlength="10"><button id="rollSeed">おまかせ</button></div>
+        <button id="openSeed" class="primary">この世界を選ぶ</button>
+        <p class="note" id="seedNote" role="status"></p>
+        <strong>実験用</strong>
+        <button id="fixedMap">固定の14島</button>
+        <div id="savedSeeds"></div>
+      </div>
       <div id="pause" class="page">
-        <div id="progress"></div>
+        <div id="progress"></div><div id="mapInfo"></div>
         <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
         <button id="editPause">細部編集</button>
@@ -218,6 +229,7 @@
 <script src="src/care-ui.js"></script>
 <script src="src/wardrobe.js"></script>
 <script src="src/detail-editor.js"></script>
+<script src="src/world-menu.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

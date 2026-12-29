@@ -1478,3 +1478,39 @@ testGame('An empty cabin cannot scoop up another build or carry a rider through 
   assert(shiftHull(a,b,2,-1));assert.equal(get(...b),WOOD);
   details.take(k);assert.equal(shiftHull(a,b,2,-1),'');assert.equal(player.z,84.5);
 });
+testGame('Fixed terrain stays identical before and after deterministic random generation',()=>{
+  function fingerprint(){
+    let n=0;for(const t of blocks)n=Math.imul(n^t,16777619);return n;
+  }
+  assert.equal(fingerprint(),1104418520);
+  const first={version:1,seed:42};generate(first);
+  assert.equal(fingerprint(),1833163580);assert.equal(islands.length,13);
+  const sites=JSON.stringify(sources);
+  generate({version:1,seed:0});assert.notEqual(fingerprint(),1833163580);
+  generate(first);assert.equal(fingerprint(),1833163580);assert.equal(JSON.stringify(sources),sites);
+  generate();assert.equal(fingerprint(),1104418520);assert.equal(islands.length,14);
+});
+testGame('Existing save and generated worlds retain separate edits, inventory, player state and details',()=>{
+  const a={version:1,seed:42},b={version:1,seed:4294967295};
+  setBlock(64,44,88,CHEST);inventory[MUD]=16;free=true;storeGame();
+  const old=JSON.parse(localStorage.getItem(SAVE_KEY));delete old.world;localStorage.setItem(SAVE_KEY,JSON.stringify(old));
+  assert.equal(initialWorld(),null);
+  restoreGame(a);assert(!loaded&&!free&&!inventory[MUD]);assert.equal(get(64,44,88),AIR);
+  setBlock(64,44,88,LIGHT);inventory[MUD]=4;details.attach('1:64:45:88',panelKit('glass'));
+  assert(storeGame());assert.deepEqual(initialWorld(),a);
+  restoreGame(b);assert(!details.panels.size&&!lights.size);earned=true;storeGame();
+  restoreGame(a);assert.equal(get(64,44,88),LIGHT);assert.equal(inventory[MUD],4);assert(!earned);assert.equal(details.panels.size,1);
+  restoreGame(null);assert(free);assert.equal(get(64,44,88),CHEST);assert.equal(inventory[MUD],16);
+  assert(!validWorld({version:1,seed:-1}));assert(!validWorld({version:1,seed:2**32}));
+  assert.equal(parseWorldKey(WORLD_PREFIX+'1.0001'),undefined);
+});
+testGame('Random island starts retain a clear landing, water, all raw resources and a way into the mill',()=>{
+  for(const seed of [0,1,123456,4294967295]){
+    restoreGame({version:1,seed});assert(!collides(player.x,player.y,player.z));
+    assert.equal(surface(64,88),26);assert.equal(get(78,25,62),AIR);
+    assert(blocks.includes(WATER));const found=new Set(blocks);
+    for(const id of itemGroups[0][1])assert(found.has(id),materials[id][0]);
+    for(const id of resourceIds)assert.equal(get(...sources[id].slice(1)),id);
+    assert(islands.length>6&&islands.length<=16);
+  }
+});
