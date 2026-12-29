@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul','metallurgy','machines','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul','metallurgy','machines','screws','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('360 items in 19 groups, with 234 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('384 items in 20 groups, with 254 blocks, 37 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,360);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,234);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,384);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,254);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,300);
+  assert.equal(recipes.length,324);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -487,13 +487,14 @@ testGame('New building blocks persist. The lattice has holes, and pink light can
   assert(!opaque(LATTICE));assert(solid(LATTICE));
   assert.equal(litBlocks.size,1);assert.equal(lights.size,0);
 });
-testGame('Twenty-two non-voxel parts can be crafted, equipped, stored and recovered',()=>{
-  assert.equal(itemIds.filter(isPart).length,22);
-  assert.equal(recipes.filter(([id])=>isPart(id)).length,22);
+testGame('All non-voxel parts can be crafted, equipped, stored and recovered',()=>{
+  assert.equal(itemIds.filter(isPart).length,25);
+  assert.equal(recipes.filter(([id])=>isPart(id)).length,25);
   assert(make(recipes.find(([id])=>id===CHEST)));
   assert.equal(installBlock([63,26,86],CHEST),'');
   const key=index(63,26,86);
   for(const r of recipes.filter(([id])=>isPart(id))){
+    for(const gear of requires[r[0]]||[])inventory[gear]=1;
     const [id,count,materials]=r;
     assert(!solid(id));
     for(const [m,n] of materials)inventory[m]=n;
@@ -503,7 +504,7 @@ testGame('Twenty-two non-voxel parts can be crafted, equipped, stored and recove
     assert(installBlock([64,26,86],id));
   }
   assert(storeGame());restoreGame();
-  assert.equal(belt[chosen],CU_PIN);
+  assert.equal(belt[chosen],THREADED_BAR);
   for(const [id,n] of recipes.filter(([id])=>isPart(id)))assert.equal(transferStack(key,id,false,true),n);
 });
 testGame('Automatic ground placement selects the far rim or aimed side. Explicit modes lay the panel flat',()=>{
@@ -902,7 +903,7 @@ testGame('Tent kit: real panel, rope edge and bone pin persist, detach and refun
     assert.equal(details.allows(p.key,'bullet'),[WEB_FACE,BONE_FACE].includes(id));
     assert(!details.allows(p.key,'person'));details.take(p.key);
   }
-  for(const id of [BONE_PIN,ROPE_PIN,CU_PIN,BONE_EDGE,ROPE_EDGE,CU_EDGE]){
+  for(const id of [BONE_PIN,ROPE_PIN,CU_PIN,BONE_EDGE,ROPE_EDGE,CU_EDGE,WOOD_SCREW,BOLT,THREADED_BAR]){
     equip(id);inventory[id]=1;
     const p=installPart(ground,1);assert(!p.error);assert(!inventory[id]);
     assert.equal(details[p.group].get(p.key).type,p.type);
@@ -1291,4 +1292,41 @@ testGame('Ironworks pottery wheel, bisque, glaze, functional dishes and full sto
   assert(eatDish(age.teaCup));assert.equal(mealTime,40);
   setBlock(64,45,87,TEACUP);assert(eatDish(age.teaCup));assert.equal(mealTime,60);
   setBlock(64,45,87,PLATE);assert(eatDish(FRIED_EGG));assert.equal(mealTime,52.5);
+});
+testGame('Workshop worm mesh is reversible, orthogonal and independent of placement order',()=>{
+  const add=(x,y,id,axis=0)=>{setBlock(x,y,81,id);const d=devices.get(index(x,y,81));d.axis=axis;return d;};
+  const wheel=add(63,46,PINION,2),w=add(63,45,WORM);add(62,45,WIND);
+  solveDrive();assert.equal(w.rpm,60);assert.equal(wheel.rpm,5);
+  wheel.axis=0;solveDrive();assert.equal(wheel.rpm,0);
+  const big=add(63,46,BULL_GEAR,2);solveDrive();assert.equal(big.rpm,2.5);
+  const other=add(63,44,PINION,2);solveDrive();assert.equal(other.rpm,-5);
+});
+testGame('Workshop screw pitch and travel survive reload, jack cannot crush or shift a chest',()=>{
+  const add=(x,id)=>{setBlock(x,45,83,id);return devices.get(index(x,45,83));};
+  add(62,WIND);const feed=add(63,LEAD_SCREW),jack=add(64,JACK);
+  screwSetting(feed).pitch=1;setBlock(64,46,83,CHEST);
+  turnDrive(10);assert.equal(feed.feed.travel,10);assert.equal(get(64,46,83),CHEST);assert(jack.obstacle);
+  setBlock(64,46,83,WOOD);setBlock(64,47,83,ROCK);turnDrive(10);assert.equal(get(64,46,83),WOOD);
+  setBlock(64,47,83,AIR);turnDrive(10);assert.equal(get(64,47,83),WOOD);assert.equal(get(64,46,83),AIR);
+  assert(storeGame());restoreGame();
+  const f=devices.get(feed.key),j=devices.get(jack.key);
+  assert.equal(f.feed.travel,30);assert(j.feed.raised);j.feed.reverse=f.feed.reverse=true;
+  turnDrive(10);assert.equal(f.feed.travel,20);assert.equal(get(64,46,83),WOOD);assert.equal(get(64,47,83),AIR);
+});
+testGame('Workshop water screw needs a permeable intake and powers only nearby crops',()=>{
+  setBlock(62,45,82,WIND);setBlock(63,45,82,SCREW_PUMP);setBlock(63,44,82,WATER);
+  const d=devices.get(index(63,45,82)),c={x:65,y:47,z:82};
+  solveDrive();assert(pumping(d));assert.equal(cropRate(c),1.5);assert.equal(cropRate({...c,y:48}),1);
+  const key=gridSide([63,45,82],1,false);
+  details.panels.set(key,{pass:{water:false}});assert(!pumping(d));assert.equal(cropRate(c),1);
+  details.panels.get(key).pass.water=true;assert(pumping(d));
+  setBlock(62,45,82,AIR);solveDrive();assert.equal(cropRate(c),1);
+});
+testGame('Workshop oil press and machine tools consume stock only at completion',()=>{
+  for(const id of [OIL_PRESS,LATHE,DRILL_PRESS,MILLING]){
+    const d={id,rpm:60},p=processing[id];
+    inventory[p.raw]=p.need;assert.equal(feedMachine(d),p.need);
+    runMachine(d,p.turns-.5);assert.equal(d.bin.ready,0);runMachine(d,.5);
+    assert.equal(unloadMachine(d),p.give);assert.equal(d.bin.stock,0);
+  }
 });

@@ -27,7 +27,7 @@ function sow(h,id){
   crops.set(k,{x,y,z,id,age:0,paid:!free});
   return materials[id][0]+'を植えました　'+cropLabel(h);
 }
-function cropRate(c){return (get(c.x,c.y,c.z)===SOIL_RICH?2:1)*(adjacentWater(c)?1.5:1);}
+function cropRate(c){return (get(c.x,c.y,c.z)===SOIL_RICH?2:1)*((adjacentWater(c)||irrigated(c))?1.5:1);}
 function cropLabel(h){
   const c=cropUnderAim(h);if(!c)return '';
   const left=plant[c.id].seconds-c.age;
@@ -452,7 +452,7 @@ function advanceArrow(a,dt){
 function tickFrontier(dt){
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   const counterMessage=tickCounters(dt);
-  tickHerd(dt);rollCart(dt);tickCrops(dt);
+  tickHerd(dt);rollCart(dt);
   let fuelMessage='',left=dt;
   while(left>0){
     let step=left;

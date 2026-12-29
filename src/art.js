@@ -62,6 +62,31 @@ function materialArt(id,rect,edge){
   if(mobileModel(id)||s==='scrap'){
     r(0,0,16,16,'#213740');edge(0,0,16,16,'#172937');
   }
+  if(id>=WOOD_THREAD&&id<=SCREW_PUMP&&id!==SOY_OIL){
+    if(!mobileModel(id)){r(0,0,16,16,d);edge(0,0,16,16,ink);}
+    if(['stock','thread','leadScrew','worm','pump','file','tap'].includes(s)){
+      r(1,6,14,4,c);r(1,6,14,1,h);
+      if(s!=='stock')for(let x=3;x<=12;x+=3)for(let y=4;y<=11;y++)r(x+1-(y>>2),y,2,1,y<7?h:c);
+      if(s==='leadScrew')r(8,2,4,12,'#ffb74b');
+      if(s==='tap'||s==='file')r(0,5,5,6,'#cb854a');
+      if(s==='pump')r(1,13,14,2,'#58c9f5');
+    }else if(['washer','die','nut','precision'].includes(s)){
+      for(let x=1;x<15;x++)for(let y=1;y<15;y++){
+        const l=Math.hypot(x-7.5,y-7.5);
+        if(l<6+(s==='precision'?Math.cos(10*Math.atan2(y-7.5,x-7.5)):0)&&l>(s==='washer'?4:2))dot(x,y,y<7?h:c);
+      }
+      if(s==='die')for(const x of [4,10])r(x,7,2,2,ink);
+    }else if(s==='vise'){
+      r(2,4,4,8);r(10,4,4,8);r(1,3,5,2,h);r(10,3,5,2,h);r(1,10,14,2,pale);r(4,12,8,2,c);
+    }else{
+      r(1,13,14,2,c);r(2,2,2,11,c);r(2,2,12,2,h);
+      if(s==='jack'){r(6,4,4,9);r(4,8,8,5,h);}
+      if(s==='oilPress'){r(12,2,2,11);r(7,4,2,3,pale);r(4,7,8,2,h);r(5,11,6,2,'#e89c32');}
+      if(s==='lathe'){r(11,6,3,7);r(4,7,7,2,pale);r(7,9,2,4,'#ffa64e');}
+      if(s==='milling'||s==='drillPress'){r(8,4,2,5,pale);if(s==='milling')r(6,6,6,3,'#ffa942');r(4,10,10,2,h);}
+    }
+    return;
+  }
   if(pottery(id)||s==='potter'){
     if(s==='potter'){
       r(6,5,4,10,d);r(1,12,14,3,c);r(0,4,16,2,h);r(5,1,6,3,'#de9166');
@@ -718,7 +743,11 @@ function partIcon(g,id){
   };
   if(id>=CANVAS_FACE){
     const c=materials[id][1],hi=tint(c,1.48);
-    if(id===CANVAS_FACE||id===MIRROR_FACE){
+    if(screwParts[id]){
+      bar(6,2,4,13,c,hi);for(let y=6;y<14;y+=2)fill(5,y,6,1,c);
+      if(id!==THREADED_BAR){bar(3,1,10,5,c,hi);fill(6,2,4,1,ink);}
+      if(id===WOOD_SCREW)fill(7,1,1,4,ink);
+    }else if(id===CANVAS_FACE||id===MIRROR_FACE){
       bar(1,1,14,14,c,hi);
       if(id===MIRROR_FACE)for(let i=3;i<10;i++)fill(i,13-i,2,2,hi);
       else for(let i=3;i<14;i+=3)fill(i,12,2,1,hi);

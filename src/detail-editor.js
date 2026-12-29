@@ -3,7 +3,7 @@
 const sideNames=['東','西','上','下','南','北'];
 const edgeLabels=['上辺','右辺','下辺','左辺'];
 const pointLabels=['左上','右上','右下','左下'];
-const kindLabels={wood:'木',iron:'鉄',rope:'縄',bone:'骨',copper:'銅'};
+const kindLabels={screw:'木ねじ',bolt:'ボルト',thread:'ねじ棒',wood:'木',iron:'鉄',rope:'縄',bone:'骨',copper:'銅'};
 const channelLabels={person:'人',water:'水',bullet:'矢・銃弾'};
 const tabNames=['面','辺','点','本体'];
 const coordLabel=c=>c.join(', ');
@@ -254,10 +254,11 @@ function lineTools(key,point) {
   const group=point?'points':'edges';
   const k=squareSlots(key)[group][edit.index],map=details[group],part=map.get(k);
   const title=(point?pointLabels:edgeLabels)[edit.index];
-  choice(title+'　・　'+(part?kindLabels[part.type]+(point?'の留め具':'の線'):'空き'),'b');
+  choice(title+'　・　'+(part?kindLabels[part.type]+(['screw','bolt','thread'].includes(part.type)?'':point?'の留め具':'の線'):'空き'),'b');
   chooseParent(true);
   const row=choice('','div','actions');
   for(const [type,label] of Object.entries(kindLabels)){
+    if(['screw','bolt','thread'].includes(type))continue; // Attach paid hardware from the inventory.
     const labelText=label+(point?'の留め具':'の線');
     const b=addButton(row,labelText,()=>{
       finishAction(details.claim(map,k,type,edit.owner),part?'同じ部品を自動結合しました':labelText+'を付けました');

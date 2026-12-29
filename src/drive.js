@@ -3,7 +3,7 @@
 // Shaft orientation does not create or consume a decorative edge slot.
 const axisNames=['X 東西','Y 上下','Z 南北'];
 function saveDrive(){
-  return [...devices.values()].filter(d=>rotary(d.id)).map(({key,id,axis,angle,hand,bin,billet})=>({key,id,axis,angle,hand,bin,billet}));
+  return [...devices.values()].filter(d=>rotary(d.id)).map(({key,id,axis,angle,hand,bin,billet,feed})=>({key,id,axis,angle,hand,bin,billet,feed}));
 }
 function restoreDrive(records){
   if(!Array.isArray(records))return;
@@ -12,6 +12,7 @@ function restoreDrive(records){
     if(!d||!rotary(d.id)||r.id!==d.id)continue;
     d.axis=axes.includes(r.axis)?r.axis:0;
     if(Number.isFinite(r.angle))d.angle=r.angle%(2*Math.PI);
+    restoreScrew(d,r.feed);
     if(d.id===POWER_HAMMER)d.billet=r.billet===true;
     if(processing[d.id]&&r.bin){
       const config=millRecipe(d),{stock,ready,work,auto}=r.bin;
@@ -46,6 +47,7 @@ function driveLinks(d){
     if(teeth+other===36)links.push([b,-teeth/other]);
     else if(teeth===24)links.push([d,-1]); // coincident large rims lock the drive
   }
+  wormLinks(d,links);
   return links;
 }
 function driveInputs(d){
@@ -75,7 +77,7 @@ function solveDrive(){
         if(seen.has(b)){if(Math.abs(b.factor-value)>.0001)jam=true;continue;}
         // Index a newly meshed gear by at most half a tooth. Do not
         // rewind slow shafts when the fast shaft wraps through a full turn.
-        if(ratio<0){
+        if(ratio<0&&gearTeeth(b.id)&&gearTeeth(d.id)){
           const pitch=2*Math.PI/gearTeeth(b.id);
           b.angle=d.angle*ratio+pitch*Math.round((b.angle-d.angle*ratio)/pitch);
         }
@@ -94,7 +96,7 @@ function turnDrive(dt,withHeat=false){
   while(dt>0){
     let step=dt;
     for(const d of devices.values())if(d.hand>0)step=Math.min(step,d.hand);
-    if(withHeat)tickHeat(step);
+    if(withHeat){tickHeat(step);tickCrops(step);}
     if(stepDrive(step))solveDrive();
     dt-=step;
   }
@@ -103,6 +105,7 @@ function stepDrive(dt){
   let changed=false;
   for(const d of devices.values()){
     if(!rotary(d.id))continue;
+    if(screwMotion(d.id))advanceScrew(d,dt);
     if(processing[d.id])runMachine(d,dt);
     if(d.rpm)d.angle=(d.angle+d.rpm*Math.PI*dt/30)%(Math.PI*2);
     if(d.hand){d.hand=Math.max(0,d.hand-dt);changed||=!d.hand;}
@@ -111,6 +114,6 @@ function stepDrive(dt){
 }
 function driveLabel(d){
   if(!d)return '';
-  const state=d.id===BLOWER?'　'+blowerLabel(d):processing[d.id]?'　'+machineState(d):d.id===MOTOR?(poweredLoads.has(d.key)?'　通電':'　未通電'):'';
+  const state=screwMotion(d.id)?'　'+screwStatus(d):d.id===SCREW_PUMP?(pumping(d)?'　揚水中':!pumpSource(d)?'　水源なし':'　20〜120 rpm 必要'):d.id===BLOWER?'　'+blowerLabel(d):processing[d.id]?'　'+machineState(d):d.id===MOTOR?(poweredLoads.has(d.key)?'　通電':'　未通電'):'';
   return 'XYZ'[d.axis]+'軸　'+(d.jam?'干渉・競合・過回転':d.rpm?(d.rpm<0?'逆転 ':'正転 ')+Math.round(Math.abs(d.rpm)*10)/10+' rpm':'停止中')+state;
 }

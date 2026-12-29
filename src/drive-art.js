@@ -46,6 +46,25 @@ function rotaryArt(g,d){
     g.cuboid(.133*Math.cos(t),.133*Math.sin(t),s*.402,.05,.071,.14,d.jam?'#ff5745':d.rpm?'#56ffd3':'#b5c1c4',t,1);
   }
   if(gearTeeth(d.id))gearArt(g,d);
+  if(screwMotion(d.id)||d.id===SCREW_PUMP||d.id===WORM){
+    const radius=d.id===SCREW_PUMP?.28:d.id===WORM?.24:.14;
+    for(let j=0;j<32;j++){
+      const a=t+j*Math.PI/4;
+      g.cuboid(radius*Math.cos(a),radius*Math.sin(a),(j-15.5)*.023,
+        radius*1.26,radius*.84,.051,j%8<4?materials[d.id][1]:'#e5e1ba',a);
+    }
+    if(d.id===LEAD_SCREW){
+      const z=.66*(screwSetting(d).travel/100-.5);
+      g.cuboid(0,-.35,0,.72,.15,.94,'#394f66');
+      g.cuboid(0,0,z,.53,.55,.134,'#d38939');
+      g.cuboid(0,.31,z,.7,.101,.26,'#ffcb5c');
+    }
+    if(d.id===SCREW_PUMP){
+      g.cuboid(0,-.403,0,.83,.115,.98,'#4e7181');
+      for(const side of [-1,1])g.cuboid(side*.397,-.21,0,.084,.43,.98,'#c88e51');
+      if(pumping(d))for(let i=0;i<6;i++)g.cuboid(Math.sin(i)*.2,-.27,.4*Math.sin(t+i),.08,.09,.1,'#65ddff',0,1);
+    }
+  }
   if(d.id===POTTER_WHEEL)wheelArt(g,d,t);
   else if(d.id===POWER_HAMMER||d.id===BLOWER)pressArt(g,d,t);
   else if(processing[d.id]||d.id===MOTOR)machineArt(g,d,t);
@@ -57,6 +76,13 @@ function rotaryArt(g,d){
     const [x,y,z]=[g.v[i],g.v[i+1],g.v[i+2]];
     const v=d.axis===0?[z,y,-x]:d.axis===1?[x,z,-y]:[x,y,z];
     g.v[i]=d.x+.5+v[0];g.v[i+1]=d.y+.5+v[1];g.v[i+2]=d.z+.5+v[2];
+  }
+  if(d.id===JACK){
+    const h=screwSetting(d).travel/100,x=d.x+.5,z=d.z+.5;
+    g.cuboid(x,d.y+.11,z,.88,.2,.88,'#374957');
+    g.cuboid(x,d.y+.43,z,.52,.53,.52,'#b36627');
+    g.cuboid(x,d.y+.78+h*.5,z,.26,.31+h,.26,'#b6cdda');
+    g.cuboid(x,d.y+.925+h,z,.76,.14,.76,'#f5a83f');
   }
 }
 function gearArt(g,d){
@@ -90,6 +116,22 @@ function machineArt(g,d,t){
       box(.284*Math.cos(a),.284*Math.sin(a),0,.109,.185,.684,i%2?trim:metal,a);
     }
     for(let i=-2;i<=2;i++)box(0,0,i*.115,.472,.472,.071,'#dc793d',t);
+  }else if(d.id===OIL_PRESS){
+    const y=.16+.088*Math.sin(pos);
+    box(0,-.27,0,.596,.15,.628,wood);
+    box(0,y,0,.548,.13,.63,'#e8a85c');
+    box(0,y+.131,0,.134,.18,.138,metal);
+    for(let i=-2;i<=2;i++)box(i*.119,-.154,.263,.085,.18,.087,brass);
+  }else if(d.id===LATHE){
+    for(let i=-3;i<=3;i++)box(0,0,.074*i,.27,.29,.044,i%2?brass:'#a1c3cc',t);
+    box(0,-.26,0,.687,.098,.76,metal);
+    box(.171,-.153,.22*Math.cos(pos),.22,.3,.08,'#c47b36');
+  }else if(d.id===DRILL_PRESS||d.id===MILLING){
+    const mill=d.id===MILLING;
+    box(.24,0,-.28,.122,.7,.141,metal);
+    box(.08,.2,.08,.29,.213,.44,trim);
+    box(.04,-.021+.065*Math.cos(pos),.232,mill?.164:.055,.277,.09,brass);
+    box(mill?.124*Math.sin(pos):0,-.251,.16,.578,.104,.406,'#93b5bf');
   }else if(d.id===SAWMILL){
     for(let i=0;i<14;i++){
       const a=t+i*Math.PI/7;

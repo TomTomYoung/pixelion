@@ -303,11 +303,12 @@ function refreshPack(message=''){
     $('groups').append(b);
   });
   function match(id,recipe){
-    if(!materials[id][0].includes($('findItem').value.trim().replaceAll('盾','楯')))return false;
+    if(!materials[id][0].includes($('findItem').value.trim().replaceAll('盾','楯').replaceAll('ネジ','ねじ')))return false;
     if(group<0)return true;
     if(farming&&plant[id])return true;
     if(cooking&&(isDish(id)||id===POT))return true;
     if(toolsSelected)return isTool(id);
+    if(partsSelected)return isPart(id);
     if(crafting&&group===0)return canMake(recipe);
     return itemGroups[group][1].includes(id);
   }

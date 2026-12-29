@@ -171,6 +171,9 @@ function drawBoundaries(){
       const [a,...p]=gridParts(key),dims=[.113,.113,.113];
       dims[a]=1;p[a]+=.5;
       g.cuboid(...p,...dims,liveEdges.has(key)?'#ffd04e':frameColors[line.type],0,liveEdges.has(key)?1:0);
+      if(line.type==='thread')for(let j=-4;j<=4;j++){
+        const ring=[.151,.151,.151];ring[a]=.039;g.cuboid(...shiftCell(p,a,j*.095),...ring,'#445a71');
+      }
       for(const offset of [-.427,.427]){
         const band=[.125,.125,.125];band[a]=.044;
         g.cuboid(...shiftCell(p,a,offset),...band,line.type==='iron'?'#a8d4df':'#643530');
@@ -179,7 +182,13 @@ function drawBoundaries(){
     for(const [key,point] of details.points){
       const p=gridParts(key).slice(1);
       g.cuboid(...p,.181,.181,.181,livePins.has(key)?'#fff77b':frameColors[point.type],0,livePins.has(key)?1:0);
-      g.cuboid(...p,.113,.113,.202,point.type==='wood'?'#ffc257':'#bdf7f6');
+      if(point.type==='bolt'||point.type==='screw'){
+        for(let a=0;a<3;a++){
+          const size=[.038,.038,.038];size[a]=.19;size[(a+1)%3]=.138;
+          g.cuboid(...p,...size,'#263448');
+          if(point.type==='screw'){size[(a+1)%3]=.038;size[(a+2)%3]=.138;g.cuboid(...p,...size,'#263448');}
+        }
+      }else g.cuboid(...p,.113,.113,.202,point.type==='wood'?'#ffc257':'#bdf7f6');
     }
     detailMesh.update(g);meshedRevision=details.rev;
   }

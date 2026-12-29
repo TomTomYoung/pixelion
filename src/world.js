@@ -83,7 +83,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -468,9 +468,41 @@ const POTTER_WHEEL=product('potterWheel','動力ろくろ','975639','potter',1,[
   STORAGE_JAR=product('crock','絵付けの保存壺','7397c4','crock',1,[[BISQUE,2],[GLAZE,2],[AZURE,1]],'R で出し入れするふた付きの壺。中身も保存される',[KILN]);
 const pottery=id=>id>=GREENWARE&&id<=STORAGE_JAR&&id!==GLAZE;
 processing[POTTER_WHEEL]={raw:MUD,need:1,out:GREENWARE,give:4,min:30,max:90,turns:3};
+// Fasteners are attachments, with stable item IDs and the same shared ownership as other parts.
+family='ねじ・工作機械';
+const WOOD_THREAD=product('woodThread','木製ねじ','c68b53','thread',2,[[WOOD,2],[STICK,1]],'木製万力や圧搾機の主軸',[POLISHED]),
+  WOOD_VISE=product('woodVise','木製万力','aa693b','vise',1,[[WOOD_THREAD,1],[WOOD,2]],'携帯して棒材や刃物を固定する'),
+  OIL_PRESS=product('oilPress','ねじ式圧搾機','b46635','oilPress',1,[[WOOD_THREAD,1],[WOOD,3],[WHEEL,1]],'手絞りは携帯。設置して軸をつなぐと大豆油の収量が倍になる',[POLISHED]),
+  SOY_OIL=product('soyOil','大豆油','ffc658','jar',2,[[SOY,2]],'料理や工作機械に使う植物油',[OIL_PRESS]),
+  IRON_ROD=product('ironRod','鉄棒','91abbc','stock',3,[[FE,1]],'ボルトや座金を作る棒材',[FORGE,MALLET]),
+  STEEL_ROD=product('steelRod','鋼棒','6082a1','stock',3,[[STEEL,1]],'送りねじと工具の材料',[FORGE,MALLET]),
+  FILE_TOOL=product('steelFile','鋼やすり','a4b7be','file',1,[[STEEL_ROD,1],[STICK,1]],'万力と一緒に携帯。棒材の仕上げに使う',[WOOD_VISE]),
+  THREAD_TAP=product('tap','タップ','96bec6','tap',1,[[STEEL_ROD,1],[IRON_ROD,1]],'携帯してナットのめねじを切る',[FILE_TOOL,WOOD_VISE]),
+  THREAD_DIE=product('die','ダイス','8494a8','die',1,[[STEEL,1]],'携帯して棒材におねじを切る',[FILE_TOOL,WOOD_VISE]),
+  WOOD_SCREW=product('woodScrew','木ねじ','d99854','pin',6,[[IRON_ROD,1]],'頂点に装着。木材用の締結部品',[THREAD_DIE]),
+  BOLT=product('bolt','ボルト','85b4ce','pin',4,[[IRON_ROD,1]],'頂点に装着。最後の取り付け先を外すと回収',[THREAD_DIE]),
+  NUT=product('nut','ナット','dae4e8','nut',4,[[IRON_ROD,1]],'ボルトと対で機械を固定する',[THREAD_TAP]),
+  WASHER=product('washer','座金','b5c8cf','washer',8,[[IRON,1]],'締結部の荷重を分散。ボール盤で量産',[FILE_TOOL]),
+  THREADED_BAR=product('threadedBar','ねじ棒','7594bf','line',2,[[STEEL_ROD,1]],'直線の辺に装着。旋盤で量産できる',[THREAD_DIE]),
+  METAL_VISE=product('vise','金属製万力','457f91','vise',1,[[THREADED_BAR,1],[IRON,2],[NUT,1]],'携帯して精密な工作に使う',[FILE_TOOL]),
+  LEAD_SCREW=product('leadScrew','送りねじ','74abca','leadScrew',1,[[THREADED_BAR,1],[NUT,1],[AXLE,1]],'1回転で1・5・10 mm。R で送り量と向きを変更',[METAL_VISE]),
+  JACK=product('jack','ねじジャッキ','db9734','jack',1,[[LEAD_SCREW,1],[IRON,2],[WASHER,1]],'軸をつなぐと上の建材を1マス昇降。R で方向を変更',[METAL_VISE]),
+  LATHE=product('lathe','旋盤','3d9186','lathe',1,[[LEAD_SCREW,1],[METAL_VISE,1],[BOLT,2],[SOY_OIL,1]],'鋼棒からねじ棒を量産。30〜120 rpm',[THREAD_DIE]),
+  DRILL_PRESS=product('drillPress','ボール盤','4880a8','drillPress',1,[[THREADED_BAR,1],[AXLE,1],[PINION,1],[BOLT,2]],'鉄板から座金を量産。45〜180 rpm',[METAL_VISE]),
+  MILLING=product('milling','フライス盤','367d79','milling',1,[[LEAD_SCREW,1],[PINION,1],[WASHER,2],[BOLT,2]],'真鍮から精密歯車を量産。30〜90 rpm',[METAL_VISE]),
+  FINE_GEAR=product('fineGear','精密歯車','ffc24e','precision',2,[[BRASS,1]],'ウォームの伝動部品。フライス盤で量産できる',[FILE_TOOL,METAL_VISE]),
+  WORM=product('worm','ウォーム','b38c49','worm',1,[[THREADED_BAR,1],[FINE_GEAR,1],[AXLE,1]],'直交する小歯車で1/12、大歯車で1/24に減速。軸間も直交させる',[METAL_VISE]),
+  SCREW_PUMP=product('screwPump','アルキメデスのねじ','438da9','pump',1,[[WOOD_THREAD,2],[AXLE,1],[PIPE,2],[WOOD_SCREW,2]],'水に接して回すと上の畑を灌漑。20〜120 rpm',[POLISHED]);
+const OIL_FRY=dish('oilFry','大豆油の揚げいも','edbc69','fried',3,[[SOY_OIL,1],[POTATO,2]],PAN,'speed',85);
+const screwParts={[WOOD_SCREW]:'screw',[BOLT]:'bolt',[THREADED_BAR]:'thread'};
+const screwMotion=id=>id===JACK||id===LEAD_SCREW;
+processing[OIL_PRESS]={raw:SOY,need:2,out:SOY_OIL,give:4,min:15,max:60,turns:3};
+processing[LATHE]={raw:STEEL_ROD,need:1,out:THREADED_BAR,give:4,min:30,max:120,turns:5};
+processing[DRILL_PRESS]={raw:IRON,need:1,out:WASHER,give:12,min:45,max:180,turns:4};
+processing[MILLING]={raw:BRASS,need:1,out:FINE_GEAR,give:4,min:30,max:90,turns:6};
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
-const rotary=id=>id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
+const rotary=id=>screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
 const mobileModel=id=>pottery(id)||isFurnace(id)||id===CART||rotary(id);
 const isBox=id=>id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
@@ -479,9 +511,9 @@ const isGear=id=>forms[id]?.startsWith('tool:')||false;
 const resourceIds=Object.keys(sources).map(Number);
 // Groups added after the legacy categories. Preserve numerical IDs across saves.
 
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!((id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id));
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id));
 const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
-const isPart = id => (id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
+const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
 const collectible = id => wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
@@ -790,4 +822,4 @@ function generate() {
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
