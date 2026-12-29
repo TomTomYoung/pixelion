@@ -199,7 +199,7 @@ window.addEventListener('keydown',e=>{
   }
   if((mode==='playing'||mode==='pack') && /^Digit[1-8]$/.test(k)){selectSlot(+k[5]-1);return;}
   if(mode!=='playing')return;
-  if(k==='KeyM'&&holdingJack())return selectHull();
+  if(k==='KeyM')return holdingJack()?selectHull():openAtlas();
   if(k==='KeyQ')cycleMount();
   if(k==='KeyV')switchView();
   if(k==='KeyF')flight();
@@ -382,6 +382,7 @@ function frame(now) {
   if(playing||(mode==='title' && now>=drawAt) || wasPlaying!==playing || drawAt===0) {
     if(playing||mode==='title')elapsed+=dt;
     if(playing)tick(dt,now);
+    if(playing)announceRegion();
     draw(elapsed);drawAt=now+(mode==='title'?33:220);
     prev=now;wasPlaying=playing;
   }

@@ -6,6 +6,13 @@ const destinations=[
   {name:'風車',x:78.5,z:63.5}
 ];
 let destination=0,zoomed=false;
+function resetDestinations(){
+  destination=0;zoomed=false;destinations.length=3;
+  for(let i=1;i<(currentWorld?islands.length:regions.length);i++){
+    const [x,z]=islands[i];
+    destinations.push({name:(i+1)+'　'+(habitats[regions[i]]?.name||'浮島'),x:x+.5,z:z+.5});
+  }
+}
 function heldTool(){
   const id=belt[chosen];
   return isTool(id)&&(free||inventory[id]>0)?id:0;

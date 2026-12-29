@@ -96,10 +96,19 @@
         <button id="fixedMap">固定の14島</button>
         <div id="savedSeeds"></div>
       </div>
+      <div id="atlas" class="page" hidden>
+        <div class="atlasTop"><span id="here"></span><span id="atlasSeed"></span></div>
+        <canvas id="atlasMap" width="720" height="720" aria-label="群島図。北が上、白い矢印が自分の位置です"></canvas>
+        <div class="atlasSelect"><button id="prevIsle" aria-label="前の島">◀</button><strong id="isleName"></strong><button id="nextIsle" aria-label="次の島">▶</button></div>
+        <div id="supplies"></div>
+        <div id="isleNote" class="note"></div>
+        <button id="setCourse" class="primary">コンパスで案内</button>
+      </div>
       <div id="pause" class="page">
         <div id="progress"></div><div id="mapInfo"></div>
         <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
+        <button id="mapButton">群島図 ・ 島の資源を探す</button>
         <button id="editPause">細部編集</button>
         <button id="return"><span data-icon="home"></span>最初の場所に戻る</button>
         <button id="quit"><span data-icon="save"></span>保存してタイトルへ</button>
@@ -125,6 +134,7 @@
         <p class="note"><b>転炉</b>　石槌で鉄板を鉄くずに。銑鉄・鉄くず・石灰を転炉で吹錬すると転炉鋼塊になります。製錬炉の「鋼塊 → 鋼」で仕上げます。</p>
         <p class="note"><b>高炉</b>　貝殻を焼成窯で石灰に加工し、鉄鉱石・木炭と合わせて銑鉄を作ります。連続加工で「送風待ち」と出たらふいごを踏みます。</p>
         <p class="note"><b>製錬炉</b>　耐火レンガ4・ふいご・煙突・鉧で製錬炉を作ります。鉄鉱石と木炭から鉄塊へ。石槌で鉄板、木炭を加えて鋼に加工します。R で鉧から鉄塊を作ることもできます。</p>
+        <p class="note"><b>群島図</b>　一時停止から群島図を開き、島を選ぶと特産品が分かります。コンパスがあれば目的地に指定できます。M でも開けます（ねじジャッキを持つ場合は一体移動）。</p>
         <p class="note"><b>構造物の一体移動</b>　ねじジャッキを手に持ち、対角のブロックを R か「始点」「終点」で指定。範囲内の設置物とその上の乗員を6方向に移動できます。空を狙って R で始点を解除。地面、範囲外と共有する線・点、けん引中の荷車は外します。</p>
         <p class="note"><b>粘土の補給</b>　木板4と岩2で沈殿槽を作り、水の横か真上に置きます。R か「機構」で土を入れて画面を閉じ、6秒後に土2個分の粘土1個を回収。動力軸で加速できます。</p>
         <p class="note"><b>たたら製鉄</b>　粘土・耐火レンガ・ふいごでたたら炉を作ります。R か「炉を開く」で砂鉄と木炭を投入し、点火してふいごを踏みます。ゲームに戻って待ち、同じ炉から鉧を受け取ります。</p>
@@ -230,6 +240,7 @@
 <script src="src/wardrobe.js"></script>
 <script src="src/detail-editor.js"></script>
 <script src="src/world-menu.js"></script>
+<script src="src/atlas.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

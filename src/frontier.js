@@ -262,7 +262,12 @@ function stockHerd(saved=[]){
     const species=record.bond&&livestock[origin]?.to===record.species?record.species:origin;
     herd.push(stockAnimal(species,[x,surface(x,z),z],record,i));
   }
-  if(Array.isArray(saved))for(const r of saved.slice(homes.length,48)){
+  for(const [x,y,z,origin] of habitatHomes){
+    const r=saved?.[herd.length]||{};
+    const species=r.bond&&livestock[origin]?.to===r.species?r.species:origin;
+    herd.push(stockAnimal(species,[x,y,z],r,herd.length));
+  }
+  if(Array.isArray(saved))for(const r of saved.slice(homes.length+habitatHomes.length,48)){
     if(r?.bond&&livestock[r.species]&&Array.isArray(r.node)&&r.node.length===3&&r.node.every(Number.isInteger)&&inside(...r.node))
       herd.push(stockAnimal(r.species,r.node,r));
   }
