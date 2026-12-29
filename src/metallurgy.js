@@ -73,7 +73,20 @@ function restoreHeat(records){
   }
 }
 function heatSource(d){return d.id===EAF?poweredLoads.has(d.key):fires.has(d.key);}
-function airSource(d){return false;}
+function canBlow(d){return d.id===BLOWER&&Math.abs(d.rpm)>=20&&Math.abs(d.rpm)<=120&&!d.jam;}
+function blastTargets(d){
+  return axes.flatMap(axis=>[-1,1].map(s=>neighbour(d,axis,s))).filter(b=>b&&isFurnace(b.id)&&b.id!==EAF);
+}
+function airSource(d){
+  return d.id!==EAF&&axes.some(axis=>[-1,1].some(s=>{
+    const b=neighbour(d,axis,s);return b&&canBlow(b);
+  }));
+}
+function blowerLabel(d){
+  if(!canBlow(d))return !d.rpm?'停止中':Math.abs(d.rpm)<20?'増速が必要':'減速が必要';
+  const n=blastTargets(d).length;
+  return n?n+'基に送風中':'隣に炉が必要';
+}
 function heatStatus(d){
   const h=furnaceState(d),p=programs.get(h.key);
   if(!heatSource(d))return d.id===EAF?'未通電':'消火中';

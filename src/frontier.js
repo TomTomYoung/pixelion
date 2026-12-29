@@ -460,7 +460,7 @@ function tickFrontier(dt){
       const seconds=fuelSeconds.get(k);
       if(seconds>0)step=Math.min(seconds,step);
     }
-    turnDrive(step);tickHeat(step);
+    turnDrive(step,true);
     const count=fires.size;
     fuelMessage=tickFuel(step)||fuelMessage;
     if(fires.size!==count)solveDrive();

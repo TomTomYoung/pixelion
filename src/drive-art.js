@@ -45,7 +45,8 @@ function rotaryArt(g,d){
     g.cuboid(.133*Math.cos(t),.133*Math.sin(t),s*.402,.05,.071,.14,d.jam?'#ff5745':d.rpm?'#56ffd3':'#b5c1c4',t,1);
   }
   if(gearTeeth(d.id))gearArt(g,d);
-  if(processing[d.id]||d.id===MOTOR)machineArt(g,d,t);
+  if(d.id===POWER_HAMMER||d.id===BLOWER)pressArt(g,d,t);
+  else if(processing[d.id]||d.id===MOTOR)machineArt(g,d,t);
   if(d.id===WHEEL){
     rim(g,0,0,0,.425,t);
     g.cuboid(.31*Math.cos(t),.31*Math.sin(t),.1,.09,.09,.24,'#f6a530',t);
@@ -111,5 +112,31 @@ function machineArt(g,d,t){
     box(0,-.183,.04,.686,.299,.051,'#367890');
     box(.185*Math.sin(pos),.101,.204,.335,.087,.139,'#e39641');
     for(let i=0;i<3;i++)box(0,-.102-i*.082,.074,.675,.03,.024,'#9feadd');
+  }
+}
+function pressArt(g,d,t){
+  const box=(x,y,z,w,h,l,col,a=0,lit=0)=>g.cuboid(x,y,z,w,h,l,col,a,lit);
+  const metal='#415362',brass='#d2a252',wood='#ab6a35';
+  box(0,-.443,0,.93,.105,.849,metal);
+  box(-.34,0,0,.12,.91,.669,wood);
+  box(0,.409,0,.76,.092,.62,wood);
+  const bellows=d.id===BLOWER,active=bellows?canBlow(d):heatForHammer(d)&&Math.abs(d.rpm)>=30&&Math.abs(d.rpm)<=90;
+  const y=active?.5+.5*Math.sin(t):.5;
+  box(.119*Math.cos(t),.119*Math.sin(t),-.237,.103,.1,.152,brass,t);
+  if(bellows){
+    box(.068,-.312,0,.647,.096,.637,wood);
+    const dy=.065+y*.048;
+    for(let i=0;i<5;i++)box(.068,-.26+dy*(i+.5),0,.596-(i%2)*.1,dy,.573-(i%2)*.082,i%2?'#784232':'#b1653e');
+    box(.068,-.26+5*dy,0,.65,.069,.639,brass);
+    box(.103,.19+.118*y,0,.083,.424-.236*y,.081,metal);
+    box(.382,-.17,0,.209,.093,.152,brass);
+  }else{
+    const top=-.17+.364*y;
+    box(.132,.182+.19*y,0,.122,.45-.34*y,.147,brass);
+    box(.132,top,.108,.39,.198,.421,'#8497a8');
+    box(.132,-.35,.108,.484,.117,.487,metal);
+    if(d.bin?.stock)box(.132,-.26,.111,.32,.068,.46,active?'#ffa54b':'#7a8189',0,active?1:0);
+    if(active&&d.bin?.stock&&y<.1)for(let i=0;i<3;i++)
+      box(.32+i*.061,-.198+(1-y*10)*i*.09,.25,.047,.044,.04,'#fff591',0,1);
   }
 }

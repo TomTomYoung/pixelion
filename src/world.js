@@ -451,10 +451,15 @@ const SCRAP=product('scrap','鉄くず','6a737f','scrap',2,[[IRON,1]],'鉄板を
   CONVERTER=product('converter','転炉','577684','converter',1,[[PIG_IRON,3],[FIREBRICK,4],[GEARBOX,1],[PIPE,2]],'銑鉄に鉄くずと石灰を加え、送風して転炉鋼塊を作る',[IGNITER]),
   BILLET=product('billet','転炉鋼塊','7c94a6','bar',3,[[PIG_IRON,3],[SCRAP,1],[LIME,1]],'製錬炉で鋼に加工できる半製品',[CONVERTER]);
 const EAF=product('arcFurnace','電気炉','3f7694','arc',1,[[BILLET,2],[FIREBRICK,6],[REEL,3],[CU_PIN,2]],'銅端子で電源につなぎ、鉄くずを鋼に再生。薪や木炭は不要',[MOLD]);
+family='牧畜・動力';
+const BLOWER=product('powerBellows','動力ふいご','ba7449','blower',1,[[BELLOWS,1],[AXLE,1],[WHEEL,1],[GEARBOX,1]],'20〜120 rpm。面を接する製鉄用の炉に自動で送風する',[POLISHED]),
+  POWER_HAMMER=product('powerHammer','鍛造ハンマー','617790','powerHammer',1,[[TAMA,2],[AXLE,1],[GEARBOX,1],[STEEL,2]],'点火した製錬炉と隣り合わせで使う。鉄板または鋼を鍛造',[FORGE]);
+processing[POWER_HAMMER]={raw:FE,need:2,out:IRON,give:6,min:30,max:90,turns:5};
+const steelPress={raw:BILLET,need:2,out:STEEL,give:6,min:30,max:90,turns:6};
 hearths.push(TATARA,BLAST,CONVERTER);
 const isFurnace=id=>id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
-const rotary=id=>!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
+const rotary=id=>id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
 const mobileModel=id=>id===EAF||id===CART||rotary(id)||id===BLAST||id===CONVERTER;
 const isBox=id=>id===CHEST||id===CART;
 const ammoIds=Object.keys(arrows).map(Number);
@@ -774,4 +779,4 @@ function generate() {
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};

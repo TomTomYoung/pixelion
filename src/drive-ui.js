@@ -26,7 +26,10 @@ function openDrive(d){
   refresh();
 }
 function machinePanel(d,label,action){
-  const p=processing[d.id],b=bins(d),raw=materials[p.raw][0],out=materials[p.out][0];
+  const p=millRecipe(d),b=bins(d),raw=materials[p.raw][0],out=materials[p.out][0];
+  if(d.id===POWER_HAMMER)action('hammerMode',d.billet?'鉄板に切替':'鋼に切替',()=>{
+    switchHammer(d);return '材料と回転数を確認してから始めてください。';
+  },machineBusy(d.key));
   const have=inventory[p.raw],full=b.stock>=32*p.need;
   label(raw+' '+p.need+' → '+out+' '+p.give+'　｜　'+p.min+'〜'+p.max+' rpm ・ '+p.turns+'回転ごと');
   label('手元 '+have+'　投入済 '+b.stock+'　完成 '+b.ready+'　進行 '+Math.floor(b.work*100/p.turns)+'%');

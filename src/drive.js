@@ -3,7 +3,7 @@
 // Shaft orientation does not create or consume a decorative edge slot.
 const axisNames=['X 東西','Y 上下','Z 南北'];
 function saveDrive(){
-  return [...devices.values()].filter(d=>rotary(d.id)).map(({key,id,axis,angle,hand,bin})=>({key,id,axis,angle,hand,bin}));
+  return [...devices.values()].filter(d=>rotary(d.id)).map(({key,id,axis,angle,hand,bin,billet})=>({key,id,axis,angle,hand,bin,billet}));
 }
 function restoreDrive(records){
   if(!Array.isArray(records))return;
@@ -12,8 +12,9 @@ function restoreDrive(records){
     if(!d||!rotary(d.id)||r.id!==d.id)continue;
     d.axis=axes.includes(r.axis)?r.axis:0;
     if(Number.isFinite(r.angle))d.angle=r.angle%(2*Math.PI);
+    if(d.id===POWER_HAMMER)d.billet=r.billet===true;
     if(processing[d.id]&&r.bin){
-      const config=processing[d.id],{stock,ready,work,auto}=r.bin;
+      const config=millRecipe(d),{stock,ready,work,auto}=r.bin;
       const count=(n,unit)=>Number.isInteger(n)?clamp(n,0,unit*32):0;
       d.bin={stock:count(stock,config.need),ready:count(ready,config.give),work:Number.isFinite(work)&&stock>=config.need?clamp(work,0,config.turns):0,auto:auto===true};
     }
@@ -87,12 +88,13 @@ function solveDrive(){
     }
   }
 }
-function turnDrive(dt){
+function turnDrive(dt,withHeat=false){
   solveDrive();
   // Stop at the exact end of each winding, even on a long simulation step.
   while(dt>0){
     let step=dt;
     for(const d of devices.values())if(d.hand>0)step=Math.min(step,d.hand);
+    if(withHeat)tickHeat(step);
     if(stepDrive(step))solveDrive();
     dt-=step;
   }
@@ -109,6 +111,6 @@ function stepDrive(dt){
 }
 function driveLabel(d){
   if(!d)return '';
-  const state=processing[d.id]?'　'+machineState(d):d.id===MOTOR?(poweredLoads.has(d.key)?'　通電':'　未通電'):'';
+  const state=d.id===BLOWER?'　'+blowerLabel(d):processing[d.id]?'　'+machineState(d):d.id===MOTOR?(poweredLoads.has(d.key)?'　通電':'　未通電'):'';
   return 'XYZ'[d.axis]+'軸　'+(d.jam?'干渉・競合・過回転':d.rpm?(d.rpm<0?'逆転 ':'正転 ')+Math.round(Math.abs(d.rpm)*10)/10+' rpm':'停止中')+state;
 }

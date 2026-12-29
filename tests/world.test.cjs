@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('350 items in 18 groups, with 224 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('352 items in 18 groups, with 226 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,350);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,224);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,352);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,226);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,290);
+  assert.equal(recipes.length,292);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1254,4 +1254,21 @@ testGame('Ironworks electric furnace runs only on a complete live copper circuit
   assert.equal(emptyHeat(arc()),2);assert.equal(inventory[STEEL],2);
   assert.equal(inventory[FUEL],1);assert.equal(inventory[COAL],1);
   inventory[PAN]=2;assert(loadHeat(arc(),'arcPan'));tickHeat(6);assert.equal(emptyHeat(arc()),1);assert(!inventory[PAN]);
+});
+testGame('Ironworks bellows need speed and face adjacency, hammer needs a lit forge and switches stock safely',()=>{
+  const add=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
+  add(61,83,WIND);const fan=add(62,83,BLOWER),blast=add(62,84,BLAST),stove=add(63,84,FORGE);
+  inventory[FUEL]=3;fireState(blast,true);fireState(stove,true);
+  inventory[IRON_ORE]=3;inventory[COAL]=2;inventory[LIME]=1;loadHeat(blast,'pig');
+  solveDrive();assert(airSource(blast));assert(!airSource(stove));assert.equal(blowerLabel(fan),'1基に送風中');
+  tickHeat(12);assert.equal(blast.heat.progress,6);
+  fan.axis=2;solveDrive();tickHeat(10);assert(!airSource(blast));assert.equal(blast.heat.progress,6);
+  fan.axis=0;solveDrive();tickHeat(5);assert.equal(emptyHeat(blast),7);
+  add(65,85,WIND);add(64,85,AXLE);const press=add(63,85,POWER_HAMMER);
+  inventory[FE]=2;assert.equal(feedMachine(press),2);assert(!switchHammer(press));
+  fireState(stove,false);turnDrive(10);assert.equal(press.bin.work,0);
+  fireState(stove,true);turnDrive(5);assert.equal(unloadMachine(press),6);assert.equal(inventory[IRON],6);
+  assert(switchHammer(press));inventory[BILLET]=2;feedMachine(press);turnDrive(3);
+  storeGame();restoreGame();const loaded=devices.get(press.key);assert(loaded.billet);assert.equal(loaded.bin.work,3);
+  turnDrive(3);assert.equal(unloadMachine(loaded),6);assert.equal(inventory[STEEL],6);
 });
