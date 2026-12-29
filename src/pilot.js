@@ -1,0 +1,150 @@
+'use strict';
+// One grid step is one transaction. Each outbound step also purchases the
+// exact reverse step, so waiting under life support cannot spend the return.
+function flightPlan(){
+  if(!vessel?.isolated)return {error:'地上電源を切り離してください'};
+  const s=shipSystems();
+  if(s.error)return {error:s.error};
+  const feet=cabinCell();
+  if(Math.abs(player.y-feet[1])>=.025||!(
+    s.plan.cells.has(index(...shiftCell(feet,1,-1)))||
+    s.plan.panels.get(gridKey(1,feet))?.pass.person===false))return {error:'船の床に立ってください'};
+  const helms=shipDevices(HELM).filter(d=>facesAround.some(off=>{
+    const p=off.map((v,i)=>v+[d.x,d.y,d.z][i]);
+    return inVessel(p)&&s.room.cells.has(index(...p));
+  }));
+  if(!helms.length)return {error:'船室に面した操縦盤が必要です'};
+  if(!shipDevices(THRUSTER).length)return {error:'星晶推進器を設置してください'};
+  const ready=airSupply(s);
+  if(ready.error)return ready;
+  const parts=s.nets.filter(r=>r.parts.some(d=>helms.includes(d))&&r.parts.some(d=>d.id===THRUSTER)
+    &&r.parts.some(d=>d.id===AIR_UNIT&&ventsInto(d,s.room)));
+  if(!parts.length)return {error:'電源・循環器・操縦盤・推進器の4台を同じ船内配線に接続してください'};
+  const bus=parts.sort((a,b)=>storedEnergy(b.cells)-storedEnergy(a.cells))[0];
+  let cargo=0;
+  for(const c of s.plan.cells.values())if(c.box)cargo+=c.box.reduce((sum,n)=>sum+n,0);
+  const mass=s.plan.cells.size+Math.ceil(cargo/8);
+  const cost=1+Math.ceil(mass/32);
+  const range=Math.floor(storedEnergy(bus.cells)/(2*cost));
+  const error=vessel.oxygen<20?'空気が20%以上になるまで循環させてください':!range?'往復できる電力がありません':'';
+  return {bus,cost,range,mass,cargo,error};
+}
+function beginPilot(){
+  if(vessel?.flying)return '操縦中です';
+  const {error}=flightPlan();if(error)return error;
+  Object.assign(vessel,{flying:true,returning:false,external:true,route:[],cooldown:0});
+  Object.assign(player,{fly:false,vy:0,grounded:true});
+  return '';
+}
+function endPilot(){
+  Object.assign(vessel,{flying:false,returning:false,route:[],cooldown:0});
+}
+function pilotStep(axis,sign){
+  if(!vessel?.flying||!axes.includes(axis)||![1,-1].includes(sign))return '操縦を開始してください';
+  const r=vessel.route,code=(axis+1)*sign,reverse=r.at(-1)===-code;
+  if(vessel.returning&&!reverse)return '帰航中です';
+  const plan=reverse?null:flightPlan();
+  if(plan?.error)return plan.error;
+  if(!reverse&&r.length>=512)return '航路上限です。帰航してください';
+  const msg=shiftHull(vessel.lo,vessel.hi,axis,sign,true);
+  if(msg)return msg;
+  if(reverse)r.pop();
+  else{
+    drawEnergy(plan.bus.cells,plan.cost*2);
+    r.push(code);
+  }
+  return '';
+}
+function steerVessel(dt,forward,right,vertical){
+  const v=vessel;
+  v.cooldown=Math.max(0,(v.cooldown||0)-dt);
+  if(v.cooldown>0)return '';
+  let axis,sign;
+  if(v.returning&&v.route.length){
+    const code=v.route.at(-1);axis=Math.abs(code)-1;sign=-Math.sign(code);
+  }else if(vertical){axis=1;sign=Math.sign(vertical);}
+  else{
+    const c=Math.cos(player.yaw),s=Math.sin(player.yaw);
+    const x=forward*s+right*c,z=-forward*c+right*s;
+    if(Math.max(Math.abs(x),Math.abs(z))<.25)return '';
+    axis=Math.abs(x)>Math.abs(z)?0:2;sign=Math.sign(axis===0?x:z);
+  }
+  const error=pilotStep(axis,sign);
+  v.cooldown=error ? .5 : .24;
+  if(error){v.returning=false;return error;}
+  if(v.returning&&!v.route.length){endPilot();return '出発地点に帰着しました';}
+  return '';
+}
+// Only operate the pair selected by the pilot. An obstructed bottom half must
+// leave the upper half unchanged.
+function cabinHatches(){
+  if(!vessel)return [];
+  const plan=inspectHull(vessel.lo,vessel.hi);
+  if(plan.error)return [];
+  const doors=[];
+  for(const [key,f] of plan.panels){
+    if(f.kind!=='slider')continue;
+    const [a,...p]=gridParts(key),other=gridKey(a,shiftCell(p,1));
+    if(a!==1&&plan.panels.get(other)?.kind==='slider'&&!doors.some(row=>row.includes(key)))doors.push([key,other]);
+  }
+  return doors;
+}
+function toggleHatch(pair){
+  if(vessel.flying)return '操縦を終えてください';
+  const open=!pair.some(k=>details.panels.get(k).pass.person);
+  if(!open&&pair.some(blocksBody))return bodyError;
+  for(const k of pair)if(details.panels.get(k).pass.person!==open)changePass(k,'person');
+  if(open)vessel.oxygen=0;
+  return '';
+}
+
+// This build uses exactly the same blocks, detachable doors and paid copper
+// as a hand-built craft. No starting charge, implicit wires or special lift.
+function skiffLayout(){
+  const blocks=[[0,-1,0,THRUSTER],[-1,0,0,SHIP_CELL],[1,0,0,AIR_UNIT],[0,0,-1,HELM],
+    [-1,1,0,PANE],[1,1,0,PANE],[0,1,-1,LENS],[0,2,0,PANE],[-2,0,0,WIND],[-2,-1,0,IRON]];
+  for(const x of [-1,0,1])for(const z of [-1,0,1]){
+    if(!x&&!z)continue;
+    if(x&&z)blocks.push([x,0,z,z>0?BLUE_LAMP:WHITE],[x,1,z,z<0?PANE:CYAN]);
+    else blocks.push([x,-1,z,IRON],[x,2,z,z?WHITE:CYAN]);
+  }
+  const bill=new Map([[SLIDER,2],[CU_EDGE,2],[CU_PIN,4]]);
+  for(const [,,,id] of blocks)bill.set(id,(bill.get(id)||0)+1);
+  return {blocks,bill};
+}
+function buildSkiff(){
+  if(vessel)return '登録済みの船があります';
+  const {blocks:parts,bill}=skiffLayout();
+  if(!free){
+    const missing=[...bill].filter(([id,n])=>inventory[id]<n).map(([id,n])=>materials[id][0]+' ×'+(n-inventory[id]));
+    if(missing.length)return '足りない材料　'+missing.join('、');
+  }
+  const [x,base,z]=cabinCell();
+  // Clear ground cover without replacing flowers or moving animals.
+  const y=base+1+Number(solid(get(x,base-1,z))||[-2,-1,0,1].some(i=>[-1,0,1].some(k=>grassOrFlower(get(x+i,base,z+k)))));
+  const at=(i,j,k)=>[x+i,y+j,z+k];
+  const lo=at(-1,-1,-1),hi=at(1,2,1);
+  const space={lo:at(-2,-1,-1),hi};
+  if(!inside(...space.lo)||!inside(...hi))return '地図の端から離れてください';
+  for(const o of [...foodActors,...herd])if(!o.gone&&[o.node,o.to].some(p=>p&&inVessel(p,space)))
+    return '生き物から少し離れてください';
+  for(let i=-2;i<=1;i++)for(let j=-1;j<=2;j++)for(let k=-1;k<=1;k++){
+    const p=at(i,j,k);
+    if(get(...p)!==AIR||crops.has(index(...p)-1))return '足元から幅4・高さ4・奥行3の空間が必要です';
+    for(const [group,keys] of Object.entries(boxSlots(p)))if(keys.some(key=>details[group==='faces'?'panels':group].has(key)))return '部品から少し離れてください';
+  }
+  if(surface(x-2,z)>y-1)return '風車の上に障害物があります';
+  if(!free)for(const [id,n] of bill)inventory[id]-=n;
+  for(const [i,j,k,id] of parts){
+    setBlock(...at(i,j,k),id);
+    if(typeof invalidate==='function')invalidate(x+i,z+k);
+  }
+  for(const j of [0,1])details.attach(gridSide(at(0,j,0),2,true),panelKit('slider'),loose);
+  for(const i of [-2,0]){
+    const parent=cellParent(at(i,0,i<0?0:-1));
+    details.claim(details.edges,gridKey(0,at(i,0,0)),'copper',parent,!free);
+    for(const a of [i,i+1])details.claim(details.points,gridKey(3,at(a,0,0)),'copper',parent,!free);
+  }
+  Object.assign(player,{x:x+.5,y,z:z+.5,fly:false,grounded:true,vy:0,yaw:0,pitch:0});
+  return registerVessel(lo,hi);
+}

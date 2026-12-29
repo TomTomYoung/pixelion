@@ -91,6 +91,7 @@ function useHandTool(hit){
   swingTime=elapsed;sfx(placing?'place':'dig');updateHud();
 }
 function interact(which){
+  if(vessel?.flying)return;
   const hit=aim();
   if(which==='place'&&shellRound(belt[chosen])){toast('設置した砲を狙い、R か「照準」で弾を選びます');return;}
   if(which==='place'&&wearable(belt[chosen])){
@@ -148,6 +149,7 @@ function interact(which){
   swingTime=elapsed;updateHud();
 }
 function hold(which){
+  if(vessel?.flying)return;
   if(which==='place'&&heldTool()===REPEATER){
     interact(which);action=selectRound()?'rapid':null;return;
   }
@@ -155,6 +157,7 @@ function hold(which){
   interact(which);nextHit=performance.now()+380;
 }
 function flight(){
+  if(vessel?.flying)return openShip();
   if(!free && !earned){toast('星灯りを3つ置くと飛行できます');return;}
   player.fly=!player.fly;player.vy=0;
   sfx('fly');updateHud();
@@ -177,6 +180,13 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     if(mode==='playing')showPage('pause');else back();
     return;
+  }
+  if(k==='KeyH'&&mode==='ship')return start();
+  if(vessel?.flying&&mode==='playing'){
+    if(k==='KeyH'||k==='KeyR')return openShip();
+    if(k==='KeyV')return switchView();
+    if(k==='Space')e.preventDefault();
+    keys.add(k);return;
   }
   if(k==='KeyB' && (mode==='playing'||mode==='editor')){
     if(mode==='playing')openEditor();else closeEditor();
@@ -291,7 +301,11 @@ function tick(dt,now) {
   // Limit a collision step to a small fraction of one block even at low frame rates.
   const wasX=player.x,wasZ=player.z;
   const steps=Math.max(1,Math.ceil(dt*120));
-  for(let i=0;i<steps;i++){
+  if(vessel?.flying){
+    const msg=steerVessel(dt,forward,right,held('Space')-held('KeyC'));
+    if(msg)toast(msg,1600);
+    if(!vessel.flying){resetInput();updateHud();storeGame();}
+  }else for(let i=0;i<steps;i++){
     const step=dt/steps;
     if(move(step,forward,right,rise,fast,held('KeyC')&&!player.fly)){resetInput();updateHud();toast('最初の場所に戻りました');break;}
   }
@@ -300,6 +314,7 @@ function tick(dt,now) {
   walking=mix(walking,travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   const target=foodTarget();
   const event=tickFrontier(dt);
+  if(vessel)pilotHud();
   if(event.dirty)updateHud();
   if(event.message){toast(event.message,1450);sfx('impact');}
   let saveFoodNow=tickFood(dt,target)||event.dirty;
@@ -338,7 +353,7 @@ function draw(t){
   const focus=onTitle?null:foodTarget(hit);
   const sight=focus?{distance:Math.hypot(...foodCentre(focus).map((v,i)=>v-eyePos()[i]))}:hit;
   const cam=onTitle?{eye:[67.1,31.5+.12*Math.sin(t*.43),91.5],
-    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:followCamera(sight,innerWidth/innerHeight);
+    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:vessel?.flying?pilotCamera():followCamera(sight,innerWidth/innerHeight);
   const {eye,yaw,pitch}=cam;
   const g=new Geometry();
   sails(g,t);wildlife(g,t,eye);foodArt(g,t,cam);frontierArt(g,t,eye);
@@ -348,7 +363,13 @@ function draw(t){
     const a=.14*(1-time/.46);
     g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
   }
-  if(mode==='playing'){
+  if(mode==='playing'&&vessel?.flying){
+    engineGlow(g,t);
+    $('useSwitch').hidden=!touch;
+    $('useSwitch').textContent='船室';
+    const label=touch?'':vessel.returning?'帰航中　H で中断':'WASD 移動　Space 上昇　C 下降　V 視点　H 操縦盤';
+    if($('target').textContent!==label)$('target').textContent=label;
+  }else if(mode==='playing'){
     const plan=planTool(hit),part=placement(hit);
     showToolState(cam,plan,t,part);
     if(part?.group)previewPart(g,part);
@@ -368,7 +389,7 @@ function draw(t){
     const text=holdingJack()?hullPrompt(hit):focus?'':pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+warning+(rotary(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
-  if(holdingJack()&&!onTitle)drawHull(g,hit);
+  if(holdingJack()&&!onTitle&&!vessel?.flying)drawHull(g,hit);
   else hullSelection=null;
   if(mode==='playing')drawLeak(g);
   drawMovingGates(g,t);

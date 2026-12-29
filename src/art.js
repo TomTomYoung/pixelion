@@ -84,6 +84,14 @@ function materialArt(id,rect,edge){
       }
       r(7,7,2,2,pale);
     }
+    if(id===THRUSTER){
+      for(let i=0;i<4;i++)r(3+i,3+i,10-2*i,10-2*i,['#7785b8','#242744','#268fae','#96fcff'][i]);
+      r(7,7,2,2,'#fffde2');for(const x of [3,11])for(const y of [3,11])r(x,y,2,2,ink);
+    }
+    if(id===HELM){
+      r(3,3,10,6,'#166077');r(4,7,8,1,'#96f9ff');r(6,6,4,1,'#96f9ff');r(7,4,2,2,pale);
+      for(let x=4;x<13;x+=3)r(x,10,2,2,x===10?'#ff9762':'#66eac7');
+    }
     if(id===SHIP_CELL){
       r(6,3,4,1,pale);r(4,4,8,9,h);r(5,5,6,7,ink);
       for(const y of [6,8,10])r(6,y,4,1,'#6affe0');

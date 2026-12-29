@@ -4,6 +4,7 @@
 let vessel=null,leakTrace=null,hullRevision=0,systemCache=null;
 function resetVessel(){vessel=null;leakTrace=null;systemCache=null;}
 function registerVessel(a,b){
+  if(vessel?.flying)return '操縦中です';
   const hull=inspectHull(a,b);
   if(hull.error)return hull.error;
   vessel={lo:hull.lo,hi:hull.hi,isolated:false,oxygen:0,pump:true};
@@ -33,6 +34,11 @@ function loadVessel(data){
   if(v&&[v.lo,v.hi].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&inside(...p))
     &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi,isolated:v.isolated===true,
       oxygen:Number.isFinite(v.oxygen)?clamp(v.oxygen,0,100):0,pump:v.pump!==false};
+  if(vessel&&v.flying===true&&vessel.isolated&&inVessel(cabinCell())&&Array.isArray(v.route)&&
+    v.route.length<=512&&v.route.every(k=>Number.isInteger(k)&&Math.abs(k)>=1&&Math.abs(k)<=3)){
+    Object.assign(vessel,{flying:true,route:v.route,external:v.external!==false,returning:!!v.returning});
+    player.fly=false;
+  }
 }
 function cabinCell(){return [Math.floor(player.x),Math.floor(player.y+.1),Math.floor(player.z)];}
 function airSpace(id){
@@ -91,12 +97,15 @@ function shipCircuit(plan=inspectHull(vessel.lo,vessel.hi)){
 }
 function tickVessel(dt){
   if(!vessel)return;
+  const charging=[];
   if(!vessel.isolated){
     updateGrid();
-    for(const d of shipDevices(SHIP_CELL))if(poweredLoads.has(d.key))
-      d.charge=Math.min(CELL_MAX,(d.charge||0)+30*dt);
+    for(const d of shipDevices(SHIP_CELL))if(poweredLoads.has(d.key)){
+      d.charge=(d.charge||0)+30*dt;charging.push(d);
+    }
   }
   lifeStep(dt);
+  for(const d of charging)d.charge=Math.min(CELL_MAX,d.charge);
 }
 
 // Cache the room and wire topology, never the energy available on a wire.

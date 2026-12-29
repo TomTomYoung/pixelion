@@ -113,16 +113,21 @@ function updateHud(){
   $('taskIcon').src=cubeIcon(sample);
   $('hint').textContent=text;
   $('fly').hidden=!fly;$('up').textContent=player.fly?'上昇':'跳ぶ';$('down').hidden=!player.fly;
+  pilotHud();
 }
 let group=-1,openBox=null,wholeStack=false;
 function switchView(){
   zoomed=false;
+  if(vessel?.flying){
+    vessel.external=!vessel.external;pilotHud();storeGame();return;
+  }
   settings.thirdPerson=!settings.thirdPerson;
   syncOptions();sfx('tap');
   toast(settings.thirdPerson?'三人称視点（TPS）':'一人称視点（FPS）',1200);
   if(loaded)storeGame();
 }
 function actionName(id){
+  if(isShipDevice(id))return '船室';
   if(isCannon(id))return '照準';
   if(isFurnace(id))return '炉を開く';
   if(rotary(id))return '機構';
@@ -133,11 +138,13 @@ function actionName(id){
   return id===CART?'荷車':isBox(id)?'開ける':id===CLOCK?'時刻変更':id===GATE?'帰還':'';
 }
 function activateTarget(){
+  if(vessel?.flying)return openShip();
   if(mode!=='playing')return;
   if(holdingJack())return selectHull();
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   const pet=stockTarget(hit);if(pet)return openCare(pet);
+  if(isShipDevice(hit?.id))return openShip();
   if(isCannon(hit?.id))return openPiece(devices.get(heatKey(hit)));
   if(isFurnace(hit?.id))return openFurnace(devices.get(heatKey(hit)));
   if(rotary(hit?.id))return openDrive(devices.get(heatKey(hit)));
@@ -442,7 +449,7 @@ for(const [button,page] of Object.entries({guideButton:'guide',configButton:'pre
   $(button).onclick=()=>{sfx('tap');showPage(page);};
 }
 $('resume').onclick=$('done').onclick=$('close').onclick=back;
-$('return').onclick=()=>{goHome();start();toast('最初の場所に戻りました');};
+$('return').onclick=()=>{if(vessel?.flying)endPilot();goHome();start();toast('最初の場所に戻りました');};
 $('quit').onclick=()=>{if(storeGame())title();else showPage('pause');};
 $('speed').oninput=e=>settings.sensitivity=+e.target.value;
 $('spread').onchange=e=>{settings.spread=e.target.checked;if(!settings.spread)stopSpread();if(loaded)storeGame();};

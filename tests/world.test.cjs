@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('395 items in 22 groups, with 259 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('397 items in 22 groups, with 261 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,395);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,259);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,397);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,261);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,335);
+  assert.equal(recipes.length,337);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1614,4 +1614,84 @@ testGame('Life support needs an exposed vent and a sealed, wired room. Loss, res
   vessel.pump=true;tickVessel(7);assert.equal(vessel.oxygen,94);
   assert.equal(storedEnergy(shipDevices(SHIP_CELL)),0);
   details.take(gridSide(q,1,true));tickVessel(.1);assert.equal(vessel.oxygen,0);
+});
+testGame('Skiff bills materials exactly, rejects obstructions atomically and charges from a stationary wind turbine',()=>{
+  Object.assign(player,{x:61.5,y:43,z:88.5});
+  assert.match(buildSkiff(),/足りない/);
+  for(const [id,n] of skiffLayout().bill)inventory[id]=n;
+  setBlock(62,45,88,WOOD);assert.match(buildSkiff(),/空間/);
+  assert.equal(inventory[HELM],1);assert.equal(get(61,43,88),AIR);
+  setBlock(62,45,88,AIR);assert.equal(buildSkiff(),'');
+  for(const [id] of skiffLayout().bill)assert.equal(inventory[id],0);
+  assert(checkCabin().sealed);assert.equal(shipCircuit().length,1);assert.equal(shipCircuit()[0].parts.length,4);
+  assert.equal(storedEnergy(shipDevices(SHIP_CELL)),0);
+  tickVessel(5);assert.equal(vessel.oxygen,100);assert.equal(storedEnergy(shipDevices(SHIP_CELL)),145);
+  assert.match(beginPilot(),/地上/);vessel.isolated=true;
+  const door=cabinHatches()[0];assert.equal(toggleHatch(door),'');assert(!checkCabin().sealed);
+  assert.match(beginPilot(),/気密/);toggleHatch(door);tickVessel(3);
+  assert.equal(beginPilot(),'');assert.equal(pilotStep(1,1),'');assert.equal(player.y,45);
+  assert.equal(get(59,44,88),WIND);assert.equal(get(61,44,88),THRUSTER);
+  const power=storedEnergy(shipDevices(SHIP_CELL));
+  tickVessel(1);assert.equal(storedEnergy(shipDevices(SHIP_CELL)),power-1);
+});
+testGame('Manual flight carries cargo and wiring, rejects a wall, resumes and retraces with a depleted battery',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(10);vessel.isolated=true;
+  const empty=flightPlan();assert.equal(empty.error,'');
+  setBlock(66,45,87,CHEST);const cargo=materials.map(()=>0);cargo[ROCK]=280;
+  chests.set(index(66,45,87),cargo);assert(flightPlan().cost>empty.cost);
+  assert.equal(beginPilot(),'');
+  const atStart=storedEnergy(shipDevices(SHIP_CELL));
+  setBlock(65,49,86,WOOD);assert.match(pilotStep(1,1),/塞がって/);
+  assert.equal(storedEnergy(shipDevices(SHIP_CELL)),atStart);assert.equal(vessel.route.length,0);
+  setBlock(65,49,86,AIR);const cost=flightPlan().cost;
+  assert.equal(steerVessel(.25,0,0,1),'');assert.equal(steerVessel(.25,1,0,0),'');
+  assert.equal(storedEnergy(shipDevices(SHIP_CELL)),atStart-4*cost);
+  assert.equal(player.z,85.5);assert.equal(player.y,47);assert(checkCabin().sealed);
+  assert.deepEqual(vessel.route,[2,-3]);assert(storeGame());restoreGame();
+  assert(vessel.flying);assert.deepEqual(vessel.route,[2,-3]);
+  tickVessel(700);assert.equal(vessel.oxygen,0);assert.match(pilotStep(1,1),/残量/);
+  vessel.returning=true;assert.equal(steerVessel(1,0,0,0),'');assert.match(steerVessel(1,0,0,0),/帰着/);
+  assert(!vessel.flying);assert.equal(player.z,86.5);assert.equal(player.y,46);
+  assert.equal(chests.get(index(66,45,87))[ROCK],280);assert(checkCabin().sealed);
+  vessel.isolated=false;tickVessel(5);assert.equal(storedEnergy(shipDevices(SHIP_CELL)),145);
+});
+testGame('A broken bus, disconnected helm or outside wiring cannot substitute for an onboard circuit',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(6);vessel.isolated=true;
+  const link=gridKey(0,cabinCell()),owner=cellParent([65,46,85]);
+  assert(details.release(details.edges,link,owner));assert.match(beginPilot(),/配線/);
+  details.claim(details.edges,link,'copper',cellParent([63,46,86]));assert.match(beginPilot(),/配線/);
+  details.release(details.edges,link,cellParent([63,46,86]));details.claim(details.edges,link,'copper',owner);
+  setBlock(65,46,85,WHITE);assert.match(beginPilot(),/操縦盤/);
+  setBlock(65,46,85,HELM);setBlock(65,45,86,WHITE);assert.match(beginPilot(),/推進器/);
+});
+testGame('Starter skiff clears flowers at the fixed spawn and flies from the island on its own power',()=>{
+  free=true;const flower=get(62,26,88);assert(grassOrFlower(flower));
+  assert.equal(buildSkiff(),'');assert.equal(get(62,26,88),flower);
+  tickFrontier(6);assert(vessel.oxygen>=20);vessel.isolated=true;assert.equal(beginPilot(),'');
+  for(let i=0;i<5;i++)assert.equal(pilotStep(1,1),'');
+  for(let i=0;i<3;i++)assert.equal(pilotStep(2,-1),'');
+  vessel.returning=true;
+  for(let i=0;i<8;i++)steerVessel(.25,0,0,0);
+  assert(!vessel.flying);assert.equal(player.y,28);
+  assert.equal(get(62,26,88),flower);assert(checkCabin().sealed);
+});
+testGame('A hand-built cabin with independent panels and a custom bus can fly without the trial layout',()=>{
+  const p=[70,45,87],head=shiftCell(p,1);
+  setBlock(69,45,87,SHIP_CELL);setBlock(71,45,87,AIR_UNIT);
+  setBlock(70,44,87,THRUSTER);setBlock(70,45,88,HELM);
+  for(const key of boxSlots(head).faces)if(key!==gridSide(head,1,false))details.attach(key,panelKit('board'));
+  details.attach(gridSide(p,2,false),panelKit('glass'));
+  for(const x of [70,71])details.claim(details.points,gridKey(3,[x,45,88]),'copper',loose);
+  details.claim(details.edges,gridKey(0,[70,45,88]),'copper',loose);
+  Object.assign(player,{x:70.5,y:45,z:87.5});
+  assert.equal(registerVessel([69,44,87],[71,46,88]),'');
+  const d=shipDevices(SHIP_CELL)[0];d.charge=90;vessel.isolated=true;tickVessel(3);
+  assert.equal(beginPilot(),'');
+  const part=gridKey(3,[72,48,89]);details.claim(details.points,part,'wood',loose);
+  assert.match(pilotStep(1,1),/部品/);assert.equal(d.charge,87);
+  details.release(details.points,part,loose);
+  assert.equal(pilotStep(1,1),'');assert.equal(pilotStep(0,-1),'');
+  assert.equal(player.x,69.5);assert.equal(player.y,46);assert(checkCabin().sealed);assert.equal(flightPlan().error,'');
 });

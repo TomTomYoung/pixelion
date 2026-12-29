@@ -32,7 +32,8 @@ function inspectHull(a,b){
   return {lo,hi,cells,panels,edges,points};
 }
 // Plan first. Not even a chest, paid claim or motor cache changes on rejection.
-function shiftHull(a,b,axis,step){
+function shiftHull(a,b,axis,step,underPower=false){
+  if(vessel?.flying&&!underPower)return '操縦を終えてから移動してください';
   const plan=inspectHull(a,b);
   if(plan.error)return plan.error;
   if(!axes.includes(axis)||Math.abs(step)!==1||!Number.isInteger(step))return '移動方向が不正です';
@@ -71,6 +72,7 @@ function shiftHull(a,b,axis,step){
   }
   const pos=[player.x,player.y,player.z],feet=[Math.floor(player.x),Math.round(player.y),Math.floor(player.z)];
   const ride=!player.fly&&Math.abs(player.y-feet[1])<.025&&supported(feet);
+  if(underPower&&!ride)return '船の床に立ってください';
   const [low,high]=bodyBounds(...(ride?move(pos):pos));
   const hits=p=>axes.every(i=>high[i]>p[i]+1e-5&&low[i]<p[i]+1-1e-5);
   if(ride){
@@ -90,10 +92,21 @@ function shiftHull(a,b,axis,step){
       if(!clear(top)||wall(gridKey(1,top)))return '作物の上を空けてください';
     }
   }
+  if(underPower){
+    // A loose part inside the next box would be silently carried on the next step.
+    const min=move(lo),max=move(hi);
+    for(const group of ['panels','edges','points'])for(const [key,part] of details[group]){
+      if(plan[group].has(key)||!(part.parent===loose||part.parents?.has(loose)))continue;
+      const [a,...p]=gridParts(key);
+      const extra=i=>group==='panels'?+(i===a):+(i!==a);
+      if(axes.every(i=>p[i]>=min[i]&&p[i]<=max[i]+extra(i)))return '範囲の行く先に独立した部品があります　'+key;
+    }
+  }
   const parts=[];
   for(const group of ['panels','edges','points'])for(const [k,part] of plan[group]){
     const dst=translate(k),target=details[group].get(dst);
     if(target&&!plan[group].has(dst)){
+      if(underPower)return '地上の部品との干渉　'+dst;
       if(group==='panels'||part.type!==target.type||[...part.parents].some(p=>target.parents.has(owner(p))))
         return '移動先の部品が競合します　'+dst;
     }
