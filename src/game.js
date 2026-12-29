@@ -116,6 +116,9 @@ function interact(which){
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
   if(hit.panel){openEditor(hit);return;}
   const hadFlight=earned;
+  if(which==='dig'&&machineBusy(index(hit.x,hit.y,hit.z))){
+    toast('機構を開き、材料と完成品を取り出してください');return;
+  }
   if(which==='dig'&&isBox(hit.id)&&boxTotal(index(hit.x,hit.y,hit.z))){
     toast('先に中身を取り出してください');return;
   }

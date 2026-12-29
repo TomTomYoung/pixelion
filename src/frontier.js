@@ -185,7 +185,7 @@ function traceWires(){
 function updateGrid(){
   const supply=[],loads=[];
   for(const d of devices.values()){
-    if(d.id===SENSOR)loads.push(d);
+    if(d.id===SENSOR||d.id===MOTOR)loads.push(d);
     else if(activePower(d))supply.push(d);
   }
   const stamp=supply.map(d=>d.key).join(',')+'|'+loads.map(d=>d.key).join(',');
@@ -225,7 +225,7 @@ function deviceLights(){
   if(mealActive('glow'))lights.push(eyePos());
   for(const key of poweredLoads){
     const d=devices.get(key);
-    if(Math.hypot(player.x-d.x-.5,player.y-d.y,player.z-d.z-.5)<6)lights.push([d.x+.5,d.y+.5,d.z+.5]);
+    if(d.id===SENSOR&&Math.hypot(player.x-d.x-.5,player.y-d.y,player.z-d.z-.5)<6)lights.push([d.x+.5,d.y+.5,d.z+.5]);
   }
   for(const a of landed)if(arrows[a.id].effect==='light')lights.push(a.p);
   return lights;
@@ -453,8 +453,19 @@ function tickFrontier(dt){
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   const counterMessage=tickCounters(dt);
   tickHerd(dt);rollCart(dt);tickCrops(dt);
-  turnDrive(dt);
-  const fuelMessage=tickFuel(dt);
+  let fuelMessage='',left=dt;
+  while(left>0){
+    let step=left;
+    for(const k of fires){
+      const seconds=fuelSeconds.get(k);
+      if(devices.get(k)?.id===STEAM&&seconds>0)step=Math.min(seconds,step);
+    }
+    turnDrive(step);
+    const count=fires.size;
+    fuelMessage=tickFuel(step)||fuelMessage;
+    if(fires.size!==count)solveDrive();
+    left-=step;
+  }
   let message=tickSpread(dt)||counterMessage||fuelMessage,dirty=!!message;
   for(let i=flights.length-1;i>=0;i--){
     const a=flights[i],steps=Math.ceil(dt*120);

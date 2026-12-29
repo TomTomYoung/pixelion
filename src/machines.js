@@ -1,0 +1,60 @@
+'use strict';
+// Raw materials remain in the input bin until a whole batch completes.
+// No partial product, no unearned progress from idle or over-speed rotation.
+function bins(d){
+  return d.bin??={stock:0,ready:0,work:0,auto:false};
+}
+function machineBusy(key){
+  const b=devices.get(key)?.bin;
+  return !!(b?.stock||b?.ready);
+}
+function feedMachine(d,all=false,source=inventory){
+  const p=processing[d.id],b=bins(d);
+  const batches=Math.min(Math.floor((source[p.raw]||0)/p.need),32-b.stock/p.need,all?32:1);
+  if(batches<1)return 0;
+  const n=Math.floor(batches)*p.need;
+  source[p.raw]-=n;b.stock+=n;return n;
+}
+function unloadMachine(d,raw=false,dest=inventory){
+  const p=processing[d.id],b=bins(d),key=raw?'stock':'ready',id=raw?p.raw:p.out;
+  const n=b[key];b[key]=0;dest[id]=(dest[id]||0)+n;
+  if(raw)b.work=0;
+  return n;
+}
+function machineState(d){
+  const b=bins(d),p=processing[d.id],rpm=Math.abs(d.rpm);
+  if(b.ready+p.give>p.give*32)return '完成品が満杯';
+  if(b.stock<p.need)return b.ready?'完成 '+b.ready+'個':'材料待ち';
+  if(!rpm||d.jam)return '動力待ち';
+  if(rpm<p.min)return '増速が必要';
+  if(rpm>p.max)return '減速が必要';
+  return '加工 '+Math.floor(100*b.work/p.turns)+'%';
+}
+function pipeBoxes(d){
+  // Vertical shafts use a horizontal material path, west to east.
+  const axis=d.axis===1?0:1,sign=d.axis===1?-1:1;
+  return [sign,-sign].map(s=>{
+    const n=shiftCell([d.x,d.y,d.z],axis,s);
+    if(get(...n)!==CHEST)return null;
+    const k=index(...n);
+    if(!chests.has(k))chests.set(k,Array(materials.length).fill(0));
+    return chests.get(k);
+  });
+}
+function runMachine(d,dt){
+  const p=processing[d.id],b=bins(d),rpm=Math.abs(d.rpm);
+  if(d.jam||rpm<p.min||rpm>p.max)return;
+  const [source,dest]=b.auto?pipeBoxes(d):[];
+  if(dest&&b.ready)unloadMachine(d,false,dest);
+  let available=dt*rpm/60;
+  while(available>0){
+    if(b.ready+p.give>32*p.give)break;
+    if(b.stock<p.need&&source)feedMachine(d,false,source);
+    if(b.stock<p.need)break;
+    const step=Math.min(available,p.turns-b.work);
+    b.work+=step;available-=step;
+    if(b.work+1e-8<p.turns)break;
+    b.work=0;b.stock-=p.need;b.ready+=p.give;
+    if(dest)unloadMachine(d,false,dest);
+  }
+}

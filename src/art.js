@@ -59,7 +59,14 @@ function materialArt(id,rect,edge){
   const c=materials[id][1],s=forms[id],h=tint(c,1.34),d=tint(c,.56),ink='#2a3442',pale='#ffefc4';
   const r=(x,y,w,m,col=c)=>rect(x,y,w,m,col);
   const dot=(x,y,col)=>r(x,y,1,1,col);
-  if(s==='pinion'||s==='bullGear'){
+  if(['motor','saw','mill','spinner','loom'].includes(s)){
+    r(1,2,14,12,ink);r(2,3,12,10,c);r(2,3,12,2,h);r(1,12,14,2,d);r(2,14,3,1,ink);r(11,14,3,1,ink);
+    if(s==='mill'){r(4,6,8,5,ink);r(3,7,10,1,'#c0cedb');r(4,9,8,1,'#85949c');r(7,4,2,3,'#dba344');}
+    if(s==='motor'){r(3,6,10,5,d);for(let x=4;x<13;x+=2)r(x,6,1,5,'#ff9732');r(6,7,4,3,pale);}
+    if(s==='saw'){r(5,5,6,7,ink);r(4,6,8,5,'#d6e6ef');r(6,4,4,9,'#d6e6ef');r(7,7,2,2,ink);r(1,10,14,2,'#9a562c');}
+    if(s==='spinner'){for(const x of [3,9]){r(x,5,4,7,d);r(x,6,4,5,pale);r(x,7,4,1,'#dbb18d');}}
+    if(s==='loom'){for(let x=3;x<14;x+=2)r(x,4,1,8,pale);r(2,6,12,1,d);r(5,8,8,2,'#52dbcd');}
+  }else if(s==='pinion'||s==='bullGear'){
     const size=s==='pinion'?4:6;
     for(let x=0;x<16;x++)for(let y=0;y<16;y++){
       const len=Math.hypot(x-7.5,y-7.5),angle=Math.atan2(y-7.5,x-7.5);

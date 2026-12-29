@@ -45,6 +45,7 @@ function rotaryArt(g,d){
     g.cuboid(.133*Math.cos(t),.133*Math.sin(t),s*.402,.05,.071,.14,d.jam?'#ff5745':d.rpm?'#56ffd3':'#b5c1c4',t,1);
   }
   if(gearTeeth(d.id))gearArt(g,d);
+  if(processing[d.id]||d.id===MOTOR)machineArt(g,d,t);
   if(d.id===WHEEL){
     rim(g,0,0,0,.425,t);
     g.cuboid(.31*Math.cos(t),.31*Math.sin(t),.1,.09,.09,.24,'#f6a530',t);
@@ -65,4 +66,50 @@ function gearArt(g,d){
   }
   for(let i=0;i<3;i++)g.cuboid(0,0,0,r*2-.18,.083,.13,'#aa6739',t+i*Math.PI/3);
   g.cuboid(0,0,0,.27,.27,.24,metal,t);
+}
+// All machine parts are modelled in the same local coordinates as their shaft.
+function machineArt(g,d,t){
+  const metal='#354b5f',wood='#bd733d',brass='#ffc462',trim=materials[d.id][1];
+  const box=(x,y,z,w,h,l,c,a=0,lit=0)=>g.cuboid(x,y,z,w,h,l,c,a,lit);
+  const recipe=processing[d.id],b=d.bin;
+  const running=recipe&&Math.abs(d.rpm)>=recipe.min&&Math.abs(d.rpm)<=recipe.max&&b?.stock>=recipe.need&&b.ready<recipe.give*32;
+  const pos=running?t:0,lamp=d.jam?'#ff5840':running?'#4dffaf':b?.ready?'#ffcc43':d.rpm?'#67d9fa':'#485b70';
+  for(const s of [-1,1]){
+    box(0,s*.433,0,.97,.115,.92,metal);
+    for(const r of [-1,1])box(s*.416,0,r*.379,.115,.81,.124,trim);
+    box(0,.303,s*.411,.788,.11,.083,trim);
+    box(.27,.303,s*.461,.124,.066,.026,lamp,0,1);
+    for(const r of [-1,1])box(s*.416,0,r*.447,.06,.075,.028,brass);
+  }
+  if(d.id===MOTOR){
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      box(.284*Math.cos(a),.284*Math.sin(a),0,.109,.185,.684,i%2?trim:metal,a);
+    }
+    for(let i=-2;i<=2;i++)box(0,0,i*.115,.472,.472,.071,'#dc793d',t);
+  }else if(d.id===SAWMILL){
+    for(let i=0;i<14;i++){
+      const a=t+i*Math.PI/7;
+      box(.29*Math.cos(a),.29*Math.sin(a),-.17,.113,.079,.06,'#d0e5ea',a+.42);
+      if(i<7)box(0,0,-.17,.494,.187,.06,'#859aa9',a);
+    }
+    box(0,-.215,0,.92,.081,.68,wood);
+    if(b?.stock)box(Math.sin(pos)*.13,-.118,.117,.63,.136,.197,'#eca457');
+  }else if(d.id===MILL){
+    for(const s of [-1,1])for(let i=0;i<4;i++)
+      box(0,0,s*.102,.646,.277,.181,s===1?'#aab4be':'#677785',i*Math.PI/4+(s===1?t:0));
+    box(Math.cos(t)*.236,Math.sin(t)*.236,.196,.092,.07,.042,brass,t);
+    if(b?.stock)box(-.16,.353,.21,.34,.089,.26,'#f5d062');
+  }else if(d.id===SPINNER){
+    for(const s of [-1,1]){
+      box(s*.215,0,0,.245,.54,.245,'#ffebc2');
+      for(const r of [-1,1])box(s*.215,r*.263,0,.32,.061,.32,wood);
+      for(let i=-1;i<=1;i++)box(s*.216,i*.123,.121,.24,.024,.018,trim,.28*Math.cos(pos));
+    }
+  }else{
+    for(let i=-4;i<=4;i++)box(i*.076,0,0,.039,.716,.036,i%2?brass:'#ffeede');
+    box(0,-.183,.04,.686,.299,.051,'#367890');
+    box(.185*Math.sin(pos),.101,.204,.335,.087,.139,'#e39641');
+    for(let i=0;i<3;i++)box(0,-.102-i*.082,.074,.675,.03,.024,'#9feadd');
+  }
 }

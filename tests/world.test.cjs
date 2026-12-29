@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul','machines','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('335 items in 17 groups, with 209 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('340 items in 17 groups, with 214 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,335);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,209);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,340);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,214);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,275);
+  assert.equal(recipes.length,280);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1123,4 +1123,57 @@ testGame('Gears reverse speed by tooth ratio across parallel shafts and preserve
   const big=part(61,85,BULL_GEAR);solveDrive();assert.equal(small.rpm,-120);assert.equal(big.rpm,60);
   part(60,86,WIND);solveDrive();assert(big.jam);assert.equal(small.rpm,0);
   setBlock(60,45,86,AIR);solveDrive();assert.equal(small.rpm,-120);
+});
+testGame('Machine batches pause, persist, resume and pay exactly once; no progress with wrong speed or missing stock',()=>{
+  setBlock(62,45,86,WHEEL);setBlock(63,45,86,AXLE);setBlock(64,45,86,MILL);
+  const k=index(64,45,86),crank=()=>devices.get(index(62,45,86)),mill=()=>devices.get(k);
+  inventory[WHEAT]=5;crank().hand=20;turnDrive(7);assert.equal(bins(mill()).work,0);
+  assert.equal(feedMachine(mill(),true),4);assert.equal(inventory[WHEAT],1);
+  turnDrive(3);assert.equal(mill().bin.work,1.5);assert(!dig(mill()));
+  setBlock(63,45,86,AIR);turnDrive(3);assert.equal(mill().bin.work,1.5);
+  storeGame();restoreGame();assert.equal(mill().bin.stock,4);assert.equal(mill().bin.work,1.5);
+  setBlock(63,45,86,WIND);turnDrive(1);assert.equal(machineState(mill()),'減速が必要');
+  setBlock(63,45,86,AXLE);turnDrive(3);assert.equal(mill().bin.ready,4);assert.equal(mill().bin.stock,2);
+  assert.equal(unloadMachine(mill(),true),2);assert(!dig(mill()));
+  assert.equal(unloadMachine(mill()),4);assert.equal(unloadMachine(mill()),0);assert.equal(inventory[FLOUR],4);
+  assert.equal(inventory[WHEAT],3);assert(dig(mill()));
+});
+testGame('Powered mill accepts a geared input, stops on conflict and runs from a copper-fed motor',()=>{
+  const add=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
+  add(50,85,WIND);const m=add(60,85,MOTOR);
+  add(61,85,PINION);add(61,86,BULL_GEAR);const mill=add(62,86,MILL);
+  for(let x=51;x<60;x++)details.claim(details.edges,gridKey(0,[x,46,85]),'copper',loose);
+  for(const x of [51,60])details.claim(details.points,gridKey(3,[x,46,85]),'copper',loose);
+  inventory[WHEAT]=2;feedMachine(mill);turnDrive(2);
+  assert.equal(m.rpm,60);assert.equal(mill.rpm,-30);assert.equal(mill.bin.work,1);
+  const cut=gridKey(0,[53,46,85]);details.release(details.edges,cut,loose);turnDrive(3);
+  assert.equal(mill.bin.work,1);assert.equal(m.rpm,0);
+  details.claim(details.edges,cut,'copper',loose);add(63,86,WIND);turnDrive(4);
+  assert(mill.jam);assert.equal(mill.bin.work,1);add(63,86,AIR);turnDrive(4);assert.equal(mill.bin.ready,4);
+});
+testGame('Spinning and weaving exchange goods via storage; sawmill speed and finite buffers are enforced',()=>{
+  const add=(x,y,id)=>{setBlock(x,y,85,id);return devices.get(index(x,y,85));};
+  const box=y=>{add(62,y,CHEST);return index(62,y,85);};
+  const input=box(47),pass=box(45),output=box(43);
+  const spin=add(62,46,SPINNER),loom=add(62,44,LOOM);
+  add(61,46,WIND);add(60,44,WIND);add(61,44,AXLE);
+  inventory[COTTON]=2;transferStack(input,COTTON,true,true);
+  turnDrive(4);assert.equal(boxTotal(input),2);
+  bins(spin).auto=bins(loom).auto=true;
+  for(let i=0;i<22;i++)turnDrive(1);
+  assert.equal(boxTotal(input),0);assert.equal(chests.get(pass)[COTTON_YARN],1);assert.equal(chests.get(output)[CLOTH],9);
+  const saw=add(66,44,SAWMILL);add(65,44,WHEEL).hand=20;inventory[LOG]=40;
+  assert.equal(feedMachine(saw,true),32);turnDrive(1);assert.equal(machineState(saw),'増速が必要');
+  add(65,44,WIND);turnDrive(200);assert.equal(saw.bin.ready,192);assert.equal(saw.bin.stock,0);
+  assert.equal(feedMachine(saw),1);turnDrive(10);assert.equal(saw.bin.work,0);assert.equal(saw.bin.stock,1);
+});
+testGame('Hand winding and steam expiry stop production exactly at the cutoff',()=>{
+  setBlock(61,45,84,WHEEL);setBlock(62,45,84,MILL);inventory[WHEAT]=4;
+  const mill=devices.get(index(62,45,84));feedMachine(mill,true);
+  devices.get(index(61,45,84)).hand=1.5;turnDrive(10);
+  assert.equal(mill.bin.work,.75);assert.equal(mill.rpm,0);
+  setBlock(61,45,84,STEAM);setBlock(62,45,84,SAWMILL);
+  const k=index(61,45,84),saw=devices.get(index(62,45,84));inventory[LOG]=1;feedMachine(saw);
+  fuelSeconds.set(k,.01);fireState(devices.get(k),true);tickFrontier(.1);
+  assert(Math.abs(saw.bin.work-.015)<.00001);assert.equal(saw.rpm,0);
 });

@@ -423,8 +423,19 @@ const WHEEL=product('wagonWheel','車輪','cd8538','wheel',2,[[WOOD,2],[STICK,2]
 const AXLE=product('axle','回転軸','be8048','axle',3,[[WOOD,2],[NAIL,2]],'同じ向きに並べ、車輪・風力発電機・水車・蒸気機関につなぐ',[POLISHED]);
 const PINION=product('pinion','小歯車','cf773f','pinion',1,[[AXLE,1],[GEARS,1],[BRASS,1]],'12歯。横に並べた平行な大歯車へ逆転・半速で伝える',[MOLD]),
   BULL_GEAR=product('bullGear','大歯車','dbaa41','bullGear',1,[[AXLE,1],[GEARS,2],[BRASS,2]],'24歯。横に並べた平行な小歯車へ逆転・倍速で伝える',[MOLD]);
+const MOTOR=product('motor','電動機','3d99ac','motor',1,[[REEL,2],[IRON,1],[AXLE,1],[GEARBOX,1]],'銅端子と銅の線で発電機につなぎ、60 rpmで回す',[MOLD]),
+  MILL=product('mill','製粉機','909aa7','mill',1,[[ROCK,3],[AXLE,1],[WHEEL,1]],'小麦2 → 小麦粉4。低速向け。風力なら小歯車から大歯車へ減速',[MALLET]),
+  SAWMILL=product('sawmill','製材機','bb7143','saw',1,[[STEEL,2],[AXLE,1],[PINION,1],[WOOD,2]],'原木1 → 木板6。高速向け。水車なら大歯車から小歯車へ増速',[FORGE]),
+  SPINNER=product('spinner','紡績機','4c9b96','spinner',1,[[WHEEL,2],[AXLE,1],[STICK,2],[NEEDLE,1]],'綿1 → 綿糸5。織機の材料を連続生産',[POLISHED]),
+  LOOM=product('loom','動力織機','ad5980','loom',1,[[WOOD,4],[AXLE,1],[PINION,1],[ROPE,2]],'綿糸3 → 綿布3。綿布は衣服と風力発電機に使える',[POLISHED]);
+const processing={
+  [MILL]:{raw:WHEAT,need:2,out:FLOUR,give:4,min:15,max:45,turns:3},
+  [SAWMILL]:{raw:LOG,need:1,out:WOOD,give:6,min:60,max:180,turns:6},
+  [SPINNER]:{raw:COTTON,need:1,out:COTTON_YARN,give:5,min:30,max:120,turns:4},
+  [LOOM]:{raw:COTTON_YARN,need:3,out:CLOTH,give:3,min:20,max:60,turns:4}
+};
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
-const rotary=id=>id===AXLE||id===WHEEL||!!gearTeeth(id);
+const rotary=id=>!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
 const mobileModel=id=>id===CART||rotary(id);
 const isBox=id=>id===CHEST||id===CART;
 const ammoIds=Object.keys(arrows).map(Number);
@@ -744,4 +755,4 @@ function generate() {
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};
