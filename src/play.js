@@ -89,6 +89,7 @@ function equip(t) {
     if(free||inventory[t])outfits[+free][equipment[t].slot]=t;
     return;
   }
+  if(gunRound(t)){chosenRound=t;return;}
   if(isArrow(t)){armArrow(t);return;}
   const i=belt.indexOf(t);
   if(i>=0) chosen=i;

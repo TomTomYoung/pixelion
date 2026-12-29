@@ -83,7 +83,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -500,6 +500,13 @@ processing[OIL_PRESS]={raw:SOY,need:2,out:SOY_OIL,give:4,min:15,max:60,turns:3};
 processing[LATHE]={raw:STEEL_ROD,need:1,out:THREADED_BAR,give:4,min:30,max:120,turns:5};
 processing[DRILL_PRESS]={raw:IRON,need:1,out:WASHER,give:12,min:45,max:180,turns:4};
 processing[MILLING]={raw:BRASS,need:1,out:FINE_GEAR,give:4,min:30,max:90,turns:6};
+family='銃・砲';
+const SPARK_SHOT=product('sparkShot','星晶弾','ffcd5e','shot',12,[[ORE,1],[IRON,1]],'銃の標準弾。的に当てると弾が戻る'),
+  FROST_SHOT=product('frostShot','冷気弾','62e2ff','shot',8,[[AZURE,1],[SILVER,1]],'豆腐を冷やし、着弾点の火を消す'),
+  MATCH_GUN=implement('matchGun','火縄銃','bd673b','matchGun',[[WOOD,2],[IRON_ROD,2],[WOOD_SCREW,2],[IGNITER,1]],'単発。威力8。自動装填1.8秒。Q で弾を切替',[METAL_VISE]),
+  REPEATER=implement('repeater','星晶連発銃','338f95','repeater',[[STEEL_ROD,1],[FINE_GEAR,2],[BOLT,2],[STAR_CORE,1]],'威力5。0.25秒ごとに5連射、以降は自動装填2秒',[METAL_VISE]);
+const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;
+const isGun=id=>id===MATCH_GUN||id===REPEATER;
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
@@ -511,10 +518,10 @@ const isGear=id=>forms[id]?.startsWith('tool:')||false;
 const resourceIds=Object.keys(sources).map(Number);
 // Groups added after the legacy categories. Preserve numerical IDs across saves.
 
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id));
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&!gunRound(id)&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id));
 const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
 const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
-const collectible = id => wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
+const collectible = id => gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
 const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;

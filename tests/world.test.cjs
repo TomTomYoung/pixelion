@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier','husbandry','haul','metallurgy','machines','screws','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('384 items in 20 groups, with 254 blocks, 37 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('388 items in 21 groups, with 254 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,384);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,254);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,388);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,254);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,324);
+  assert.equal(recipes.length,328);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -261,7 +261,7 @@ testGame('384 items in 20 groups, with 254 blocks, 37 tools, 14 arrows and 25 pa
     for(const [t,n] of cost)inventory[t]=n;
     const gear=requires[id]||[];
     for(const m of gear){assert(reachable.has(m));enable(m);}
-    assert(make(r));assert.equal(isArrow(id)?selectedArrow:wearable(id)?wearing(equipment[id].slot):belt[chosen],id);
+    assert(make(r));assert.equal(gunRound(id)?chosenRound:isArrow(id)?selectedArrow:wearable(id)?wearing(equipment[id].slot):belt[chosen],id);
     assert.equal(inventory[id],count);
     assert.equal(inventory.reduce((a,b)=>a+b),count+gear.filter(m=>!hearths.includes(m)).length);
   }
@@ -1329,4 +1329,29 @@ testGame('Workshop oil press and machine tools consume stock only at completion'
     runMachine(d,p.turns-.5);assert.equal(d.bin.ready,0);runMachine(d,.5);
     assert.equal(unloadMachine(d),p.give);assert.equal(d.bin.stock,0);
   }
+});
+testGame('Firearms share the bullet filter and target scoring but cannot duplicate a round',()=>{
+  Object.assign(player,{y:45,pitch:0,yaw:0});
+  const key='2:64:46:87';details.attach(key,panelKit('fence'));setBlock(64,46,84,TARGET);
+  inventory[MATCH_GUN]=1;equip(MATCH_GUN);assert(fireGun(MATCH_GUN).includes('弾切れ'));assert(!flights.length);
+  inventory[SPARK_SHOT]=1;assert(fireGun(MATCH_GUN));assert(!inventory[SPARK_SHOT]);assert(!fireGun(MATCH_GUN));
+  tickFrontier(.21);assert(bestScore>0);assert.equal(inventory[SPARK_SHOT],1);assert(!landed.length);
+  storeGame();restoreGame();assert(!fireGun(MATCH_GUN));tickFrontier(1.61);
+  details.panels.get(key).pass.bullet=false;bestScore=0;
+  assert(fireGun(MATCH_GUN));tickFrontier(.25);assert.equal(bestScore,0);assert(!inventory[SPARK_SHOT]);assert(!landed.length);
+});
+testGame('Firearms five shot lock, cold rounds, free mode and selected ammunition survive changes',()=>{
+  Object.assign(player,{y:45,pitch:0,yaw:0});
+  inventory[REPEATER]=1;inventory[SPARK_SHOT]=5;equip(REPEATER);
+  for(let n=0;n<5;n++){
+    assert(fireGun(REPEATER));assert(!fireGun(REPEATER));tickShots(.25);
+  }
+  assert.equal(flights.length,5);assert.equal(inventory[SPARK_SHOT],0);
+  inventory[SPARK_SHOT]=1;inventory[FROST_SHOT]=1;assert.equal(selectRound(true),FROST_SHOT);
+  storeGame();restoreGame();assert.equal(chosenRound,FROST_SHOT);assert(!fireGun(REPEATER));
+  tickShots(1.75);assert(fireGun(REPEATER));const a=flights.pop(),o={tofu:true,fuse:1,chill:0};
+  impactGun(a,{actor:o});assert.equal(o.chill,12);assert(!o.fuse);
+  assert.equal(inventory[FROST_SHOT],0);assert.equal(selectRound(),SPARK_SHOT);
+  free=true;tickShots(1);assert(fireGun(REPEATER));assert.equal(inventory[SPARK_SHOT],1);
+  const pet={species:0,bond:1,hp:3};impactGun(flights.pop(),{actor:pet});assert.equal(pet.hp,3);
 });

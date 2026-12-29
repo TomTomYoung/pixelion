@@ -311,13 +311,14 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {shots:saveShots(),heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   hauling=null;
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
+  loadShots(saved?.shots);
   stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
@@ -393,14 +394,8 @@ function hitArrow(a,h){
   const {effect,damage}=arrows[a.id],o=h.actor;
   let message='',recover=effect==='plain'||effect==='switch';
   const refund=()=>{if(a.paid)inventory[a.id]++;};
+  if(h.id===TARGET)return scoreShot(a,h);
   if(effect==='return')refund();
-  if(h.id===TARGET){
-    const coords=[h.x,h.y,h.z],axis=coords.findIndex((x,i)=>x!==h.adj[i]);
-    const d=Math.hypot(...a.p.map((v,i)=>i===axis?0:v-coords[i]-.5));
-    const score=Math.max(1,10-Math.floor(18*d));bestScore=Math.max(score,bestScore);
-    if(effect!=='return')refund();
-    return score+'点　最高 '+bestScore+'点　矢を返却';
-  }
   if(effect==='call'){
     const count=signalSushi(a.p);
     return '鏑矢の着弾点へ寿司を'+count+'匹呼びました';
@@ -446,10 +441,11 @@ function advanceArrow(a,dt){
   hit=lineTarget(a.p,dir,hit?.distance??len)||hit;
   a.p=a.p.map((x,i)=>x+dir[i]*(hit?.distance??len));
   a.v[1]-=9.8*dt;a.life-=dt;
-  if(hit){a.life=0;const message=hitArrow(a,hit);return {done:true,message};}
+  if(hit){a.life=0;const message=a.gun?impactGun(a,hit):hitArrow(a,hit);return {done:true,message};}
   return {done:a.life<=0||!inside(...a.p.map(Math.floor))};
 }
 function tickFrontier(dt){
+  tickShots(dt);
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   const counterMessage=tickCounters(dt);
   tickHerd(dt);rollCart(dt);
@@ -486,6 +482,7 @@ function tickFrontier(dt){
 }
 function useNewTool(id,h){
   if(weapon(id))return swingWeapon(id,h);
+  if(isGun(id))return fireGun(id);
   if(isBow(id))return launch();
   if(id===IGNITER){
     if(h?.id===EAF)return '電気炉は銅端子からの電力で動きます';

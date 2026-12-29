@@ -12,6 +12,9 @@ function missileArt(g,a,stuck){
   const [x,y,z]=a.v,pitch=Math.atan2(y,Math.hypot(x,z)),c=Math.cos(pitch),s=Math.sin(pitch);
   atYaw(g,a.p,Math.atan2(-z,x),()=>{
     const along=(u,w,h,color,lit=0)=>g.cuboid(-u*c,-u*s,0,w,h,h,color,pitch,lit);
+    if(a.gun){
+      along(.21,.38,.034,materials[a.id][1],1);along(0,.1,.066,'#fff6ca',1);return;
+    }
     const light=[FIRE_ARROW,LIGHT_ARROW,ICE_ARROW].includes(a.id);
     along(.37,.66,.038,'#a66b36');along(.668,.158,.077,'#ffefc9');
     along(.09,.176,.091,materials[a.id][1],+light);along(.54,.073,.055,materials[a.id][1]);
@@ -95,6 +98,14 @@ function cropArt(g,t,c){
 function frontierArt(g,t,eye){
   driveArt(g,eye);
   for(const c of crops.values())if(Math.hypot(c.x-eye[0],c.y-eye[1],c.z-eye[2])<36)cropArt(g,t,c);
+  for(const spark of sparks){
+    const [x,y,z]=spark.p,u=1-spark.life/.32,r=spark.size*u;
+    for(let j=0;j<9;j++){
+      const a=j*2.4,w=(1-u)*(.039+spark.size*.113);
+      g.cuboid(x+r*Math.cos(a),y+r*Math.sin(a)-r*u*.34,z+r*Math.sin(j*3.57),w,w,w,
+        j%3?materials[spark.id][1]:'#fff8d8',u*3,1);
+    }
+  }
   for(const a of flights)missileArt(g,a,false);
   for(const a of landed)missileArt(g,a,true);
   for(const a of herd)if(!a.gone&&Math.hypot(a.x-eye[0],a.z-eye[2])<38)animalArt(g,a,t);

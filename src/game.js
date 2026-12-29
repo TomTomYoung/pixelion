@@ -8,11 +8,11 @@ function sfx(name){
     if(ctx.state==='suspended')ctx.resume();
     const now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();
     const [f,to,duration,volume]={
-      shoot:[460,75,.105,.075],impact:[202,80,.15,.07],pet:[595,1185,.155,.069],eat:[352,106,.23,.1],warn:[780,525,.097,.06],
+      shot:[168,28,.21,.097],salvo:[104,19,.47,.135],shoot:[460,75,.105,.075],impact:[202,80,.15,.07],pet:[595,1185,.155,.069],eat:[352,106,.23,.1],warn:[780,525,.097,.06],
       burst:[141,22,.55,.19],tap:[680,390,.065,.044],dig:[176,42,.13,.095],place:[230,77,.09,.082],
       craft:[510,1140,.17,.052],fly:[290,1250,.38,.055],jump:[165,340,.125,.04]
     }[name];
-    osc.type=(name==='dig'||name==='burst')?'sawtooth':'triangle';
+    osc.type=(name==='shot'||name==='salvo'||name==='dig'||name==='burst')?'sawtooth':'triangle';
     osc.frequency.setValueAtTime(f,now);
     osc.frequency.exponentialRampToValueAtTime(to,now+duration);
     gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
@@ -53,10 +53,13 @@ function useHandTool(hit){
   const id=heldTool();
   if(!id){toast('手元に道具がありません');return;}
   if(isGear(id)&&!miningMaterials[id]){
-    const msg=useNewTool(id,hit);
+    const previousFlights=flights.length,msg=useNewTool(id,hit);
     if(!msg)return;
     if((id===HOE||id===DAGGER)&&hit&&!hit.panel)invalidate(hit.x,hit.z);
-    sfx(isBow(id)?'shoot':weapon(id)?'impact':'tap');swingTime=elapsed;updateHud();toast(msg,1400);
+    if(isGun(id)&&flights.length>previousFlights){
+      $('heldSprite').animate?.([{translate:'0 0'},{translate:'-5px -9px'},{translate:'0 0'}],{duration:170});
+      sfx('shot');
+    }else sfx(isBow(id)?'shoot':weapon(id)?'impact':'tap');swingTime=elapsed;updateHud();toast(msg,1400);
     if(!storeGame())toast('保存できませんでした');return;
   }
   if(id===SUSHI_BELL||id===CHILLER){
@@ -144,6 +147,9 @@ function interact(which){
   swingTime=elapsed;updateHud();
 }
 function hold(which){
+  if(which==='place'&&heldTool()===REPEATER){
+    interact(which);action=selectRound()?'rapid':null;return;
+  }
   action=which==='place'&&(!solid(belt[chosen])||isDish(belt[chosen]))?null:which;
   interact(which);nextHit=performance.now()+380;
 }
@@ -307,7 +313,10 @@ function tick(dt,now) {
   const boost=dashTime>0?'加速中':dishEffects[mealEffect]+'　'+Math.ceil(mealTime)+'秒';
   if($('boost').textContent!==boost)$('boost').textContent=boost;
   if(action==='place'&&!solid(belt[chosen]))action=null;
-  if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
+  if(action==='rapid'){
+    if(heldTool()!==REPEATER||!selectRound())action=null;
+    else if(!locks.get(REPEATER).delay)interact('place');
+  }else if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
   if(settings.cycle)day=(day+dt/600)%1;
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
   if(now>toastUntil)$('toasts').textContent='';

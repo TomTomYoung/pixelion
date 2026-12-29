@@ -96,9 +96,9 @@ function updateHud(){
   if(tool!==SCOPE)zoomed=false;
   const shield=wearing('shield');
   if(shield)$('wornShield').src=cubeIcon(shield);
-  $('build').textContent=weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isBow(id)?'射る':isDish(id)?'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
-  $('mount').hidden=!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
-  $('mountName').textContent=isBow(tool)?'矢を替える':'取付先　'+mountNames[mountMode];
+  $('build').textContent=weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isGun(id)?'撃つ':isBow(id)?'射る':isDish(id)?'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
+  $('mount').hidden=!isGun(tool)&&!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
+  $('mountName').textContent=isGun(tool)?'弾を替える':isBow(tool)?'矢を替える':'取付先　'+mountNames[mountMode];
   $('toolAction').hidden=!isTool(id)&&!isPart(id)&&!isDish(id)&&!isCookware(id);
   $('task').hidden=tool===COMPASS;
   $('bearing').hidden=tool!==COMPASS;
@@ -207,6 +207,11 @@ $('toolShortcut').onclick=()=>{sfx('tap');showPage('pack',PICK);};
 $('partShortcut').onclick=()=>{sfx('tap');showPage('pack',FENCE);};
 function cycleMount(){
   if($('mount').hidden)return;
+  if(isGun(heldTool())){
+    const id=selectRound(true);
+    if(!id){showPage('pack',MATCH_GUN);return;}
+    sfx('tap');updateHud();toast(materials[id][0]+'　'+itemInfo(id));storeGame();return;
+  }
   if(isBow(heldTool())){
     const id=chooseAmmo(1);
     if(!id){showPage('pack',BOW);return;}
@@ -260,6 +265,7 @@ function showToolState(cam,plan,t,part){
     if($('toolAction').textContent!==msg)$('toolAction').textContent=msg;
     return;
   }
+  else if(isGun(id))desc=gunLabel(id);
   else if(isBow(id)){
     const ammo=chooseAmmo();
     desc=ammo?materials[ammo][0]+' × '+(free?'∞':inventory[ammo]):'矢がありません';
@@ -268,7 +274,7 @@ function showToolState(cam,plan,t,part){
     const n=plan.cells.length;
     desc=!n?plan.hint:id===HAMMER?'木板を'+n+'枚敷く':n+'マス掘る';
   }else desc=scoped?'3倍を解除':toolHint[id];
-  const label=(id&&(plan?.cells.length||!plan)?(touch?(isBow(id)?'射る':'使う'):'右クリック')+'　':'')+desc;
+  const label=(id&&(plan?.cells.length||!plan)?(touch?(isGun(id)?'撃つ':isBow(id)?'射る':'使う'):'右クリック')+'　':'')+desc;
   if($('toolAction').textContent!==label)$('toolAction').textContent=label;
 }
 function refreshPack(message=''){
@@ -287,6 +293,7 @@ function refreshPack(message=''){
   const cooking=itemGroups[group]?.[1].includes(PAN);
   const arrowTab=itemGroups[group]?.[1].includes(BOW);
   $('packHint').textContent=farming?'作物を土の上面に植えます。培養土と水辺で早く成長。':cooking?(free?'料理を選び、食べて効果を試せます。':nearbyFire(CAMP)?'焚き火あり。鍋・フライパンは繰り返し使えます。':'焚き火台に点火して4マス以内で調理。鍋は携帯。'):arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
+    itemGroups[group]?.[1].includes(MATCH_GUN)?(touch?'銃を持って「撃つ」。弾は「弾を替える」で切り替えます。':'銃を持ち右クリックで発射。Q で弾を切替。的は命中で弾を返します。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
     toolsSelected?(touch?'「使う」をタップ。':'右クリックで使います。')+'道具は何度でも使えます。':
@@ -323,6 +330,10 @@ function refreshPack(message=''){
       if(wearable(i)){
         equip(i);sfx('tap');refreshPack(storeGame()?materials[i][0]+'を装備しました':'保存できませんでした');return;
       }
+      if(gunRound(i)){
+        if(!free&&!inventory[i]){refreshPack('先に弾を作ってください');return;}
+        equip(i);storeGame();refreshPack(materials[i][0]+'を選択しました。銃を持つと使えます。');return;
+      }
       if(isArrow(i)){
         armArrow(i);refreshPack(materials[i][0]+(isBow(heldTool())?'を選択しました':'を選択。弓を作ってください'));return;
       }
@@ -341,7 +352,7 @@ function refreshPack(message=''){
     button.className='recipe';button.disabled=!canMake(r);
     button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small>'+(need?'<small class="gear">'+need+'</small>':'')+'<small class="effect">'+itemInfo(id)+'</small></span><span class="plus">'+(button.disabled?'不足':isDish(id)?'調理':'作る')+'</span>';
     button.onclick=()=>{
-      if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(wearable(id)?wearSlots[equipment[id].slot]+'に装備中':isArrow(id)?isBow(heldTool())?'弓にセット':'弓も作ってください':(chosen+1)+' 番に装備中'));}
+      if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(wearable(id)?wearSlots[equipment[id].slot]+'に装備中':gunRound(id)?'使用する弾に設定しました':isArrow(id)?isBow(heldTool())?'弓にセット':'弓も作ってください':(chosen+1)+' 番に装備中'));}
     };
     craft.append(button);
   }

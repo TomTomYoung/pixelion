@@ -16,6 +16,18 @@ function equipmentArt(id,set){
   const shape=forms[id].split(':').pop(),c=materials[id][1],dark='#623724',gold='#ffcd67',light='#f6edd0';
   const box=(x,y,w,h,col)=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++)set(x+i,y+j,col);};
   const slash=(n,col)=>{for(let x=0;x<n;x++)set(x+2,13-x,col);};
+  if(isGun(id)){
+    const star=id===REPEATER;
+    for(let j=0;j<12;j++){
+      box(2+j,12-j,2,2,j<6?'#a65c30':'#778a95');
+      if(j>=3)set(j+2,11-j,star?'#69f8ff':'#e6faf4');
+      if(j<4)box(j+1,13-j,2,2,c);
+    }
+    box(5,8,4,3,c);box(9,6,2,2,gold);box(12,1,3,2,star?'#39ddee':'#674a39');
+    if(star){box(6,6,4,4,'#347b8a');box(7,7,2,2,'#b2ffff');box(9,10,3,2,c);}
+    else{box(4,6,2,3,'#596477');box(3,5,2,2,gold);box(8,9,2,2,gold);}
+    return;
+  }
   if(shape==='bow'){
     for(let i=1;i<15;i++){
       const x=2+Math.round(Math.sin((i-1)/13*Math.PI)*9);
@@ -61,6 +73,12 @@ function materialArt(id,rect,edge){
   const dot=(x,y,col)=>r(x,y,1,1,col);
   if(mobileModel(id)||s==='scrap'){
     r(0,0,16,16,'#213740');edge(0,0,16,16,'#172937');
+  }
+  if(gunRound(id)){
+    r(3,4,10,8,ink);r(5,2,6,12,ink);r(4,5,8,6,c);r(6,3,4,10,c);
+    r(5,5,3,3,pale);r(8,10,3,2,d);
+    if(id===FROST_SHOT){r(0,7,16,2,h);r(7,0,2,16,h);}
+    return;
   }
   if(id>=WOOD_THREAD&&id<=SCREW_PUMP&&id!==SOY_OIL){
     if(!mobileModel(id)){r(0,0,16,16,d);edge(0,0,16,16,ink);}
@@ -438,6 +456,7 @@ function tileArt(id){
   // Auxiliary tiles share numbers with non-block items, never their pixels.
   let base=(id<turfSide||id>=REEL)&&materials[id]?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
+  if(gunRound(id)){materialArt(id,rect,edge);paint.restore();return;}
   if(isTool(id)||isArrow(id)||wearable(id)&&id!==LEATHER_COAT){paintTool(id,rect);paint.restore();return;}
   if(id>=HERB && id<=BELL) {
     for(let i=0;i<6;i++) {
@@ -810,7 +829,7 @@ function cubeIcon(id) {
     paintTool(id,(x,y,w,h,color)=>{p.fillStyle=color;p.fillRect(x,y,w,h);});
     g.drawImage(c2,0,0,64,64);return icons[id]=c.toDataURL();
   }
-  if(isTool(id)||isArrow(id)||wearable(id)||isDish(id)||isCookware(id)||mobileModel(id)||id===SCRAP){
+  if(gunRound(id)||isTool(id)||isArrow(id)||wearable(id)||isDish(id)||isCookware(id)||mobileModel(id)||id===SCRAP){
     g.drawImage(atlas,id%8*16,(id>>3)*16,16,16,0,0,64,64);
     return icons[id]=c.toDataURL();
   }
