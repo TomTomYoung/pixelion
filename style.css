@@ -393,3 +393,79 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #pack .recipe,#pack .tile,#pack .recipe>span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:520px){#groups{grid-template-columns:1.1fr 1.2fr .9fr 1.1fr .93fr 1fr}#groups button{font-size:11px}#findItem{font-size:12px}}
 @media(max-height:530px){#groups button{min-height:26px}#packBar .tabs{width:26%}#packMessage{clear:both}#panel.wide header{padding-block:4px}}
+
+/* Outfit picker shares the equipment model with the third-person view. */
+#packBar .tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#packBar .tabs button{padding-inline:4px}
+#packBar .tabs:has(#craftTab[hidden]){grid-template-columns:1fr 1fr}
+#groups button:last-child{color:inherit}
+#groups button:nth-last-child(-n+3){color:#ffda80}
+#wornShield{position:absolute;width:min(19vw,30vh);bottom:-3%;left:1%;image-rendering:pixelated;filter:drop-shadow(3px 4px 0 #0017354f);transform:rotate(-12deg);transition:transform .13s}
+#wornShield.parry{transform:translate(48%,-45%) scale(1.18)}
+.touch #wornShield{width:min(17vw,18vh);bottom:34%;left:4%}
+#panel.fitting{width:min(96vw,860px)}
+.fitting .scroll{padding:12px 17px;min-height:0}
+.fitting #packBar{padding:9px 17px}
+.fitting #packMessage{margin-top:6px}
+.fitting #packFoot{justify-content:flex-end;padding:7px 17px 12px}
+.fitting #done{min-width:124px}
+#wardrobe{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns: minmax(257px, .8fr) minmax(0,1.2fr);gap:14px;height:clamp(338px,100dvh - 304px,476px);min-width:0}
+#fitting{display:grid;min-width:0;min-height:0;grid-template-rows:minmax(0,1fr) auto auto;gap:9px}
+#portrait{min-width:0;height:100%;width:100%;min-height:0;object-fit:contain;border-radius:12px;background:radial-gradient(ellipse at 50% 52%,#37616f,#0d2839 82%)}
+#kitSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#wardrobe button{min-height:43px;font-size:13px;line-height:1.32;box-shadow:none;border:1px solid #648293;border-radius:8px;padding:5px;gap:6px}
+#wardrobe button:active{transform:none}
+#kitSlots button{text-align:left;justify-content:flex-start;min-width:0}
+#kitSlots button small{display:block;color:#bddbe3;font-size:11px}
+#kitSlots i,#kitSlots img{width:31px;height:31px;image-rendering:pixelated;flex:none}
+#kitSlots i{border:2px dashed #88aab291;border-radius:6px;transform:scale(.7)}
+#wardrobe button[aria-pressed=true]{background:#255452;border-color:#6ce0bb;color:#9effdd;opacity:1}
+#kitStats{display:flex;justify-content:space-between;gap:3px;color:#c0dde7;font-size:11px;text-align:center}
+#kitStats b{display:block;color:#fff0b1;font-size:14px}
+#kitPicker{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:7px}
+#kitOptions,#weaponTabs{display:flex;align-items:center;gap:7px}
+#kitLabel{color:#ffdd85;margin-right:3px}
+#kitOptions button{min-width:58px;min-height:37px}
+#removeKit{margin-left:auto}
+#kitList{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;padding:0 4px 1px 0;scrollbar-color:#72a1b1 transparent}
+#wardrobe .kitChoice{flex:none;min-height:62px;padding:8px 10px;display:grid;grid-template-columns:42px 1fr auto;text-align:left;gap:10px}
+#wardrobe .kitChoice:disabled{opacity:.84;background:#173045}
+#wardrobe .kitChoice[aria-pressed=true]{background:#22504f;opacity:1}
+.kitChoice img{image-rendering:pixelated;width:42px}
+.kitChoice b{font-size:15px}
+.kitChoice small{display:block;font-size:12px;color:#afe9e2;line-height:1.48}
+.kitChoice .cost{color:#d0e2eb}
+.kitChoice em{color:#b1cbd6;font-style:normal;font-size:11px}
+.kitChoice strong{color:#ffdf79;text-align:center;max-width:5em}
+.kitChoice[aria-pressed=true] strong{color:#8cf3cf}
+@media(max-width:680px) and (min-height:531px){
+ #wardrobe{height:clamp(348px,100dvh - 265px,608px);grid-template-columns:auto;grid-template-rows:auto minmax(0,1fr);gap:7px}
+ .fitting .scroll{padding:9px}.fitting #packBar{padding:7px 10px}
+ .fitting #packFoot{padding:6px 9px 9px}
+ .fitting #packMessage{font-size:11px;line-height:1.45;min-height:2.9em}
+ #fitting{grid-template-columns:30% minmax(0,1fr);grid-template-rows:auto auto;gap:6px}
+ #portrait{max-height:175px}
+ #kitSlots button{font-size:11px;gap:3px;padding:3px;min-height:45px}
+ #kitSlots small{font-size:10px}
+ #kitSlots img,#kitSlots i{width:23px;height:23px}
+ #kitStats{grid-column:1/-1;padding:0 5px}
+ #kitStats b{font-size:12px}
+ #kitOptions button{min-height:41px;min-width:51px}
+ #wardrobe .kitChoice{padding:5px;grid-template-columns:32px 1fr auto;gap:6px}
+ .kitChoice img{width:32px}.kitChoice b{font-size:13px}
+ .kitChoice small,.kitChoice strong{font-size:11px}
+ #kitList{padding-right:1px}
+}
+@media(max-height:530px){
+ #packBar .tabs{float:none;width:100%;max-width:420px;margin:0 auto 4px}
+ .fitting #packBar,.fitting #packFoot{padding:4px 12px}
+ .fitting #packMessage{display:none}.fitting #packFoot{display:none}
+ #wardrobe{height:max(197px, 96dvh - 120px);grid-template-columns:38% minmax(0,1fr);gap:9px}
+ .fitting .scroll{padding:6px 10px}
+ #fitting{gap:4px}#kitSlots button{font-size:11px;min-height:35px;padding:2px}
+ #kitSlots img,#kitSlots i{height:24px;width:24px}
+ #kitStats b{font-size:12px}
+ #wardrobe .kitChoice{padding:5px;gap:6px}
+ #kitLabel{font-size:12px}
+ #kitOptions button{min-height:31px}
+}

@@ -227,7 +227,7 @@ function tofuBlast(o){
   if(d<16)foodSounds.push('burst');
   const hit=d<tofuRadius&&foodVisible(o);
   if(hit){
-    const power=1-d/tofuRadius,armor=(inventory[LEATHER_COAT]&&!free?.5:1)*(mealActive('guard')?.5:1);
+    const power=1-d/tofuRadius,armor=absorbImpact(o);
     let dx=player.x-o.x,dz=player.z-o.z;
     if(Math.hypot(dx,dz)<.02){dx=-Math.sin(player.yaw);dz=Math.cos(player.yaw);}
     const scale=armor*(4+12*power)/Math.hypot(dx,dz);

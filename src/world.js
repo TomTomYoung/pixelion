@@ -83,7 +83,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -156,7 +156,7 @@ const ROPE=product('rope','ロープ','deae62','rope',2,[[CORD,3]]),
   LEATHER=product('leather','なめし革','af6532','hide',2,[[HIDE,1],[BARK,1]],'革袋やふいごに使う',[CHOPPER]),
   BAG=product('bag','革袋','bc7545','bag',1,[[LEATHER,1],[THREAD,1]],'送風用の革袋',[NEEDLE]),
   BELLOWS=product('bellows','ふいご','b5653d','bellows',1,[[BAG,1],[WOOD,2],[BAMBOO,1]],'製錬炉に取り付ける送風器'),
-  LEATHER_COAT=product('coat','革鎧','b97040','coat',1,[[LEATHER,3],[THREAD,2]],'携帯中は豆腐の爆風による吹き飛びが半減',[NEEDLE]),
+  LEATHER_COAT=product('coat','革鎧','b97040','coat',1,[[LEATHER,3],[THREAD,2]],'装備すると衝撃を半減',[NEEDLE]),
   HEMP_YARN=product('hempYarn','麻糸','c4bf89','rope',4,[[HEMP,1]]),
   LINEN=product('linen','麻布','cec18f','cloth',2,[[HEMP_YARN,3]]),
   COTTON_YARN=product('cottonYarn','綿糸','f7ebcb','rope',4,[[COTTON,1]]),
@@ -340,16 +340,93 @@ dish('teaCup','緑茶','8fce5b','cup',2,[[TEA,1]],POT,'swim',40);
 dish('milkTea','豆乳紅茶','d39255','cup',2,[[TEA,1],[MILK,1],[SUGAR,1]],POT,'guard',100);
 dish('coffeeCup','コーヒー','653926','cup',2,[[BEANS,1]],IRON_POT,'speed',100);
 dish('chocolate','チョコレート','924226','choco',3,[[COCOA,1],[SUGAR,1]],POT,'glow',110);
+// Equipment is append-only. Keep the old knife, spear and coat in their original recipe groups.
+const equipment={},wearSlots={hand:'右手',shield:'楯',top:'上衣',bottom:'下衣',armor:'鎧',feet:'履物'};
+function gearDescription(d){
+  const traits=[];
+  if(d.damage)traits.push('威力'+d.damage,d.range+'マス',d.style==='spear'?'突き・漁':'横斬り');
+  if(d.resist)traits.push((d.slot==='shield'?'正面':'全方向')+'の衝撃 −'+d.resist+'%');
+  for(const [k,s] of [['walk','歩速'],['swim','泳速'],['jump','跳躍初速']]){
+    if(d[k])traits.push(s+(d[k]>0?' ＋':' −')+Math.abs(d[k])+'%');
+  }
+  return traits.join('　');
+}
+function describeKit(id,slot,era,style,stats){
+  const d=equipment[id]={slot,era,style,...stats};
+  ageHelp[id]=era+'　'+gearDescription(d)+(id===DAGGER?'　皮・腱も切れる':'');
+}
+describeKit(DAGGER,'hand','狩猟採集','sword',{damage:3,range:2,delay:.32});
+describeKit(SPEAR,'hand','狩猟採集','spear',{damage:4,range:3.6,delay:.76});
+describeKit(LEATHER_COAT,'armor','製革','leather',{resist:50});
+function kit(slot,key,name,color,era,style,stats,cost,gear=[]){
+  const id=product(key,name,color,(slot==='hand'?'tool:':'wear:')+style,1,cost,'',gear);
+  describeKit(id,slot,era,style,stats);
+  return id;
+}
+function bladeKit(key,name,color,era,style,damage,range,delay,cost,gear){
+  return kit('hand',key,name,color,era,style,{damage,range,delay},cost,gear);
+}
+family='剣・槍';
+bladeKit('woodSword','木剣','cb8141','木工','sword',2,2.3,.38,[[WOOD,2]]);
+bladeKit('obsSword','黒曜石の刃剣','8354bb','石器','sword',4,2.4,.55,[[WOOD,1],[OBS_BLADE,3],[SAP,1]],[CHOPPER]);
+bladeKit('copperSword','銅の短剣','db7948','銅加工','sword',3,2.1,.31,[[CU,2],[STICK,1]],[MALLET]);
+bladeKit('bronzeSword','青銅の剣','49b78d','青銅器','sword',4,2.6,.47,[[BRONZE,2],[LEATHER,1]],[MOLD,FORGE]);
+bladeKit('ironSword','鉄剣','90aaba','鉄器','sword',5,2.6,.52,[[FE,2],[WOOD,1]],[FORGE]);
+bladeKit('steelSword','鋼の長剣','709fec','製鋼','sword',5,2.9,.44,[[STEEL,2],[LEATHER,1],[BRASS,1]],[FORGE]);
+bladeKit('starSword','星晶剣','32efdf','星晶工学','sword',6,3.1,.38,[[STAR_CORE,1],[TI,2],[GOLD_BAR,1]],[FORGE]);
+bladeKit('woodSpear','木槍','c48747','木工','spear',2,3.5,.56,[[STICK,3]]);
+bladeKit('stoneSpear','石槍','959cb8','石器','spear',3,3.7,.58,[[BLADE,1],[STICK,2],[CORD,1]]);
+bladeKit('copperSpear','銅の槍','df8655','銅加工','spear',3,3.9,.54,[[CU,1],[BAMBOO,1],[CORD,1]],[MALLET]);
+bladeKit('bronzeSpear','青銅の槍','48b885','青銅器','spear',4,4.2,.63,[[BRONZE,1],[STICK,3],[CORD,1]],[MOLD,FORGE]);
+bladeKit('ironSpear','鉄の長槍','b5c1c6','鉄器','spear',5,4.5,.77,[[FE,2],[STICK,4],[NAIL,1]],[FORGE]);
+bladeKit('steelSpear','鋼の穂槍','729ceb','製鋼','spear',5,4.7,.62,[[STEEL,2],[BAMBOO,2],[BRASS,1]],[FORGE]);
+bladeKit('starSpear','星晶槍','37e4e9','星晶工学','spear',6,5.2,.58,[[STAR_CORE,1],[TI,2],[SILVER_WIRE,1]],[FORGE]);
+family='楯・鎧';
+kit('shield','boardShield','木の楯','c97c40','木工','board',{resist:30},[[WOOD,3]]);
+kit('shield','hideShield','獣皮の丸楯','a95d33','狩猟採集','round',{resist:38},[[HIDE,2],[CORD,1],[STICK,1]],[AWL]);
+kit('shield','wickerShield','竹編みの楯','a3ac4a','農耕・編組','woven',{resist:34,walk:4},[[BAMBOO,3],[HEMP_YARN,1]]);
+kit('shield','bronzeShield','青銅の丸楯','40a98e','青銅器','round',{resist:54},[[BRONZE,2],[WOOD,1],[LEATHER,1]],[MOLD,FORGE]);
+kit('shield','towerShield','鉄張りの大楯','7a96a9','鉄器','tower',{resist:76,walk:-10},[[FE,3],[WOOD,3],[NAIL,2]],[FORGE]);
+kit('shield','steelShield','鋼の騎士楯','577dcc','製鋼','kite',{resist:68,walk:-2},[[STEEL,2],[BRASS,1],[LEATHER,1]],[FORGE]);
+kit('shield','starShield','星晶楯','41d6de','星晶工学','kite',{resist:84},[[TI,2],[STAR_CORE,1],[SILVER,1]],[FORGE]);
+kit('armor','boneArmor','骨の胸当て','decaaa','狩猟採集','lamellar',{resist:34},[[BONE,3],[CORD,2]],[AWL]);
+kit('armor','paddedArmor','綿入れの鎧','d9af78','織布','quilt',{resist:42,walk:3},[[CLOTH,2],[COTTON,2],[THREAD,1]],[NEEDLE]);
+kit('armor','bronzeArmor','青銅の鱗鎧','46937e','青銅器','scale',{resist:58,walk:-5},[[BRONZE,3],[LEATHER,1],[CORD,2]],[MOLD,FORGE]);
+kit('armor','ironArmor','鉄の鎖帷子','879bb0','鉄器','mail',{resist:63,walk:-6},[[FE,4],[LEATHER,1]],[FORGE]);
+kit('armor','steelArmor','鋼の板金鎧','718bbe','製鋼','plate',{resist:75,walk:-12},[[STEEL,5],[LEATHER,1],[NAIL,2]],[FORGE]);
+kit('armor','starArmor','星晶の軽鎧','2db8c2','星晶工学','star',{resist:78,jump:8},[[STAR_CORE,1],[TI,3],[SILK,2]],[FORGE]);
+family='衣服・履物';
+kit('top','hideVest','獣皮のベスト','bf7640','狩猟採集','vest',{resist:12},[[HIDE,1],[CORD,1]]);
+kit('top','linenTunic','麻の貫頭衣','d8bd80','農耕・織布','tunic',{walk:6},[[LINEN,2],[HEMP_YARN,1]],[NEEDLE]);
+kit('top','cottonShirt','木綿のシャツ','f8f2db','織布','shirt',{walk:4,jump:4},[[CLOTH,2],[THREAD,1]],[NEEDLE]);
+kit('top','woolJacket','毛織の上着','c8453d','牧畜・織布','coat',{resist:18,walk:-2},[[BLANKET,2],[THREAD,1]],[NEEDLE]);
+kit('top','silkRobe','絹の小袖','b878ce','養蚕','robe',{jump:9},[[SILK,4],[THREAD,1]],[NEEDLE_CU]);
+kit('top','diveShirt','ゴムの潜水着','147f8d','ゴム加工','wet',{swim:26},[[RUBBER,2],[CLOTH,1]],[NEEDLE_CU]);
+kit('bottom','hideSkirt','獣皮の腰巻き','af6237','狩猟採集','wrap',{resist:10},[[HIDE,1],[CORD,1]]);
+kit('bottom','linenPants','麻の短袴','a48956','農耕・織布','short',{walk:6},[[LINEN,1],[HEMP_YARN,1]],[NEEDLE]);
+kit('bottom','cottonPants','木綿の作業ズボン','4966ab','織布','pants',{walk:4,resist:6},[[CLOTH,2],[THREAD,1]],[NEEDLE]);
+kit('bottom','silkPants','絹の袴','663f96','養蚕','wide',{jump:8},[[SILK,3],[THREAD,1]],[NEEDLE_CU]);
+kit('bottom','leatherPants','革の脚衣','995238','製革','chaps',{resist:20},[[LEATHER,2],[THREAD,1]],[NEEDLE]);
+kit('bottom','divePants','潜水ズボン','226375','ゴム加工','wet',{swim:20},[[RUBBER,2],[CLOTH,1]],[NEEDLE_CU]);
+kit('feet','sandals','草履','c3c75b','編組','sandal',{walk:8},[[LEAF,2],[CORD,1]]);
+kit('feet','moccasins','獣皮の沓','ca814b','狩猟採集','hide',{resist:10,walk:4},[[HIDE,1],[SINEW,1]],[AWL]);
+kit('feet','clogs','下駄','df974a','木工','geta',{jump:10},[[WOOD,1],[CORD,1]],[CHOPPER]);
+kit('feet','clothShoes','布靴','5272b7','織布','shoe',{walk:13},[[CLOTH,1],[THREAD,1]],[NEEDLE]);
+kit('feet','boots','革の長靴','844630','製革','boots',{walk:8,resist:16},[[LEATHER,2],[THREAD,1]],[NEEDLE]);
+kit('feet','sabatons','鋼の鉄靴','859cbc','製鋼','plate',{resist:30,walk:-6},[[STEEL,2],[LEATHER,1]],[FORGE]);
+kit('feet','flippers','ゴムの足ひれ','19bda5','ゴム加工','fins',{swim:45,walk:-14},[[RUBBER,2],[LEATHER,1]]);
+kit('feet','springBoots','ばね靴','e65c35','機械工業','spring',{jump:28},[[SPRING_STEEL,2],[RUBBER,1],[LEATHER,1]]);
+const weapon=id=>equipment[id]?.slot==='hand',wearable=id=>!!equipment[id]&&!weapon(id);
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
 const isGear=id=>forms[id]?.startsWith('tool:')||false;
 const resourceIds=Object.keys(sources).map(Number);
 // Groups added after the legacy categories. Preserve numerical IDs across saves.
 
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!((id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id))&&forms[id]&&!isGear(id)&&!isArrow(id));
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!((id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id));
 const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
 const isPart = id => (id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
-const collectible = id => isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
+const collectible = id => wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
 const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
@@ -657,4 +734,4 @@ function generate() {
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isArrow,N,H};

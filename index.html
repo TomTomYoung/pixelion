@@ -27,6 +27,7 @@
 </div>
 <div id="hud" hidden>
   <div id="scopeMask" hidden></div>
+  <img id="wornShield" hidden alt="">
   <img id="heldSprite" hidden alt="">
   <div id="bearing" class="glass" hidden>
     <span id="dial"><i id="needle"></i></span>
@@ -78,7 +79,7 @@
   <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
     <header><input id="findItem" type="search" placeholder="アイテム名で検索" aria-label="アイテム名で検索" hidden><h2 id="heading"></h2><button class="square" id="close" aria-label="戻る"><span data-icon="close"></span></button></header>
     <div id="packBar" hidden>
-      <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button></div>
+      <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button><button id="kitTab">装備<kbd>K</kbd></button></div>
       <div id="groups" role="group" aria-label="絞り込み"></div>
       <div id="packHint"></div>
       <div id="packMessage" role="status"></div>
@@ -100,6 +101,7 @@
         <p class="note">豆腐に近づくか、狙って R または「つつく」を押すと赤く点滅します。2.6秒後に爆発するので、4.5マス以上離れましょう。建物は壊れません。</p>
         <p class="note">T キーか右上の「道具」で工作一覧を開きます。橋かけ槌で足場の端を狙うと、前方に敷ける木板が緑の枠で見えます。右クリックか「使う」で設置します。</p>
         <p class="note">G キーか右上の「部品」で木柵や伸縮門を作れます。地面の縁を狙って右クリックか「取付」で立てます。Q または「取付先」で本体・独立を選べます。門は枠内を狙って R か「開ける」で通れます。</p>
+        <p class="note"><b>武器と防具</b>　K または「かばん」→「装備」。右手で木剣、楯で木の楯を作れます。剣は前方を横斬り、槍は一直線に突きます。右クリックか「斬る」「突く」で狩り。猪の頭上に赤い印が出たら離れるか楯を向けます。楯は正面の衝撃を自動で軽減します。</p>
         <p class="note"><b>弓を試す</b>　Y キーか「工作」の「弓矢」で木の弓と矢を作ります。木の矢なら「石・骨」の木の棒から矢柄を作るだけ。右クリックか「射る」で発射、Q か「矢を替える」で切り替え。弓の的に当てると矢が戻ります。</p>
         <p class="note"><b>火を使う</b>　出発地点の左前で火打石、右前で黄鉄鉱を掘り、「火・炉」で火打ち具を工作。焚き火台や窯を置いて火打ち具で使うと点火・消火できます。点火した設備から4マス以内で工作してください。</p>
         <div id="controls"></div>
@@ -138,6 +140,21 @@
         <div id="editNote" role="status"></div>
       </div>
       <div id="pack" class="page">
+        <div id="wardrobe" hidden>
+          <div id="fitting">
+            <canvas id="portrait" width="414" height="370" aria-label="正面から見た装備姿"></canvas>
+            <div id="kitSlots" role="group" aria-label="装備部位"></div>
+            <div id="kitStats" aria-label="装備による効果"></div>
+          </div>
+          <div id="kitPicker">
+            <div id="kitOptions">
+              <b id="kitLabel"></b>
+              <div id="weaponTabs"><button id="swordList">剣</button><button id="spearList">槍</button></div>
+              <button id="removeKit">外す</button>
+            </div>
+            <div id="kitList"></div>
+          </div>
+        </div>
         <div id="items"></div><div id="craft"></div>
       </div>
       <div id="storage" class="page">
@@ -157,6 +174,7 @@
 <script src="src/actors.js"></script>
 <script src="src/boundaries.js"></script>
 <script src="src/play.js"></script>
+<script src="src/equipment.js"></script>
 <script src="src/tools.js"></script>
 <script src="src/parts.js"></script>
 <script src="src/camera.js"></script>
@@ -165,6 +183,7 @@
 <script src="src/frontier-art.js"></script>
 <script src="src/food-art.js"></script>
 <script src="src/ui.js"></script>
+<script src="src/wardrobe.js"></script>
 <script src="src/detail-editor.js"></script>
 <script src="src/game.js"></script>
 </body>

@@ -23,6 +23,11 @@ function animalArt(g,a,t){
   const bird=a.species===4,turtle=a.species===5,deer=!a.species,cow=a.species===3,pig=a.species===1;
   const color=gameSpecies[a.species][2],height=turtle?.22:bird?.34:.6;
   const step=a.to?Math.sin(a.phase):0;
+  if(a.counter){
+    const h=a.y+1.39+Math.sin(22*t)*.045;
+    g.cuboid(a.x,h,a.z,.12,.3,.12,'#ff502f',0,1);
+    g.cuboid(a.x,h-.25,a.z,.12,.12,.12,'#fff298',0,1);
+  }
   atYaw(g,[a.x,a.y,a.z],a.yaw,()=>{
     const part=(...args)=>g.cuboid(...args);
     for(const side of [-1,1]){

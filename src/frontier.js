@@ -267,6 +267,7 @@ function stockHerd(saved=[]){
 function tickHerd(dt){
   for(const a of herd){
     if(a.gone){a.gone=Math.max(0,a.gone-dt);continue;}
+    if(a.counter)continue;
     if(foodDistance(a)>36)continue;
     if(!foodFloor(a.node)){
       const [x,,z]=a.home;
@@ -292,7 +293,7 @@ function hunt(a,damage){
   if(!damage)return name+'が振り向いた';
   a.hp-=damage;
   if(a.hp>0){a.wait=0;return name+'　残り '+a.hp+' / '+max;}
-  a.gone=55;a.hp=max;
+  a.gone=55;a.hp=max;a.counter=0;
   if(!free)for(const id of items)inventory[id]++;
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
@@ -436,9 +437,10 @@ function advanceArrow(a,dt){
 }
 function tickFrontier(dt){
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
+  const counterMessage=tickCounters(dt);
   tickHerd(dt);tickCrops(dt);
   const fuelMessage=tickFuel(dt);
-  let message=tickSpread(dt)||fuelMessage,dirty=!!message;
+  let message=tickSpread(dt)||counterMessage||fuelMessage,dirty=!!message;
   for(let i=flights.length-1;i>=0;i--){
     const a=flights[i],steps=Math.ceil(dt*120);
     for(let k=0;k<steps;k++){
@@ -457,6 +459,7 @@ function tickFrontier(dt){
   return {message,dirty};
 }
 function useNewTool(id,h){
+  if(weapon(id))return swingWeapon(id,h);
   if(isBow(id))return launch();
   if(id===IGNITER){
     if(isBurning(h)){putOut(h);return '消火しました';}
@@ -476,20 +479,16 @@ function useNewTool(id,h){
     if(!free)inventory[HEMP]++;
     return free?'草地を耕しました':'草地を耕しました　麻 ＋1';
   }
-  const dir=look(player.yaw,player.pitch);
-  if(id===SPEAR||id===DAGGER){
-    const animal=lineTarget(eyePos(),dir,Math.min(id===SPEAR?3.6:2,h?.distance??reach),true);
-    if(animal)return hunt(animal.actor,id===SPEAR?4:3);
-    if(id===DAGGER&&[HIDE,SINEW].includes(h?.id)&&!carriesDetail([h.x,h.y,h.z])&&dig(h))return materials[h.id][0]+'を切り出しました';
-    if(id===DAGGER)return '2マス以内の獲物か皮・腱を狙おう';
-  }
-  if(id===ROD||id===SPEAR){
-    if(fishDelay>0)return '魚が戻るまで '+Math.ceil(fishDelay)+'秒';
-    const water=raycast(eyePos(),dir,id===ROD?reach:3.6,'fishing');
+  if(id===ROD){
+    const water=raycast(eyePos(),look(player.yaw,player.pitch),reach,'fishing');
     if(water?.id!==WATER)return '池の水面を狙おう';
-    const count=id===ROD?(inventory[NET]?3:2):1;
-    if(!free)inventory[FISH]+=count;
-    fishDelay=4;return free?'魚を獲りました':'魚 ＋'+count;
+    return catchFish(id);
   }
   return '';
+}
+function catchFish(id){
+  if(fishDelay>0)return '魚が戻るまで '+Math.ceil(fishDelay)+'秒';
+  const count=id===ROD?(inventory[NET]?3:2):1;
+  if(!free)inventory[FISH]+=count;
+  fishDelay=4;return free?'魚を獲りました':'魚 ＋'+count;
 }

@@ -1,0 +1,108 @@
+'use strict';
+// The right hand is the current belt slot. The five other slots reference stock,
+// never copies of it. Keep creative choices separate from the adventure save.
+const outfitSlots=Object.keys(wearSlots).filter(s=>s!=='hand');
+let outfits=[{},{}],meleeDelay=0,guardFlash=0;
+function wearing(slot){
+  const id=slot==='hand'?belt[chosen]:outfits[+free][slot];
+  return equipment[id]?.slot===slot&&(free||inventory[id]>0)?id:0;
+}
+function loadOutfits(saved){
+  outfits=[{},{}];meleeDelay=guardFlash=0;
+  if(!saved&&inventory[LEATHER_COAT])outfits[0].armor=LEATHER_COAT;
+  for(const i of [0,1])for(const slot of outfitSlots){
+    const id=saved?.[i]?.[slot];
+    if(Number.isInteger(id)&&equipment[id]?.slot===slot&&(i||inventory[id]>0))outfits[i][slot]=id;
+  }
+}
+function takeOff(slot){
+  if(slot!=='hand'){delete outfits[+free][slot];return;}
+  if(!wearing('hand'))return;
+  const other=belt.findIndex(id=>!weapon(id));
+  if(other>=0)chosen=other;
+  else belt[chosen]=GRASS;
+}
+function kitMultiplier(stat){
+  let n=100;
+  for(const slot of outfitSlots)n+=equipment[wearing(slot)]?.[stat]||0;
+  return n/100;
+}
+function impactRatio(front){
+  let ratio=1;
+  for(const slot of outfitSlots){
+    if(!front&&slot==='shield')continue;
+    ratio*=1-(equipment[wearing(slot)]?.resist||0)/100;
+  }
+  return ratio;
+}
+function facingImpact(o){
+  const x=o.x-player.x,z=o.z-player.z;
+  return Math.hypot(x,z)>.001&&x*Math.sin(player.yaw)-z*Math.cos(player.yaw)>=.5*Math.hypot(x,z);
+}
+function absorbImpact(o){
+  const front=facingImpact(o);
+  if(front&&wearing('shield'))guardFlash=.32;
+  return impactRatio(front)*(mealActive('guard')?.5:1);
+}
+// Melee obeys movement barriers, including bullet-permeable fences. A sweep
+// tests the line to each animal, not only the one through the crosshair.
+function meleeTargets(id){
+  const d=equipment[id],eye=eyePos(),dir=look(player.yaw,player.pitch);
+  const hits=[];
+  for(const a of herd){
+    if(a.gone)continue;
+    const point=foodCentre(a),v=point.map((x,i)=>x-eye[i]);
+    const length=Math.hypot(...v),depth=v.reduce((s,x,i)=>s+x*dir[i],0);
+    const radius=a.species===4?.34:.45;
+    if(depth<=0||length>d.range+radius)continue;
+    if(d.style==='spear'){
+      if(length*length-depth*depth>radius*radius)continue;
+    }else{
+      const pitch=Math.atan2(v[1],Math.hypot(v[0],v[2]));
+      const dot=v[0]*Math.sin(player.yaw)-v[2]*Math.cos(player.yaw);
+      if(dot<Math.cos(Math.PI/4)*Math.hypot(v[0],v[2])||Math.abs(pitch-player.pitch)>.52)continue;
+    }
+    if(clearSight(eye,point))hits.push({a,length});
+  }
+  hits.sort((a,b)=>a.length-b.length);
+  return d.style==='spear'?hits.slice(0,1):hits;
+}
+function swingWeapon(id,h){
+  if(meleeDelay>0||!weapon(id)||heldTool()!==id)return '';
+  const d=equipment[id],hits=meleeTargets(id);
+  meleeDelay=d.delay;
+  if(hits.length){
+    const messages=hits.map(({a})=>{
+      const report=hunt(a,d.damage);
+      // Wounded boars warn before countering, never chase the player.
+      if(a.species===1&&!a.gone&&foodDistance(a)<2.5&&!a.counter){
+        a.counter=.85;a.yaw=Math.atan2(player.x-a.x,player.z-a.z);
+        return report+'　反撃！ 離れるか楯を向けよう';
+      }
+      return report;
+    });
+    return messages.join(' ／ ');
+  }
+  if(id===DAGGER&&[HIDE,SINEW].includes(h?.id)&&!carriesDetail([h.x,h.y,h.z])&&dig(h))return materials[h.id][0]+'を切り出しました';
+  if(d.style==='spear'){
+    const water=raycast(eyePos(),look(player.yaw,player.pitch),d.range,'fishing');
+    if(water?.id===WATER)return catchFish(id);
+  }
+  return materials[id][0]+'　獲物に照準を合わせよう（'+d.range+'マス）';
+}
+function tickCounters(dt){
+  guardFlash=Math.max(0,guardFlash-dt);
+  meleeDelay=Math.max(0,meleeDelay-dt);
+  let text='';
+  for(const a of herd){
+    if(!a.counter||a.gone)continue;
+    a.counter=Math.max(0,a.counter-dt);
+    if(a.counter||foodDistance(a)>=2.5||!foodVisible(a))continue;
+    const dx=player.x-a.x,dz=player.z-a.z;
+    const strength=absorbImpact(a),force=12*strength/(Math.hypot(dx,dz)||1);
+    knockX=dx*force;knockZ=dz*force;
+    if(!player.fly){player.vy=Math.max(player.vy,6*strength);player.grounded=false;}
+    text=facingImpact(a)&&wearing('shield')?'楯で猪の反撃を受けた':'猪の反撃！';
+  }
+  return text;
+}

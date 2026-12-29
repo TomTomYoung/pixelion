@@ -94,7 +94,9 @@ function updateHud(){
   $('itemTitle').textContent=materials[id][0];
   const tool=heldTool();
   if(tool!==SCOPE)zoomed=false;
-  $('build').textContent=isBow(id)?'射る':isDish(id)?'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
+  const shield=wearing('shield');
+  if(shield)$('wornShield').src=cubeIcon(shield);
+  $('build').textContent=weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isBow(id)?'射る':isDish(id)?'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
   $('mount').hidden=!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
   $('mountName').textContent=isBow(tool)?'矢を替える':'取付先　'+mountNames[mountMode];
   $('toolAction').hidden=!isTool(id)&&!isPart(id)&&!isDish(id)&&!isCookware(id);
@@ -200,11 +202,14 @@ function itemInfo(id){
 function showToolState(cam,plan,t,part){
   const id=heldTool(),scoped=magnified();
   $('scopeMask').hidden=!scoped;
+  const left=$('wornShield');
+  left.hidden=!wearing('shield')||cam.showAvatar||scoped;
+  if(!left.hidden)left.classList.toggle('parry',guardFlash>0);
   const sprite=$('heldSprite');
   sprite.hidden=!(id||part&&(free||inventory[part.id]))||cam.showAvatar||scoped;
   if(!sprite.hidden){
     const age=t-swingTime,swipe=age<.26?Math.sin(Math.PI*age/.26):0;
-    sprite.style.transform='translateY('+(walking*Math.sin(stride)*6+swipe*12)+'px) rotate('+(-12-swipe*32)+'deg)';
+    sprite.style.transform=weapon(id)?(equipment[id].style==='spear'?'translate('+(-32*swipe)+'%,'+(-22*swipe)+'%) rotate(8deg)':'translateX('+(-73*swipe)+'%) rotate('+(-13-78*swipe)+'deg)'):'translateY('+(walking*Math.sin(stride)*6+swipe*12)+'px) rotate('+(-12-swipe*32)+'deg)';
   }
   if(part){
     const empty=!free&&!inventory[part.id];
@@ -225,6 +230,13 @@ function showToolState(cam,plan,t,part){
     $('dial').classList.toggle('arrived',arrived);
   }
   if(!id)desc='手元にありません';
+  else if(weapon(id)){
+    const d=equipment[id],hits=meleeTargets(id);
+    const names=hits.map(({a})=>gameSpecies[a.species][0]+' '+a.hp).join('・');
+    const msg=(touch?'':'右クリック　')+(d.style==='spear'?'突く':'斬る')+'　'+d.range+'マス'+(names?'　'+names:'');
+    if($('toolAction').textContent!==msg)$('toolAction').textContent=msg;
+    return;
+  }
   else if(isBow(id)){
     const ammo=chooseAmmo();
     desc=ammo?materials[ammo][0]+' × '+(free?'∞':inventory[ammo]):'矢がありません';
@@ -238,12 +250,14 @@ function showToolState(cam,plan,t,part){
 }
 function refreshPack(message=''){
   slots('packBelt');
-  if(free)tab='items';
-  const crafting=tab==='craft';
-  $('itemsTab').classList.toggle('current',!crafting);
+  if(free&&tab==='craft')tab='items';
+  const fitting=tab==='kit',crafting=tab==='craft';
+  fitPanel(fitting);
+  $('itemsTab').classList.toggle('current',!crafting&&!fitting);
   $('craftTab').classList.toggle('current',crafting);
   $('craftTab').hidden=free;
-  $('items').hidden=crafting;$('craft').hidden=!crafting;
+  $('items').hidden=crafting||fitting;$('craft').hidden=!crafting;
+  if(fitting){showFittings(message);return;}
   const toolsSelected=itemGroups[group]?.[1].includes(PICK);
   const partsSelected=itemGroups[group]?.[1].includes(FENCE);
   const farming=itemGroups[group]?.[1].includes(FLOUR);
@@ -266,7 +280,7 @@ function refreshPack(message=''){
     $('groups').append(b);
   });
   function match(id,recipe){
-    if(!materials[id][0].includes($('findItem').value.trim()))return false;
+    if(!materials[id][0].includes($('findItem').value.trim().replaceAll('盾','楯')))return false;
     if(group<0)return true;
     if(farming&&plant[id])return true;
     if(cooking&&(isDish(id)||id===POT))return true;
@@ -282,6 +296,9 @@ function refreshPack(message=''){
     button.disabled=!free&&!inventory[i];button.title=itemInfo(i);
     button.innerHTML='<img alt="" src="'+cubeIcon(i)+'">'+materials[i][0]+'<small>'+(free?'∞':inventory[i])+'</small>';
     button.onclick=()=>{
+      if(wearable(i)){
+        equip(i);sfx('tap');refreshPack(storeGame()?materials[i][0]+'を装備しました':'保存できませんでした');return;
+      }
       if(isArrow(i)){
         armArrow(i);refreshPack(materials[i][0]+(isBow(heldTool())?'を選択しました':'を選択。弓を作ってください'));return;
       }
@@ -300,7 +317,7 @@ function refreshPack(message=''){
     button.className='recipe';button.disabled=!canMake(r);
     button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small>'+(need?'<small class="gear">'+need+'</small>':'')+'<small class="effect">'+itemInfo(id)+'</small></span><span class="plus">'+(button.disabled?'不足':isDish(id)?'調理':'作る')+'</span>';
     button.onclick=()=>{
-      if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(isArrow(id)?isBow(heldTool())?'弓にセット':'弓も作ってください':(chosen+1)+' 番に装備中'));}
+      if(make(r)){sfx('craft');refreshPack(materials[id][0]+' × '+n+' を作りました。'+(wearable(id)?wearSlots[equipment[id].slot]+'に装備中':isArrow(id)?isBow(heldTool())?'弓にセット':'弓も作ってください':(chosen+1)+' 番に装備中'));}
     };
     craft.append(button);
   }
@@ -322,6 +339,7 @@ function showPage(next,filterItem=0){
   resetInput();
   if(document.pointerLockElement)document.exitPointerLock();
   $('overlay').hidden=false;$('corner').hidden=true;$('hud').hidden=true;
+  $('panel').classList.remove('fitting');
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
@@ -331,7 +349,7 @@ function showPage(next,filterItem=0){
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
   if(next==='pack'){
     $('findItem').value='';group=filterItem?itemGroups.findIndex(([,ids])=>ids.includes(filterItem)):-1;
-    tab=!free && (filterItem || inventory[ORE] && inventory[LOG] && !earned)?'craft':'items';
+    tab=filterItem==='kit'?'kit':!free && (filterItem || inventory[ORE] && inventory[LOG] && !earned)?'craft':'items';
     refreshPack();
   }
   if(next==='prefsPage')syncOptions();
@@ -349,7 +367,7 @@ function start(){
   updateHud();resetInput();lockMouse();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 T 道具　 Y 弓矢　 J 料理　 G 部品　 V 視点　 R 仕掛け　 B 細部　 Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 K 装備　 T 道具　 Y 弓矢　 J 料理　 G 部品　 V 視点　 R 仕掛け　 B 細部　 Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }
@@ -437,4 +455,5 @@ function foodHud(o){
 }
 $('findItem').oninput=()=>{
   group=-1;refreshPack();document.querySelector('.scroll').scrollTop=0;
+  if(tab==='kit')$('kitList').scrollTop=0;
 };

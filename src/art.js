@@ -178,12 +178,71 @@ function materialArt(id,rect,edge){
     if(s==='bellows'||s==='honey'||s==='coil')for(let y=4;y<14;y+=3)r(3,y,10,1,h);
   }
 }
+// Two tones of the item's material, a dark silhouette and a distinct cut per slot.
+function kitArt(id,set){
+  const {slot,style}=equipment[id],base=materials[id][1];
+  const tone=k=>'#'+rgb(base).map(v=>Math.min(255,Math.round(255*v*k)).toString(16).padStart(2,'0')).join('');
+  const hi=tone(1.4),lo=tone(.60),rim='#ffd66a',ink='#382338',shine='#fff6ce';
+  const bar=(x,y,w,h,c)=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++)set(x+i,y+j,c);};
+  if(slot==='hand'){
+    const spear=style==='spear',tip=id===DAGGER?11:14;
+    for(let x=2;x<=tip;x++){
+      const blade=x>=(spear?10:6),y=15-x;
+      set(x,y,blade?base:'#be7039');set(x,y+1,blade?lo:ink);
+      if(blade&&x<tip)set(x,y-1,hi);
+      if(blade&&x<tip-1&&(spear||id===age.obsSword&&x%2===0)){set(x,y+2,base);set(x,y-2,hi);}
+    }
+    if(spear){bar(8,5,3,3,rim);bar(8,8,2,2,'#df3637');set(9,10,'#ec612a');}
+    else{for(let i=0;i<6;i++){set(3+i,7+i,rim);set(3+i,8+i,'#b76332');}bar(5,9,2,2,lo);}
+    bar(1,12,2,3,rim);set(tip,15-tip,shine);return;
+  }
+  if(slot==='shield'){
+    for(let y=1;y<15;y++){
+      const r=style==='round'?Math.round(Math.sqrt(44-(y-7.5)**2)):style==='tower'?6:Math.min(6,15-y);
+      for(let x=8-r;x<8+r;x++){
+        const edge=x===8-r||x===7+r||y===1||y===14;
+        set(x,y,edge?rim:style==='woven'?(x+y)%3?base:lo:x%3===0?lo:x<8?hi:base);
+      }
+    }
+    bar(5,5,6,4,lo);bar(6,4,4,6,lo);bar(6,5,4,4,rim);bar(7,6,2,2,shine);return;
+  }
+  if(slot==='feet'){
+    const h=['boots','plate','spring'].includes(style)?9:style==='sandal'||style==='geta'?2:5;
+    bar(8,11-h,5,h,base);bar(8,10-h,6,2,hi);
+    bar(3,10,10,3,base);bar(5,9,7,2,base);bar(2,11,3,2,hi);bar(2,13,11,1,lo);
+    if(style==='fins'){bar(1,9,4,5,hi);bar(1,10,6,1,base);}
+    if(style==='geta'){bar(4,14,2,1,ink);bar(10,14,2,1,ink);}
+    if(style==='spring')for(let x=3;x<12;x+=3)bar(x,12,1,2,rim);
+    for(let j=0;j<h;j+=3)bar(7,10-j,4,1,rim);
+    return;
+  }
+  if(slot==='bottom'){
+    const h=style==='short'?6:10;
+    for(const x of [3,9]){
+      bar(x,3,4,h,base);bar(x,3,1,h,hi);bar(x,3+h,4,1,lo);
+      if(style==='wide'||style==='wrap')bar(x-1,7,6,6,base);
+    }
+    bar(3,2,10,4,base);bar(3,2,10,2,lo);bar(7,2,2,2,rim);return;
+  }
+  const armor=slot==='armor';
+  for(const x of [1,11]){
+    if(style!=='vest'){bar(x,3,4,armor?4:7,lo);bar(x,3,4,2,hi);}
+  }
+  bar(4,2,8,12,base);bar(4,3,1,10,hi);bar(11,3,1,10,lo);
+  bar(6,2,4,2,ink);bar(7,4,2,1,ink);
+  if(armor)for(let y=6;y<12;y+=2)for(let x=4;x<=11;x++)set(x,y,style==='mail'&&x%2?hi:lo);
+  if(style==='robe')for(let j=0;j<5;j++)bar(9-j,4+j,2,1,shine);
+  if(style==='coat'||style==='shirt')bar(7,5,1,7,lo);
+  bar(4,11,8,2,ink);bar(7,11,2,2,rim);
+  if(armor){bar(6,6,4,2,rim);bar(7,5,2,4,rim);bar(7,6,2,2,shine);}
+}
 function paintTool(id,rect){
   const pixels=Array.from({length:16},()=>Array(16).fill(''));
   const set=(x,y,c)=>{if(pixels[y]&&x>=0&&x<16)pixels[y][x]=c;};
   const ink='#192436',wood='#a14a23',gold='#ffc74a',light='#fff7bd',
     metal='#7199ac',silver='#e6fbff',steel='#405377';
-  if(isGear(id)||isArrow(id)){equipmentArt(id,set);
+  if(equipment[id])kitArt(id,set);
+  else if(isGear(id)||isArrow(id)){equipmentArt(id,set);
   }else if(id===SUSHI_BELL){
     for(let y=2;y<=13;y++)for(let x=2;x<=13;x++){
       const d=Math.abs(x-7.5);
@@ -272,7 +331,7 @@ function tileArt(id){
   // Auxiliary tiles share numbers with non-block items, never their pixels.
   let base=(id<turfSide||id>=REEL)&&materials[id]?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
-  if(isTool(id)||isArrow(id)){paintTool(id,rect);paint.restore();return;}
+  if(isTool(id)||isArrow(id)||wearable(id)&&id!==LEATHER_COAT){paintTool(id,rect);paint.restore();return;}
   if(id>=HERB && id<=BELL) {
     for(let i=0;i<6;i++) {
       const x=1+Math.floor(i*2.5),y=7+Math.floor(rnd(i)*6);
@@ -634,7 +693,13 @@ function cubeIcon(id) {
   const c=document.createElement('canvas');c.width=c.height=64;
   const g=c.getContext('2d');g.imageSmoothingEnabled=false;
   if(isPart(id)){partIcon(g,id);return icons[id]=c.toDataURL();}
-  if(isTool(id)||isArrow(id)||isDish(id)||isCookware(id)){
+  if(id===LEATHER_COAT){
+    const c2=document.createElement('canvas');c2.width=c2.height=16;
+    const p=c2.getContext('2d');
+    paintTool(id,(x,y,w,h,color)=>{p.fillStyle=color;p.fillRect(x,y,w,h);});
+    g.drawImage(c2,0,0,64,64);return icons[id]=c.toDataURL();
+  }
+  if(isTool(id)||isArrow(id)||wearable(id)||isDish(id)||isCookware(id)){
     g.drawImage(atlas,id%8*16,(id>>3)*16,16,16,0,0,64,64);
     return icons[id]=c.toDataURL();
   }

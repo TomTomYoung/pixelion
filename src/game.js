@@ -56,7 +56,7 @@ function useHandTool(hit){
     const msg=useNewTool(id,hit);
     if(!msg)return;
     if((id===HOE||id===DAGGER)&&hit&&!hit.panel)invalidate(hit.x,hit.z);
-    sfx(isBow(id)?'shoot':'tap');swingTime=elapsed;updateHud();toast(msg,1400);
+    sfx(isBow(id)?'shoot':weapon(id)?'impact':'tap');swingTime=elapsed;updateHud();toast(msg,1400);
     if(!storeGame())toast('保存できませんでした');return;
   }
   if(id===SUSHI_BELL||id===CHILLER){
@@ -89,6 +89,9 @@ function useHandTool(hit){
 }
 function interact(which){
   const hit=aim();
+  if(which==='place'&&wearable(belt[chosen])){
+    action=null;equip(belt[chosen]);updateHud();storeGame();return;
+  }
   if(which==='place'&&plant[belt[chosen]]&&soilReady(hit)){
     action=null;toast(sow(hit,belt[chosen]));updateHud();storeGame();return;
   }
@@ -166,6 +169,10 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='editor' && k==='Escape'){e.preventDefault();closeEditor();return;}
+  if(k==='KeyK'&&(mode==='playing'||mode==='pack')){
+    if(mode==='pack'&&tab==='kit')back();else showPage('pack','kit');
+    return;
+  }
   if((k==='KeyT'||k==='KeyG'||k==='KeyY'||k==='KeyJ')&&(mode==='playing'||mode==='pack')){
     const item=k==='KeyG'?FENCE:k==='KeyY'?BOW:k==='KeyJ'?PAN:PICK;
     if(mode==='pack'&&itemGroups[group]?.[1].includes(item))back();

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','tools','parts','camera','food','frontier'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','frontier'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('283 items in 13 groups, with 204 blocks, 23 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('330 items in 16 groups, with 204 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,283);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,204);assert.equal(ids.filter(isTool).length,23);
+  assert.equal(ids.length,330);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,204);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,223);
+  assert.equal(recipes.length,270);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -257,7 +257,7 @@ testGame('283 items in 13 groups, with 204 blocks, 23 tools, 14 arrows and 22 pa
     for(const [t,n] of cost)inventory[t]=n;
     const gear=requires[id]||[];
     for(const m of gear){assert(reachable.has(m));enable(m);}
-    assert(make(r));assert.equal(isArrow(id)?selectedArrow:belt[chosen],id);
+    assert(make(r));assert.equal(isArrow(id)?selectedArrow:wearable(id)?wearing(equipment[id].slot):belt[chosen],id);
     assert.equal(inventory[id],count);
     assert.equal(inventory.reduce((a,b)=>a+b),count+gear.filter(m=>!hearths.includes(m)).length);
   }
@@ -375,8 +375,8 @@ testGame('A tool is a reusable stack, never terrain. Storage and slot survive re
     assert.equal(heldTool(),0);
   }
   assert(storeGame());restoreGame();
-  assert.equal(boxTotal(chestKey),23);
-  assert.equal(belt[chosen],LAMINATED);
+  assert.equal(boxTotal(chestKey),itemIds.filter(isTool).length);
+  assert.equal(belt[chosen],age.starSpear);
   equip(COMPASS);
   assert.equal(transferStack(chestKey,COMPASS,false,false),1);
   assert.equal(heldTool(),COMPASS);
@@ -986,4 +986,74 @@ testGame('All thirteen crops plant, grow, reload, harvest once and respect occup
   free=true;sow(h,WHEAT);tickCrops(100);free=false;harvest(h);assert.equal(inventory[WHEAT],3);
   sow(h,WHEAT);dig(h);assert.equal(inventory[WHEAT],3);assert(!cropUnderAim(h));
   setBlock(60,45,84,MAT);storeGame();restoreGame();assert.equal(get(60,45,84),MAT);assert(MAT>255);
+});
+
+testGame('All 50 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
+  const ids=Object.keys(equipment).map(Number);
+  assert.equal(ids.length,50);
+  for(const id of ids){
+    const {slot}=equipment[id];inventory[id]=1;equip(id);assert.equal(wearing(slot),id);
+    assert.equal(inventory[id],1);
+    if(id!==LEATHER_COAT)assert(!solid(id));
+    takeOff(slot);assert.equal(wearing(slot),0);
+  }
+  const set=[age.bronzeSword,age.bronzeShield,age.woolJacket,age.silkPants,LEATHER_COAT,age.clogs];
+  set.forEach(equip);storeGame();restoreGame();
+  assert.deepEqual(Object.keys(wearSlots).map(wearing),set);
+  assert(kitMultiplier('walk')<1&&kitMultiplier('jump')>1);
+  free=true;equip(age.springBoots);free=false;assert.equal(wearing('feet'),age.clogs);
+  setBlock(60,45,85,CHEST);const box=index(60,45,85);
+  transferStack(box,age.bronzeShield,true,true);assert(!wearing('shield'));
+  transferStack(box,age.bronzeShield,false,true);assert(!wearing('shield'));
+  loadOutfits([{armor:age.clogs,shield:999,feet:age.flippers}]);assert(!wearing('armor')&&!wearing('shield'));
+  loadOutfits(null);assert.equal(wearing('armor'),LEATHER_COAT);takeOff('armor');
+  storeGame();restoreGame();assert(!wearing('armor'));
+});
+
+testGame('Sword sweep, cooldown, line of sight and nearest-only spear thrust. Fishing yields one fish',()=>{
+  Object.assign(player,{x:64.5,y:45,z:88.5,yaw:0,pitch:-.55});
+  const [left,right]=herd;positionFood(left,[63,45,86]);positionFood(right,[65,45,86]);
+  inventory[age.woodSword]=1;equip(age.woodSword);
+  assert.equal(meleeTargets(heldTool()).length,2);
+  useNewTool(heldTool());useNewTool(heldTool());assert.equal(left.hp,2);assert.equal(right.hp,3);
+  tickCounters(.7);setBlock(64,46,87,ROCK);assert.equal(meleeTargets(heldTool()).length,0);
+  setBlock(64,46,87,AIR);
+  const fence='2:64:46:88';details.attach(fence,panelKit('fence'));
+  assert(details.allows(fence,'bullet'));assert.equal(meleeTargets(heldTool()).length,0);details.take(fence);
+  positionFood(left,[64,45,85]);positionFood(right,[64,45,84]);player.pitch=-.34;
+  inventory[age.steelSpear]=1;equip(age.steelSpear);
+  const hit=meleeTargets(heldTool());assert.equal(hit.length,1);assert.equal(hit[0].a,left);
+  useNewTool(heldTool());assert(left.gone);assert.equal(right.hp,3);
+  tickCounters(1);right.gone=1;setBlock(64,45,86,WATER);player.pitch=-.5;
+  useNewTool(heldTool());assert.equal(inventory[FISH],1);
+});
+
+testGame('Shield faces the impact, armor works from either side. A missed boar counter has no impulse',()=>{
+  Object.assign(player,{x:64.5,y:45,z:88.5,yaw:0,pitch:-.5});
+  const boar=herd[1];positionFood(boar,[64,45,86]);
+  for(const id of [age.boardShield,LEATHER_COAT,age.woodSword]){inventory[id]=1;equip(id);}
+  assert.equal(absorbImpact(boar),.35);player.yaw=Math.PI;assert.equal(absorbImpact(boar),.5);
+  player.yaw=0;useNewTool(heldTool());assert(boar.counter);
+  assert(!tickCounters(.6));assert(!knockZ);
+  assert(tickCounters(.3).includes('楯'));assert(Math.abs(knockZ-4.2)<.00001);
+  knockZ=0;boar.counter=.2;player.z+=1;tickCounters(.3);assert(!knockZ);
+  player.z--;boar.counter=.2;setBlock(64,45,87,ROCK);tickCounters(.3);assert(!knockZ);
+  const tofu=foodActors.find(o=>o.tofu);positionFood(tofu,[64,45,86]);setBlock(64,45,87,AIR);
+  tofuBlast(tofu);const guarded=knockZ;takeOff('shield');takeOff('armor');tofuBlast(tofu);
+  assert(guarded>0&&Math.abs(guarded/knockZ-.35)<.00001);
+});
+
+testGame('Footwear changes ground speed, jump and swimming. Walking modifiers do not leak into flight',()=>{
+  function probe(id,water=false,fly=false){
+    takeOff('feet');if(id){inventory[id]=1;equip(id);}
+    Object.assign(player,{x:60.5,y:46,z:84.5,fly,grounded:true,yaw:0,vy:0});
+    put(60,45,84,SOIL);put(60,46,84,water?WATER:AIR);
+    move(.025,1,0,1,false);
+    return [84.5-player.z,player.vy];
+  }
+  assert(probe(age.flippers,true)[0]>probe(0,true)[0]);
+  assert(probe(age.flippers)[0]<probe(0)[0]);
+  assert(probe(age.springBoots)[1]>probe(0)[1]);
+  assert(probe(age.clothShoes)[0]>probe(0)[0]);
+  assert.deepEqual(probe(age.clothShoes,false,true),probe(0,false,true));
 });
