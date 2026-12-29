@@ -60,7 +60,7 @@ function outline(g,hit,color='#fffad6') {
 // One model per occupied slot, even with several parent claims. Timber,
 // glass and the fence slats below are visual details of the panel itself.
 const detailMesh=new Mesh();
-let meshedRevision=-1;
+let meshedRevision=-1,meshedSupply=-1;
 function panelBox(g,key,x,y,z,w,h,d,color,kind=0) {
   const [axis,...p]=gridParts(key),[u,v]=panelAxes[axis],size=[0,0,0];
   p[u]+=x;p[v]+=y;p[axis]+=z;
@@ -163,13 +163,14 @@ function panelModel(g,key,f,opened=Number(f.pass.person)) {
   }
 }
 function drawBoundaries(){
-  if(meshedRevision!==details.rev){
+  if(meshedRevision!==details.rev||meshedSupply!==supplyRevision){
+    meshedSupply=supplyRevision;
     const g=new Geometry();
     for(const [key,f] of details.panels)if(!movingGates.has(key))panelModel(g,key,f);
     for(const [key,line] of details.edges) {
       const [a,...p]=gridParts(key),dims=[.113,.113,.113];
       dims[a]=1;p[a]+=.5;
-      g.cuboid(...p,...dims,frameColors[line.type]);
+      g.cuboid(...p,...dims,liveEdges.has(key)?'#ffd04e':frameColors[line.type],0,liveEdges.has(key)?1:0);
       for(const offset of [-.427,.427]){
         const band=[.125,.125,.125];band[a]=.044;
         g.cuboid(...shiftCell(p,a,offset),...band,line.type==='iron'?'#a8d4df':'#643530');
@@ -177,7 +178,7 @@ function drawBoundaries(){
     }
     for(const [key,point] of details.points){
       const p=gridParts(key).slice(1);
-      g.cuboid(...p,.181,.181,.181,frameColors[point.type]);
+      g.cuboid(...p,.181,.181,.181,livePins.has(key)?'#fff77b':frameColors[point.type],0,livePins.has(key)?1:0);
       g.cuboid(...p,.113,.113,.202,point.type==='wood'?'#ffc257':'#bdf7f6');
     }
     detailMesh.update(g);meshedRevision=details.rev;

@@ -232,7 +232,7 @@ const CU=product('cu','銅塊','d67c46','bar',3,[[NATIVE,1]],'自然銅を石槌
   ALU=product('aluminium','アルミニウム','b1ceda','bar',4,[[BAUXITE,1],[BATTERY,1]],'飛行装置の軽量部材',[FORGE]),
   TI=product('titanium','チタン','8995cc','bar',3,[[TITAN_ORE,1],[ALU,1]],'浮遊装置の軽量部材',[FORGE]),
   CIRCUIT=product('circuit','電子回路','207c6c','chip',2,[[SOLDER,1],[SILVER_WIRE,1],[GOLD_FOIL,1]]),
-  SENSOR=product('sensor','感知灯','42bfc9','cell',2,[[CIRCUIT,1],[LENS,1]],'発電機の近くで人が近づくと光る'),
+  SENSOR=product('sensor','感知灯','42bfc9','cell',2,[[CIRCUIT,1],[LENS,1]],'発電機と銅端子・銅の線で結ぶ。6マス未満で点灯'),
   WEATHER=product('weather','空の温度計','bb5e46','dial',1,[[MERCURY,1],[PANE,1]],'設置して調べると高度と時刻から気温を表示'),
   STAR_CORE=product('core','星晶核','3de9ec','core',1,[[METEOR,1],[ORE,2],[CIRCUIT,1]]),
   LIFT=product('lift','浮遊装置','8492de','core',1,[[STAR_CORE,1],[TI,1],[SPRING_STEEL,1]],'上に乗ると上空へ浮かび上がる'),
@@ -274,10 +274,10 @@ const CANVAS_FACE=fitting('tentFace','革の天幕','d28558','cover',4,[[TENT,1]
   MIRROR_FACE=fitting('mirrorFace','銀の鏡板','99d7ec','cover',2,[[MIRROR,1]],'遮蔽用の銀色の面'),
   ROPE_EDGE=fitting('ropeEdge','縄の線','d39f51','line',4,[[ROPE,1]],'辺に沿わせる縄'),
   BONE_EDGE=fitting('boneEdge','骨の線','e3d6b7','line',4,[[BONE,1]],'辺に取り付ける骨組み'),
-  CU_EDGE=fitting('cuEdge','銅の線','e98953','line',8,[[REEL,1]],'辺に沿わせる銅線'),
+  CU_EDGE=fitting('cuEdge','銅の線','e98953','line',8,[[REEL,1]],'銅端子を結んで送電。通電すると金色になる'),
   ROPE_PIN=fitting('ropePin','縄の結び目','c99e5f','pin',4,[[CORD,1]],'頂点の結び目'),
   BONE_PIN=fitting('bonePin','骨釘','e5dfce','pin',4,[[BONE,1]],'頂点の骨製の留め具'),
-  CU_PIN=fitting('cuPin','銅端子','d77040','pin',4,[[NEEDLE_CU,1]],'頂点の銅製の留め具');
+  CU_PIN=fitting('cuPin','銅端子','d77040','pin',4,[[NEEDLE_CU,1]],'発電機・感知灯の頂点に付けて銅の線と接続');
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
 const isGear=id=>forms[id]?.startsWith('tool:')||false;

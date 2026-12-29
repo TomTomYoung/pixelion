@@ -879,7 +879,10 @@ testGame('Hunting, fishing, bellows, electricity, transfers and resource protect
   free=true;hunt(herd[1],5);assert(!inventory[TUSK]);free=false;
   Object.assign(player,{x:64.5,y:45,z:88.5,pitch:-.5});
   setBlock(64,45,86,WATER);useNewTool(ROD,null);assert.equal(inventory[FISH],2);useNewTool(ROD,null);assert.equal(inventory[FISH],2);
-  setBlock(64,45,86,WIND);setBlock(65,45,86,SENSOR);assert.equal(deviceLights().length,1);
+  setBlock(64,45,86,WIND);setBlock(65,45,86,SENSOR);assert.equal(deviceLights().length,0);
+  for(const x of [64,65])details.claim(details.points,gridKey(3,[x,46,86]),'copper',loose);
+  details.claim(details.edges,gridKey(0,[64,46,86]),'copper',loose);
+  assert.equal(deviceLights().length,1);
   setBlock(64,48,86,ROCK);assert(!deviceLights().length);
   setBlock(64,45,86,TRANSFER);setBlock(68,45,86,TRANSFER);
   setBlock(68,46,86,ROCK);const t={x:64,y:45,z:86,id:TRANSFER};
@@ -935,4 +938,24 @@ testGame('Wildfire spreads across faces once, respects panels, water and parents
   details.claim(details.edges,gridKey(0,[60,45,86]),'wood',cellParent([60,45,86]));assert(!kindle(at(60)));
   assert(kindle(at(61)));settings.spread=false;tickSpread(1);assert(!burning.size&&!kindle(at(61)));
   setBlock(61,45,86,CHEST);settings.spread=true;assert(!kindle(at(61)));
+});
+
+testGame('Grid requires two copper terminals, follows turns beyond eight cells and disconnects immediately',()=>{
+  const source={x:50,y:45,z:85,id:STEAM},lamp={x:64,y:45,z:86,id:SENSOR};
+  Object.assign(player,{x:64.5,y:45,z:88.5});inventory[FUEL]=1;
+  setBlock(50,45,85,STEAM);setBlock(64,45,86,SENSOR);fireState(source,true);
+  const wire=(a,x,z,t='copper')=>details.claim(details.edges,gridKey(a,[x,46,z]),t,loose);
+  for(let x=51;x<64;x++)wire(0,x,85);
+  wire(2,64,85);wire(2,64,86);wire(0,64,86);wire(0,64,87);wire(2,65,86);
+  const pin=x=>gridKey(3,[x,46,x===51?85:86]);
+  details.claim(details.points,pin(51),'copper',loose);
+  assert(!deviceLights().length);assert(liveEdges.size>10);
+  details.claim(details.points,pin(64),'copper',loose);assert.equal(deviceLights().length,1);
+  storeGame();restoreGame();assert.equal(deviceLights().length,1);
+  const cut=gridKey(0,[54,46,85]);details.release(details.edges,cut,loose);
+  assert(!deviceLights().length);wire(0,54,85,'iron');assert(!deviceLights().length);
+  details.release(details.edges,cut,loose);wire(0,54,85);assert.equal(deviceLights().length,1);
+  tickFuel(61);assert(!deviceLights().length&&!liveEdges.size);
+  setBlock(50,45,85,WATERWHEEL);assert(!deviceLights().length);put(49,45,85,WATER);assert.equal(deviceLights().length,1);
+  details.release(details.points,pin(51),loose);assert(!deviceLights().length);
 });

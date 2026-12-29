@@ -111,10 +111,78 @@ function activePower(d){
   return facesAround.some(([x,y,z])=>get(d.x+x,d.y+y,d.z+z)===WATER);
 }
 const facesAround=[[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
+// Adjacent copper edges share a grid vertex. Only terminals connect devices.
+let gridRevision=-1,lastSupply='',wireRuns=[],supplyRevision=0;
+const liveEdges=new Set(),livePins=new Set(),poweredLoads=new Set();
+function traceWires(){
+  const graph=new Map();
+  for(const [key,e] of details.edges){
+    if(e.type!=='copper')continue;
+    const [axis,...p]=gridParts(key),a=gridKey(3,p),b=gridKey(3,shiftCell(p,axis));
+    for(const [u,v] of [[a,b],[b,a]]){
+      if(!graph.has(u))graph.set(u,[]);
+      graph.get(u).push([v,key]);
+    }
+  }
+  wireRuns=[];const seen=new Set();
+  for(const start of graph.keys()){
+    if(seen.has(start))continue;
+    const pins=[],edges=new Set(),stack=[start];
+    while(stack.length){
+      const k=stack.pop();
+      if(seen.has(k))continue;
+      seen.add(k);
+      if(details.points.get(k)?.type==='copper')pins.push(k);
+      for(const [v,key] of graph.get(k)){edges.add(key);if(!seen.has(v))stack.push(v);}
+    }
+    wireRuns.push({pins,edges});
+  }
+  gridRevision=details.rev;
+}
+function updateGrid(){
+  const supply=[],loads=[];
+  for(const d of devices.values()){
+    if(d.id===SENSOR)loads.push(d);
+    else if(activePower(d))supply.push(d);
+  }
+  const stamp=supply.map(d=>d.key).join(',')+'|'+loads.map(d=>d.key).join(',');
+  if(details.rev===gridRevision&&stamp===lastSupply)return;
+  if(details.rev!==gridRevision)traceWires();
+  lastSupply=stamp;supplyRevision++;
+  liveEdges.clear();livePins.clear();poweredLoads.clear();
+  const ports=d=>d.ports??=boxSlots([d.x,d.y,d.z]).points;
+  const hot=new Set(supply.flatMap(ports));
+  const receivers=new Map();
+  for(const d of loads)for(const k of ports(d)){
+    if(!receivers.has(k))receivers.set(k,[]);
+    receivers.get(k).push(d.key);
+  }
+  for(const run of wireRuns){
+    const source=run.pins.filter(k=>hot.has(k));
+    if(!source.length)continue;
+    for(const k of run.edges)liveEdges.add(k);
+    for(const k of run.pins){
+      livePins.add(k);
+      if(source.length===1&&source[0]===k)continue;
+      for(const key of receivers.get(k)||[])poweredLoads.add(key);
+    }
+  }
+}
+function gridLabel(h){
+  updateGrid();
+  const d=devices.get(heatKey(h));
+  if(!d)return '';
+  const wired=boxSlots([d.x,d.y,d.z]).points.some(k=>details.points.get(k)?.type==='copper');
+  if(d.id===SENSOR)return poweredLoads.has(d.key)?'通電中':wired?'未通電　銅の線と電源を確認':'頂点に銅端子が必要';
+  if(!activePower(d))return '停止中';
+  return !wired?'発電中　頂点に銅端子が必要':boxSlots([d.x,d.y,d.z]).points.some(k=>livePins.has(k))?'送電中':'発電中　銅の線が必要';
+}
 function deviceLights(){
-  const lights=[],power=[...devices.values()].filter(activePower);
-  for(const d of devices.values())if(d.id===SENSOR&&Math.hypot(player.x-d.x-.5,player.y-d.y,player.z-d.z-.5)<6&&
-    power.some(p=>Math.hypot(p.x-d.x,p.y-d.y,p.z-d.z)<=8))lights.push([d.x+.5,d.y+.5,d.z+.5]);
+  const lights=[];updateGrid();
+  for(const key of poweredLoads){
+    const d=devices.get(key);
+    if(Math.hypot(player.x-d.x-.5,player.y-d.y,player.z-d.z-.5)<6)lights.push([d.x+.5,d.y+.5,d.z+.5]);
+  }
   for(const a of landed)if(arrows[a.id].effect==='light')lights.push(a.p);
   return lights;
 }
@@ -132,8 +200,7 @@ function useDevice(h){
     if(collides(d.x+.5,d.y+1,d.z+.5))return '次の転送台の上を空けてください';
     Object.assign(player,{x:d.x+.5,y:d.y+1,z:d.z+.5,vy:0});return '次の転送台へ移動しました';
   }
-  if([WIND,WATERWHEEL,STEAM].includes(h.id))
-    return activePower(devices.get(index(h.x,h.y,h.z)))?'発電中　8マス以内の感知灯に給電':'停止中　'+itemHelp[h.id];
+  if([WIND,WATERWHEEL,SENSOR].includes(h.id))return gridLabel(h)+'　'+itemHelp[h.id];
   return '';
 }
 const gameSpecies=[
