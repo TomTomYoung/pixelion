@@ -134,6 +134,7 @@ function actionName(id){
 }
 function activateTarget(){
   if(mode!=='playing')return;
+  if(holdingJack())return selectHull();
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   const pet=stockTarget(hit);if(pet)return openCare(pet);

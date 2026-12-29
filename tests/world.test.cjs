@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -1418,4 +1418,63 @@ testGame('Before iron, a waterside settler replenishes clay; filters, power, bin
   turnDrive(108);assert.equal(unloadMachine(d),20);assert.equal(inventory[MUD],20);
   assert.equal(unloadMachine(d),0);assert.equal(inventory[SOIL],0);
   assert.equal(production.plan(production.rows,EAF,1).raw[MUD],19);
+});
+testGame('Assembly shifts overlapping volumes, riders, storage, lit devices, crop, copper and paid attachments, then reloads',()=>{
+  const a=[60,44,85],b=[63,45,86];
+  for(let x=60;x<=63;x++)for(let z=85;z<=86;z++)setBlock(x,44,z,WOOD);
+  const p=[61,45,86],k=index(...p),c=[60,45,86],f=[62,45,86],m=[63,45,86];
+  setBlock(...c,CHEST);inventory[IRON]=7;transferStack(index(...c),IRON,true,true);
+  setBlock(...p,LIGHT);setBlock(...f,FORGE);inventory[FUEL]=1;assert(fireState(devices.get(index(...f)),true));
+  const heat=furnaceState(devices.get(index(...f)));heat.temperature=51;
+  setBlock(...m,SETTLER);inventory[SOIL]=4;feedMachine(devices.get(index(...m)),true);
+  const face=gridSide(p,1,true),kit=panelKit('board');kit.button=[.3,.6];kit.paidButton=true;
+  assert.equal(details.attach(face,kit,cellParent(p)),'');
+  const edge=squareSlots(face).edges[0],pt=squareSlots(face).points[0];
+  details.claim(details.edges,edge,'copper',cellParent(p),true);
+  details.claim(details.edges,edge,'copper',panelParent(face));
+  details.claim(details.points,pt,'copper',panelParent(face),true);
+  const h={x:63,y:44,z:85,adj:[63,45,85]};setBlock(63,44,85,SOIL);inventory[RICE]=1;sow(h,RICE);
+  Object.assign(player,{x:60.5,y:45,z:85.5,fly:false});positionFood(foodActors[0],[61,45,85]);
+  const verify=(dy)=>{
+    const n=v=>shiftCell(v,1,dy),id=v=>index(...n(v));
+    assert.equal(player.y,45+dy);assert.deepEqual(foodActors[0].node,[61,45+dy,85]);
+    assert.equal(chests.get(id(c))[IRON],7);assert.equal(chests.size,1);assert(lights.has(id(p)));
+    assert(fires.has(id(f))&&litBlocks.has(id(f)));assert.equal(fuelSeconds.get(id(f)),60);
+    assert.equal(devices.get(id(f)).heat.temperature,51);assert.equal(devices.get(id(m)).bin.stock,4);
+    assert.equal(crops.get(index(63,44+dy,85)).id,RICE);
+    const key=gridSide(n(p),1,true),slots=squareSlots(key);
+    assert.deepEqual(details.panels.get(key).button,[.3,.6]);assert.equal(details.panels.get(key).parent,cellParent(n(p)));
+    const part=details.edges.get(slots.edges[0]);
+    assert.deepEqual(part.parents,new Set([cellParent(n(p)),panelParent(key)]));assert(part.paid.has(cellParent(n(p))));
+    assert(details.points.get(slots.points[0]).paid.has(panelParent(key)));
+  };
+  assert.equal(shiftHull(a,b,1,1),'');assert(!lights.has(k));verify(1);
+  storeGame();restoreGame();verify(1);
+  assert.equal(shiftHull(shiftCell(a,1),shiftCell(b,1),1,-1),'');verify(0);
+});
+testGame('Assembly rejects shared parents, collisions, low clearance and out-of-world moves without mutation',()=>{
+  const p=[64,44,85],q=[65,44,85];setBlock(...p,WOOD);setBlock(...q,WOOD);
+  const edge=boxSlots(p).edges.find(k=>boxSlots(q).edges.includes(k));
+  for(const v of [p,q])details.claim(details.edges,edge,'iron',cellParent(v));
+  const rejects=(a,b,i,s)=>{
+    const snap=()=>{storeGame();return localStorage.getItem(SAVE_KEY);},before=snap();
+    assert(shiftHull(a,b,i,s));assert.equal(snap(),before);
+  };
+  rejects(p,p,1,1);setBlock(66,44,85,ROCK);rejects(p,q,0,1);
+  setBlock(66,44,85,AIR);Object.assign(player,{x:64.5,y:45,z:85.5,fly:false});
+  setBlock(64,47,85,WOOD);rejects(p,q,1,1);
+  setBlock(64,47,85,AIR);assert.equal(shiftHull(p,q,0,1),'');assert.equal(player.x,65.5);
+  assert.equal(get(...p),AIR);assert.equal(get(...q),WOOD);
+  const top=[64,H-1,86];setBlock(...top,WOOD);rejects(top,top,1,1);
+});
+testGame('An empty cabin cannot scoop up another build or carry a rider through a fixed panel',()=>{
+  const a=[60,44,85],b=[62,44,85];setBlock(...a,WOOD);setBlock(...b,WOOD);
+  setBlock(61,44,84,CHEST);
+  assert(shiftHull(a,b,2,-1));assert.equal(get(...a),WOOD);
+  setBlock(61,44,84,AIR);
+  Object.assign(player,{x:60.5,y:45,z:85.5,fly:false});
+  const k=gridSide([60,45,85],2,false);
+  assert.equal(details.attach(k,panelKit('board')),'');
+  assert(shiftHull(a,b,2,-1));assert.equal(get(...b),WOOD);
+  details.take(k);assert.equal(shiftHull(a,b,2,-1),'');assert.equal(player.z,84.5);
 });

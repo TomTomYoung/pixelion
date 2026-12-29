@@ -503,3 +503,5 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #artillery [role=status]{color:#9deed7}
 #artillery button:disabled{opacity:.58}
 @media(max-width:359px),(max-height:580px){#artillery{gap:5px;font-size:13px}#artillery img{width:32px}#artillery button{font-size:13px;padding:5px}#artillery canvas{height:60px}}
+#works>button[id^="shift"]{flex:1 0 30%}
+#works>#clearHull{flex-basis:100%}

@@ -44,3 +44,68 @@ function machinePanel(d,label,action){
     b.auto=!b.auto;return b.auto?'隣接する収納箱から材料を取り出し、反対側の箱に完成品を送ります。':'機械の中で加工します。';
   });
 }
+
+// A jack can be placed as a machine or used in hand to move a build.
+let hullSelection=null;
+function holdingJack(){return belt[chosen]===JACK&&(free||inventory[JACK]>0);}
+function hullCommand(){return hullSelection?.b?'一体移動':hullSelection?'終点':'始点';}
+function hullCorner(h){
+  if(!h)return null;
+  if(!h.panel)return [h.x,h.y,h.z];
+  const f=details.panels.get(h.panel);
+  if(f?.parent.startsWith('B:'))return gridParts(f.parent).slice(1);
+  const [axis,...p]=gridParts(h.panel);
+  return [p,shiftCell(p,axis,-1)].find(v=>solid(get(...v)))||null;
+}
+function hullPrompt(h){
+  const p=hullCorner(h),s=hullSelection;
+  const tip=s?.b?hullSize(s.a,s.b).join(' × '):s&&p?hullSize(s.a,p).join(' × '):s?'空で取消':'ねじジャッキ';
+  return tip+'　'+(touch?'':'R ')+hullCommand();
+}
+function selectHull(){
+  if(mode!=='playing'||!holdingJack())return;
+  if(!hullSelection?.b){
+    const p=hullCorner(aim());
+    if(!p){hullSelection=null;return toast('選択を解除しました');}
+    if(!changes.has(index(...p))||!solid(get(...p)))return toast('自分で置いたブロックを選んでください');
+    if(!hullSelection){hullSelection={a:p};return toast('対角のブロックを選択 ・ 空を狙って取消');}
+    const plan=inspectHull(hullSelection.a,p);
+    if(plan.error)return toast(plan.error);
+    hullSelection.b=p;
+  }
+  const s=hullSelection,root=$('works');
+  showPage('works');$('heading').textContent='構造物の一体移動';root.replaceChildren();
+  const add=(tag,text,id,fn)=>{
+    const e=document.createElement(tag);e.textContent=text;
+    if(id)e.id=id;if(fn)e.onclick=fn;
+    root.append(e);return e;
+  };
+  const count=inspectHull(s.a,s.b);
+  add('h3',hullSize(s.a,s.b).join(' × ')+'　'+(count.error||count.cells.size+'ブロック ・ '+count.panels.size+'面'));
+  const label=add('p',''),status=add('p','方向を押すと1マス移動します');
+  status.setAttribute('role','status');
+  function display(){label.textContent='始点 '+s.a.join(', ')+'　終点 '+s.b.join(', ');drawAt=0;}
+  display();
+  for(const [name,i,step] of [['西へ',0,-1],['北へ',2,-1],['上げる',1,1],['東へ',0,1],['南へ',2,1],['下げる',1,-1]]){
+    add('button',name,'shift'+i+(step>0?'Plus':'Minus'),()=>{
+      const error=shiftHull(s.a,s.b,i,step);
+      if(error){status.textContent=error;return;}
+      s.a=shiftCell(s.a,i,step);s.b=shiftCell(s.b,i,step);display();
+      status.textContent=storeGame()?name+' ・ 移動しました':'移動しましたが保存できません';
+      sfx('place');
+    });
+  }
+  add('button','範囲を解除','clearHull',()=>{hullSelection=null;back();});
+  add('button','枠を残して戻る','keepHull',back).className='primary';
+}
+function drawHull(g,hit){
+  const s=hullSelection;if(!s)return;
+  const a=s.a,b=s.b||hullCorner(hit)||a;
+  const size=hullSize(a,b),color=size.some(n=>n>16)?'#ff795e':'#54f6e4';
+  for(const axis of axes)for(const u of [-1,1])for(const v of [-1,1]){
+    const p=axes.map(i=>(a[i]+b[i]+1)/2),dims=[.035,.035,.035];
+    const j=(axis+1)%3,k=(axis+2)%3;
+    p[j]+=u*size[j]/2;p[k]+=v*size[k]/2;dims[axis]=size[axis]+.04;
+    g.cuboid(...p,...dims,color,0,1);
+  }
+}
