@@ -83,7 +83,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -514,6 +514,9 @@ family='陶器';
 const SETTLER=product('settler','沈殿槽','b97148','settler',1,[[WOOD,4],[ROCK,2]],'水の横か真上に置き、R で土2個を入れる。6秒で粘土1個。軸動力で加速');
 processing[SETTLER]={raw:SOIL,need:2,out:MUD,give:1,min:0,max:120,turns:3};
 ageHelp[MUD]='水辺で採取。沈殿槽なら土2個から粘土1個を繰り返し作れる';
+family='宇宙船';
+const SHIP_CELL=product('shipCell','船内電源','25658b','shipCell',1,[[BATTERY,2],[REEL,1],[CIRCUIT,1]],'発電機と銅線・端子で結び、H で充電と切り離しを確認');
+const isShipDevice=id=>id===SHIP_CELL;
 const isCannon=id=>id===FIELD_GUN||id===MORTAR;
 const shellRound=id=>id===CANNON_BALL||id===QUARRY_BALL;
 const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;

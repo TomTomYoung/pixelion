@@ -6,7 +6,7 @@ function trackDevice(x,y,z,id){
   const k=index(x,y,z);
   if(hauling?.key===k)unhitch();
   burning.delete(k);fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
-  if(mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER].includes(id))
+  if(isShipDevice(id)||mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER].includes(id))
     devices.set(k,rotary(id)?{id,x,y,z,key:k,axis:0,angle:0,rpm:0}:{id,x,y,z,key:k});
 }
 // Store seconds of heat separately from the flame. A cold furnace can be refilled.
@@ -157,9 +157,9 @@ const facesAround=[[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
 // Adjacent copper edges share a grid vertex. Only terminals connect devices.
 let gridRevision=-1,lastSupply='',wireRuns=[],supplyRevision=0;
 const liveEdges=new Set(),livePins=new Set(),poweredLoads=new Set();
-function traceWires(){
+function copperRuns(edges,points){
   const graph=new Map();
-  for(const [key,e] of details.edges){
+  for(const [key,e] of edges){
     if(e.type!=='copper')continue;
     const [axis,...p]=gridParts(key),a=gridKey(3,p),b=gridKey(3,shiftCell(p,axis));
     for(const [u,v] of [[a,b],[b,a]]){
@@ -167,7 +167,7 @@ function traceWires(){
       graph.get(u).push([v,key]);
     }
   }
-  wireRuns=[];const seen=new Set();
+  const runs=[],seen=new Set();
   for(const start of graph.keys()){
     if(seen.has(start))continue;
     const pins=[],edges=new Set(),stack=[start];
@@ -175,17 +175,21 @@ function traceWires(){
       const k=stack.pop();
       if(seen.has(k))continue;
       seen.add(k);
-      if(details.points.get(k)?.type==='copper')pins.push(k);
+      if(points.get(k)?.type==='copper')pins.push(k);
       for(const [v,key] of graph.get(k)){edges.add(key);if(!seen.has(v))stack.push(v);}
     }
-    wireRuns.push({pins,edges});
+    runs.push({pins,edges});
   }
+  return runs;
+}
+function traceWires(){
+  wireRuns=copperRuns(details.edges,details.points);
   gridRevision=details.rev;
 }
 function updateGrid(){
   const supply=[],loads=[];
   for(const d of devices.values()){
-    if(d.id===SENSOR||d.id===MOTOR||d.id===EAF)loads.push(d);
+    if(d.id===SENSOR||d.id===MOTOR||d.id===EAF||d.id===SHIP_CELL)loads.push(d);
     else if(activePower(d))supply.push(d);
   }
   const stamp=supply.map(d=>d.key).join(',')+'|'+loads.map(d=>d.key).join(',');
@@ -466,7 +470,7 @@ function tickFrontier(dt){
       const seconds=fuelSeconds.get(k);
       if(seconds>0)step=Math.min(seconds,step);
     }
-    turnDrive(step,true);
+    turnDrive(step,true);tickVessel(step);
     const count=fires.size;
     fuelMessage=tickFuel(step)||fuelMessage;
     if(fires.size!==count)solveDrive();
