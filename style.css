@@ -352,3 +352,31 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
  #groups button{font-size:10px}
  #toolAction{display:block;font-size:11px}
 }
+
+/* Contextual interactions stay clear of the aiming point and of the hotbar. */
+#foodPanel,#fuse{position:absolute;left:50%;transform:translateX(-50%);width:max-content}
+#foodPanel{bottom:calc(50% + 10vh);display:flex;align-items:center;gap:12px;background:#11283df0;border:1px solid #acd3dc80;padding:6px 8px 10px;border-radius:13px;box-shadow:0 3px 9px #07182850}
+.foodName,.foodActions,#foodPanel button{display:flex;align-items:center;justify-content:center;gap:8px}
+.foodName{font-size:15px;line-height:1.4}
+#friendship{font-family:sans-serif;font-size:18px;letter-spacing:2px;color:#ff8993}
+.isTofu #friendship{color:#ffcb78;font-size:12px;letter-spacing:0}
+#foodPanel button{margin-top:2px;padding:4px 12px;font-size:14px;min-height:37px;white-space:nowrap;gap:6px;border:1px solid #ffffff42;border-radius:8px;color:white;box-shadow:0 3px #081926}
+#foodPanel kbd,#eatFood span{font:700 12px sans-serif;color:#ffebaa}
+#petFood{background:#176f68}
+#eatFood{background:linear-gradient(90deg,#db6550 var(--bite),#724540 var(--bite));touch-action:none;-webkit-touch-callout:none}
+#foodPanel.isTofu #petFood{background:#a63a27;flex:1}
+#foodPanel:not([hidden])~#tip,#fuse:not([hidden])~#toasts{display:none}
+#fuse{top:18%;padding:7px 15px;border-radius:9px;background:#991b19f5;color:#fff8e1;border:2px solid #ffbd5a;font-size:17px;box-shadow:0 3px 10px #0004}
+#fuse.safe{background:#113e46;border-color:var(--teal)}
+@media(max-width:600px){
+ #foodPanel{bottom:calc(50% + 9vh);display:block}
+ #foodPanel button{min-height:42px}
+ #fuse{top:21%;font-size:14px}
+}
+@media(max-height:550px){
+ #foodPanel{bottom:calc(50% + 7vh);padding:3px 7px 6px;display:flex}
+ #foodPanel:not([hidden])~#toasts{top:18%;font-size:12px;padding:4px 8px}
+ .foodName,#friendship{font-size:13px}
+ #foodPanel button{min-height:32px;font-size:12px;margin-top:2px;padding:2px 9px}
+ #fuse{top:18%;font-size:13px;padding:4px 10px}
+}

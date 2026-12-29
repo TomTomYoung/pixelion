@@ -84,6 +84,10 @@ const sceneProgram=program(`
   void main(){
     vec4 albedo=texture(atlas,tex);
     if(albedo.a<.38) discard;
+    if(mat==5.){
+      float radius=length(fract(tex*8.)*2.-1.);
+      pixel=vec4(.105,.065,.06,.42*(1.-smoothstep(.42,.96,radius)));return;
+    }
     vec3 base=albedo.rgb*tint;
     if(mat==2.){
       vec3 p=floor(world*7.);
@@ -279,7 +283,9 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
         m.draw();
       }
       drawBoundaries();
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       actors.update(models,true);actors.draw();
+      gl.disable(gl.BLEND);
     }
   }
 }

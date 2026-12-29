@@ -42,7 +42,7 @@ function setBlock(x,y,z,t){
 function storeGame(){
   try {
     localStorage.setItem(SAVE_KEY,JSON.stringify({
-      player,inventory,belt,chosen,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),chests:[...chests]
+      player,inventory,belt,chosen,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),food:saveFood(),chests:[...chests]
     }));
     loaded=true;saveOK=true;
   } catch { saveOK=false; }
@@ -55,12 +55,14 @@ function restoreGame(){
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
   try { save=JSON.parse(localStorage.getItem(SAVE_KEY)); } catch {saveOK=false;}
-  if(!save || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || save.belt?.length!==8) return;
+  if(!save || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || save.belt?.length!==8){
+    loadFood(null);return;
+  }
   for(const [key,t] of save.changes){
     if(!Number.isInteger(key) || key<0 || key>=blocks.length || !Number.isInteger(t) || (t!==AIR&&!solid(t)))continue;
     setBlock(Math.floor(key/H)%N,key%H,Math.floor(key/(H*N)),t);
   }
-  details.restore(save.details);
+  details.restore(save.details);loadFood(save.food);
   if(Array.isArray(save.chests))for(const entry of save.chests){
     if(!Array.isArray(entry))continue;
     const [key,items]=entry;
@@ -111,6 +113,7 @@ function collides(x,y,z) {
   return false;
 }
 function goHome() {
+  knockX=knockZ=0;
   dashTime=0;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   // Find a nearby floor even if the original landing has been dug out or built over.
@@ -144,7 +147,9 @@ function move(dt,forward,right,up,fast,careful=false){
   const standing=p.grounded&&!p.fly&&Math.abs(p.y-Math.round(p.y))<.001;
   if(standing&&floor===DASH)dashTime=2;
   else dashTime=Math.max(0,dashTime-dt);
-  const speed=(p.fly?8:wet?3:dashTime>0?4.75*1.65:4.75)*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
+  mealTime=Math.max(0,mealTime-dt);
+  moveBlast(dt);
+  const speed=(p.fly?8:wet?3:4.75*(dashTime>0?1.65:mealTime>0?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
   if(p.fly) p.vy=up*7;

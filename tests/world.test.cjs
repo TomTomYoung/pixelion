@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','tools','parts','camera'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','tools','parts','camera','food'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -612,4 +612,110 @@ testGame('Editor and free placements never create inventory. Unheld, obstructed 
   assert(!slotInReach('3:64:27:80','points'));
   assert(slotInReach('2:64:27:81','panels'));
   assert(slotInReach('2:64:27:80','edges'));
+});
+testGame('Five sushi types and tofu walk on real floors. Aiming is occluded by panels and blocks',()=>{
+  assert.deepEqual([...new Set(foodActors.map(o=>o.kind))].sort(),['egg','roe','salmon','shrimp','tofu','tuna']);
+  for(const o of foodActors){assert(!o.gone);assert(foodFloor(o.node));}
+  player.pitch=-.50;
+  const tuna=foodActors[0],z=tuna.z;
+  assert.equal(foodTarget(),tuna);
+  for(let i=0;i<60;i++)tickFood(1/60,foodTarget());
+  assert(tuna.z>z+.9);assert.equal(foodTarget(),tuna);
+  settings.thirdPerson=true;assert.equal(foodTarget(),tuna);
+  const k='2:64:26:87';
+  assert.equal(details.attach(k,panelKit('board')),'');
+  assert.equal(foodTarget(),null);details.take(k);
+  put(64,26,87,ROCK);assert.equal(foodTarget(),null);
+  put(64,26,87,AIR);assert.equal(foodTarget(),tuna);
+});
+testGame('A pet responds after three strokes, waits, follows and keeps its bond after reload',()=>{
+  const tuna=foodActors[0];
+  positionFood(tuna,[64,26,86]);
+  for(let i=1;i<=3;i++){interactFood(tuna);assert.equal(tuna.bond,i);}
+  assert.equal(tuna.stay,false);assert.equal(foodEffects.length,3);
+  interactFood(tuna);assert(tuna.stay);
+  player.z=91.5;
+  for(let i=0;i<45;i++)tickFood(.05,null);
+  assert.equal(tuna.z,86.5);assert(storeGame());
+  restoreGame();const pet=foodActors[0];
+  assert(pet.stay);assert.equal(pet.bond,3);
+  interactFood(pet);assert(!pet.stay);
+  for(let i=0;i<80;i++)tickFood(.05,null);
+  assert(foodDistance(pet)<1.8);assert(pet.z>89.5);
+});
+testGame('Followers find a detour, respect sliding gates, and cross a one-block step but not a wall',()=>{
+  const o=foodActors[0];foodActors.splice(1);o.bond=3;
+  positionFood(o,[64,26,86]);
+  const k='2:64:26:87';
+  details.attach(k,panelKit('slider'));
+  assert(!foodStep(o.node,[64,26,87]));
+  assert.notEqual(chaseStep(o)[0],64);
+  changePass(k,'person');assert(foodStep(o.node,[64,26,87]));
+  assert.deepEqual(chaseStep(o),[64,26,87]);
+  o.to=chaseStep(o);tickFood(.03,null);
+  changePass(k,'person');tickFood(.02,null);
+  assert.equal(o.z,86.5);
+  for(let i=0;i<60;i++){
+    tickFood(.05,null);assert(!(Math.abs(o.x-64.5)<.48&&Math.abs(o.z-87)<.4));
+  }
+  assert(foodDistance(o)<1.8);
+  put(65,26,86,BRICK);assert(foodStep([64,26,86],[65,27,86]));
+  put(65,27,86,BRICK);assert(!foodStep([64,26,86],[65,28,86]));
+  put(65,27,86,AIR);put(64,27,86,BRICK);assert(!foodStep([64,26,86],[65,27,86]));
+});
+testGame('Eating requires the same sushi for the entire hold. The meal boosts speed and expires',()=>{
+  const [a,b,,tofu]=foodActors;
+  assert(!beginBite(tofu));assert(beginBite(a));assert(!advanceBite(.5,a));
+  assert(!advanceBite(.5,b));assert(!a.gone&&!b.gone&&!bite);
+  assert(beginBite(a));clearBite();assert(!advanceBite(1,a));assert(!mealTime);
+  for(let n=0;n<3;n++)interactFood(a);
+  assert(beginBite(a));assert(advanceBite(.86,a));
+  assert(!bite&&a.gone===35&&a.bond===0);assert(!beginBite(a));assert.equal(mealTime,30);
+  const before=player.z;move(1/120,1,0,0,false);
+  assert(Math.abs(before-player.z-4.75*1.4/120)<1e-7);
+  assert(storeGame());restoreGame();
+  assert(foodActors[0].gone>34&&mealTime>29);
+  for(let n=0;n<3601;n++)move(1/120,0,0,0,false);
+  assert.equal(mealTime,0);
+  foodActors[0].gone=.01;tickFood(.1,null);
+  assert(!foodActors[0].gone&&foodActors[0].bond===0);
+});
+testGame('Armed tofu warns, saves the fuse, then knocks the player back without terrain damage',()=>{
+  const tofu=foodActors[3];
+  positionFood(tofu,[65,26,87]);
+  const untouched=blocks.slice();
+  assert(tickFood(.1,null));assert(tofu.fuse>2&&tofu.fuse<2.6);
+  const remain=tofu.fuse;
+  assert(!armTofu(tofu));assert.equal(tofu.fuse,remain);assert(!knockX);
+  assert(storeGame());restoreGame();
+  assert.equal(foodActors[3].fuse,remain);
+  for(let n=0;n<24;n++)tickFood(.1,null);
+  assert(!foodActors[3].gone);tickFood(.11,null);
+  assert(foodActors[3].gone);assert(knockX<0&&knockZ>0&&player.vy>0);
+  assert(foodEffects.some(e=>e.kind==='burst'));
+  for(let n=0;n<35;n++)move(1/120,0,0,0,false);
+  assert(player.y>26.8&&player.x<63.8&&player.z>89.2);
+  assert.deepEqual(blocks,untouched);assert.equal(changes.size,0);
+});
+testGame('Walls shield against tofu. Distance, panel filters, chain ignition and respawn',()=>{
+  const a=foodActors[3],b=foodActors[6];
+  positionFood(a,[64,26,87]);positionFood(b,[63,26,87]);
+  const barrier='2:64:26:88';details.attach(barrier,panelKit('fence'));
+  tickFood(.1,null);assert(!a.fuse);assert(!foodVisible(a));
+  assert(!tofuBlast(a));assert(!knockZ);assert(b.fuse>0);
+  assert(!details.allows(barrier,'person'));assert(details.allows(barrier,'water'));
+  assert(details.allows(barrier,'bullet'));
+  positionFood(b,[64,26,94]);assert(!tofuBlast(b));assert(!knockX&&!knockZ);
+  player.x=58;player.z=88;a.gone=.05;tickFood(.06,null);
+  assert(!a.gone&&!a.fuse&&foodFloor(a.node));
+});
+testGame('Old saves acquire walkers. Invalid walker records cannot bypass floors, restore a bite or arm a sushi',()=>{
+  assert(storeGame());
+  const save=JSON.parse(localStorage.getItem(SAVE_KEY));delete save.food;
+  localStorage.setItem(SAVE_KEY,JSON.stringify(save));restoreGame();
+  assert.equal(foodActors.length,foodHomes.length);assert(!mealTime);
+  assert(beginBite(foodActors[0]));
+  loadFood({mealTime:-2,list:[{kind:'tuna',node:[3,63,2],to:[0,444,0],bond:77,fuse:1,stay:true}]});
+  assert(!bite&&!mealTime);assert(!foodActors[0].fuse);assert(foodActors[0].bond<=3);
+  assert(!foodActors[0].gone&&foodFloor(foodActors[0].node));
 });

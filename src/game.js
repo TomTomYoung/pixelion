@@ -8,10 +8,11 @@ function sfx(name){
     if(ctx.state==='suspended')ctx.resume();
     const now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();
     const [f,to,duration,volume]={
-      tap:[680,390,.065,.044],dig:[176,42,.13,.095],place:[230,77,.09,.082],
+      pet:[595,1185,.155,.069],eat:[352,106,.23,.1],warn:[780,525,.097,.06],
+      burst:[141,22,.55,.19],tap:[680,390,.065,.044],dig:[176,42,.13,.095],place:[230,77,.09,.082],
       craft:[510,1140,.17,.052],fly:[290,1250,.38,.055],jump:[165,340,.125,.04]
     }[name];
-    osc.type=name==='dig'?'sawtooth':'triangle';
+    osc.type=(name==='dig'||name==='burst')?'sawtooth':'triangle';
     osc.frequency.setValueAtTime(f,now);
     osc.frequency.exponentialRampToValueAtTime(to,now+duration);
     gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
@@ -22,7 +23,7 @@ const keys=new Set(),stick=[0,0],dust=[];
 let action=null,nextHit=0,drag=null,stickId=null,locked=false;
 let elapsed=0,wasPlaying=false,saveAt=0,lastHand=0;
 function resetInput(){
-  keys.clear();stick.fill(0);stickId=null;
+  clearBite();keys.clear();stick.fill(0);stickId=null;
   $('stick').firstElementChild.style.transform='';action=null;drag=null;
 }
 function lockMouse(){
@@ -152,10 +153,11 @@ window.addEventListener('keydown',e=>{
   if(k==='KeyV')switchView();
   if(k==='KeyF')flight();
   if(k==='KeyR')activateTarget();
+  if(k==='KeyX')startEating();
   if(k==='Space'){e.preventDefault();if(player.grounded&&!player.fly)sfx('jump');}
   keys.add(k);
 });
-window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyX')clearBite();});
 window.addEventListener('blur',()=>{if(mode==='playing')showPage('pause');});
 window.addEventListener('pagehide',()=>{if(loaded)storeGame();});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -244,7 +246,21 @@ function tick(dt,now) {
   const travel=Math.hypot(player.x-wasX,player.z-wasZ);
   stride=(stride+Math.min(travel,1)*3.9)%TAU;
   walking=mix(walking,travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
-  $('boost').hidden=!(dashTime>0&&!player.fly);
+  const target=foodTarget();
+  let saveFoodNow=tickFood(dt,target);
+  if(bite){
+    const name=foodTypes[bite.o.kind];
+    if(advanceBite(dt,foodTarget())){
+      toast(name+'を食べました！　30秒間 足が速くなります',1900);
+      swingTime=elapsed;saveFoodNow=true;
+    }
+  }
+  if(saveFoodNow&&!storeGame())toast('保存できませんでした');
+  for(const sound of foodSounds)sfx(sound);
+  foodSounds.length=0;
+  $('boost').hidden=!(Math.max(dashTime,mealTime)>0&&!player.fly);
+  const boost=dashTime>0?'加速中':'寿司パワー　'+Math.ceil(mealTime)+'秒';
+  if($('boost').textContent!==boost)$('boost').textContent=boost;
   if(action==='place'&&!solid(belt[chosen]))action=null;
   if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
   if(settings.cycle)day=(day+dt/600)%1;
@@ -261,11 +277,13 @@ function draw(t){
   const onTitle=!$('home').hidden;
   const narrow=innerWidth/innerHeight<1.08;
   const hit=onTitle?null:aim();
+  const focus=onTitle?null:foodTarget(hit);
+  const sight=focus?{distance:Math.hypot(...foodCentre(focus).map((v,i)=>v-eyePos()[i]))}:hit;
   const cam=onTitle?{eye:[67.1,31.5+.12*Math.sin(t*.43),91.5],
-    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:followCamera(hit,innerWidth/innerHeight);
+    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:followCamera(sight,innerWidth/innerHeight);
   const {eye,yaw,pitch}=cam;
   const g=new Geometry();
-  sails(g,t);wildlife(g,t,eye);
+  sails(g,t);wildlife(g,t,eye);foodArt(g,t,cam);
   for(let i=dust.length-1;i>=0;i--){
     const p=dust[i],time=t-p.birth;
     if(time>.46){dust.splice(i,1);continue;}
@@ -284,9 +302,10 @@ function draw(t){
     const panel=hit?.panel&&details.panels.get(hit.panel);
     const cmd=panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
       ready?'スイッチ':actionName(hit?.id);
-    $('useSwitch').hidden=!cmd||!touch;
+    foodHud(focus);
+    $('useSwitch').hidden=!!focus||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
-    const text=hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+(cmd&&!touch?'　R '+cmd:''):'';
+    const text=focus?'':hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   drawMovingGates(g,t);
@@ -314,7 +333,7 @@ canvas.addEventListener('webglcontextlost',e=>{
 });
 window.addEventListener('resize',()=>drawAt=0);
 restoreGame();
-if(!loaded && innerWidth/innerHeight<1)player.yaw=-.49;
+if(!loaded)player.pitch=-.50;
 setupLandscape();
 title();
 draw(0);

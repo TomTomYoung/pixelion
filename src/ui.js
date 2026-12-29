@@ -125,7 +125,8 @@ function actionName(id){
 }
 function activateTarget(){
   if(mode!=='playing')return;
-  const hit=aim();
+  const hit=aim(),animal=foodTarget(hit);
+  if(animal){useFood(animal);return;}
   if(hit?.panel)return useButton();
   if(!usable(hit?.id)){toast('収納箱・空時計・帰還石・スイッチに照準を合わせてください');return;}
   sfx('tap');
@@ -361,3 +362,40 @@ for(const k of ['items','craft'])$(k+'Tab').onclick=()=>{
   if(group===0)group=-1;
   sfx('tap');refreshPack();document.querySelector('.scroll').scrollTop=0;
 };
+
+// Context actions have separate targets so that a tap can never eat a pet.
+function useFood(o){
+  if(!o||bite||mode!=='playing')return;
+  const text=interactFood(o);
+  if(text&&!o.tofu)toast(text,1150);
+  if(!storeGame())toast('保存できませんでした');
+}
+function startEating(){
+  if(mode==='playing'&&!beginBite(foodTarget()))toast('近くの寿司に照準を合わせてください',1100);
+}
+$('petFood').onclick=()=>useFood(foodTarget());
+$('eatFood').onpointerdown=e=>{
+  e.preventDefault();
+  $('eatFood').setPointerCapture(e.pointerId);startEating();
+};
+$('eatFood').onpointerup=$('eatFood').onlostpointercapture=$('eatFood').onpointercancel=clearBite;
+$('eatFood').oncontextmenu=e=>e.preventDefault();
+function foodHud(o){
+  const text=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v;};
+  const warning=foodActors.reduce((w,a)=>a.fuse&&foodDistance(a)<12&&(!w||a.fuse<w.fuse)?a:w,null);
+  $('fuse').hidden=!warning;
+  if(warning){
+    const safe=foodDistance(warning)>=tofuRadius||!foodVisible(warning);
+    text('fuse','豆腐爆発まで '+warning.fuse.toFixed(1)+'秒　'+(safe?'範囲外':'離れて！'));
+    $('fuse').classList.toggle('safe',safe);
+  }
+  $('foodPanel').hidden=!o;
+  if(!o)return;
+  text('foodName',foodTypes[o.kind]);
+  $('foodPanel').classList.toggle('isTofu',o.tofu);
+  text('friendship',o.tofu?(o.fuse?'爆発寸前':'近づくと爆発'):'♥'.repeat(o.bond)+'♡'.repeat(3-o.bond));
+  text('petLabel',o.tofu?'つつく':o.bond<3?'なでる':o.stay?'おいで':'待て');
+  $('petFood').hidden=!!o.fuse;
+  $('eatFood').hidden=o.tofu;
+  $('eatFood').style.setProperty('--bite',(bite&&bite.o===o?bite.age/biteSeconds*100:0)+'%');
+}

@@ -49,6 +49,14 @@
   <div id="reticle"></div>
   <div id="target"></div>
   <button id="useSwitch" hidden>スイッチ</button>
+  <div id="foodPanel" hidden>
+    <div class="foodName"><span id="foodName"></span><span id="friendship"></span></div>
+    <div class="foodActions">
+      <button id="petFood"><kbd>R</kbd><span id="petLabel"></span></button>
+      <button id="eatFood"><kbd>X</kbd>食べる<span>長押し</span></button>
+    </div>
+  </div>
+  <div id="fuse" role="status" hidden></div>
   <div id="toasts" role="status"></div>
   <div id="tip"></div>
   <div id="beltArea">
@@ -88,6 +96,8 @@
       <div id="guide" class="page">
         <div class="guideGoal"><img id="sample" alt=""><div><b>星灯りを3つ置いて、空を飛ぼう</b>
           <p>水色の星晶石と木の幹を掘ると、星晶石と原木が手に入ります。かばんの「工作」で1個ずつ組み合わせ、星灯りを作って地面に置きましょう。</p></div></div>
+        <p class="note"><b>お寿司と豆腐</b>　寿司を狙い、R または「なでる」を3回で仲間に。もう一度押すと「待て」「おいで」を切り替えます。X または「食べる」の長押しで寿司を食べると、30秒間、陸で足が速くなります。</p>
+        <p class="note">豆腐に近づくか、狙って R または「つつく」を押すと赤く点滅します。2.6秒後に爆発するので、4.5マス以上離れましょう。建物は壊れません。</p>
         <p class="note">T キーか右上の「道具」で工作一覧を開きます。橋かけ槌で足場の端を狙うと、前方に敷ける木板が緑の枠で見えます。右クリックか「使う」で設置します。</p>
         <p class="note">G キーか右上の「部品」で木柵や伸縮門を作れます。地面の縁を狙って右クリックか「取付」で立てます。Q または「取付先」で本体・独立を選べます。門は枠内を狙って R か「開ける」で通れます。</p>
         <div id="controls"></div>
@@ -147,6 +157,8 @@
 <script src="src/tools.js"></script>
 <script src="src/parts.js"></script>
 <script src="src/camera.js"></script>
+<script src="src/food.js"></script>
+<script src="src/food-art.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/detail-editor.js"></script>
 <script src="src/game.js"></script>
