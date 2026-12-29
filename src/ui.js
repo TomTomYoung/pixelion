@@ -132,6 +132,7 @@ function activateTarget(){
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   if(hit?.panel)return useButton();
+  if(isBurning(hit)){putOut(hit);toast('消火しました');storeGame();return;}
   if(hit&&!usable(hit.id)&&actionName(hit.id)){
     toast(useDevice(hit));updateHud();sfx('tap');storeGame();return;
   }
@@ -308,7 +309,7 @@ function syncOptions(){
   $('viewToggle').setAttribute('aria-label',settings.thirdPerson?'一人称に切り替え':'三人称に切り替え');
   $('sound').checked=settings.audio;$('audio').innerHTML=icon(settings.audio?'sound':'mute');
   $('audio').setAttribute('aria-label',settings.audio?'効果音を切る':'効果音を入れる');
-  $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;
+  $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;$('spread').checked=settings.spread;
   $('quality').value=settings.quality;$('free').checked=free;
 }
 function showPage(next,filterItem=0){
@@ -377,6 +378,7 @@ $('resume').onclick=$('done').onclick=$('close').onclick=back;
 $('return').onclick=()=>{goHome();start();toast('最初の場所に戻りました');};
 $('quit').onclick=()=>{if(storeGame())title();else showPage('pause');};
 $('speed').oninput=e=>settings.sensitivity=+e.target.value;
+$('spread').onchange=e=>{settings.spread=e.target.checked;if(!settings.spread)stopSpread();if(loaded)storeGame();};
 $('cycle').onchange=e=>settings.cycle=e.target.checked;
 $('quality').onchange=e=>settings.quality=+e.target.value;
 $('sound').onchange=e=>{settings.audio=e.target.checked;syncOptions();sfx('tap');};

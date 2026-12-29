@@ -916,3 +916,23 @@ testGame('Fuel is consumed once, paused, saved, refilled and depleted',()=>{
   fireState(h,true);setBlock(h.x,h.y,h.z,AIR);assert(!fuelSeconds.has(k));
   setBlock(h.x,h.y,h.z,CAMP);free=true;assert(fireState(h,true));assert.equal(inventory[FUEL],0);
 });
+
+testGame('Wildfire spreads across faces once, respects panels, water and parents, cools and saves',()=>{
+  const at=(x,y=45,z=86)=>({x,y,z,id:WOOD});
+  for(const x of [60,61,62,63,64])setBlock(x,45,86,WOOD);
+  setBlock(62,46,86,WOOD);setBlock(61,45,87,WOOD);
+  setBlock(62,46,85,WATER);
+  const wall=gridKey(0,[62,45,86]);
+  assert.equal(details.attach(wall,panelKit('fence')),'');
+  hitArrow({id:FIRE_ARROW,p:[62,45,86]},at(62));assert(isBurning(at(62)));
+  tickSpread(3);storeGame();restoreGame();put(62,46,85,WATER);assert.equal(burning.size,1);
+  tickSpread(1.1);assert(isBurning(at(63)));assert.equal(burning.size,2);
+  assert(!isBurning(at(61))&&!isBurning(at(62,46))&&!isBurning(at(61,45,87)));
+  tickSpread(4.1);assert(isBurning(at(64)));
+  tickSpread(4);assert.equal(get(62,45,86),ASH);
+  hitArrow({id:ICE_ARROW,p:[63,45,86]},at(63));assert(!burning.size);
+  useNewTool(IGNITER,at(60));assert(isBurning(at(60)));useNewTool(IGNITER,at(60));assert(!burning.size);
+  details.claim(details.edges,gridKey(0,[60,45,86]),'wood',cellParent([60,45,86]));assert(!kindle(at(60)));
+  assert(kindle(at(61)));settings.spread=false;tickSpread(1);assert(!burning.size&&!kindle(at(61)));
+  setBlock(61,45,86,CHEST);settings.spread=true;assert(!kindle(at(61)));
+});

@@ -326,11 +326,12 @@ function draw(t){
     const ready=buttonUnderAim(hit);
     const panel=hit?.panel&&details.panels.get(hit.panel);
     const cmd=panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
-      ready?'スイッチ':actionName(hit?.id);
+      ready?'スイッチ':isBurning(hit)?'消火':actionName(hit?.id);
     foodHud(focus);
     $('useSwitch').hidden=!!focus||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
-    const text=focus?'':hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+(hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
+    const warning=isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
+    const text=focus?'':hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+warning+(hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   drawMovingGates(g,t);

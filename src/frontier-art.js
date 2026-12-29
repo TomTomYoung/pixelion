@@ -55,6 +55,15 @@ function frontierArt(g,t,eye){
   for(const a of flights)missileArt(g,a,false);
   for(const a of landed)missileArt(g,a,true);
   for(const a of herd)if(!a.gone&&Math.hypot(a.x-eye[0],a.z-eye[2])<38)animalArt(g,a,t);
+  for(const b of burning.values()){
+    if(Math.hypot(b.x-eye[0],b.y-eye[1],b.z-eye[2])>40)continue;
+    for(let i=0;i<5;i++){
+      const u=t*8+i*5,h=.4+.3*Math.sin(u),x=b.x+.5+.4*Math.cos(i*1.26),z=b.z+.5+.4*Math.sin(i*1.26);
+      g.cuboid(x,b.y+.96+h*.5,z,.24,h,.22,'#ff6820',.15*Math.cos(u),1);
+      g.cuboid(x,b.y+1.04,z,.27,h*.45,.26,'#ffda51',0,1);
+      g.cuboid(x,b.y+1.6+(t*.8+i/5)%1,z,.13,.15,.13,'#69544e',u);
+    }
+  }
   for(const d of devices.values()){
     const x=d.x+.5,y=d.y+1,z=d.z+.5;
     if(Math.hypot(eye[0]-x,eye[1]-y,eye[2]-z)>36)continue;

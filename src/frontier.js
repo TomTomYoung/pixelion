@@ -4,12 +4,59 @@ const fires=new Set(),devices=new Map(),flights=[],landed=[],herd=[];
 let selectedArrow=WOOD_ARROW,shotDelay=0,fishDelay=0,bestScore=0;
 function trackDevice(x,y,z,id){
   const k=index(x,y,z);
-  fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
+  burning.delete(k);fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
   if(hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER].includes(id))
     devices.set(k,{id,x,y,z,key:k});
 }
 // Store seconds of heat separately from the flame. A cold furnace can be refilled.
 const fuelSeconds=new Map(),fuelTime=new Map([[FUEL,60],[COAL,180]]);
+// Only a direct hit can start a building fire. Enclosed hearths never seed one.
+const burning=new Map();
+const flammable=new Set([LOG,LEAF,BLOOM,GOLD,WOOD,DARK,SAKURA,PARQUET,BOOKS,GOLD_PAPER,
+  PAPER,BARK,FUEL,STICK,HEMP,BAMBOO,COTTON,LINEN,CLOTH,FLEECE,BLANKET,RAFT,ROPE]);
+function isBurning(h){return h&&!h.panel&&burning.has(heatKey(h));}
+function adjacentWater(h){return facesAround.some(([x,y,z])=>get(h.x+x,h.y+y,h.z+z)===WATER);}
+function putOut(h){
+  const k=heatKey(h);if(!burning.delete(k))return false;
+  litBlocks.delete(k);return true;
+}
+function kindle(h,life=12){
+  const {x,y,z}=h,k=heatKey(h),id=get(x,y,z);
+  if(!settings.spread||!flammable.has(id)||burning.has(k)||burning.size>=96||
+    carriesDetail([x,y,z])||adjacentWater(h))return false;
+  burning.set(k,{x,y,z,life,id});
+  litBlocks.set(k,[x+.5,y+.7,z+.5]);return true;
+}
+function stopSpread(){for(const h of burning.values())putOut(h);}
+function coolArea(h){
+  let n=0;
+  for(const b of burning.values())if(Math.hypot(h.x-b.x,h.y-b.y,h.z-b.z)<=2&&putOut(b))n++;
+  return n;
+}
+function tickSpread(dt){
+  if(!burning.size)return '';
+  if(!settings.spread){stopSpread();return '';}
+  let alert='';
+  // Iterate over the previous front only. New ignitions do not recurse in this tick.
+  for(const h of [...burning.values()]){
+    const {x,y,z,life}=h;
+    if(get(x,y,z)!==h.id||adjacentWater(h)||carriesDetail([x,y,z])){putOut(h);continue;}
+    h.life-=dt;
+    if(life>8&&h.life<=8){
+      for(const off of facesAround){
+        const axis=off.findIndex(Boolean);
+        if(details.panels.has(gridSide([x,y,z],axis,off[axis]>0)))continue;
+        if(kindle({x:x+off[0],y:y+off[1],z:z+off[2]}))alert='延焼中！　燃えている場所を狙って消火';
+      }
+    }
+    if(h.life<=0){
+      setBlock(x,y,z,ASH);
+      if(typeof invalidate==='function')invalidate(x,z);
+      alert=alert||'燃え尽きて灰になりました';
+    }
+  }
+  return alert;
+}
 function heatKey(h){return index(h.x,h.y,h.z);}
 function feedFire(h,auto=false){
   const k=heatKey(h),d=devices.get(k);
@@ -140,13 +187,17 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(({hp,gone})=>({hp,gone})),landed};
+  return {burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(({hp,gone})=>({hp,gone})),landed};
 }
 function resetFrontier(){
-  fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
+  burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
   stockHerd(saved?.herd);
+  if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
+    if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
+      kindle(h,Math.min(12,h.life));
+  }
   if(isArrow(saved?.selectedArrow)&&Number.isInteger(saved.selectedArrow))selectedArrow=saved.selectedArrow;
   if(Number.isInteger(saved?.bestScore))bestScore=clamp(saved.bestScore,0,10);
   if(Array.isArray(saved?.fuel))for(const pair of saved.fuel){
@@ -248,6 +299,10 @@ function hitArrow(a,h){
   }else if((effect==='fire'||effect==='ice')&&hearths.includes(h.id)){
     message=!fireState(h,effect==='fire')?'燃料切れ　薪か木炭が必要です':materials[h.id][0]+(effect==='fire'?'に点火しました':'を消火しました');
   }
+  if(!o&&!h.panel&&!hearths.includes(h.id)){
+    if(effect==='fire'&&flammable.has(h.id))message=kindle(h)?'着火！　4秒後に延焼します':'ここには着火できません';
+    if(effect==='ice'){const n=coolArea(h);if(n)message=n+'マスを消火しました';}
+  }
   if((recover&&!o)||effect==='light'){
     a.life=30;a.p=a.p.map((v,i)=>v-.018*a.v[i]/Math.hypot(...a.v));
     landed.push(a);if(landed.length>48)landed.shift();
@@ -272,7 +327,8 @@ function advanceArrow(a,dt){
 function tickFrontier(dt){
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   tickHerd(dt);
-  let message=tickFuel(dt),dirty=!!message;
+  const fuelMessage=tickFuel(dt);
+  let message=tickSpread(dt)||fuelMessage,dirty=!!message;
   for(let i=flights.length-1;i>=0;i--){
     const a=flights[i],steps=Math.ceil(dt*120);
     for(let k=0;k<steps;k++){
@@ -293,6 +349,11 @@ function tickFrontier(dt){
 function useNewTool(id,h){
   if(isBow(id))return launch();
   if(id===IGNITER){
+    if(isBurning(h)){putOut(h);return '消火しました';}
+    if(flammable.has(h?.id)){
+      if(!settings.spread)return '設定で「木材などの延焼」を有効にしてください';
+      return kindle(h)?'着火！　4秒後に延焼。もう一度で消火':'水や部品のある場所には着火できません';
+    }
     if(!hearths.includes(h?.id))return '焚き火台・焼成窯・製錬炉・蒸気機関を狙おう';
     const on=!fires.has(index(h.x,h.y,h.z));
     if(!fireState(h,on))return '点火には薪か木炭が必要です';

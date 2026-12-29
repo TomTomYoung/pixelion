@@ -6,7 +6,7 @@ const player={...spawn,vy:0,grounded:true,fly:false};
 const inventory=Array(materials.length).fill(0);
 const belt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT];
 let chosen=0,day=.051,free=false,earned=false;
-let settings={audio:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false};
+let settings={audio:true,spread:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false};
 const changes=new Map(),lights=new Map(),litBlocks=new Map(),chests=new Map();
 let dashTime=0;
 function boxTotal(key){
@@ -63,6 +63,7 @@ function restoreGame(){
     if(!Number.isInteger(key) || key<0 || key>=blocks.length || !Number.isInteger(t) || (t!==AIR&&!solid(t)))continue;
     setBlock(Math.floor(key/H)%N,key%H,Math.floor(key/(H*N)),t);
   }
+  settings={...settings,...save.settings};
   details.restore(save.details);loadFood(save.food);loadFrontier(save.frontier);
   if(Array.isArray(save.chests))for(const entry of save.chests){
     if(!Array.isArray(entry))continue;
@@ -73,7 +74,7 @@ function restoreGame(){
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
   belt.forEach((_,i)=>belt[i]=collectible(save.belt[i]|0)?save.belt[i]|0:GRASS);
   chosen=clamp(save.chosen|0,0,7);
-  settings={...settings,...save.settings};
+
   earned=!!save.earned;free=!!save.free;day=Number.isFinite(save.day)?save.day:.051;
   Object.assign(player,save.player);
   if(![player.x,player.y,player.z,player.yaw,player.pitch].every(Number.isFinite) ||
