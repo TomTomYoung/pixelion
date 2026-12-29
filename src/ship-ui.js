@@ -37,7 +37,7 @@ function shipPanel(message=''){
     powerPanel();lifePanel();
   }
   if(!vessel)shipLine('p','自作の船はねじジャッキを手に持ち、対角のブロック2個を R で指定して「船体に登録」。','note');
-  else shipAction('releaseVessel','船体の登録だけを解除',()=>{vessel=null;storeGame();shipPanel('建物と積荷はそのままです');});
+  else shipAction('releaseVessel',vessel.moored?'船体の登録と帰路を消去':'船体の登録だけを解除',()=>{vessel=null;storeGame();shipPanel('建物と積荷はそのままです');});
   shipAction('returnShip','ゲームに戻る',start).className='primary';
 }
 function drawLeak(g){
@@ -78,11 +78,11 @@ function lifePanel(){
 }
 function blueprintPanel(){
   shipLine('strong','一人乗りの試験艇');
-  shipLine('p','今いる場所に船と風力発電機を組み、搭乗します。建造後はゲームに戻ると充電と空気循環が始まります。','note');
+  shipLine('p','ここに船と風力発電機を組み、搭乗します。充電後に船室から「宇宙へ自動上昇」を選ぶと、高度80まで進みます。','note');
   shipAction('buildSkiff',free?'試験艇を建造して乗る':'材料を使って建造・搭乗',()=>{
     const error=buildSkiff();
     if(error)return shipPanel(error);
-    storeGame();start();toast('充電開始　電力がたまったら船室で切り離し',3400);
+    storeGame();start();toast('充電開始　宇宙へは約8秒後に船室を開きます',3400);
   }).className='primary';
   if(!free){
     const bill=shipLine('details','','note');
@@ -90,11 +90,43 @@ function blueprintPanel(){
     bill.append([...skiffLayout().bill].map(([id,n])=>materials[id][0]+' ×'+n).join('、'));
   }
 }
+function ascentControl(){
+  if(vessel.ascending){
+    shipAction('holdHeight','自動上昇を止める',()=>{vessel.ascending=false;storeGame();start();});
+    return;
+  }
+  const a=ascentInfo();
+  if(!a.steps||!a.required||vessel.returning)return;
+  const hint=a.energy<a.required?'電力 '+a.energy+' / '+a.required:'推進・帰路・循環の目安　電力 '+a.required;
+  shipLine('p','宇宙まで '+a.steps+'マス　'+hint,'note');
+  if(a.error){
+    if(a.energy<a.required)shipLine('p','ゲームに戻って充電してください。容量が足りない場合は電源を増設します。','note');
+    return;
+  }
+  shipAction('ascend',vessel.isolated?'宇宙へ自動上昇':'地上電源を切り離して宇宙へ自動上昇',()=>{
+    const msg=beginAscent();if(msg)return shipPanel(msg);
+    player.pitch=-.06;zoomed=false;storeGame();start();
+    toast('自動上昇中　移動操作で手動に戻ります');
+  }).className='primary';
+}
+function spaceBearing(){
+  const r=closestRock(),[x,y,z]=r.delta;
+  const angle=Math.atan2(x,-z)-player.yaw;
+  const dir=Math.hypot(x,z)<1?'真上か真下':['前方','右前','右','右後ろ','後方','左後ろ','左','左前'][(Math.round(angle*4/Math.PI)+8000)%8];
+  return r.name+'　'+dir+' '+Math.ceil(r.distance)+'マス　'+(y===0?'同じ高度':(y>0?'上':'下')+Math.abs(y));
+}
 function launchPanel(){
   if(!inVessel(cabinCell()))return;
+  if(vessel.moored){
+    shipAction('resumeRoute','停泊を解いて自動帰航　'+vessel.route.length+'マス',()=>{
+      const msg=resumeReturn();if(msg)return shipPanel(msg);
+      storeGame();start();
+    });
+  }
+  ascentControl();
   const plan=flightPlan();
   if(plan.bus)shipLine('div','積荷 '+plan.cargo+'個　1マス往復 '+plan.cost*2+'　最大片道 '+plan.range+'マス','note');
-  if(plan.error)shipLine('p',plan.error,'note');
+  if(plan.error)shipLine('p',!vessel.isolated?'手動で飛ぶ場合は地上電源を切り離します。':plan.error,'note');
   else shipAction('launch','操縦開始',()=>{
     const msg=beginPilot();if(msg)return shipPanel(msg);
     player.pitch=-.21;zoomed=false;storeGame();start();
@@ -103,15 +135,20 @@ function launchPanel(){
 }
 function pilotPanel(){
   const plan=flightPlan(),n=vessel.route.length;
-  shipLine('strong',vessel.returning?'出発地点へ帰航中':'操縦中　高度 '+cabinCell()[1]);
+  const space=inSpace(cabinCell()[1]);
+  shipLine('strong',vessel.returning?'出発地点へ帰航中':(space?'宇宙空間':vessel.ascending?'自動上昇中':'操縦中')+'　高度 '+cabinCell()[1]);
+  if(space)shipLine('p','最寄りの小惑星　'+spaceBearing(),'note');
   shipLine('div','電力 '+Math.floor(storedEnergy(shipDevices(SHIP_CELL)))+'　空気 '+Math.floor(vessel.oxygen)+'%　帰り '+n+'マス分確保','good');
   if(plan.error)shipLine('div',plan.error,'bad');
   else shipLine('p','積荷 '+plan.cargo+'個　最大片道 あと'+plan.range+'マス（循環の電力を除く）','note');
   shipAction('retrace',vessel.returning?'帰航を中断':'来た道を自動で戻る',()=>{
-    vessel.returning=!vessel.returning;storeGame();start();
+    vessel.ascending=false;vessel.returning=!vessel.returning;storeGame();start();
   },!n);
-  shipAction('park','ここで操縦を終える',()=>{endPilot();storeGame();shipPanel('停泊しました。帰りの経路を消去しました。');});
-  shipLine('p','操縦を終えると船はその位置に留まり、確保した帰りの経路は消えます。障害物がある場合はその手前で帰航を止めます。','note');
+  ascentControl();
+  shipAction('park',space?'帰路を残して停泊する':'ここで操縦を終える',()=>{
+    endPilot(space);storeGame();shipPanel(vessel.moored?'停泊しました。船室から帰航できます。':'停泊しました。帰りの経路を消去しました。');
+  });
+  shipLine('p',space?'停泊中も空気循環には電力を使います。帰航用の電力は確保済みです。障害物があれば手前で停止します。':'操縦を終えると船はその位置に留まり、確保した帰りの経路は消えます。障害物がある場合はその手前で帰航を止めます。','note');
   shipAction('returnShip','操縦に戻る',start).className='primary';
 }
 function pilotHud(){
@@ -120,6 +157,7 @@ function pilotHud(){
   if(hud.classList.contains('aboard')&&!aboard){
     hud.classList.remove('aboard');updateHud();return;
   }
+  if(!flight)$('orbitNav').hidden=true;
   hud.classList.toggle('piloting',flight);
   hud.classList.toggle('aboard',aboard);
   const view=flight?vessel.external?'船外':'船内':settings.thirdPerson?'TPS':'FPS';
@@ -134,8 +172,19 @@ function pilotHud(){
   if($('taskIcon').src!==icon)$('taskIcon').src=icon;
   const readout='電力 '+energy+'　空気 '+Math.floor(vessel.oxygen)+'%';
   if($('mission').textContent!==readout)$('mission').textContent=readout;
-  const hint=flight?(vessel.returning?'帰航 ':'高度 '+cabinCell()[1]+'　帰路 ')+vessel.route.length+'マス':
-    (vessel.isolated?'船内電源':shipDevices(SHIP_CELL).some(d=>poweredLoads.has(d.key))?'地上給電':'給電なし')+(touch?'　船室へ':'　H 船室');
+  const y=cabinCell()[1],space=inSpace(y);
+  const connected=!flight&&!vessel.isolated&&shipDevices(SHIP_CELL).some(d=>poweredLoads.has(d.key));
+  const launch=connected?ascentInfo():null;
+  const source=space?'宇宙 ・ 停泊':vessel.isolated?'船内電源':!connected?'給電なし':
+    launch.required&&!launch.error?'宇宙へ出発可':launch.required&&launch.energy<launch.required?'充電中 '+Math.floor(100*launch.energy/launch.required)+'%':'地上給電';
+  const auto=vessel.ascending?'宇宙まで '+(SPACE_Y-y)+'マス':vessel.returning?'帰航 あと'+vessel.route.length+'マス':'';
+  const hint=flight?auto||(space?'宇宙 ':'高度 ')+y+'　帰路 '+vessel.route.length:source+(touch?'　船室へ':'　H 船室');
+  const nav=$('orbitNav');
+  nav.hidden=!flight||!space||vessel.returning;
+  if(!nav.hidden){
+    const line=spaceBearing();
+    if(nav.textContent!==line)nav.textContent=line;
+  }
   if($('hint').textContent!==hint)$('hint').textContent=hint;
   if(flight){
     if($('up').textContent!=='上昇')$('up').textContent='上昇';$('down').hidden=false;$('fly').hidden=true;

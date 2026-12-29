@@ -303,7 +303,10 @@ function tick(dt,now) {
   const steps=Math.max(1,Math.ceil(dt*120));
   if(vessel?.flying){
     const msg=steerVessel(dt,forward,right,held('Space')-held('KeyC'));
-    if(msg)toast(msg,1600);
+    if(msg){
+      toast(msg,1900);
+      if(!storeGame())toast('自動保存できませんでした');
+    }
     if(!vessel.flying){resetInput();updateHud();storeGame();}
   }else for(let i=0;i<steps;i++){
     const step=dt/steps;
@@ -367,7 +370,7 @@ function draw(t){
     engineGlow(g,t);
     $('useSwitch').hidden=!touch;
     $('useSwitch').textContent='船室';
-    const label=touch?'':vessel.returning?'帰航中　H で中断':'WASD 移動　Space 上昇　C 下降　V 視点　H 操縦盤';
+    const label=touch?'':vessel.ascending?'宇宙へ自動上昇　移動操作で中断':vessel.returning?'帰航中　H で中断':'WASD 移動　Space 上昇　C 下降　V 視点　H 操縦盤';
     if($('target').textContent!==label)$('target').textContent=label;
   }else if(mode==='playing'){
     const plan=planTool(hit),part=placement(hit);

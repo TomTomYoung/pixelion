@@ -3,10 +3,12 @@
 let lastIsland=-1,atlasSelection=0;
 const regionTitle=i=>habitats[regions[i]]?.name||(i===0?'風車の島':'浮島 '+(i+1));
 function localRegion(){
+  if(inSpace(player.y))return '宇宙空間 ・ '+closestRock().name+' 周辺';
   const i=islandAt(player.x,player.z);
   return i<0?'島の間':regionTitle(i);
 }
 function announceRegion(){
+  if(player.y>=BAND||vessel?.flying)return;
   const i=islandAt(player.x,player.z);
   if(i<0||i===lastIsland)return;
   if(lastIsland>=0&&regions.length)toast((i+1)+'　'+regionTitle(i),1700);

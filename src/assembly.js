@@ -38,7 +38,7 @@ function shiftHull(a,b,axis,step,underPower=false){
   if(plan.error)return plan.error;
   if(!axes.includes(axis)||Math.abs(step)!==1||!Number.isInteger(step))return '移動方向が不正です';
   const {lo,hi,cells,panels}=plan,move=p=>shiftCell(p,axis,step);
-  if(!inside(...move(lo))||!inside(...move(hi)))return '島の外には移動できません';
+  if(!inside(...move(lo))||!inside(...move(hi)))return '飛行・建築範囲の端です';
   const translate=k=>{
     const v=k.split(':');v[v.length-3+axis]=String(Number(v[v.length-3+axis])+step);
     return v.join(':');
@@ -47,7 +47,7 @@ function shiftHull(a,b,axis,step,underPower=false){
   const wall=k=>details.panels.has(k)&&!panels.has(k);
   const vacated=p=>inside(...p)&&cells.has(index(...p));
   const clear=p=>inside(...p)&&(get(...p)===AIR||vacated(p))&&
-    !(p[1]&&crops.has(index(...p)-1)&&!cells.has(index(...p)-1));
+    !(p[1]&&crops.has(index(...shiftCell(p,1,-1)))&&!cells.has(index(...shiftCell(p,1,-1))));
   // Keep the new leading plane empty too. Otherwise a subsequent move
   // would silently pick up a different build inside an empty cabin.
   const [u,v]=panelAxes[axis],front=step>0?hi[axis]:lo[axis];

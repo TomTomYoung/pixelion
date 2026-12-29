@@ -88,7 +88,7 @@ function restoreGame(world=currentWorld){
   }
   for(const [key,t] of save.changes){
     if(!Number.isInteger(key) || key<0 || key>=blocks.length || !Number.isInteger(t) || (t!==AIR&&!solid(t)))continue;
-    setBlock(Math.floor(key/H)%N,key%H,Math.floor(key/(H*N)),t);
+    setBlock(...cellAt(key),t);
   }
   settings={...settings,...save.settings};
   details.restore(save.details);loadFood(save.food);loadFrontier(save.frontier);
@@ -190,7 +190,12 @@ function move(dt,forward,right,up,fast,careful=false){
   const speed=(p.fly?8:wet?(mealActive('swim')?6:3)*kitMultiplier('swim'):4.75*kitMultiplier('walk')*(dashTime>0?1.65:mealActive('speed')?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
-  if(p.fly) p.vy=up*7;
+  if(p.fly){
+    p.vy=up*7;
+    // Star lamps carry a person around the islands. The ship takes over
+    // above the original flight ceiling. Creative flight remains unrestricted.
+    if(!free&&p.y<BAND&&up>0)p.vy=Math.min(p.vy,Math.max(0,(BAND-2-p.y)/Math.max(dt,.0001)));
+  }
   else if(up>0&&facesAround.some(([dx,dy,dz])=>!dy&&get(Math.floor(p.x+dx*.7),Math.floor(p.y+.2),Math.floor(p.z+dz*.7))===LADDER))p.vy=4;
   else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
   else if(up>0 && p.grounded) p.vy=(floor===MAT?14:mealActive('jump')?11.5:8.4)*kitMultiplier('jump');
