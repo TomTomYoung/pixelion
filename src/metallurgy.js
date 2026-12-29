@@ -14,7 +14,9 @@ registerHeat('bloomIron',FORGE,FE,55,8,4,[[KERA,2]]);
 registerHeat('plates',FORGE,IRON,50,6,5,null,[MALLET]);
 registerHeat('steel',FORGE,STEEL,80,14,5);
 registerHeat('pig',BLAST,PIG_IRON,90,15,7);
-function needsAir(d){return d.id===BLAST;}
+registerHeat('refine',CONVERTER,BILLET,80,12,5);
+registerHeat('billetSteel',FORGE,STEEL,70,8,4,[[BILLET,2]]);
+function needsAir(d){return d.id===BLAST||d.id===CONVERTER;}
 function furnaceState(d){
   return d.heat??={temperature:0,air:0,key:'',left:0,progress:0,ready:0};
 }

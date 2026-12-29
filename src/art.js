@@ -59,7 +59,12 @@ function materialArt(id,rect,edge){
   const c=materials[id][1],s=forms[id],h=tint(c,1.34),d=tint(c,.56),ink='#2a3442',pale='#ffefc4';
   const r=(x,y,w,m,col=c)=>rect(x,y,w,m,col);
   const dot=(x,y,col)=>r(x,y,1,1,col);
-  if(s==='blast'){
+  if(s==='scrap'){
+    for(const [x,y] of [[1,8],[4,4],[6,11],[10,7],[11,2]]){r(x,y,4,4,d);r(x,y,3,2,h);r(x+2,y-1,1,2,c);}
+  }else if(s==='converter'){
+    r(4,4,8,10);r(5,2,6,2,d);r(6,2,4,1,'#ffb551');r(3,5,10,6);r(2,7,12,2,h);
+    r(1,7,2,8,ink);r(13,7,2,8,ink);r(0,14,16,1,d);r(7,0,2,4,'#c2d0d8');
+  }else if(s==='blast'){
     r(1,1,2,13,ink);r(2,1,8,2,ink);r(5,2,6,5,d);r(4,5,8,9);r(3,9,10,5);
     for(const y of [4,7,11])r(3,y,10,1,'#45515c');
     r(13,4,2,10,h);r(0,13,16,2,ink);r(6,12,4,2,'#ff9842');

@@ -25,12 +25,12 @@ function openFurnace(d){
       return fireState(d,!hot)?(hot?'火を止めました':'点火しました'):'薪か木炭が必要です';
     });
     button(fire,'heatFuel','燃料追加',()=>feedFire(d));
-    button(fire,'heatAir',airSource(d)?'動力送風中':h.air?'送風 '+Math.ceil(h.air)+'秒':'ふいごを踏む',()=>{
+    button(fire,'heatAir',airSource(d)?'動力送風中':h.air?'送風 '+Math.ceil(h.air)+'秒':d.id===CONVERTER?'吹錬する':'ふいごを踏む',()=>{
       h.air=15;return '15秒間、予熱と加工を1.5倍にします';
     },!hot||!!h.air||airSource(d));
     const select=el('select','');select.ariaLabel='炉の加工品';select.id='heatItem';
     for(const plan of programs.values())if(plan.station===d.id){
-      const option=el('option',(plan.key==='bloomIron'?'鉧 → ':'')+materials[plan.item][0]+' × '+plan.output+'　炉熱 '+plan.threshold+' 以上 ・ '+plan.seconds+'秒',select);
+      const option=el('option',(plan.key==='bloomIron'?'鉧 → ':plan.key==='billetSteel'?'鋼塊 → ':'')+materials[plan.item][0]+' × '+plan.output+'　炉熱 '+plan.threshold+' 以上 ・ '+plan.seconds+'秒',select);
       option.value=plan.key;
     }
     select.value=selected;select.disabled=!!h.key;
@@ -43,7 +43,7 @@ function openFurnace(d){
     const out=el('div','');
     button(out,'takeHeat','完成品を受け取る',()=>emptyHeat(d)+'個受け取りました',!h.ready);
     button(out,'returnHeat','材料を戻す',()=>emptyHeat(d,true)+'回分の材料を戻しました',!h.left);
-    el('p',message||(needsAir(d)&&!airSource(d)?'連続加工には送風が必要です。ふいごを踏んでゲームに戻ります。':'ゲームに戻ると炉の時間が進みます。')).setAttribute('role','status');
+    el('p',message||(needsAir(d)&&!airSource(d)?'連続加工には送風が必要です。送風を始めてゲームに戻ります。':'ゲームに戻ると炉の時間が進みます。')).setAttribute('role','status');
     const done=el('button','ゲームに戻る');done.id='finishHeat';done.className='primary';done.onclick=back;
   }
   refresh();

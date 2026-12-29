@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('346 items in 18 groups, with 220 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
+testGame('349 items in 18 groups, with 223 blocks, 37 tools, 14 arrows and 22 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,346);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,220);assert.equal(ids.filter(isTool).length,37);
+  assert.equal(ids.length,349);assert.equal(ids.filter(isPart).length,22);assert.equal(ids.filter(solid).length,223);assert.equal(ids.filter(isTool).length,37);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,286);
+  assert.equal(recipes.length,289);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1229,4 +1229,13 @@ testGame('Ironworks blast furnace waits for air after heating and conserves char
   fuelSeconds.set(d.key,.05);d.heat.air=15;tickFrontier(.1);
   assert(Math.abs(d.heat.progress-6.075)<1e-8);assert(!heatSource(d));assert(!emptyHeat(d));
   inventory[FUEL]=1;fireState(d,true);tickHeat(6);assert.equal(emptyHeat(d),7);assert(!emptyHeat(d,true));
+});
+testGame('Ironworks converter blows pig iron into billets and hot forge finishes the same stock',()=>{
+  setBlock(63,45,83,CONVERTER);setBlock(64,45,83,FORGE);
+  const d=devices.get(index(63,45,83)),f=devices.get(index(64,45,83));
+  inventory[FUEL]=2;inventory[PIG_IRON]=3;inventory[SCRAP]=1;inventory[LIME]=1;
+  assert(!loadHeat(f,'refine'));assert(loadHeat(d,'refine'));fireState(d,true);fireState(f,true);
+  tickHeat(20);assert.equal(heatStatus(d),'送風待ち');d.heat.air=15;tickHeat(8);
+  assert.equal(emptyHeat(d),5);assert.equal(loadHeat(f,'billetSteel',true),2);
+  tickHeat(16);assert.equal(emptyHeat(f),8);assert.equal(inventory[BILLET],1);
 });

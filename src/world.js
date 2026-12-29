@@ -447,11 +447,14 @@ ageHelp[IRON]='点火した製錬炉から4マス以内で鉄塊を石槌で打�
 const LIME=product('lime','石灰','ebdfc6','bag',3,[[SHELL,2]],'貝殻を焼成窯で焼く。製鉄の副原料や釉薬に使う',[KILN]),
   BLAST=product('blastFurnace','高炉','92584b','blast',1,[[FIREBRICK,8],[STEEL,2],[BELLOWS,2],[CHIMNEY,2]],'鉄鉱石を木炭と石灰で銑鉄に。連続操業には送風が必要',[IGNITER]),
   PIG_IRON=product('pigIron','銑鉄','574c59','bar',4,[[IRON_ORE,3],[COAL,2],[LIME,1]],'高炉で作る炭素の多い鉄。転炉で精錬する',[BLAST]);
-hearths.push(TATARA,BLAST);
-const isFurnace=id=>id===TATARA||id===FORGE||id===BLAST;
+const SCRAP=product('scrap','鉄くず','6a737f','scrap',2,[[IRON,1]],'鉄板を石槌で細かくした転炉・電気炉の原料',[MALLET]),
+  CONVERTER=product('converter','転炉','577684','converter',1,[[PIG_IRON,3],[FIREBRICK,4],[GEARBOX,1],[PIPE,2]],'銑鉄に鉄くずと石灰を加え、送風して転炉鋼塊を作る',[IGNITER]),
+  BILLET=product('billet','転炉鋼塊','7c94a6','bar',3,[[PIG_IRON,3],[SCRAP,1],[LIME,1]],'製錬炉で鋼に加工できる半製品',[CONVERTER]);
+hearths.push(TATARA,BLAST,CONVERTER);
+const isFurnace=id=>id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>id===CART||rotary(id)||id===BLAST;
+const mobileModel=id=>id===CART||rotary(id)||id===BLAST||id===CONVERTER;
 const isBox=id=>id===CHEST||id===CART;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
