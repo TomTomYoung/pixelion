@@ -47,7 +47,7 @@ const recipes = [
   [PANE,4,[[SAND,2]]], [WHITE,6,[[SAND,2],[ROCK,1]]],
   [TILE,4,[[SOIL,2],[ROCK,1]]], [DARK,4,[[LOG,1],[SOIL,1]]],
   [CYAN,8,[[ORE,1],[ROCK,2]]],
-  [IRON,4,[[IRON_ORE,2],[ROCK,1]]], [COPPER,4,[[COPPER_ORE,2],[ROCK,1]]],
+  [COPPER,4,[[COPPER_ORE,2],[ROCK,1]]],
   [MARBLE,6,[[WHITE,2],[ROCK,2]]], [STAINED,4,[[PANE,2],[AZURE,1]]],
   [SAKURA,6,[[WOOD,2],[BLOOM,1]]], [BOOKS,2,[[WOOD,3],[LEAF,2]]],
   [CHEST,1,[[WOOD,4]]], [CLOCK,1,[[WOOD,2],[ORE,1]]],
@@ -196,6 +196,9 @@ const IGNITER=implement('igniter','火打ち具','f5ae44','spark',[[FLINT,1],[PY
   CANDLE=product('candle','蜜蝋灯','ffc151','candle',4,[[WAX,1],[COTTON_YARN,1]],'小さな炎が光る',[CAMP]),
   SOUP=product('soup','魚の煮込み','fd9254','pot',2,[[FISH,1],[HONEY,1]],'地上の移動速度1.4倍・20秒',[POT,CAMP]);
 hearths.push(CAMP,KILN,FORGE);
+recipes.push([IRON,4,[[IRON_ORE,2],[COAL,1]]]);
+requires[IRON]=[FORGE];
+ageHelp[IRON]='点火した製錬炉から4マス以内で加工する';
 family=categories[3];
 const CU=product('cu','銅塊','d67c46','bar',3,[[NATIVE,1]],'自然銅を石槌で加工',[MALLET]),
   TIN=product('tin','錫','aed8e5','bar',4,[[TIN_ORE,1],[COAL,1]],'', [FORGE]),

@@ -95,7 +95,7 @@ function equip(t) {
   else belt[chosen]=t;
 }
 function canMake(recipe) {
-  return (requires[recipe[0]]||[]).every(gearReady)&&recipe[2].every(([t,n])=>inventory[t]>=n);
+  return recipes.includes(recipe)&&(requires[recipe[0]]||[]).every(gearReady)&&recipe[2].every(([t,n])=>inventory[t]>=n);
 }
 function make(recipe) {
   if(!canMake(recipe) || free) return false;

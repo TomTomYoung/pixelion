@@ -8,8 +8,11 @@ const code=['world','boundaries','play','equipment','tools','parts','camera','fo
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
-  const env=vm.createContext({assert,localStorage,production:require("../production.cjs")});
-  vm.runInContext(code+'\nrestoreGame();\n('+body.toString()+')()',env);
+  // Isolate each world in a fresh function scope. Keep globals local, including
+  // the CommonJS guard, so terrain generation can use native Math operations.
+  const run=vm.compileFunction(code+'\nrestoreGame();\n('+body.toString()+')()',
+    ['assert','localStorage','production','module'],{filename:name});
+  run(assert,localStorage,require('../production.cjs'),undefined);
 });
 testGame('Spawn, boundaries, terrain, accessible windmill and starter resources',()=>{
   assert(!collides(player.x,player.y,player.z));
@@ -247,7 +250,8 @@ testGame('340 items in 17 groups, with 214 blocks, 37 tools, 14 arrows and 22 pa
     const x=63+hearths.indexOf(id);
     inventory[FUEL]++;setBlock(x,28,88,id);assert(fireState({x,y:28,z:88,id},true));
   };
-  for(const r of recipes){
+  const {rows}=production;
+  for(const r of [...recipes].sort((a,b)=>rows[a[0]].depth-rows[b[0]].depth)){
     const [id,count,cost]=r;
     assert(collectible(id));
     for(const [material] of cost)assert(reachable.has(material));
@@ -805,7 +809,7 @@ testGame('Execute every production plan in game, including shared ingredients an
     for(const id of itemIds)assert.equal(inventory[id],(stock[id]||0)+(id===goal?n:0)+(tools.includes(id)&&!hearths.includes(id)?1:0),rows[id].name);
   }
   const bell=plan(rows,SUSHI_BELL,1);
-  assert.equal(bell.raw[LOG],1);assert.equal(bell.stock[WOOD],1);
+  assert(bell.tools.includes(FORGE));assert(bell.raw[LOG]>1&&bell.raw[IRON_ORE]>=2);
   assert.equal(plan(rows,CHILLER,1).raw[SAND],2);
   assert.equal(plan(rows,STAR_LAMP,1).raw[SAND],3);
 });
@@ -1176,4 +1180,18 @@ testGame('Hand winding and steam expiry stop production exactly at the cutoff',(
   const k=index(61,45,84),saw=devices.get(index(62,45,84));inventory[LOG]=1;feedMachine(saw);
   fuelSeconds.set(k,.01);fireState(devices.get(k),true);tickFrontier(.1);
   assert(Math.abs(saw.bin.work-.015)<.00001);assert.equal(saw.rpm,0);
+});
+testGame('Iron plate always needs a live forge within reach, including a legacy recipe request',()=>{
+  const r=recipes.find(([id])=>id===IRON);
+  const old=[IRON,4,[[IRON_ORE,2],[ROCK,1]]];
+  inventory[IRON_ORE]=2;inventory[ROCK]=1;inventory[FUEL]=1;
+  assert(!make(old));assert(!make(r));
+  for(const [id,n] of r[2])inventory[id]=n;
+  const h={x:64,y:26,z:86,id:FORGE};
+  for(const id of requires[IRON])if(id!==FORGE)inventory[id]=1;
+  assert(!make(r));setBlock(h.x,h.y,h.z,h.id);assert(!make(r));
+  assert(fireState(h,true));player.x+=6;assert(!make(r));player.x-=6;
+  fireState(h,false);assert(!make(r));
+  assert.equal(inventory[IRON],0);assert(fireState(h,true));assert(!make(old));assert(make(r));assert.equal(inventory[IRON],4);
+  for(const [id] of r[2])assert.equal(inventory[id],0);
 });
