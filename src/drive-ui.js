@@ -95,6 +95,11 @@ function selectHull(){
       sfx('place');
     });
   }
+  add('button','船体に登録','registerHull',()=>{
+    const error=registerVessel(s.a,s.b);
+    if(error){status.textContent=error;return;}
+    hullSelection=null;storeGame();openShip();
+  });
   add('button','範囲を解除','clearHull',()=>{hullSelection=null;back();});
   add('button','枠を残して戻る','keepHull',back).className='primary';
 }

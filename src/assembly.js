@@ -140,6 +140,6 @@ function shiftHull(a,b,axis,step){
     o.node=move(o.node);if(o.to)o.to=move(o.to);
     o['xyz'[axis]]+=step;
   }
-  solveDrive();
+  shiftRegistration(lo,hi,move);solveDrive();
   return '';
 }

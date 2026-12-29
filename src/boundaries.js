@@ -12,7 +12,7 @@ const gridSide = (cell,axis,positive) => gridKey(axis,positive?shiftCell(cell,ax
 const panelAxes = [[2,1],[0,2],[0,1]];
 const frameColors={screw:'#ce8540',bolt:'#88beda',thread:'#98bbcb',wood:'#b96d32',iron:'#627f99',bone:'#e8dcc0',copper:'#d97542',rope:'#c99858'};
 const panelKinds={fence:'木柵',board:'羽目板',glass:'格子窓',bars:'鉄格子',slider:'伸縮門',tent:'革の天幕',net:'麻の網',bone:'骨の柵',mirror:'銀の鏡板'};
-const channels=['person','water','bullet'];
+const channels=['person','water','bullet','air'];
 const slotError='違う種類の部品が同じ位置にあります';
 const faceError='ここにはすでに面があります';
 const bodyError='体と重なります。少し離れてください';
@@ -40,7 +40,7 @@ function boxSlots(cell) {
 }
 function panelKit(kind,trim=null) {
   const porous=['fence','bars','slider','net','bone'].includes(kind);
-  return {kind,pass:{person:false,water:porous,bullet:porous},
+  return {kind,pass:{person:false,water:porous,bullet:porous,air:porous&&kind!=='slider'},
     edges:Array(4).fill(trim),points:Array(4).fill(null),button:null};
 }
 function validKit(k) {
@@ -163,6 +163,7 @@ class BoundaryGrid {
   }
   allows(key,channel) {
     const face=this.panels.get(key);
+    if(channel==='air'&&face?.kind==='slider'&&face.pass.person)return true;
     return !face || face.pass[channel]===true;
   }
   // Query only the grid planes crossed by the open body box. The rendered
@@ -190,10 +191,12 @@ class BoundaryGrid {
   restore(data) {
     this.panels.clear();this.edges.clear();this.points.clear();this.rack=[];this.rev++;
     if(!data || data.version!==1)return;
+    const airDefaults=f=>f?.pass&&f.pass.air===undefined?
+      {...f,pass:{...f.pass,air:panelKit(f.kind).pass.air}}:f;
     const rows=r=>Array.isArray(r)?r.filter(Array.isArray):[];
     for(const [k,f] of rows(data.panels)){
       if(!validSlot(k)||!f||typeof f.parent!=='string')continue;
-      const kit={...panelKit(f.kind),pass:f.pass,button:f.button,paidButton:f.paidButton};
+      const kit={...panelKit(f.kind),pass:airDefaults(f).pass,button:f.button,paidButton:f.paidButton};
       if(validKit(kit))this.attach(k,kit,f.parent);
     }
     for(const group of ['edges','points'])for(const [key,type,owners,paid] of rows(data[group])){
@@ -203,7 +206,7 @@ class BoundaryGrid {
         (owner===loose || owner.startsWith('B:') || (owner.startsWith('F:') && this.panels.has(owner.slice(2)))))
         this.claim(this[group],key,type,owner,Array.isArray(paid)&&paid.includes(owner));
     }
-    if(Array.isArray(data.rack))this.rack=data.rack.filter(validKit);
+    if(Array.isArray(data.rack))this.rack=data.rack.map(airDefaults).filter(validKit);
   }
 }
 const details=new BoundaryGrid(id=>inventory[id]++);
