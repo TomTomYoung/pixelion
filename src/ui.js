@@ -121,6 +121,7 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id){
+  if(hearths.includes(id))return '燃料追加';
   if(id===TRANSFER)return '転送';
   if(id===BRONZE_BELL)return '鳴らす';
   if([WIND,WEATHER,WATERWHEEL,STEAM].includes(id))return '調べる';
@@ -132,7 +133,7 @@ function activateTarget(){
   if(animal){useFood(animal);return;}
   if(hit?.panel)return useButton();
   if(hit&&!usable(hit.id)&&actionName(hit.id)){
-    toast(useDevice(hit));sfx('tap');storeGame();return;
+    toast(useDevice(hit));updateHud();sfx('tap');storeGame();return;
   }
   if(!usable(hit?.id)){toast('収納箱・空時計・帰還石・スイッチに照準を合わせてください');return;}
   sfx('tap');

@@ -1,6 +1,6 @@
 // Single source of truth for the production tree, the Page tables and tests.
 'use strict';
-const {materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate}=require('./src/world.js');
+const {materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate,age}=require('./src/world.js');
 generate();
 const names=Object.fromEntries(itemIds.map(id=>[id,materials[id][0]]));
 const natural=itemGroups[0][1];
@@ -22,6 +22,7 @@ for(const [id,output,cost] of recipes){
   for(const m of gear){
     rows[m].uses.push(id);
     rows[m].facility=hearths.includes(m);
+    if(rows[m].facility)rows[m].kindling=age.fuel;
   }
   for(const [m,n] of cost){
     if(!rows[m]||!Number.isInteger(n)||n<1)throw Error('Invalid ingredient '+m);
@@ -52,6 +53,7 @@ function plan(data,target,count){
       node.children=row.cost.map(([m,n])=>take(m,n*times));
       for(const m of row.gear)if(!tools.has(m)){
         tools.add(m);
+        if(data[m].kindling)node.children.push(take(data[m].kindling,1));
         node.children.push({...take(m,1),reusable:true});
       }
       steps[id]=(steps[id]||0)+times;

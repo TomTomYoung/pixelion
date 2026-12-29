@@ -245,7 +245,7 @@ testGame('240 items in 11 groups, with 181 blocks, 23 tools, 14 arrows and 22 pa
   const enable=id=>{
     if(!hearths.includes(id)){inventory[id]++;return;}
     const x=63+hearths.indexOf(id);
-    setBlock(x,28,88,id);assert(fireState({x,y:28,z:88,id},true));
+    inventory[FUEL]++;setBlock(x,28,88,id);assert(fireState({x,y:28,z:88,id},true));
   };
   for(const r of recipes){
     const [id,count,cost]=r;
@@ -902,4 +902,17 @@ testGame('Tent kit: real panel, rope edge and bone pin persist, detach and refun
     details.release(details[p.group],p.key,p.parent);
     assert.equal(inventory[id],1);
   }
+});
+
+testGame('Fuel is consumed once, paused, saved, refilled and depleted',()=>{
+  const h={id:CAMP,x:64,y:27,z:86},k=heatKey(h);setBlock(h.x,h.y,h.z,h.id);
+  assert(!fireState(h,true));inventory[FUEL]=2;inventory[COAL]=1;
+  assert(fireState(h,true));assert(fireState(h,true));assert.equal(inventory[FUEL],1);
+  tickFuel(13);fireState(h,false);tickFuel(4);storeGame();restoreGame();
+  assert.equal(fuelSeconds.get(k),47);assert(!fires.has(k));
+  equip(COAL);useDevice(h);assert.equal(inventory[COAL],0);
+  assert(fireState(h,true));assert.equal(fuelSeconds.get(k),227);
+  tickFuel(227);assert(!nearbyFire(CAMP)&&!litBlocks.has(k));assert.equal(inventory[FUEL],1);
+  fireState(h,true);setBlock(h.x,h.y,h.z,AIR);assert(!fuelSeconds.has(k));
+  setBlock(h.x,h.y,h.z,CAMP);free=true;assert(fireState(h,true));assert.equal(inventory[FUEL],0);
 });

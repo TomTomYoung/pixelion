@@ -4,14 +4,45 @@ const fires=new Set(),devices=new Map(),flights=[],landed=[],herd=[];
 let selectedArrow=WOOD_ARROW,shotDelay=0,fishDelay=0,bestScore=0;
 function trackDevice(x,y,z,id){
   const k=index(x,y,z);
-  fires.delete(k);devices.delete(k);
+  fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
   if(hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER].includes(id))
     devices.set(k,{id,x,y,z,key:k});
+}
+// Store seconds of heat separately from the flame. A cold furnace can be refilled.
+const fuelSeconds=new Map(),fuelTime=new Map([[FUEL,60],[COAL,180]]);
+function heatKey(h){return index(h.x,h.y,h.z);}
+function feedFire(h,auto=false){
+  const k=heatKey(h),d=devices.get(k);
+  if(!d||!hearths.includes(d.id))return '';
+  const id=!auto&&fuelTime.has(belt[chosen])?belt[chosen]:inventory[FUEL]||free?FUEL:COAL;
+  if(!free&&!inventory[id])return '薪か木炭を用意してください';
+  const next=(fuelSeconds.get(k)||0)+fuelTime.get(id);
+  if(next>600)return '燃料は最大600秒分です';
+  if(!free)inventory[id]--;
+  fuelSeconds.set(k,next);
+  return materials[id][0]+'を追加　残り '+Math.ceil(next)+'秒'+(fires.has(k)?'':'　火打ち具で点火');
+}
+function heatLabel(h){
+  const k=heatKey(h);
+  return (fires.has(k)?'燃焼中 ':'消火中 ')+Math.ceil(fuelSeconds.get(k)||0)+'秒';
+}
+function tickFuel(dt){
+  let message='';
+  for(const k of fires){
+    const left=(fuelSeconds.get(k)||0)-dt;
+    if(left>0){fuelSeconds.set(k,left);continue;}
+    const d=devices.get(k);
+    fuelSeconds.delete(k);fireState(d,false);
+    if(Math.hypot(d.x-player.x,d.y-player.y,d.z-player.z)<12)message=materials[d.id][0]+'の燃料切れ　薪か木炭を補給';
+  }
+  return message;
 }
 function fireState(hit,on){
   if(!hit||!hearths.includes(hit.id)||get(hit.x,hit.y,hit.z)!==hit.id)return false;
   const k=index(hit.x,hit.y,hit.z);
   if(on){
+    if(!fuelSeconds.has(k))feedFire(hit,true);
+    if(!fuelSeconds.has(k))return false;
     fires.add(k);litBlocks.set(k,[hit.x+.5,hit.y+.5,hit.z+.5]);
   }else{
     fires.delete(k);litBlocks.delete(k);
@@ -41,6 +72,7 @@ function deviceLights(){
   return lights;
 }
 function useDevice(h){
+  if(hearths.includes(h.id))return feedFire(h);
   if(h.id===BRONZE_BELL){
     const n=signalSushi([h.x+.5,h.y+1,h.z+.5]);
     return '鐘のそばへ寿司を'+n+'匹呼びました';
@@ -108,17 +140,24 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {selectedArrow,bestScore,fires:[...fires],herd:herd.map(({hp,gone})=>({hp,gone})),landed};
+  return {selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(({hp,gone})=>({hp,gone})),landed};
 }
 function resetFrontier(){
-  fires.clear();devices.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
+  fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
   stockHerd(saved?.herd);
   if(isArrow(saved?.selectedArrow)&&Number.isInteger(saved.selectedArrow))selectedArrow=saved.selectedArrow;
   if(Number.isInteger(saved?.bestScore))bestScore=clamp(saved.bestScore,0,10);
+  if(Array.isArray(saved?.fuel))for(const pair of saved.fuel){
+    if(!Array.isArray(pair))continue;
+    const [k,v]=pair;
+    if(hearths.includes(devices.get(k)?.id)&&Number.isFinite(v)&&v>0)fuelSeconds.set(k,Math.min(600,v));
+  }
   if(Array.isArray(saved?.fires))for(const key of saved.fires){
-    const d=devices.get(key);if(d)fireState(d,true);
+    const d=devices.get(key);if(!hearths.includes(d?.id))continue;
+    if(!saved.fuel)fuelSeconds.set(key,60); // pre-fuel saves
+    if(fuelSeconds.has(key))fireState(d,true);
   }
   if(Array.isArray(saved?.landed))for(const a of saved.landed.slice(-48)){
     if(!Number.isInteger(a?.id)||!isArrow(a.id)||!Number.isFinite(a.life)||a.life<=0||
@@ -206,8 +245,8 @@ function hitArrow(a,h){
       const error=changePass(h.panel,'person');
       message=error||('スイッチ　'+(f.pass.person?'人を通す':'人を止める'));
     }else message=panelKinds[f.kind]+'で止まりました';
-  }else if((effect==='fire'||effect==='ice')&&fireState(h,effect==='fire')){
-    message=materials[h.id][0]+(effect==='fire'?'に点火しました':'を消火しました');
+  }else if((effect==='fire'||effect==='ice')&&hearths.includes(h.id)){
+    message=!fireState(h,effect==='fire')?'燃料切れ　薪か木炭が必要です':materials[h.id][0]+(effect==='fire'?'に点火しました':'を消火しました');
   }
   if((recover&&!o)||effect==='light'){
     a.life=30;a.p=a.p.map((v,i)=>v-.018*a.v[i]/Math.hypot(...a.v));
@@ -233,7 +272,7 @@ function advanceArrow(a,dt){
 function tickFrontier(dt){
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   tickHerd(dt);
-  let message='',dirty=false;
+  let message=tickFuel(dt),dirty=!!message;
   for(let i=flights.length-1;i>=0;i--){
     const a=flights[i],steps=Math.ceil(dt*120);
     for(let k=0;k<steps;k++){
@@ -256,7 +295,8 @@ function useNewTool(id,h){
   if(id===IGNITER){
     if(!hearths.includes(h?.id))return '焚き火台・焼成窯・製錬炉・蒸気機関を狙おう';
     const on=!fires.has(index(h.x,h.y,h.z));
-    fireState(h,on);return materials[h.id][0]+(on?'に点火しました':'を消火しました');
+    if(!fireState(h,on))return '点火には薪か木炭が必要です';
+    return materials[h.id][0]+(on?'に点火　':'を消火　')+heatLabel(h);
   }
   if(id===HOE){
     if(h?.id!==GRASS||carriesDetail([h.x,h.y,h.z]))return '部品の付いていない草地を狙おう';
