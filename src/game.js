@@ -121,6 +121,7 @@ function interact(which){
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
   if(hit.panel){openEditor(hit);return;}
   const hadFlight=earned;
+  if(which==='dig'&&hit.y===BOTTOM){toast('岩盤　ここが最下層です');return;}
   if(which==='dig'&&furnaceBusy(index(hit.x,hit.y,hit.z))){
     toast('炉から材料と完成品を取り出してください');return;
   }
@@ -295,7 +296,7 @@ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{
 function tick(dt,now) {
   const held=k=>+keys.has(k);
   const forward=held('KeyW')-held('KeyS')+stick[1],right=held('KeyD')-held('KeyA')+stick[0];
-  const rise=held('Space')-(player.fly?held('KeyC'):0);
+  const rise=held('Space')-(player.fly||swimming()?held('KeyC'):0);
   const fast=held('ShiftLeft')||held('ShiftRight');
   turn((held('ArrowRight')-held('ArrowLeft'))*dt*720,(held('ArrowDown')-held('ArrowUp'))*dt*560);
   // Limit a collision step to a small fraction of one block even at low frame rates.
@@ -310,7 +311,7 @@ function tick(dt,now) {
     if(!vessel.flying){resetInput();updateHud();storeGame();}
   }else for(let i=0;i<steps;i++){
     const step=dt/steps;
-    if(move(step,forward,right,rise,fast,held('KeyC')&&!player.fly)){resetInput();updateHud();toast('最初の場所に戻りました');break;}
+    if(move(step,forward,right,rise,fast,held('KeyC')&&!player.fly&&!swimming())){resetInput();updateHud();toast('最初の場所に戻りました');break;}
   }
   const travel=Math.hypot(player.x-wasX,player.z-wasZ);
   stride=(stride+Math.min(travel,1)*3.9)%TAU;
@@ -318,6 +319,7 @@ function tick(dt,now) {
   const target=foodTarget();
   const event=tickFrontier(dt);
   if(vessel)pilotHud();
+  depthHud();
   if(event.dirty)updateHud();
   if(event.message){toast(event.message,1450);sfx('impact');}
   let saveFoodNow=tickFood(dt,target)||event.dirty;
@@ -389,7 +391,7 @@ function draw(t){
     $('useSwitch').hidden=!!focus&&!holdingJack()||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
     const warning=cropUnderAim(hit)?'　'+cropLabel(hit):plant[belt[chosen]]&&soilReady(hit)?(touch?'　置く → 植える':'　右クリックで植える'):isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
-    const text=holdingJack()?hullPrompt(hit):focus?'':pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?materials[hit.id][0]+warning+(rotary(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
+    const text=holdingJack()?hullPrompt(hit):focus?'':pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? panelKinds[panel.kind]+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(rotary(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   if(holdingJack()&&!onTitle&&!vessel?.flying)drawHull(g,hit);
@@ -398,7 +400,7 @@ function draw(t){
   drawMovingGates(g,t);
   if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
-  const sources=[...litBlocks.values(),...deviceLights()].filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
+  const sources=[...litBlocks.values(),...deviceLights(),...mineLights.filter(p=>eye[1]<8&&lightSource(get(...p.map(Math.floor)))&&!litBlocks.has(index(...p.map(Math.floor))))].filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
   render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality,!onTitle&&magnified()?3:1);
 }
 let prev=0,drawAt=0,stride=0,walking=0,swingTime=-1;

@@ -27,7 +27,7 @@ const skyProgram=program(`
   in vec2 plane;
   uniform vec3 forward, rightDir, upDir, sun, haze;
   uniform vec2 halfSize;
-  uniform float lightness, clockTime, orbit;
+  uniform float lightness, clockTime, orbit, submerged, buried;
   out vec4 pixel;
   float random(vec2 p) {return fract(sin(dot(p,vec2(23.41,113.141)))*4325.123);}
   // Directions are anchored in world space, never in the view plane.
@@ -103,6 +103,12 @@ const skyProgram=program(`
       sky=mix(sky,mix(vec3(.31,.62,.83),vec3(.95,1.,1.),floor(h*5.)*.25)*(.28+.72*lightness),smoothstep(0.,.39,-dir.y));
     }
     if(orbit>0.)sky=mix(sky,starscape(dir),orbit);
+    sky=mix(sky,vec3(.028,.048,.10),buried);
+    if(submerged>.5){
+      vec2 st=dir.xz/max(.13,dir.y)*12.;
+      float ripple=dust(st+clockTime*.41)+dust(st*2.-clockTime*.22);
+      sky=mix(vec3(.022,.17,.28),vec3(.16,.83,.85),smoothstep(.12,.86,dir.y)*(.48+.39*ripple));
+    }
     pixel=vec4(sky,1.);
   }`);
 const sceneProgram=program(`
@@ -130,7 +136,7 @@ const sceneProgram=program(`
   flat in float mat;
   uniform sampler2D atlas;
   uniform vec3 eye, haze;
-  uniform float lightness, clockTime, orbit;
+  uniform float lightness, clockTime, orbit, submerged, buried;
   uniform int lamps;
   uniform vec3 bulb[12], lampColor[12];
   out vec4 pixel;
@@ -150,14 +156,21 @@ const sceneProgram=program(`
       float wave=sin(p.x*.31+p.z*1.7+clockTime*2.+p.y*.21)*sin(p.z*.25+clockTime+p.y*.55);
       base=mix(vec3(.048,.55,.77),vec3(.22,.88,.91),.55+wave*.42)*tint;
       if(wave>.84) base+=vec3(.43,.25,.12);
+      if(world.y<0.){
+        float band=sin(world.x*.49+sin(world.z*.59)+clockTime*.8)*cos(world.z*.25-clockTime*.48);
+        base=mix(vec3(.014,.185,.43),vec3(.09,.76,.81),.46+.22*band+.2*wave);
+        if(wave>.76)base+=vec3(.42,.54,.46);
+      }
     }
     vec3 lighting=mix(vec3(.28,.33,.56),vec3(1.055,1.025,.99),lightness);
     lighting=mix(lighting,vec3(.90,.94,1.14),orbit);
+    float cave=max(buried,smoothstep(2.,18.,-world.y));
+    lighting=mix(lighting,vec3(.39,.45,.62),cave);
     if(mat==1.||mat==7.) lighting=vec3(1.17,1.12,1.04);
     if(mat!=4.) for(int i=0;i<12;i++){
       if(i>=lamps) break;
       vec3 q=world-bulb[i];
-      lighting+=lampColor[i]*max(0.,1.-length(q)*.165)*(.93-lightness*.66);
+      lighting+=lampColor[i]*max(0.,1.-length(q)*.165)*(.93-lightness*.66*(1.-cave));
     }
     float dist=length(world-eye);
     float fog=1.-exp(-pow(max(0.,dist-7.)/(mat==4.?124.:77.),1.75));
@@ -165,6 +178,19 @@ const sceneProgram=program(`
     if(mat==4.) col=mix(col*vec3(1.14,1.24,1.36),vec3(1.,.61,.49),.38*(1.-abs(lightness*2.-1.)));
     vec3 fogColor=mix(haze,mix(vec3(.27,.59,.86),vec3(.026,.046,.115),smoothstep(45.,76.,world.y)),orbit);
     if(mat==6.||mat==7.)fog=mix(1.,fog*.73,orbit);
+    if(cave>0.){
+      float lamp=max(0.,1.-dist*.088);
+      col+=base*vec3(.66,.61,.48)*lamp*cave;
+      fogColor=mix(fogColor,vec3(.042,.056,.115),cave);
+      fog=max(fog,cave*smoothstep(7.,35.,dist));
+    }
+    if(submerged>.5){
+      vec3 q=floor(world*9.)/9.;
+      float ray=sin(q.x*1.6+sin(q.z*1.23+clockTime)+clockTime*.71)+sin(q.z*1.17-q.y*.6+clockTime*.77);
+      col=col*vec3(.56,1.,1.17)+.21*vec3(.39,.96,.81)*smoothstep(1.25,1.9,ray);
+      fogColor=vec3(.022,.17,.28);
+      fog=1.-exp(-.071*dist);
+    }
     pixel=vec4(mix(col,fogColor,fog),mat==4.?1.-orbit:1.);
   }`);
 const texture=gl.createTexture();
@@ -230,7 +256,11 @@ class Mesh {
     gl.bindVertexArray(this.vao);gl.drawElements(gl.TRIANGLES,this.count,gl.UNSIGNED_INT,0);
   }
 }
-const shadeAt=(x,y,z)=>+opaque(get(x,y,z));
+// Geometry classification is fixed per tile. Avoid checking item categories
+// for every neighbour in a buried 16³ section.
+const occlusion=Uint8Array.from(materials,(_,id)=>+opaque(id));
+const modelOnly=Uint8Array.from(materials,(_,id)=>+mobileModel(id));
+const shadeAt=(x,y,z)=>occlusion[get(x,y,z)];
 function drawWildflower(g,x,y,z,id) {
   const h=id===HERB?.38:.72;
   for(const i of [-1,1]){
@@ -239,17 +269,24 @@ function drawWildflower(g,x,y,z,id) {
     g.quad([pts[1],pts[0],pts[3],pts[2]],id,white,3);
   }
 }
-function chunkGeometry(cx,cz){
+function chunkGeometry(cx,cz,low=-1,highY=H){
   const g=new Geometry();
   for(let x=cx;x<cx+CHUNK;x++)for(let z=cz;z<cz+CHUNK;z++) {
-    const roof=surface(x,z),top=surface(x,z,false,H);
-    for(let y=0;y<H;y++){
+    const roof=low<-1?0:surface(x,z),top=low<-1?0:surface(x,z,false,H);
+    for(let y=low;y<highY;y++){
       const id=get(x,y,z);
-      if(!id||mobileModel(id)) continue;
+      if(!id||modelOnly[id]) continue;
+      if(y<0){
+        // Most of the seabed is solid and most water has no air boundary.
+        const hidden=v=>occlusion[v]||v===id;
+        if(hidden(get(x,y+1,z))&&hidden(get(x,y-1,z))&&
+           hidden(get(x-1,y,z))&&hidden(get(x+1,y,z))&&
+           hidden(get(x,y,z-1))&&hidden(get(x,y,z+1)))continue;
+      }
       if(grassOrFlower(id)){drawWildflower(g,x,y,z,id);continue;}
       const bright=id===ORE||lightSource(id), water=id===WATER;
       let shadow=1;
-      if(!bright){
+      if(!bright&&y>=0){
         const cover=y<BAND?roof:top;
         if(cover>y+1) shadow=cover-y>6?.69:.85;
         for(let j=1;j<=7;j++) if(opaque(get(x-Math.floor(j*.75),y+j,z+Math.floor(j*.42)))){
@@ -260,7 +297,7 @@ function chunkGeometry(cx,cz){
       const variation= .955+hash(x,y,z)*.09;
       for(let f=0;f<6;f++) {
         const [n,u,v,shade]=faces[f],a=x+n[0],b=y+n[1],c=z+n[2], next=get(a,b,c);
-        if(opaque(next)||next===id)continue;
+        if((y<0&&!inside(a,b,c))||occlusion[next]||next===id)continue;
         const pts=[],ao=[];
         for(const [s,t] of corners) {
           const dx=u[0]*s,dy=u[1]*s,dz=u[2]*s,ex=v[0]*t,ey=v[1]*t,ez=v[2]*t;
@@ -271,14 +308,44 @@ function chunkGeometry(cx,cz){
           const occ=l&&r?3:l+r+shadeAt(a+dx+ex,b+dy+ey,c+dz+ez);
           ao.push(bright?1:variation*shade*shadow*(1-occ*.105));
         }
-        g.quad(pts,tileFor(id,f),white,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:0,ao);
+        const tone=y===BOTTOM?[.28,.29,.38]:id!==ROCK?white:
+          y<-85?[.58,.53,.85]:y<-42?[.78,.77,.9]:y<-10?[1.09,.9,.77]:white;
+        g.quad(pts,tileFor(id,f),tone,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:0,ao);
       }
     }
   }
   return g;
 }
-const chunks=new Map(), pending=new Set();
+const chunks=new Map(), pending=new Set(),deepChunks=new Map();
+// Below the waterline, mesh only nearby 16³ sections. Reuse buffers and
+// invalidate neighbouring sections as edits change their exposed faces.
+function drawDepths(eye){
+  if(eye[1]>13)return;
+  const [a,b,c]=eye.map(v=>Math.floor(v/CHUNK)),side=N/CHUNK;
+  const needed=new Set();
+  for(let i=Math.max(0,a-2);i<=Math.min(side-1,a+2);i++)
+    for(let k=Math.max(0,c-2);k<=Math.min(side-1,c+2);k++)
+      for(let j=Math.max(-8,b-2);j<=Math.min(-1,b+2);j++){
+        const key=(i*side+k)*8-j-1;
+        needed.add(key);
+        let section=deepChunks.get(key);
+        if(!section){
+          section={mesh:new Mesh(),dirty:true,x:i,z:k};
+          deepChunks.set(key,section);
+        }
+        if(section.dirty){
+          section.mesh.update(chunkGeometry(i*CHUNK,k*CHUNK,Math.max(BOTTOM,j*CHUNK),Math.min(-1,(j+1)*CHUNK)));
+          section.dirty=false;
+        }
+        section.mesh.draw();
+      }
+  for(const [key,{mesh}] of deepChunks)if(!needed.has(key)){
+    gl.deleteBuffer(mesh.i);gl.deleteBuffer(mesh.v);gl.deleteVertexArray(mesh.vao);
+    deepChunks.delete(key);
+  }
+}
 function invalidate(x,z) {
+  for(const s of deepChunks.values())if(Math.abs(s.x*CHUNK+8-x)<=9&&Math.abs(s.z*CHUNK+8-z)<=9)s.dirty=true;
   for(let i=x-7;i<=x+7;i+=14) for(let j=z-7;j<=z+7;j+=14){
     if(inside(i,0,j))pending.add(Math.floor(i/CHUNK)*N+Math.floor(j/CHUNK));
   }
@@ -294,6 +361,7 @@ function rebuild() {
 }
 const cloudMesh=new Mesh(), actors=new Mesh();
 function setupLandscape(){
+  for(const s of deepChunks.values())s.dirty=true;
   for(let x=0;x<N;x+=CHUNK)for(let z=0;z<N;z+=CHUNK)pending.add(x/CHUNK*N+z/CHUNK);
   rebuild();
   const g=new Geometry();
@@ -325,6 +393,8 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
     for(const [name,val] of Object.entries({eye,forward,rightDir:right,upDir:up,sun,haze})) gl.uniform3fv(loc(p,name),val);
     gl.uniform2f(loc(p,'halfSize'),angle*w/h,angle);
     gl.uniform1f(loc(p,'orbit'),orbit);
+    gl.uniform1f(loc(p,'submerged'),get(...eye.map(Math.floor))===WATER?1:0);
+    gl.uniform1f(loc(p,'buried'),clamp((-eye[1]-1)/9,0,1));
     gl.uniform1f(loc(p,'lightness'), light);
     gl.uniform1f(loc(p,'clockTime'), t);
     if(p===skyProgram){
@@ -345,6 +415,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
         if(depth < -extent || Math.abs(dx*right[0]+dz*right[2])>12+(depth+extent)*angle*w/h) continue;
         m.draw();
       }
+      drawDepths(eye);
       drawBoundaries();
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       // Fade local clouds into the distant atmosphere after opaque terrain.

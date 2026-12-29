@@ -35,7 +35,7 @@ let mealTime=0,knockX=0,knockZ=0,bite=null;
 const foodSteps=[[1,0],[-1,0],[0,1],[0,-1]];
 function clearBite(){bite=null;}
 function nodeFits([x,y,z]){
-  return inside(x,y,z)&&y>0&&!solid(get(x,y,z))&&get(x,y,z)!==WATER;
+  return inside(x,y,z)&&y>BOTTOM&&!solid(get(x,y,z))&&get(x,y,z)!==WATER;
 }
 function foodFloor(node){
   const [x,y,z]=node;
@@ -268,7 +268,7 @@ function walkFood(o,dt,focus){
     // The support was mined or built over. Fall to the next dry floor first.
     const [x,y,z]=o.node;
     let floor=y;
-    while(floor>1&&nodeFits([x,floor-1,z])&&!foodFloor([x,floor,z]))floor--;
+    while(floor>BOTTOM+1&&nodeFits([x,floor-1,z])&&!foodFloor([x,floor,z]))floor--;
     const dest=freeNode([x,floor,z],o);
     if(!dest){o.gone=2;return;}
     positionFood(o,dest);

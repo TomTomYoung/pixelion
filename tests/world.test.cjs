@@ -72,7 +72,7 @@ testGame('Spend only owned ingredients. Three distinct lights unlock permanent f
   for(let i=0;i<100;i++)move(1/120,0,0,1,false);
   assert(player.y>31);
 });
-testGame('Jump, step, low ceiling, braking at edges and void recovery',()=>{
+testGame('Jump, step, low ceiling, braking at edges and falling into the sea',()=>{
   const run=(n,f=0,up=0,safe=false)=>{for(let i=0;i<n;i++)move(1/120,f,0,up,false,safe);};
   run(1,0,1);run(30);assert(player.y>27);
   run(110);assert.equal(player.y,26);
@@ -84,7 +84,7 @@ testGame('Jump, step, low ceiling, braking at edges and void recovery',()=>{
   run(150,1,0,true);assert(player.z>86.69 && player.z<87);
   assert.equal(player.y,27);
   run(80,1);assert(player.y<27);
-  Object.assign(player,{x:4,y:2,z:4});run(80);assert.equal(player.x,spawn.x);
+  Object.assign(player,{x:4,y:2,z:4});run(80);assert.equal(player.x,4);assert(swimming());assert(player.y<0);
   assert(!collides(player.x,player.y,player.z));
 });
 testGame('Free build preserves inventory and does not unlock adventure flight',()=>{
@@ -1719,7 +1719,7 @@ testGame('Orbit extends the old save address space without moving cells or alias
 });
 testGame('Five solid asteroid deposits vary by seed, keep mined cells and never shade a ground wind turbine',()=>{
   const world={version:2,seed:42};restoreGame(world);
-  const orbit=blocks.slice(slabSize);
+  const orbit=blocks.slice(slabSize,oceanBase);
   assert.equal(asteroids.length,5);
   for(const a of asteroids){
     assert(solid(get(...a.pos)));assert.equal(get(...a.pos),a.ore);
@@ -1729,9 +1729,9 @@ testGame('Five solid asteroid deposits vary by seed, keep mined cells and never 
   const [x,y,z]=asteroids[0].pos;
   setBlock(x,60,z,WIND);assert(activePower(devices.get(index(x,60,z))));
   setBlock(x,y,z,AIR);storeGame();restoreGame({version:2,seed:43});
-  assert.notDeepEqual(blocks.slice(slabSize),orbit);
+  assert.notDeepEqual(blocks.slice(slabSize,oceanBase),orbit);
   restoreGame(world);assert.equal(get(x,y,z),AIR);
-  setBlock(x,y,z,ORE);assert.deepEqual(blocks.slice(slabSize),orbit);
+  setBlock(x,y,z,ORE);assert.deepEqual(blocks.slice(slabSize,oceanBase),orbit);
 });
 testGame('Automatic ascent is interruptible, checks energy up front and stops on real obstructions',()=>{
   free=true;assert.equal(buildSkiff(),'');tickVessel(4);
@@ -1805,4 +1805,100 @@ testGame('Personal flight up from the islands respects the earlier ceiling excep
   free=true;
   for(let i=0;i<180;i++)move(.01,0,0,1,false);
   assert(inSpace(player.y));
+});
+testGame('127 blocks of relief from the water surface to an immutable bottom share the original save',()=>{
+  assert.equal(geologicalY(0),63);assert.equal(geologicalY(BOTTOM),-64);
+  assert.equal(-BOTTOM,127);
+  for(const x of [0,64,143])for(const z of [0,38,143])for(let y=BOTTOM;y<0;y++){
+    const key=index(x,y,z);
+    assert(key>=oceanBase&&key<blocks.length);
+    assert.deepEqual(cellAt(key),[x,y,z]);
+  }
+  for(let x=0;x<N;x++)for(let z=0;z<N;z++)assert.equal(get(x,BOTTOM,z),ROCK);
+  assert(!inside(65,BOTTOM-1,127));assert(inside(65,BOTTOM,127));
+  Object.assign(player,{x:65.5,y:BOTTOM+1,z:127.5});
+  assert(!collides(player.x,player.y,player.z));
+  const hit=raycast(eyePos(),[0,-1,0]);assert.equal(hit.y,BOTTOM);
+  for(const mode of [true,false]){
+    free=mode;assert(!dig(hit));setBlock(hit.x,BOTTOM,hit.z,AIR);assert.equal(get(65,BOTTOM,127),ROCK);
+    inventory[PICK]=1;equip(PICK);assert.equal(planTool(hit).cells.length,0);
+  }
+});
+testGame('Both ocean swimming controls work, including floating, diving, surfacing and climbing onto dry shore',()=>{
+  Object.assign(player,{x:4.5,y:2,z:4.5,vy:0,fly:false,grounded:false});
+  function go(n,f=0,up=0){for(let i=0;i<n;i++)move(1/120,f,0,up,false);}
+  go(110);assert(swimming());assert.equal(player.vy,0);
+  go(55,0,-1);assert(player.y<-2);const y=player.y;
+  go(55);assert.equal(player.y,y);go(80,0,1);assert(player.y>-.3);
+  Object.assign(player,{x:65.5,y:-.4,z:105.5,yaw:Math.PI,vy:0});
+  assert(swimming());go(60,1);go(50);
+  assert(!swimming());assert.equal(player.y,0);assert(player.z>106);
+});
+testGame('The nine switchbacks are walkable both ways from the ocean to the first layer above bedrock',()=>{
+  Object.assign(player,{x:65.5,y:0,z:111.5,yaw:Math.PI,vy:0,fly:false,grounded:true});
+  const path=[[65,111,0]];
+  for(let n=0;n<9;n++){
+    const x=n%2?69:65,z=n%2?111:127,y=-14*(n+1);
+    path.push([x,z,y]);if(n<8)path.push([134-x,z,y]);
+  }
+  for(const [x,z,y] of [...path,...path.slice(0,-1).reverse()]){
+    const dx=x+.5-player.x,dz=z+.5-player.z;
+    player.yaw=Math.atan2(dx,-dz);
+    for(let i=0;i<500&&Math.hypot(x+.5-player.x,z+.5-player.z)>.025;i++)move(1/120,1,0,0,false);
+    for(let i=0;i<60;i++)move(1/120,0,0,0,false);
+    assert(Math.hypot(x+.5-player.x,z+.5-player.z)<.04,'walk to '+[x,z,y]+' got '+[player.x,player.z,player.y]);
+    assert.equal(player.y,y);assert(player.grounded&&!swimming());
+  }
+});
+testGame('Shaft landings have open passages and side ore deposits across seeds',()=>{
+  for(const world of [null,{version:1,seed:77},{version:2,seed:0},{version:2,seed:42},{version:2,seed:4294967295}]){
+    generate(world);
+    for(let n=2;n<=9;n++){
+      const y=-14*n,z=n%2?127:111;
+      for(let x=51;x<=84;x++){
+        assert(solid(get(x,y-1,z)),[x,y,z]);
+        for(let h=0;h<2;h++)assert.equal(get(x,y+h,z),AIR,[x,y,z]);
+      }
+      const ore=[COPPER_ORE,IRON_ORE,TIN_ORE,NICKEL_ORE,SILVER_ORE,CHROME_ORE,TITAN_ORE,ORE][n-2];
+      assert(Array.from({length:40},(_,i)=>get(80+i,y,z)).includes(ore));
+    }
+    assert.equal(get(65,0,111),AIR);
+    assert.equal(get(64,-127,127),ROCK);
+  }
+});
+testGame('Seafloor and mine edits, underground inventory and shared slots persist separately per world',()=>{
+  const a={version:2,seed:42},b={version:2,seed:7};
+  restoreGame(a);
+  const bottom=blocks.slice(oceanBase);
+  const p=[64,-56,111],q=[64,-56,110],face=gridSide(q,2,false);
+  setBlock(...q,CHEST);inventory[ORE]=9;
+  assert.equal(transferStack(index(...q),ORE,true,true),9);
+  assert.equal(details.attach(face,panelKit('glass')),'');
+  let y=-1;while(get(1,y,1)===WATER)y--;
+  assert(dig({x:1,y,z:1}));
+  setBlock(55,0,84,WOOD);setBlock(55,-1,84,BRICK);
+  Object.assign(player,{x:p[0]+.5,y:p[1],z:p[2]+.5});assert(storeGame());
+  restoreGame(b);assert.notDeepEqual(blocks.slice(oceanBase),bottom);
+  restoreGame(a);assert.equal(player.y,-56);
+  assert.equal(get(1,y,1),AIR);assert.equal(get(55,-1,84),BRICK);assert.equal(get(55,0,84),WOOD);
+  assert.equal(chests.get(index(...q))[ORE],9);assert.equal(details.panels.get(face).kind,'glass');
+});
+test('The ocean marker on the atlas is selectable by map position and guides the compass in fixed and generated worlds',()=>{
+  const ctx=new Proxy({},{get:(t,k)=>k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{}});
+  const el={atlasMap:{width:720,height:720,getContext:()=>ctx,getBoundingClientRect:()=>({left:0,top:0,width:720,height:720})}};
+  const $=id=>el[id]??={style:{},append(){},replaceChildren(){}};
+  const atlas=fs.readFileSync(path.join(__dirname,'../src/atlas.js'),'utf8');
+  const run=vm.compileFunction(code+'\n'+atlas+'\n'+String.raw`
+    const document={createElement:()=>({append(){}})},Image=class{},cubeIcon=()=>'',worldName=()=>'',showPage=()=>{},start=()=>{},toast=()=>{};
+    for(const world of [null,{version:2,seed:42}]){
+      restoreGame(world);free=true;
+      openAtlas();assert.equal(atlasSelection,0);
+      $('atlasMap').onclick({currentTarget:$('atlasMap'),clientX:mineMouth.x*5,clientY:mineMouth.z*5});
+      assert.equal(atlasSelection,islands.length);assert.match($('isleName').textContent,/潮見坑/);
+      $('setCourse').onclick();assert.equal(compassReading().distance,23);
+      selectIsland(1);$('setCourse').onclick();assert.notEqual(destinations[destination],mineMouth);
+      $('seaGuide').onclick();$('setCourse').onclick();assert.equal(destinations[destination],mineMouth);
+      assert.equal(destinations.filter(p=>p===mineMouth).length,1);
+    }`,['assert','$','localStorage','module']);
+  run(assert,$,{getItem:()=>null},undefined);
 });

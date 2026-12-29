@@ -47,7 +47,7 @@ function shiftHull(a,b,axis,step,underPower=false){
   const wall=k=>details.panels.has(k)&&!panels.has(k);
   const vacated=p=>inside(...p)&&cells.has(index(...p));
   const clear=p=>inside(...p)&&(get(...p)===AIR||vacated(p))&&
-    !(p[1]&&crops.has(index(...shiftCell(p,1,-1)))&&!cells.has(index(...shiftCell(p,1,-1))));
+    !(p[1]>BOTTOM&&crops.has(index(...shiftCell(p,1,-1)))&&!cells.has(index(...shiftCell(p,1,-1))));
   // Keep the new leading plane empty too. Otherwise a subsequent move
   // would silently pick up a different build inside an empty cabin.
   const [u,v]=panelAxes[axis],front=step>0?hi[axis]:lo[axis];
@@ -76,7 +76,7 @@ function shiftHull(a,b,axis,step,underPower=false){
   const [low,high]=bodyBounds(...(ride?move(pos):pos));
   const hits=p=>axes.every(i=>high[i]>p[i]+1e-5&&low[i]<p[i]+1-1e-5);
   if(ride){
-    if(low.some(v=>v<0)||high.some((v,i)=>v>=(i===1?H:N)))return '乗員が島の外に出ます';
+    if(low.some((v,i)=>v<(i===1?BOTTOM:0))||high.some((v,i)=>v>=(i===1?H:N)))return '乗員が島の外に出ます';
     for(let x=Math.floor(low[0]+1e-5);x<high[0]-1e-5;x++)
       for(let y=Math.floor(low[1]+1e-5);y<high[1]-1e-5;y++)
         for(let z=Math.floor(low[2]+1e-5);z<high[2]-1e-5;z++)

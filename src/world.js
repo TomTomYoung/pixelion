@@ -1,6 +1,11 @@
 // Pixelion — one unit is one block. Y points up, north is -Z.
 'use strict';
-const N = 144, BAND = 72, H = BAND*2, CHUNK = 16, SEA = 22;
+const N = 144, BAND = 72, H = BAND*2, CHUNK = 16, POND = 22;
+// Keep the original altitude and save keys from the floating islands upward.
+// Geological Y measures the same grid with the ocean surface at 63.
+const SEA_SURFACE=63, ROCK_Y=-64, BOTTOM=ROCK_Y-SEA_SURFACE;
+const geologicalY=altitude=>SEA_SURFACE+Math.floor(altitude);
+const mineMouth={x:65.5,z:111.5,name:'潮見坑'};
 const SPACE_Y=80;
 const inSpace=y=>y>=SPACE_Y;
 const AIR=0, GRASS=1, SOIL=2, ROCK=3, LOG=4, LEAF=5, BLOOM=6, SAND=7,
@@ -611,16 +616,22 @@ function noise(x,z) {
   x=x*x*(3-2*x); z=z*z*(3-2*z);
   return mix(mix(hash(a,b),hash(a+1,b),x),mix(hash(a,b+1),hash(a+1,b+1),x),z);
 }
-const inside = (x,y,z) => x>=0 && x<N && z>=0 && z<N && y>=0 && y<H;
+const inside = (x,y,z) => x>=0 && x<N && z>=0 && z<N && y>=BOTTOM && y<H;
 // The lower slab retains every original save key, including those in device
 // records. Keep both slabs in a single array and cross the seam by position.
 const slabSize=N*N*BAND;
-const index=(x,y,z)=>(z*N+x)*BAND+y+(y>=BAND?slabSize-BAND:0);
+const oceanBase=2*slabSize,depth=-BOTTOM;
+const index=(x,y,z)=>y<0?oceanBase+(z*N+x)*depth+y-BOTTOM:
+  (z*N+x)*BAND+y+(y>=BAND?slabSize-BAND:0);
 function cellAt(key){
+  if(key>=oceanBase){
+    const n=key-oceanBase;
+    return [Math.floor(n/depth)%N,BOTTOM+n%depth,Math.floor(n/(depth*N))];
+  }
   const lower=key%slabSize;
   return [Math.floor(lower/BAND)%N,lower%BAND+(key>=slabSize?BAND:0),Math.floor(lower/(BAND*N))];
 }
-const blocks = new Uint16Array(N*N*H);
+const blocks = new Uint16Array(N*N*(H-BOTTOM));
 const get = (x,y,z) => inside(x,y,z) ? blocks[index(x,y,z)] : AIR;
 function put(x,y,z,id) { if(inside(x,y,z)) blocks[index(x,y,z)]=id; }
 // Map, spawn and terrestrial weather see the islands, not the asteroid above.
@@ -799,8 +810,8 @@ function terrain() {
           trail = road<1.5+hash(x,z)*.75;
         }
         h=Math.round(h);
-        water=h<SEA && d<1.16;
-        beach=d<1.21 && h<=SEA+1 && !trail;
+        water=h<POND && d<1.16;
+        beach=d<1.21 && h<=POND+1 && !trail;
       } else h=regionSurface(kind,x,z,r,h,level);
       const bottom=Math.max(1,Math.min(h-3,Math.floor(level-3-(1-edge)*Math.min(17,rx*1.15)-noise(x/3,z/3)*4)));
       for(let y=bottom;y<h;y++) {
@@ -816,7 +827,7 @@ function terrain() {
         put(x,y,z,t);
       }
       if(kind==='marsh'&&h<level)put(x,h,z,WATER);
-      if(water) for(let y=h;y<SEA;y++) put(x,y,z,WATER);
+      if(water) for(let y=h;y<POND;y++) put(x,y,z,WATER);
     }
   }
 }
@@ -1021,6 +1032,139 @@ function buildOrbit(){
     }
   }
 }
+// Ocean, dry switchbacks and connected caverns share the editable block array.
+// Fill contiguous columns, then cut passages. No flood fill touches the islands.
+const mineLights=[];
+const underseaOre=[
+  [PYRITE,IRON_ORE,COPPER_ORE,TIN_ORE,FLINT],
+  [IRON_ORE,COPPER_ORE,ZINC_ORE,SILVER_ORE,NICKEL_ORE],
+  [SILVER_ORE,TITAN_ORE,CHROME_ORE,AZURE,ORE,OBSIDIAN]
+];
+function buildOcean(){
+  mineLights.length=0;
+  const salt=(x,z,k)=>hash(x,z,3001+k);
+  const lamp=(x,y,z,id)=>{
+    put(x,y,z,id);
+    mineLights.push([x+.5,y+.5,z+.5]);
+  };
+  for(let z=0;z<N;z++)for(let x=0;x<N;x++){
+    const start=index(x,BOTTOM,z);
+    const shelf=noise(x/26,z/26),ridge=noise(x/7,z/7);
+    const trench=1-clamp(Math.abs(x-99-15*Math.sin(z*.067))/10,0,1);
+    const shoal=Math.max(Math.abs(x-67)-9,Math.abs(z-119)-13,0);
+    const h=-Math.round(Math.min(4+15*shelf+5*ridge+11*trench,1+shoal*(.8+ridge)));
+    const cut=start+h-BOTTOM;
+    blocks.fill(ROCK,start,cut);
+    blocks.fill(WATER,cut,start+depth);
+    const r=salt(x,z,0);
+    if(h===-1){
+      put(x,h,z,r<.12?MOSS:SAND);
+    }else{
+      put(x,h,z,r<.028?SHELL:r<.06?IRON_SAND:ridge<.38?MUD:shelf<.56?SAND:ROCK);
+      if(h<-4&&r>.946){
+        const n=1+Math.floor(salt(x,z,1)*3);
+        for(let t=1;t<=n;t++)put(x,h+t,z,t===n&&r>.984?ORE:MOSS);
+      }
+    }
+  }
+  // Small, branching veins at distinct depths. Never replace water or the floor.
+  for(let i=0;i<6300;i++){
+    let x=Math.floor(salt(i,1,2)*N),z=Math.floor(salt(i,2,2)*N),y=-5-Math.floor(121*salt(i,3,2));
+    const pool=underseaOre[y>-42?0:y>-85?1:2];
+    const ore=pool[Math.floor(salt(i,4,2)*pool.length)];
+    for(let t=0;t<8;t++){
+      if(y>BOTTOM&&get(x,y,z)===ROCK)put(x,y,z,ore);
+      const d=Math.floor(salt(i,t,3)*6);
+      if(d<2)x+=d?1:-1;else if(d<4)z+=d===2?1:-1;else y+=d===4?1:-1;
+    }
+  }
+  // Air pockets, and a flooded grotto connected to the deep trench.
+  function hollow(x,y,z,rx,ry,rz,fill=AIR){
+    for(let i=-rx;i<=rx;i++)for(let k=-rz;k<=rz;k++){
+      const f=1-sq(i/rx)-sq(k/rz);
+      if(f<0)continue;
+      const span=Math.round(ry*Math.sqrt(f)*(.88+.22*salt(x+i,z+k,y)));
+      for(let h=Math.max(BOTTOM+1,y-span);h<=Math.min(-1,y+span);h++)put(x+i,h,z+k,fill);
+    }
+  }
+  for(let j=0;j<4;j++){
+    const z=22+j*21,x=Math.round(99+15*Math.sin(z*.067));
+    hollow(x,-32,z,10,8,9,WATER);
+    hollow(x,-21,z,4,14,4,WATER);
+  }
+  // Each crosscut joins a walkable gallery to another two halls. Keep the
+  // corridor floor intact even where elevations and natural roofs vary.
+  for(let n=2;n<=9;n++){
+    const y=-14*n, z=n%2?127:111;
+    for(const dir of [-1,1]){
+      const x=67+dir*(26+Math.floor(6*salt(n,dir,5)));
+      const wet=n===3||n===6;
+      const floors=[];
+      let prev=x;
+      for(let j=0;j<3;j++){
+        const cx=x+Math.floor(20*salt(n+j*50,dir,6))-10,cz=z-j*37;
+        const rx=10+Math.floor(salt(n+j*50,dir,7)*6),rz=10+Math.floor(salt(n+j*50,dir,8)*6);
+        const high=5+Math.floor(salt(n+j*50,dir,9)*6);
+        for(let a=-rx;a<=rx;a++)for(let b=-rz;b<=rz;b++){
+          const f=1-sq(a/rx)-sq(b/rz),u=cx+a,v=cz+b;
+          if(f<.045)continue;
+          const cap=1+Math.floor(high*Math.sqrt(f)*(.7+.3*noise(u/3,v/3)));
+          const lake=wet&&a>2&&b>1&&f>.35;
+          for(let h=0;h<cap;h++)put(u,y+h,v,AIR);
+          if(lake){put(u,y-1,v,WATER);put(u,y-2,v,WATER);}
+          else if(n<9)put(u,y-1,v,n===2&&noise(u/5,v/5)<.55?MOSS:n===8?OBSIDIAN:ROCK);
+          if(Math.abs(a)<3||Math.abs(b)<3||lake||cap<3)continue;
+          const q=salt(u,v,n);
+          if(q<.05){
+            const tip=n>6?ORE:n>3?AZURE:MOSS;
+            const height=1+Math.floor(q*60);
+            for(let t=0;t<height;t++)put(u,y+t,v,t===height-1?tip:n>6?OBSIDIAN:ROCK);
+          }else if(q>.94){
+            for(let t=1;t<=Math.floor((q-.94)*45);t++)put(u,y+cap-t,v,ROCK);
+          }
+        }
+        if(j)for(let a=0;a<=37;a++){
+          const mid=Math.round(mix(prev,cx,a/37)+Math.sin(Math.PI*a/37)*6*dir);
+          floors.push([mid,cz+37-a]);
+        }
+        prev=cx;
+        if(!j)for(let u=67;u!==cx;u+=dir)floors.push([u,z]);
+        // A raised deposit in the side of each hall, visible from the gallery.
+        const ore=[COPPER_ORE,IRON_ORE,TIN_ORE,NICKEL_ORE,SILVER_ORE,CHROME_ORE,TITAN_ORE,ORE][n-2];
+        for(let a=-2;a<=2;a++)for(let b=0;b<=2-Math.abs(a);b++)put(cx+dir*6,y+b,cz+a,ore);
+        lamp(cx+dir*6,y+3,cz,n>5?GLOWSTONE:LANTERN);
+      }
+      for(const [a,b] of floors){
+        box(a-1,y,b-1,3,4,3,AIR);
+        if(n<9)box(a-1,y-1,b-1,3,1,3,ROCK);
+      }
+    }
+  }
+  // One safe, continuous route independent of the seed. Both flights have
+  // three blocks of width, seven blocks of headroom and level turning bays.
+  for(let n=0;n<=9;n++){
+    const y=-14*n,z=n%2?127:111;
+    if(n)box(62,y,z-1,12,6,3,AIR);
+    if(n<9)box(62,y-1,z-1,12,1,3,ROAD);
+    if(!n){
+      for(const x of [62,68])for(let a=107;a<=111;a++)put(x,-1,a,a%2?GLOWSTONE:BRICK);
+      box(64,-1,106,3,1,5,ROAD);
+    }
+    if(n)for(const x of [63,71]){
+      const u=z+(n%2?2:-2);
+      lamp(x,y+2,u,n===9?GLOWSTONE:BLUE_LAMP);
+    }
+    if(n===9)break;
+    const x=n%2?68:64;
+    for(let i=1;i<=14;i++){
+      const h=y-i,b=n%2?126-i:112+i;
+      box(x,h,b,3,Math.min(-h,7),1,AIR);
+      if(h>BOTTOM+1)box(x,h-1,b,3,1,1,i%4?BRICK:ROAD);
+      if(i%4===1)lamp(x+(n%2?3:-1),Math.min(-1,h+1),b,LANTERN);
+    }
+  }
+}
+
 function generate(world=null) {
   if(world!==null&&!validWorld(world))throw Error('このワールドの生成方式には対応していません');
   const key=world?world.version+':'+world.seed:'fixed';
@@ -1034,6 +1178,7 @@ function generate(world=null) {
     buildTerrain();
     regionalResources();
     buildOrbit();
+    buildOcean();
   }finally{terrainSalt=0;}
 }
 function buildTerrain(){
@@ -1043,4 +1188,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={index,cellAt,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

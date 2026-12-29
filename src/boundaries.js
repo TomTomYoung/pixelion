@@ -20,7 +20,7 @@ function validSlot(key,point=false) {
   if(typeof key!=='string')return false;
   const [a,...pos]=gridParts(key);
   return a>=0 && a<=(point?3:2) && Number.isInteger(a) && pos.length===3 &&
-    pos.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i===1?H:N));
+    pos.every((v,i)=>Number.isInteger(v)&&v>=(i===1?BOTTOM:0)&&v<=(i===1?H:N));
 }
 function squareSlots(key) {
   const [a,...base]=gridParts(key),[u,v]=panelAxes[a];
