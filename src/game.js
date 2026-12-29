@@ -52,6 +52,16 @@ function breakEffect(hit) {
 function useHandTool(hit){
   const id=heldTool();
   if(!id){toast('手元に道具がありません');return;}
+  if(id===SUSHI_BELL||id===CHILLER){
+    const count=useCreatureTool(id);
+    const bell=id===SUSHI_BELL;
+    const hint=bell?'12マス以内に呼べる寿司がいません':'6マス以内の見通せる場所に豆腐がいません';
+    const msg=bell?'寿司を'+count+'匹呼びました':'豆腐を'+count+'匹冷やしました　12秒間';
+    sfx(bell?'pet':'fly');swingTime=elapsed;
+    toast(count?msg:hint,1700);
+    if(count&&!storeGame())toast('保存できませんでした');
+    return;
+  }
   if(advanceTool(id)){
     sfx('tap');swingTime=elapsed;
     if(id===COMPASS)toast(destinations[destination].name+' に切り替えました',1050);

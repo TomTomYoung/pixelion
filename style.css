@@ -234,7 +234,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #viewToggle kbd{color:#ffdf70}
 #boost{position:absolute;left:20px;top:94px;color:#8cf3cf;padding:5px 12px;font-size:13px}
 #packBar{padding:10px 23px 5px;border-bottom:1px solid #ffffff27}
-#groups{display:grid;grid-template-columns:1fr 1.2fr .71fr .71fr .71fr 1.62fr;gap:5px;margin:9px 0 5px}
+#groups{display:grid;grid-template-columns:1fr 1.1fr .79fr 1.1fr .79fr .79fr 1.68fr;gap:5px;margin:9px 0 5px}
 #groups button{padding:3px 2px;min-height:33px;font-size:13px;box-shadow:none;background:#0e2a3b;border:1px solid #50768a;border-radius:6px}
 #groups button[aria-pressed=true]{color:#99ffdb;border-color:var(--teal);background:#205654}
 #packMessage{overflow-wrap:anywhere}

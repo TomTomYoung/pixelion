@@ -64,12 +64,12 @@ function resetFood(o,home){
   const a=freeNode(home,o);
   if(!a){o.gone=2;return;}
   positionFood(o,a);
-  o.gone=0;o.fuse=0;o.joy=0;o.pause=.5+o.id*.17;o.walk=0;o.scared=0;
+  o.gone=0;o.chill=0;o.call=0;o.fuse=0;o.joy=0;o.pause=.5+o.id*.17;o.walk=0;o.scared=0;
 }
 function saveFood(){
   return {mealTime,knockX,knockZ,list:foodActors.map(o=>({
     kind:o.kind,node:o.node,to:o.to,progress:o.progress,yaw:o.yaw,bond:o.bond,stay:o.stay,
-    gone:o.gone,fuse:o.fuse,pause:o.pause
+    gone:o.gone,fuse:o.fuse,pause:o.pause,chill:o.chill,call:o.call
   }))};
 }
 function loadFood(data){
@@ -86,7 +86,9 @@ function loadFood(data){
       o.gone=num(r.gone,0,60);
       o.bond=o.tofu||o.gone?0:Math.floor(num(r.bond,0,3));
       o.stay=o.bond===3&&!!r.stay;
-      o.fuse=o.tofu&&!o.gone?num(r.fuse,0,fuseSeconds):0;
+      o.chill=o.tofu&&!o.gone?num(r.chill,0,12):0;
+      o.call=!o.tofu&&!o.stay&&!o.gone?num(r.call,0,10):0;
+      o.fuse=o.tofu&&!o.gone&&!o.chill?num(r.fuse,0,fuseSeconds):0;
       o.pause=num(r.pause,0,8);
       if(!o.gone&&valid(r.to)&&foodStep(o.node,r.to)&&!takenNode(r.to,o)){
         o.to=r.to;o.progress=num(r.progress,0,1);locateWalker(o);
@@ -159,14 +161,32 @@ function locateWalker(o){
 function foodEffect(o,kind){
   foodEffects.push({x:o.x,y:o.y,z:o.z,kind,age:0,food:o.kind});
 }
+// The bell requests a path. It neither teleports sushi nor overrides a stay command.
+function useCreatureTool(id){
+  if((id!==SUSHI_BELL&&id!==CHILLER)||heldTool()!==id)return 0;
+  let count=0;
+  for(const o of foodActors){
+    if(o.gone)continue;
+    if(id===SUSHI_BELL){
+      if(o.tofu||o.stay||foodDistance(o)>12)continue;
+      o.call=10;o.pause=0;
+    }else{
+      if(!o.tofu||foodDistance(o)>6||!foodVisible(o))continue;
+      o.chill=12;o.fuse=0;
+    }
+    count++;
+  }
+  return count;
+}
 function armTofu(o){
-  if(!o.tofu||o.gone||o.fuse>0)return false;
+  if(!o.tofu||o.gone||o.fuse>0||o.chill>0)return false;
   if(o.to&&o.node[1]!==o.to[1])positionFood(o,o.progress>.5?o.to:o.node);
   o.fuse=fuseSeconds;foodSounds.push('warn');return true;
 }
 function interactFood(o){
   if(!o||o.gone)return '';
   if(o.tofu){
+    if(o.chill>0)return '冷却中です';
     armTofu(o);return '豆腐が爆発します！　離れてください';
   }
   o.pause=1.2;o.joy=.64;
@@ -174,7 +194,7 @@ function interactFood(o){
     o.bond++;foodEffect(o,'heart');foodSounds.push('pet');
     return o.bond===3?foodTypes[o.kind]+'がなつきました！':foodTypes[o.kind]+'をなでました　'+o.bond+' / 3';
   }
-  o.stay=!o.stay;foodSounds.push('tap');
+  o.stay=!o.stay;o.call=0;foodSounds.push('tap');
   return foodTypes[o.kind]+(o.stay?'はここで待ちます':'がついてきます');
 }
 function beginBite(o){
@@ -236,22 +256,22 @@ function walkFood(o,dt,focus){
   if(o.to&&!foodStep(o.node,o.to))positionFood(o,o.node);
   const dist=foodDistance(o),close=dist<3.8,friend=o.bond===3;
   o.pause=Math.max(0,o.pause-dt);o.joy=Math.max(0,o.joy-dt);o.scared=Math.max(0,o.scared-dt);
-  const chasing=friend&&!o.stay&&(dist>1.75||!foodVisible(o));
-  const stalking=o.tofu&&!o.fuse&&dist<3.55&&foodVisible(o);
-  if(!o.to&&o.pause<=0&&!o.fuse&&bite?.o!==o&&(!o.stay||o.tofu)){
+  const chasing=(friend||o.call>0)&&!o.stay&&(dist>1.75||!foodVisible(o));
+  const stalking=o.tofu&&!o.fuse&&!o.chill&&dist<3.55&&foodVisible(o);
+  if(!o.to&&o.pause<=0&&!o.fuse&&!o.chill&&bite?.o!==o&&!o.stay){
     if(chasing||stalking){
       if(dist<36)o.to=chaseStep(o);
       if(!o.to)o.pause=.45;
-    }else if(!friend&&(o.scared>0||(focus!==o&&dist>(o.tofu?3.8:2.1)))){
+    }else if(!friend&&!o.call&&(o.scared>0||(focus!==o&&dist>(o.tofu?3.8:2.1)))){
       o.to=wanderStep(o);
       o.pause=.4+hash(o.id,87,o.turns)*1.3;
     }
     o.progress=0;
   }
   const greeting=o.id===0&&o.node[0]===64&&o.node[2]===85&&o.to?.[2]===86;
-  const looking=focus===o&&!o.tofu&&!friend&&!greeting&&!o.scared;
+  const looking=focus===o&&!o.tofu&&!friend&&!o.call&&!greeting&&!o.scared;
   const midStep=o.to&&o.node[1]!==o.to[1];
-  const stepping=!!o.to&&!o.fuse&&bite?.o!==o&&!!(midStep||(!o.stay&&!looking));
+  const stepping=!!o.to&&!o.fuse&&!o.chill&&bite?.o!==o&&!!(midStep||(!o.stay&&!looking));
   const dx=stepping?o.to[0]-o.node[0]:player.x-o.x,dz=stepping?o.to[2]-o.node[2]:player.z-o.z;
   if(stepping||close||focus===o){
     const delta=Math.atan2(dx,dz)-o.yaw;
@@ -279,9 +299,10 @@ function tickFood(dt,focus){
       }
       continue;
     }
+    o.call=Math.max(0,o.call-dt);o.chill=Math.max(0,o.chill-dt);
     if(!o.fuse&&foodDistance(o)>36)continue;
     walkFood(o,dt,focus);
-    if(!o.tofu||o.gone)continue;
+    if(!o.tofu||o.gone||o.chill)continue;
     if(!o.fuse&&foodDistance(o)<=2.05&&foodVisible(o))save=armTofu(o)||save;
     if(o.fuse>0){
       const prev=o.fuse;o.fuse-=dt;

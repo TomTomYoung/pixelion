@@ -12,6 +12,9 @@ const PARQUET=42, CLAY=43, CELADON=44, LATTICE=45, STARRY=46, BLOSSOM_LAMP=47;
 const PICK=48, AXE=49, SPADE=50, HAMMER=51, SCOPE=52, COMPASS=53;
 const FENCE=54, BOARD=55, WINDOW=56, BARS=57, SLIDER=58, OAK_WINDOW=59, STEEL_WINDOW=60,
   OAK_RAIL=61, STEEL_RAIL=62, OAK_PIN=63, STEEL_PIN=64, SWITCH=65;
+// Existing item IDs are part of the save format.
+const REEL=66,GEARS=67,COIL=68,LENS=69,GOLD_PAPER=70,GLOWSTONE=71,
+  MOSS_ROAD=72,FLOWER_BOX=73,PAPER_LAMP=74,STAR_LAMP=75,SUSHI_BELL=76,CHILLER=77;
 const materials = [
   ['空気','#ffffff'], ['草地','#8cc94c'], ['土','#a76e49'], ['岩','#808492'],
   ['原木','#995234'], ['若葉','#56af54'], ['桜','#f893ad'], ['砂','#f8d796'],
@@ -33,7 +36,11 @@ const materials = [
   ['木柵','#cc7837'], ['羽目板','#bb653d'], ['格子窓','#64dfe2'],
   ['鉄格子','#667e97'], ['伸縮門','#287d81'], ['木枠の格子窓','#b67139'],
   ['鉄枠の格子窓','#99bacd'], ['木の線','#bd773c'], ['鉄の線','#7094ab'],
-  ['木の留め具','#df913c'], ['鉄の留め具','#a1bfd2'], ['面スイッチ','#f27538']
+  ['木の留め具','#df913c'], ['鉄の留め具','#a1bfd2'], ['面スイッチ','#f27538'],
+  ['銅線リール','#c47146'], ['歯車ユニット','#53677a'], ['ばねユニット','#667a8d'],
+  ['レンズガラス','#65c9e6'], ['金葉紙','#f2cb77'], ['蓄光石','#45c4ab'],
+  ['苔の石畳','#687e53'], ['桜の花壇','#af654c'], ['金葉の行灯','#ffc054'],
+  ['星見灯','#51589b'], ['寿司の呼び鈴','#ffac34'], ['豆腐冷却器','#4dc5da']
 ];
 const recipes = [
   [LIGHT,1,[[ORE,1],[LOG,1]]], [WOOD,4,[[LOG,1]]], [BRICK,4,[[ROCK,3]]],
@@ -59,25 +66,45 @@ const recipes = [
   [OAK_RAIL,8,[[WOOD,1]]], [STEEL_RAIL,8,[[IRON,1]]],
   [OAK_PIN,8,[[OAK_RAIL,1]]], [STEEL_PIN,8,[[STEEL_RAIL,1]]],
   [OAK_WINDOW,1,[[WINDOW,1],[OAK_RAIL,4]]], [STEEL_WINDOW,1,[[WINDOW,1],[STEEL_RAIL,4]]],
-  [SWITCH,2,[[WOOD,1],[PANE,1]]]
+  [SWITCH,2,[[WOOD,1],[PANE,1]]],
+  [REEL,3,[[COPPER,1],[OAK_RAIL,2]]],
+  [GEARS,2,[[COPPER,1],[OAK_PIN,2]]],
+  [COIL,2,[[STEEL_RAIL,2],[WOOD,1]]],
+  [LENS,2,[[PANE,2],[SAND,1]]],
+  [GOLD_PAPER,4,[[GOLD,1],[LEAF,1]]],
+  [GLOWSTONE,2,[[MOSS,1],[ORE,1],[PANE,1]]],
+  [MOSS_ROAD,4,[[MOSS,1],[ROAD,2]]],
+  [FLOWER_BOX,2,[[GRASS,1],[BLOOM,1],[BOARD,2]]],
+  [PAPER_LAMP,2,[[GOLD_PAPER,2],[OAK_RAIL,4],[LIGHT,1]]],
+  [STAR_LAMP,1,[[GLOWSTONE,1],[LENS,1],[REEL,1]]],
+  [SUSHI_BELL,1,[[GEARS,1],[COIL,1],[WOOD,1]]],
+  [CHILLER,1,[[GLOWSTONE,1],[REEL,1],[SWITCH,1]]]
 ];
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP);
-const isTool = id => id>=PICK && id<=COMPASS;
+const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP);
+const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER;
 const isPart = id => id>=FENCE && id<=SWITCH;
 const collectible = id => solid(id)||isTool(id)||isPart(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
-const opaque = id => solid(id) && id!==PANE && id!==STAINED && id!==LATTICE;
-const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP;
+const opaque = id => solid(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
+const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP;
 const usable = id => id===CHEST||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
-  ['建材',[WOOD,BRICK,TILE,WHITE,PANE,DARK,CYAN,IRON,COPPER,MARBLE,STAINED,SAKURA,ROAD,PARQUET,CLAY,CELADON,LATTICE,STARRY]],
-  ['道具',[HAMMER,SCOPE,SPADE,AXE,PICK,COMPASS]],
+  ['建材',[WOOD,BRICK,TILE,WHITE,PANE,DARK,CYAN,IRON,COPPER,MARBLE,STAINED,SAKURA,ROAD,PARQUET,CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,FLOWER_BOX]],
+  ['加工品',[REEL,GEARS,COIL,LENS,GOLD_PAPER,GLOWSTONE]],
+  ['道具',[HAMMER,SCOPE,SPADE,AXE,PICK,COMPASS,SUSHI_BELL,CHILLER]],
   ['部品',[FENCE,SLIDER,BOARD,WINDOW,BARS,OAK_RAIL,STEEL_RAIL,OAK_PIN,STEEL_PIN,OAK_WINDOW,STEEL_WINDOW,SWITCH]],
-  ['家具・仕掛け',[LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP]]
+  ['家具・仕掛け',[LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP,PAPER_LAMP,STAR_LAMP]]
 ];
 const itemIds=materials.map((m,id)=>id).filter(collectible);
 const itemHelp={
+  [REEL]:'星見灯と豆腐冷却器の配線に使う', [GEARS]:'寿司の呼び鈴の歯車',
+  [COIL]:'寿司の呼び鈴のばね', [LENS]:'星見灯のレンズ。窓にも使える',
+  [GOLD_PAPER]:'行灯の金色の紙。壁にも使える', [GLOWSTONE]:'緑色に光る。星見灯や豆腐冷却器の材料',
+  [MOSS_ROAD]:'石の間に苔がのぞく道', [FLOWER_BOX]:'桜を植えた木の花壇',
+  [PAPER_LAMP]:'木枠と金葉紙の暖かな照明', [STAR_LAMP]:'周囲を青紫に照らす星形の照明',
+  [SUSHI_BELL]:'12マス以内の寿司を10秒間呼び寄せる',
+  [CHILLER]:'6マス以内の豆腐を12秒間冷やし、点火を止める',
   [FENCE]:'人を止め、水と銃弾を通す木の柵',
   [SLIDER]:'面全体を狙って開閉できる門',
   [BOARD]:'境界に張る薄い木の板', [WINDOW]:'格子ガラスより薄い窓の面',
@@ -323,4 +350,4 @@ function generate() {
   box(63,25,88,3,1,2,GRASS);
   box(64,26,88,1,3,1,AIR);
 }
-if(typeof module!=='undefined') module.exports={generate,get,put,surface,inside,spawn,materials,blocks,recipes,N,H};
+if(typeof module!=='undefined') module.exports={generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,N,H};

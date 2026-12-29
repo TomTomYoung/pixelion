@@ -85,7 +85,7 @@ const sceneProgram=program(`
     vec4 albedo=texture(atlas,tex);
     if(albedo.a<.38) discard;
     if(mat==5.){
-      float radius=length(fract(tex*8.)*2.-1.);
+      float radius=length(fract(tex*vec2(8.,16.))*2.-1.);
       pixel=vec4(.105,.065,.06,.42*(1.-smoothstep(.42,.96,radius)));return;
     }
     vec3 base=albedo.rgb*tint;
@@ -128,7 +128,7 @@ class Geometry {
     for(let k=0;k<4;k++){
       const [s,t]=corners[k], [x,y,z]=points[k], a=shades[k];
       this.v.push(x,y,z,tone[0]*a,tone[1]*a,tone[2]*a,
-        (tile%8+.5+s*.49)/8,((tile>>3)+.5-t*.49)/8,kind);
+        (tile%8+.5+s*.49)/8,((tile>>3)+.5-t*.49)/16,kind);
     }
     if(shades[0]+shades[2]>shades[1]+shades[3])this.idx.push(i,i+1,i+3,i+1,i+2,i+3);
     else this.idx.push(i,i+1,i+2,i,i+2,i+3);

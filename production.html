@@ -1,0 +1,144 @@
+<div id="px-production" class="tabular-nums" role="region" aria-label="PIXELIONの材料と工作順">
+  <div class="viz-controls">
+    <label class="form-label">アイテム<select class="form-select" id="px-item"></select></label>
+    <label class="form-label">欲しい個数（1〜99）<input class="form-control" id="px-quantity" type="number" inputmode="numeric" value="1" min="1" max="99" step="1"></label>
+  </div>
+  <div id="px-error" role="alert" class="text-destructive" hidden>1〜99の整数を入力してください。</div>
+  <div id="px-result" aria-live="polite"></div>
+</div>
+<style>
+#px-production { --gap:var(--font-size-base);display:grid;gap:var(--gap);container-type:inline-size; }
+#px-production .px-cols { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap) }
+#px-production .px-section { display:grid;align-content:start;gap:var(--gap);min-width:0 }
+#px-production .px-title { display:flex;align-items:center;justify-content:space-between;gap:calc(var(--gap)*.5);flex-wrap:wrap }
+#px-production .px-name { display:flex;align-items:center;gap:calc(var(--gap)*.4);min-width:0 }
+#px-production .px-list { list-style:none;margin:0;padding:0; }
+#px-production .px-list .px-list { margin-left:calc(var(--gap)*.85);padding-left:calc(var(--gap)*.85); }
+#px-production .px-list li { position:relative;margin:0;padding:0; }
+#px-production .px-list .px-list>li:before { position:absolute;content:"";top:0;bottom:0;left:calc(var(--gap)*-.85);width:1px;background:color-mix(in srgb,var(--foreground) 26%,transparent); }
+#px-production .px-list .px-list>li:last-child:before { bottom:auto;height:var(--mid); }
+#px-production .px-list .px-list>li:after { position:absolute;content:"";top:var(--mid);left:calc(var(--gap)*-.85);width:calc(var(--gap)*.85);height:1px;background:color-mix(in srgb,var(--foreground) 26%,transparent); }
+#px-production .px-entry { display:flex;align-items:center;justify-content:space-between;gap:calc(var(--gap)*.25);flex-wrap:wrap; }
+#px-production .px-pic { image-rendering:pixelated;flex:none; }
+#px-production .px-source { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr));gap:calc(var(--gap)*.5); }
+#px-production .px-head { margin-bottom:calc(var(--gap)*.5); }
+@container (max-width: 660px) {
+  #px-production .px-cols {grid-template-columns:minmax(0,1fr)}
+}
+</style>
+<script>
+(()=>{
+  const root=document.getElementById('px-production');
+  const find=s=>root.querySelector(s);
+  const selector=find('#px-item'),quantity=find('#px-quantity'),result=find('#px-result');
+  const {rows,groups,icons}=/*DATA*/;
+  /*PLANNER*/
+  const create=(tag,cls='',text='')=>{
+    const el=document.createElement(tag);
+    el.className=cls;el.textContent=text;
+    return el;
+  };
+  for(const [label,ids] of groups){
+    const group=create('optgroup');group.label=label;
+    for(const id of ids){
+      const opt=create('option','',rows[id].name);opt.value=id;group.append(opt);
+    }
+    selector.append(group);
+  }
+  selector.value=76;
+  const history=[];
+  function name(id,size=24){
+    const wrap=create('span','px-name');
+    if(icons[id]){
+      const img=create('img','px-pic');img.alt='';img.width=img.height=size;img.src=icons[id];wrap.append(img);
+    }
+    wrap.append(rows[id].name);return wrap;
+  }
+  function pick(id){
+    history.push([selector.value,quantity.value]);
+    selector.value=id;quantity.value=1;render();selector.focus({preventScroll:true});
+  }
+  function link(id){
+    const b=create('button','btn btn-ghost');b.type='button';b.append(name(id));
+    b.addEventListener('click',()=>pick(id));return b;
+  }
+  function branch(node,top=false){
+    const ul=create('ul','px-list');
+    for(const child of node){
+      const {id,qty,used,children}=child;
+      const li=create('li'),entry=create('div','px-entry');
+      const left=top?name(id,32):link(id);
+      const amount=create('span','', '× '+qty);
+      entry.append(left,amount);li.append(entry);
+      if(used)li.append(create('div','text-end text-small text-muted',used===qty?'余りを使用':'うち '+used+' 個は余りを使用'));
+      if(children.length)li.append(branch(children));
+      ul.append(li);
+    }
+    return ul;
+  }
+  function align(){
+    for(const e of result.querySelectorAll('.px-entry')){
+      e.parentNode.style.setProperty('--mid',e.offsetHeight/2+'px');
+    }
+  }
+  function render(){
+    const id=Number(selector.value),n=quantity.valueAsNumber,row=rows[id];
+    const valid=Number.isInteger(n)&&n>0&&n<=99;
+    find('#px-error').hidden=valid;
+    result.replaceChildren();
+    if(!valid)return;
+    const {tree,raw,steps,stock,order}=plan(rows,id,n);
+    const box=create('div','px-section');
+    if(history.length){
+      const [prev,qty]=history[history.length-1];
+      const bar=create('div','viz-row');
+      const back=create('button','btn','← '+rows[prev].name+'に戻る');
+      back.type='button';back.onclick=()=>{history.pop();selector.value=prev;quantity.value=qty;render();selector.focus({preventScroll:true});};
+      bar.append(back);box.append(bar);
+    }
+    const cols=create('div','px-cols'),left=create('div'),right=create('div','px-section');
+    if(row.cost){
+      const title=create('div','px-title px-head');
+      title.append(create('h3','','材料の内訳'),create('span','text-small text-muted','1回で '+row.output+' 個完成'));
+      left.append(title,branch([tree],true));
+      const gather=create('div'),items=create('div','px-source');
+      gather.append(create('h3','px-head','採取する素材'),items);
+      for(const [key,q] of Object.entries(raw)){
+        const label=name(key);label.append(' × '+q);items.append(label);
+      }
+      right.append(gather);
+      const work=create('div'),table=create('table','table table-sm');
+      const heading=create('div','px-title px-head');
+      heading.append(create('h3','','工作順'),create('span','text-small text-muted','合計 '+Object.values(steps).reduce((a,b)=>a+b,0)+' 回'));
+      const head=table.createTHead().insertRow();
+      for(const label of ['作るもの','回数','完成','余り'])head.append(create('th',label==='作るもの'?'':'text-end text-nowrap',label));
+      const body=table.createTBody();
+      for(const key of order){
+        const tr=body.insertRow();
+        tr.insertCell().append(name(key,20));
+        for(const value of [steps[key],steps[key]*rows[key].output,stock[key]]){
+          const td=tr.insertCell();td.className='text-end';td.textContent=value;
+        }
+      }
+      work.append(heading,table);right.append(work);
+      cols.append(left,right);box.append(cols);
+    }else{
+      const source=create('div','viz-row');
+      const [place,...xyz]=row.site;
+      source.append(name(id,32),'× '+n,create('span','',place+' （'+xyz.join(', ')+'）'));
+      box.append(source);
+    }
+    if(row.uses.length){
+      const usage=create('div'),buttons=create('div','viz-row');
+      usage.append(create('h3','px-head',row.name+'を直接使う工作'),buttons);
+      for(const key of row.uses)buttons.append(link(key));
+      box.append(usage);
+    }
+    result.append(box);align();
+  }
+  selector.onchange=()=>{history.length=0;render();};
+  quantity.oninput=render;
+  new ResizeObserver(align).observe(result);
+  render();
+})();
+</script>

@@ -1,10 +1,11 @@
 // Original 16 × 16 tile atlas. The same tiles also form the isometric inventory icons.
 'use strict';
 const turfSide=54,logEnd=55,flat=56,shelfCap=57,boxLid=58,clockCap=59,
-  padSide=60,grate=61,flue=62;
-const lampTint=id=>id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
+  padSide=60,grate=61,flue=62,flowerTop=78;
+const lampTint=id=>id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
+  id===STAR_LAMP?[.58,.41,1.3]:id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
 const atlas=document.createElement('canvas');
-atlas.width=128; atlas.height=128;
+atlas.width=128; atlas.height=256;
 const paint=atlas.getContext('2d');
 function rgb(c) {return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);}
 function tint(c,f) {return 'rgb('+rgb(c).map(x=>Math.round(clamp(x*f*255,0,255))).join(',')+')';}
@@ -15,7 +16,28 @@ function paintTool(id,rect){
   const set=(x,y,c)=>{if(pixels[y]&&x>=0&&x<16)pixels[y][x]=c;};
   const ink='#192436',wood='#a14a23',gold='#ffc74a',light='#fff7bd',
     metal='#7199ac',silver='#e6fbff',steel='#405377';
-  if(id===COMPASS){
+  if(id===SUSHI_BELL){
+    for(let y=2;y<=13;y++)for(let x=2;x<=13;x++){
+      const d=Math.abs(x-7.5);
+      if(y<5&&d<2)set(x,y,x<8?light:wood);
+      if((y===5&&d<3)||(y>=6&&y<10&&d<4)||(y===10&&d<5)||y===11)
+        set(x,y,(x===5||y===10)?light:x>=10||y===11?'#d77221':gold);
+      if(y>11&&d<1)set(x,y,gold);
+    }
+    for(let x=4;x<=11;x++)set(x,4,x<8?'#ff6744':'#bc183c');
+    for(const x of [4,5,10,11])set(x,3,'#ff604a');
+  }else if(id===CHILLER){
+    for(let y=3;y<=12;y++)for(let x=2;x<=13;x++){
+      if(x<4&&y<6)continue;
+      if(y>10&&(x<5||x>10))continue;
+      set(x,y,y>10?steel:y===3?silver:x===2||x>=12?metal:'#0989a6');
+    }
+    for(let i=-3;i<=3;i++){
+      set(8,7+i,silver);set(8+i,7,silver);
+      if(Math.abs(i)===2){set(8+i,7+i,silver);set(8+i,7-i,silver);}
+    }
+    for(let x=11;x<=13;x++)set(x,2,'#57fdf0');
+  }else if(id===COMPASS){
     for(let y=1;y<=14;y++)for(let x=1;x<=14;x++){
       const d=Math.hypot(x-7.5,y-7.5);
       if(d>6.8)continue;
@@ -80,7 +102,7 @@ function tileArt(id){
   const edge=(x,y,w,h,c)=>{rect(x,y,w,1,c);rect(x,y+h-1,w,1,c);rect(x,y,1,h,c);rect(x+w-1,y,1,h,c);};
   const rnd=(n,m=0)=>hash(n+111,m+241,id);
   // Auxiliary tiles share numbers with non-block items, never their pixels.
-  let base=id<turfSide?materials[id][1]:'#ffffff';
+  let base=(id<turfSide||id>=REEL)&&materials[id]?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
   if(isTool(id)){paintTool(id,rect);paint.restore();return;}
   if(id>=HERB && id<=BELL) {
@@ -287,12 +309,84 @@ function tileArt(id){
       for(const x of [3,12])for(const y of [3,12])rect(x,y,1,1,'#c7ffff');
     }
   }
+  if(id===REEL){
+    for(const y of [0,12]){
+      rect(0,y,16,4,'#66343a');rect(1,y+1,14,2,'#e4a358');rect(2,y+1,9,1,'#ffdb91');
+    }
+    for(let y=4;y<12;y+=2){
+      rect(0,y,16,1,'#873a30');rect(3,y,5,1,'#ff9956');rect(4,y+1,3,1,'#ffcf81');
+    }
+  }
+  if(id===GEARS||id===COIL){
+    edge(0,0,16,16,'#273d57');edge(1,1,14,14,'#9baebe');rect(2,2,12,12,'#314356');
+    if(id===GEARS){
+      for(let y=1;y<15;y++)for(let x=1;x<15;x++){
+        const dx=x-7.5,dy=y-7.5,d=Math.hypot(dx,dy);
+        if(d>2&&d<(Math.cos(8*Math.atan2(dy,dx))>0?6.7:4.9))
+          rect(x,y,1,1,d<3.5?'#f08a4b':dx+dy<0?'#ffe195':'#ce632f');
+      }
+    }else for(let y=3;y<=12;y+=3){
+      rect(4,y,8,1,'#95afc0');rect(5,y-1,7,1,'#eda44f');
+      rect(4,y,4,1,'#fff7d1');rect(10,y+1,2,1,'#617c98');
+    }
+    for(const x of [1,14])for(const y of [1,14])rect(x,y,1,1,'#effffa');
+  }
+  if(id===LENS){
+    paint.clearRect(0,0,16,16);
+    edge(0,0,16,16,'#386588');
+    for(let y=1;y<15;y++)for(let x=1;x<15;x++){
+      const d=Math.hypot(x-7.5,y-7.5);
+      if(d>5.5||x+y===10||x+y===13&&x<9)
+        rect(x,y,1,1,d>7?'#4883a5':d>5.5?'#7cdbed':'#ecfdff');
+    }
+  }
+  if(id===GOLD_PAPER){
+    for(const [x,y] of [[2,2],[10,9],[1,11],[11,1]]){
+      for(let i=0;i<4;i++)rect(x+3-i,y+i,2,1,'#ce8e36');
+      rect(x+1,y+1,3,2,'#ffeda4');
+    }
+  }
+  if(id===GLOWSTONE||id===STAR_LAMP){
+    const gem=id===GLOWSTONE;
+    edge(0,0,16,16,gem?'#1e8278':'#27365f');edge(1,1,14,14,gem?'#6bedc9':'#9e95ec');
+    for(const x of [3,12])for(const y of [3,12])rect(x,y,1,1,'#d4fff2');
+    const widths=gem?[2,4,6,8,10,10,8,6,4,2]:[2,2,2,4,8,12,12,8,4,2,2,2];
+    widths.forEach((w,i)=>rect(8-w/2,8-widths.length/2+i,w,1,gem?'#aeffd2':'#b9dfff'));
+    rect(6,6,4,4,'#ffffee');
+  }
+  if(id===MOSS_ROAD){
+    for(let y=0;y<16;y+=8)for(let x=0;x<16;x+=8){
+      rect(x+1,y,6,7,'#47534d');rect(x,y+1,7,5,'#899087');
+      rect(x+1,y,5,5,'#a4a59a');rect(x+1,y,4,1,'#c4c1ad');
+      rect(x+4,y+5,3,2,'#93b33d');rect(x+6,y+4,2,2,'#559343');
+    }
+  }
+  if(id===FLOWER_BOX||id===flowerTop){
+    const top=id===flowerTop;
+    rect(0,0,16,top?16:9,'#416740');
+    if(!top){
+      for(let x=0;x<16;x+=4)rect(x,9,1,7,'#874033');
+      for(const y of [8,14]){rect(0,y,16,2,'#6a322b');rect(0,y,16,1,'#eca261');}
+    }
+    for(const [x,y] of [[2,5],[6,2],[11,5],[15,1],...(top?[[2,11],[7,8],[12,13],[6,14]]:[])]){
+      rect(x-2,y-1,5,3,'#fe86a8');rect(x-1,y-2,3,5,'#ffd5d7');rect(x,y,1,1,'#ffac30');
+      rect(x+2,y+1,2,1,'#b5d94e');
+    }
+  }
+  if(id===PAPER_LAMP){
+    rect(2,2,12,12,'#ffdf78');rect(4,4,8,8,'#fff6bf');
+    for(const y of [4,8,12])rect(1,y,14,1,'#ffb249');
+    edge(1,1,14,14,'#a95226');edge(0,0,16,16,'#633234');
+  }
   if(id===flat)rect(0,0,16,16,'#ffffff');
   paint.restore();
 }
 for(let i=0;i<=flue;i++)tileArt(i);
+for(let i=REEL;i<=CHILLER;i++)tileArt(i);
+tileArt(flowerTop);
 function tileFor(t,face) {
   const cap=face===2||face===3;
+  if(face===2&&t===FLOWER_BOX)return flowerTop;
   if(cap&&t===CHEST)return boxLid;
   if(cap&&t===BOOKS)return shelfCap;
   if(cap&&t===CLOCK)return clockCap;

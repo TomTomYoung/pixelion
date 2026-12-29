@@ -393,9 +393,9 @@ function foodHud(o){
   if(!o)return;
   text('foodName',foodTypes[o.kind]);
   $('foodPanel').classList.toggle('isTofu',o.tofu);
-  text('friendship',o.tofu?(o.fuse?'爆発寸前':'近づくと爆発'):'♥'.repeat(o.bond)+'♡'.repeat(3-o.bond));
+  text('friendship',o.tofu?(o.chill?'冷却中 '+Math.ceil(o.chill)+'秒':o.fuse?'爆発寸前':'近づくと爆発'):'♥'.repeat(o.bond)+'♡'.repeat(3-o.bond));
   text('petLabel',o.tofu?'つつく':o.bond<3?'なでる':o.stay?'おいで':'待て');
-  $('petFood').hidden=!!o.fuse;
+  $('petFood').hidden=!!(o.fuse||o.chill);
   $('eatFood').hidden=o.tofu;
   $('eatFood').style.setProperty('--bite',(bite&&bite.o===o?bite.age/biteSeconds*100:0)+'%');
 }

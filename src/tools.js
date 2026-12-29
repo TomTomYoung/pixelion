@@ -30,6 +30,7 @@ const miningMaterials={
   [SPADE]:[SOIL,GRASS,SAND]
 };
 const toolHint={
+  [SUSHI_BELL]:'寿司を呼ぶ（12マス）', [CHILLER]:'豆腐を冷やす（6マス）',
   [HAMMER]:'足場の端を狙う', [PICK]:'岩や鉱石を狙う', [AXE]:'原木を狙う',
   [SPADE]:'草地・土・砂を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'
 };
@@ -50,7 +51,7 @@ function ahead(){
 }
 function planTool(hit){
   const id=heldTool(),cells=[];
-  if(!id||id===SCOPE||id===COMPASS)return null;
+  if(id!==HAMMER&&!miningMaterials[id])return null;
   const result={id,cells,hint:toolHint[id]};
   if(!hit||hit.panel)return result;
   const start=[hit.x,hit.y,hit.z];

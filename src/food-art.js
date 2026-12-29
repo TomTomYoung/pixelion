@@ -166,6 +166,12 @@ function walkerArt(g,o,t){
       const k=(t*2+i/4)%1;
       g.cuboid(o.x+Math.sin(i*5)*.32*k,o.y+.89+k*.6,o.z+Math.cos(i*5)*.32*k,.072,.073,.061,'#ff8d12',k*7,1);
     }
+  }else if(o.chill){
+    for(let i=0;i<6;i++){
+      const a=t*1.8+i*TAU/6,u=(t*.8+i/6)%1;
+      g.cuboid(o.x+.48*Math.cos(a),o.y+.23+u*.86,o.z+.48*Math.sin(a),
+        .078,.082,.076,i%2?'#5bdcff':'#efffff',t*3+i,1);
+    }
   }else if(o.bond===3){
     // Brass bell on the front and a ribbon visible from behind.
     g.cuboid(o.x+side*.32,o.y+.136+bounce,o.z+front*.32,.09,.105,.094,'#ffb31b',0,1);

@@ -8,7 +8,7 @@ const code=['world','boundaries','play','tools','parts','camera','food'].map(f=>
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
-  const env=vm.createContext({assert,localStorage});
+  const env=vm.createContext({assert,localStorage,production:require("../production.cjs")});
   vm.runInContext(code+'\nrestoreGame();\n('+body.toString()+')()',env);
 });
 testGame('Spawn, boundaries, terrain, accessible windmill and starter resources',()=>{
@@ -235,11 +235,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('60 items in five groups, with 42 blocks, six hand tools and 12 parts. All recipes debit correctly',()=>{
+testGame('72 items in six groups, with 52 blocks, eight hand tools and 12 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,60);assert.equal(ids.filter(isPart).length,12);assert.equal(ids.filter(solid).length,42);assert.equal(ids.filter(isTool).length,6);
+  assert.equal(ids.length,72);assert.equal(ids.filter(isPart).length,12);assert.equal(ids.filter(solid).length,52);assert.equal(ids.filter(isTool).length,8);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,47);
+  assert.equal(recipes.length,59);
   const reachable=new Set(blocks);
   for(const r of recipes){
     const [id,count,cost]=r;
@@ -367,8 +367,9 @@ testGame('A tool is a reusable stack, never terrain. Storage and slot survive re
     assert.equal(heldTool(),0);
   }
   assert(storeGame());restoreGame();
-  assert.equal(boxTotal(chestKey),6);
-  assert.equal(belt[chosen],COMPASS);
+  assert.equal(boxTotal(chestKey),8);
+  assert.equal(belt[chosen],CHILLER);
+  equip(COMPASS);
   assert.equal(transferStack(chestKey,COMPASS,false,false),1);
   assert.equal(heldTool(),COMPASS);
   assert.equal(installBlock([60,51,70],COMPASS),'設置できない素材です');
@@ -718,4 +719,79 @@ testGame('Old saves acquire walkers. Invalid walker records cannot bypass floors
   loadFood({mealTime:-2,list:[{kind:'tuna',node:[3,63,2],to:[0,444,0],bond:77,fuse:1,stay:true}]});
   assert(!bite&&!mealTime);assert(!foodActors[0].fuse);assert(foodActors[0].bond<=3);
   assert(!foodActors[0].gone&&foodFloor(foodActors[0].node));
+});
+testGame('New materials place, persist, and emit light without counting as objective lights',()=>{
+  for(let t=REEL;t<=STAR_LAMP;t++){
+    inventory[t]=1;
+    assert.equal(installBlock([42+t-REEL,50,60],t),'');
+    assert.equal(inventory[t],0);
+  }
+  assert(storeGame());restoreGame();
+  for(let t=REEL;t<=STAR_LAMP;t++)assert.equal(get(42+t-REEL,50,60),t);
+  assert(!opaque(LENS)&&solid(LENS));
+  assert.equal(litBlocks.size,3);assert.equal(lights.size,0);
+  assert(!solid(CHILLER)&&!solid(SUSHI_BELL));
+});
+testGame('Bell calls wild sushi on foot, honours stay and cannot tame them',()=>{
+  equip(SUSHI_BELL);
+  assert.equal(useCreatureTool(SUSHI_BELL),0);
+  inventory[SUSHI_BELL]=1;
+  const [wild,pet,far,tofu]=foodActors;
+  positionFood(wild,[64,26,84]);pet.bond=3;pet.stay=true;positionFood(far,[64,26,101]);
+  assert(useCreatureTool(SUSHI_BELL)>0);
+  assert(wild.call===10&&!pet.call&&!tofu.call&&!far.call);
+  assert.equal(wild.z,84.5);
+  for(let i=0;i<15;i++)tickFood(.1,wild);
+  assert(wild.z>84.5);assert.equal(wild.bond,0);
+  const left=wild.call;assert(storeGame());restoreGame();
+  assert.equal(foodActors[0].call,left);
+  for(let i=0;i<100;i++)tickFood(.1,null);
+  assert(!foodActors[0].call&&!foodActors[0].bond);
+  assert.equal(inventory[SUSHI_BELL],1);
+});
+testGame('Chiller requires line of sight, cancels a fuse and delays chain ignition for 12 seconds',()=>{
+  const a=foodActors[3],b=foodActors[6];
+  positionFood(a,[64,26,87]);positionFood(b,[64,26,95]);
+  equip(CHILLER);inventory[CHILLER]=1;assert(armTofu(a));
+  const barrier='2:64:26:88';details.attach(barrier,panelKit('fence'));
+  assert.equal(useCreatureTool(CHILLER),0);assert(a.fuse);
+  details.restore(null);assert.equal(useCreatureTool(CHILLER),1);
+  assert.equal(a.chill,12);assert(!a.fuse&&!b.chill);assert(!armTofu(a));
+  positionFood(b,[63,26,87]);tofuBlast(b);assert(!a.fuse);
+  assert(storeGame());restoreGame();
+  const saved=foodActors[3];assert.equal(saved.chill,12);
+  for(let n=0;n<119;n++)tickFood(.1,null);
+  assert(!saved.gone&&!saved.fuse&&saved.chill>0);
+  tickFood(.14,null);assert(!saved.chill&&saved.fuse>0);
+  assert.equal(inventory[CHILLER],1);
+});
+testGame('All natural sources in the tree exist on a new island and feed recipes',()=>{
+  const {rows,natural}=production;
+  assert.equal(natural.length,13);
+  for(const id of natural){
+    const [where,x,y,z]=rows[id].site;
+    assert(where&&rows[id].uses.length&&!rows[id].cost);
+    assert.equal(get(x,y,z),id);
+    assert.equal(get(x,y+1,z),AIR);
+  }
+});
+testGame('Execute every production plan in game, including shared ingredients and surplus',()=>{
+  const {rows,plan}=production;
+  for(const [goal] of recipes)for(const n of [1,2,3,9,99]){
+    const {raw,steps,order,stock}=plan(rows,goal,n);
+    inventory.fill(0);
+    for(const [id,qty] of Object.entries(raw)){
+      assert(itemGroups[0][1].includes(+id));
+      inventory[id]=qty;
+    }
+    for(const id of order){
+      const recipe=recipes.find(([t])=>t===id);
+      for(let k=0;k<steps[id];k++)assert(make(recipe),rows[id].name);
+    }
+    for(const id of itemIds)assert.equal(inventory[id],(stock[id]||0)+(id===goal?n:0),rows[id].name);
+  }
+  const bell=plan(rows,SUSHI_BELL,1);
+  assert.equal(bell.raw[LOG],1);assert.equal(bell.stock[WOOD],1);
+  assert.equal(plan(rows,CHILLER,1).raw[SAND],2);
+  assert.equal(plan(rows,STAR_LAMP,1).raw[SAND],3);
 });
