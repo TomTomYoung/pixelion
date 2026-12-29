@@ -165,6 +165,7 @@ function selectSlot(i){
   if(mode==='pack') refreshPack();else updateHud();
 }
 window.addEventListener('keydown',e=>{
+  if(mode==='worlds'&&e.code!=='Escape')return;
   if(e.target===$('findItem')&&e.code!=='Escape')return;
   if(e.metaKey||e.ctrlKey||e.altKey || e.repeat)return;
   const k=e.code;
@@ -392,7 +393,7 @@ canvas.addEventListener('webglcontextlost',e=>{
   $('fatal').hidden=false;$('fatal').textContent='3D表示が中断されました。ページを再読み込みしてください。';
 });
 window.addEventListener('resize',()=>drawAt=0);
-restoreGame();
+restoreGame(initialWorld());
 if(!loaded)player.pitch=-.50;
 setupLandscape();
 title();

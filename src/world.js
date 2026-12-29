@@ -591,8 +591,9 @@ const clamp = (x,a,b) => Math.max(a,Math.min(x,b));
 const mix = (a,b,t) => a+(b-a)*t;
 const sq = x => x*x;
 const TAU = Math.PI*2;
+let terrainSalt=0;
 function hash(x,z,y=0) {
-  let h = Math.imul(x,374761393) ^ Math.imul(z,668265263) ^ Math.imul(y,1640531513);
+  let h = terrainSalt ^ Math.imul(x,374761393) ^ Math.imul(z,668265263) ^ Math.imul(y,1640531513);
   h = Math.imul(h ^ h>>>13,1274126177);
   return ((h ^ h>>>16)>>>0)/4294967296;
 }
@@ -617,7 +618,7 @@ function box(x,y,z,w,h,d,id) {
 }
 const spawn = {x:64.5,y:26,z:88.5,yaw:0,pitch:-0.115};
 const mill = {x:78,y:24,z:59};
-const islands = [
+const fixedIslands = [
   // centre, radii, elevation, foliage
   [65,75,32,30,23,LEAF], [39,26,15,13,37,BLOOM], [87,15,14,12,23,LEAF],
   [123,46,14,14,29,GOLD], [115,91,12,14,22,BLOOM], [90,125,17,11,27,GOLD],
@@ -625,12 +626,33 @@ const islands = [
   [64,29,5,5,34,LEAF], [110,19,4,5,36,BLOOM], [32,94,4,4,19,BLOOM],
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
+let islands=fixedIslands;
+const newestWorld=1;
+function validWorld(w){
+  return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
+    Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;
+}
+// Place larger islands first, then fit smaller ones into the gaps. Leave the
+// windmill, pond and first landing in known places for the initial tutorial.
+function archipelago(){
+  const list=[fixedIslands[0]],goal=11+Math.floor(hash(17,59)*6);
+  for(let i=0;i<1200&&list.length<goal;i++){
+    const r=i<90?10:i<300?7:5;
+    const rx=r+Math.floor(hash(i,11)*6),rz=r+Math.floor(hash(i,13)*6);
+    const x=rx+3+Math.floor(hash(i,23)*(N-2*rx-6));
+    const z=rz+3+Math.floor(hash(i,41)*(N-2*rz-6));
+    if(list.some(([a,b,w,h])=>Math.hypot((x-a)/(rx+w+4),(z-b)/(rz+h+4))<1))continue;
+    const level=16+Math.floor(hash(i,67)*25),leaf=[LEAF,BLOOM,GOLD][Math.floor(hash(i,83)*3)];
+    list.push([x,z,rx,rz,level,leaf]);
+  }
+  return list;
+}
 const pathX = z => z>71 ? 64+14*clamp((87-z)/19,0,1) : 76+2*clamp((71-z)/6,0,1);
 const meadow = (x,z) => Math.hypot((x-64)/9,(z-88)/6);
 const lake = (x,z) => Math.hypot((x-61)/12,(z-70)/8);
 function terrain() {
   for(const [cx,cz,rx,rz,level] of islands) {
-    const main=cx===65;
+    const main=cx===65&&cz===75;
     for(let x=cx-rx-4;x<=cx+rx+4;x++) for(let z=cz-rz-4;z<=cz+rz+4;z++) {
       if (!inside(x,0,z)) continue;
       const r=Math.hypot((x-cx)/rx,(z-cz)/rz);
@@ -833,11 +855,24 @@ function scatterResources(){
     put(x,y,z,ores[Math.floor(hash(x,z,y+762)*ores.length)]);
   }
 }
-function generate() {
+let terrainKey='';
+function generate(world=null) {
+  if(world!==null&&!validWorld(world))throw Error('このワールドの生成方式には対応していません');
+  const key=world?world.version+':'+world.seed:'fixed';
+  if(key!==terrainKey){veins=null;terrainKey=key;}
+  // Use a non-zero generation salt even for seed zero. The original hash
+  // remains unchanged outside generation (icons, animals, and gameplay).
+  terrainSalt=world?(Math.imul(world.seed,0x9e3779b1)^0x517cc1b7)||0x28372a53:0;
+  try{
+    islands=world?archipelago():fixedIslands;
+    buildTerrain();
+  }finally{terrainSalt=0;}
+}
+function buildTerrain(){
   blocks.fill(0);
   terrain(); cavern(); forest(); windmill(); flowers(); oreVeins();
   box(63,25,88,3,1,2,GRASS);
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

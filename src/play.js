@@ -1,6 +1,24 @@
 'use strict';
 // State shared by the controller and the renderer. Save terrain as edits against the generated map.
 const SAVE_KEY='pixelion.isles.v1';
+const WORLD_PREFIX='pixelion.archipelago.',LAST_WORLD='pixelion.current';
+let currentWorld=null;
+function worldKey(w=currentWorld){return w?WORLD_PREFIX+w.version+'.'+w.seed:SAVE_KEY;}
+function parseWorldKey(key){
+  if(key===SAVE_KEY)return null;
+  if(!key?.startsWith(WORLD_PREFIX))return undefined;
+  const [version,seed]=key.slice(WORLD_PREFIX.length).split('.').map(Number),w={version,seed};
+  return validWorld(w)&&worldKey(w)===key?w:undefined;
+}
+function randomWorld(){return {version:newestWorld,seed:Math.floor(Math.random()*4294967296)};}
+function initialWorld(){
+  try{
+    const w=parseWorldKey(localStorage.getItem(LAST_WORLD));
+    if(w!==undefined&&localStorage.getItem(worldKey(w)))return w;
+    if(localStorage.getItem(SAVE_KEY))return null;
+  }catch{}
+  return randomWorld();
+}
 const radius=.305, bodyHeight=1.77, reach=6.5;
 const player={...spawn,vy:0,grounded:true,fly:false};
 const inventory=Array(materials.length).fill(0);
@@ -44,21 +62,27 @@ function setBlock(x,y,z,t){
 }
 function storeGame(){
   try {
-    localStorage.setItem(SAVE_KEY,JSON.stringify({
+    localStorage.setItem(worldKey(),JSON.stringify({
+      world:currentWorld,
       player,inventory,belt,chosen,outfits,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests]
     }));
     loaded=true;saveOK=true;
+    localStorage.setItem(LAST_WORLD,worldKey());
   } catch { saveOK=false; }
   return saveOK;
 }
-function restoreGame(){
+function restoreGame(world=currentWorld){
+  if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
+  currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
+  Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
+  belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);
   resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);loadOutfits(null);
-  generate();
+  generate(world);
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
-  try { save=JSON.parse(localStorage.getItem(SAVE_KEY)); } catch {saveOK=false;}
-  if(!save || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || save.belt?.length!==8){
+  try { save=JSON.parse(localStorage.getItem(worldKey())); } catch {saveOK=false;}
+  if(!save || (world&&(!validWorld(save.world)||worldKey(save.world)!==worldKey())) || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || save.belt?.length!==8){
     loadFood(null);loadFrontier(null);return;
   }
   for(const [key,t] of save.changes){

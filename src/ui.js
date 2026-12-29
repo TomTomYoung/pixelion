@@ -382,7 +382,7 @@ function showPage(next,filterItem=0){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
@@ -393,6 +393,7 @@ function showPage(next,filterItem=0){
   }
   if(next==='prefsPage')syncOptions();
   if(next==='pause'){
+    $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島';
     $('progress').textContent=free?'自由建築':earned?'飛行を習得しました':'星灯りを置く　'+lights.size+' / 3';
     $('saveState').textContent=storeGame()?'このブラウザに保存しました':'保存できません。ブラウザの保存設定をご確認ください。';
     $('quit').disabled=!saveOK;
@@ -415,10 +416,12 @@ function title(){
   mode='title';
   $('home').hidden=$('shade').hidden=$('corner').hidden=false;
   $('overlay').hidden=$('hud').hidden=true;
+  $('worldName').textContent=worldName(currentWorld);
   $('startLabel').textContent=loaded?'つづきから':'冒険をはじめる';
   syncOptions();
 }
 function back(){
+  if(mode==='worlds')return title();
   if(mode==='editor'){closeEditor();return;}
   sfx('tap');
   if(mode==='guide'||mode==='prefsPage'){
