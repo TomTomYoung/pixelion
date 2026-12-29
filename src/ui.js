@@ -113,7 +113,7 @@ function updateHud(){
   $('taskIcon').src=cubeIcon(sample);
   $('hint').textContent=text;
   $('fly').hidden=!fly;$('up').textContent=player.fly?'上昇':'跳ぶ';$('down').hidden=!player.fly;
-  pilotHud();
+  pilotHud();depthHud();
 }
 let group=-1,openBox=null,wholeStack=false;
 function switchView(){
@@ -401,7 +401,7 @@ function showPage(next,filterItem=0){
   if(next==='prefsPage')syncOptions();
   if(next==='pause'){
     $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島 ・ '+localRegion();
-    $('mapButton').textContent=regions.length?'群島図 ・ 島の資源を探す':'群島図';
+    $('mapButton').textContent='群島図 ・ 海と地底';
     $('progress').textContent=free?'自由建築':earned?'飛行を習得しました':'星灯りを置く　'+lights.size+' / 3';
     $('saveState').textContent=storeGame()?'このブラウザに保存しました':'保存できません。ブラウザの保存設定をご確認ください。';
     $('quit').disabled=!saveOK;

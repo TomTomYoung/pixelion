@@ -49,6 +49,7 @@ function nextSkyTime(){
 }
 let loaded=false, saveOK=true;
 function setBlock(x,y,z,t){
+  if(!inside(x,y,z)||y===BOTTOM)return;
   const key=index(x,y,z);
   crops.delete(key);
   hullRevision++;trackDevice(x,y,z,t);
@@ -173,13 +174,16 @@ function moveSide(axis,step,careful){
   if(details.panels.size && details.blocked(...bodyBounds(p.x,p.y,p.z),'person',axis==='x'?0:2)){
     p[axis]=old;return;
   }
-  if(p.grounded && !p.fly && !collides(p.x,p.y+1,p.z) && !collides(axis==='x'?old:p.x,p.y+1,axis==='z'?old:p.z)){
+  if((p.grounded||swimming()) && !p.fly && !collides(p.x,p.y+1,p.z) && !collides(axis==='x'?old:p.x,p.y+1,axis==='z'?old:p.z)){
     p.y+=1;
   }else p[axis]=old;
 }
+function swimming(){
+  return get(Math.floor(player.x),Math.floor(player.y+.15),Math.floor(player.z))===WATER;
+}
 function move(dt,forward,right,up,fast,careful=false){
   const p=player;
-  const wet=get(Math.floor(p.x),Math.floor(p.y+.15),Math.floor(p.z))===WATER;
+  const wet=swimming();
   const floor=get(Math.floor(p.x),Math.floor(p.y-.01),Math.floor(p.z));
   const standing=p.grounded&&!p.fly&&Math.abs(p.y-Math.round(p.y))<.001;
   if(standing&&floor===LIFT){p.vy=18;p.grounded=false;}
@@ -197,10 +201,10 @@ function move(dt,forward,right,up,fast,careful=false){
     if(!free&&p.y<BAND&&up>0)p.vy=Math.min(p.vy,Math.max(0,(BAND-2-p.y)/Math.max(dt,.0001)));
   }
   else if(up>0&&facesAround.some(([dx,dy,dz])=>!dy&&get(Math.floor(p.x+dx*.7),Math.floor(p.y+.2),Math.floor(p.z+dz*.7))===LADDER))p.vy=4;
+  else if(wet) p.vy=up>0?5:up<0?-6:0;
   else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
   else if(up>0 && p.grounded) p.vy=(floor===MAT?14:mealActive('jump')?11.5:8.4)*kitMultiplier('jump');
-  else if(up>0 && wet) p.vy=4;
-  else p.vy=Math.max(wet?-3:-30,p.vy-23*dt);
+  else p.vy=Math.max(-30,p.vy-23*dt);
   const y=p.y+p.vy*dt;
   p.grounded=false;
   if(!collides(p.x,y,p.z))p.y=y;
@@ -209,7 +213,7 @@ function move(dt,forward,right,up,fast,careful=false){
     else if(p.vy>0) p.y=Math.floor(p.y+bodyHeight+1)-bodyHeight-.0001;
     p.vy=0;
   }
-  if(p.y<1){goHome();return true;}
+  if(p.y<BOTTOM){goHome();return true;}
   return false;
 }
 // Traverse cells exactly in ray order. "adj" is the last empty cell on the eye side.
@@ -236,7 +240,7 @@ function raycast(origin,dir,range=reach,channel="edit"){
   }
 }
 function dig(hit) {
-  if(!hit || hit.panel || !solid(get(hit.x,hit.y,hit.z)))return false;
+  if(!hit || hit.panel || hit.y===BOTTOM || !solid(get(hit.x,hit.y,hit.z)))return false;
   const {x,y,z}=hit;
   if(isBox(get(x,y,z))&&boxTotal(index(x,y,z)))return false;
   if(furnaceBusy(index(x,y,z))||machineBusy(index(x,y,z)))return false;
@@ -254,7 +258,7 @@ function place(hit) {
 }
 function installBlock(cell,t,trim=null,skin=null) {
   const [x,y,z]=cell;
-  if(y>0&&crops.has(index(x,y-1,z)))return '先に作物を収穫してください';
+  if(y>BOTTOM&&crops.has(index(x,y-1,z)))return '先に作物を収穫してください';
   if(!solid(t))return '設置できない素材です';
   if(!inside(x,y,z))return '島の外には置けません';
   if(!free && !inventory[t])return materials[t][0]+'がありません';

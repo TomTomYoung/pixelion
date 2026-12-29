@@ -33,7 +33,37 @@ function sprout(g,x,z,t,i) {
   part(0,-.13,.267,.42,.21,.048,'#fff3ba');
   part(0,-.01,.326,.139,.078,.122,'#fa842b');
 }
+// Shoals give the fishing cooldown a visible cue. Each group circles a
+// fixed patch of water. A fish is hidden along obstructed parts of its path.
+function shoals(g,t,eye){
+  if(eye[1]>=0||eye[1]<-40||get(...eye.map(Math.floor))!==WATER||fishDelay>0)return;
+  for(let u=6;u<N;u+=12)for(let v=6;v<N;v+=12){
+    if(Math.hypot(eye[0]-u,eye[2]-v)>19)continue;
+    const phase=t*.36+TAU*hash(u,v);
+    const cy=-3.2-5*hash(v,u,3);
+    const tone=hash(u,v,5)>.5?'#ff9b47':'#65e6e2';
+    for(let j=0;j<5;j++){
+      const a=phase+.27*j,r=3.5+1.75*hash(u,v,j),s=Math.sin(a),c=Math.cos(a);
+      const x=u+c*r,z=v+s*r,y=cy+1.6*(hash(v,u,j)-.5)+.2*Math.sin(a*3);
+      if(Math.hypot(x-eye[0],z-eye[2],y-eye[1])>15)continue;
+      const wet=d=>get(Math.floor(x-s*d),Math.floor(y),Math.floor(z+c*d))===WATER;
+      if(!wet(.37)||!wet(-.46)||!wet(0))continue;
+      const start=g.v.length,k=.74+hash(v,u,8+j)*.48;
+      g.cuboid(0,0,0,.52,.27,.18,tone,0,1);
+      g.cuboid(.04,-.122,0,.37,.07,.15,'#fff5c3',0,1);
+      g.cuboid(-.09,0,0,.075,.28,.19,'#27476a');
+      g.cuboid(-.31,0,0,.14,.14,.11,tone,0,1);
+      g.cuboid(-.42,0,0,.10,.29,.05,'#ffcd54',0,1);
+      g.cuboid(.17,.05,0,.058,.06,.192,'#152638');
+      for(let i=start;i<g.v.length;i+=9){
+        const f=g.v[i],l=g.v[i+2]+Math.max(0,-f)*.32*Math.sin(8*t+j+3*f);
+        g.v[i]=x-k*(s*f+c*l);g.v[i+1]=y+k*g.v[i+1];g.v[i+2]=z+k*(c*f-s*l);
+      }
+    }
+  }
+}
 function wildlife(g,t,eye){
+  shoals(g,t,eye);
   for(let i=0;i<creatures.length;i++) {
     const [x,z]=creatures[i];
     if(Math.hypot(x-eye[0],z-eye[2])<32) sprout(g,x+.5+.56*Math.sin(t*.49+i),z+.5+.46*Math.cos(t*.48),t,i);

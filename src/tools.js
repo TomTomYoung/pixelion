@@ -88,7 +88,7 @@ function planTool(hit){
     if(!cells.length)result.hint='前方に空きのある端を狙う';
     return result;
   }
-  const valid=cell=>miningMaterials[id].includes(get(...cell))&&toolReach(cell)&&!carriesDetail(cell);
+  const valid=cell=>cell[1]>BOTTOM&&miningMaterials[id].includes(get(...cell))&&toolReach(cell)&&!carriesDetail(cell);
   if(!valid(start)){
     if(carriesDetail(start))result.hint='細部付きの本体は1個ずつ掘る';
     return result;

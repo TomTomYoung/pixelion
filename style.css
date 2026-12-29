@@ -519,6 +519,9 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 @media(max-height:470px){#title{width:min(53vw,84vh)}.menu{margin-top:12px;gap:7px}.menu .primary{margin-bottom:1px}}
 @media(max-width:370px){#worldButton{font-size:14px;padding-inline:10px}#worldButton small{font-size:12px}}
 #atlas{gap:9px}
+#seaGuide{min-height:36px;font-size:13px;padding:4px 11px;color:#83fff1}
+#hud.diving #hint{color:#8bf8e9}
+@media(max-width:600px){#hud.diving #task img{display:none}#hud.diving #hint{font-size:10px}#hud.diving #mission{font-size:12px}}
 .atlasSelect,.atlasTop,#supplies,#supplies span{display:flex;align-items:center}
 .atlasSelect,.atlasTop{justify-content:space-between;gap:5px}
 .atlasTop{font-size:13px;color:#c6e5ed;flex-wrap:wrap}

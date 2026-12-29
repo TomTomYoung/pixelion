@@ -519,7 +519,7 @@ function useNewTool(id,h){
   }
   if(id===ROD){
     const water=raycast(eyePos(),look(player.yaw,player.pitch),reach,'fishing');
-    if(water?.id!==WATER)return '池の水面を狙おう';
+    if(water?.id!==WATER)return '海や池の水面を狙おう';
     return catchFish(id);
   }
   return '';
