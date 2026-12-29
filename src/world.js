@@ -517,7 +517,9 @@ ageHelp[MUD]='水辺で採取。沈殿槽なら土2個から粘土1個を繰り�
 family='宇宙船';
 const SHIP_CELL=product('shipCell','船内電源','25658b','shipCell',1,[[BATTERY,2],[REEL,1],[CIRCUIT,1]],'発電機と銅線・端子で結び、H で充電と切り離しを確認');
 const AIR_UNIT=product('airUnit','空気循環器','278e8e','airUnit',1,[[MOTOR,1],[PIPE,1],[RUBBER,1],[BOTTLE,1]],'船室の内側に面して設置し、船内電源と銅配線でつなぐ');
-const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT;
+const HELM=product('helm','操縦盤','3b578a','helm',1,[[CIRCUIT,1],[SWITCH,1],[LENS,1]],'船室の隣に設置し、H で操縦開始。V で視点を切り替え'),
+  THRUSTER=product('thruster','星晶推進器','49579c','thruster',1,[[LIFT,1],[STEEL,4],[FINE_GEAR,1]],'船内電源・空気循環器・操縦盤と同じ銅配線に接続');
+const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;
 const isCannon=id=>id===FIELD_GUN||id===MORTAR;
 const shellRound=id=>id===CANNON_BALL||id===QUARRY_BALL;
 const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;

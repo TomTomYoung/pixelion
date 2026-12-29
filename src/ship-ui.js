@@ -11,6 +11,10 @@ function openShip(){
 }
 function shipPanel(message=''){
   $('ship').replaceChildren();
+  document.querySelector('.scroll').scrollTop=0;
+  if(message)shipLine('div',message,'shipMsg').setAttribute('role','status');
+  if(vessel?.flying){pilotPanel();return;}
+  if(!vessel)blueprintPanel();
   const air=checkCabin();
   const loc=vessel?'船体 '+hullSize(vessel.lo,vessel.hi).join(' × ')+(inVessel(cabinCell())?'　搭乗中':'　船外'):'現在地を点検';
   shipLine('strong',loc);
@@ -22,8 +26,16 @@ function shipPanel(message=''){
       leakTrace={path:air.path,opening:air.opening,until:performance.now()+15000,rev:details.rev};start();
     });
   }
-  if(vessel){powerPanel();lifePanel();}
-  if(message)shipLine('div',message,'shipMsg').setAttribute('role','status');
+  if(vessel){
+    launchPanel();
+    cabinHatches().forEach((pair,i)=>{
+      const open=pair.some(k=>details.panels.get(k).pass.person);
+      shipAction('hatch'+i,'ハッチ '+(i+1)+(open?' を閉める':' を開ける'),()=>{
+        const error=toggleHatch(pair);storeGame();shipPanel(error);
+      });
+    });
+    powerPanel();lifePanel();
+  }
   if(!vessel)shipLine('p','自作の船はねじジャッキを手に持ち、対角のブロック2個を R で指定して「船体に登録」。','note');
   else shipAction('releaseVessel','船体の登録だけを解除',()=>{vessel=null;storeGame();shipPanel('建物と積荷はそのままです');});
   shipAction('returnShip','ゲームに戻る',start).className='primary';
@@ -64,3 +76,100 @@ function lifePanel(){
     vessel.pump=!vessel.pump;storeGame();shipPanel();
   });
 }
+function blueprintPanel(){
+  shipLine('strong','一人乗りの試験艇');
+  shipLine('p','今いる場所に船と風力発電機を組み、搭乗します。建造後はゲームに戻ると充電と空気循環が始まります。','note');
+  shipAction('buildSkiff',free?'試験艇を建造して乗る':'材料を使って建造・搭乗',()=>{
+    const error=buildSkiff();
+    if(error)return shipPanel(error);
+    storeGame();start();toast('充電開始　電力がたまったら船室で切り離し',3400);
+  }).className='primary';
+  if(!free){
+    const bill=shipLine('details','','note');
+    const title=document.createElement('summary');title.textContent='必要な材料を見る';bill.append(title);
+    bill.append([...skiffLayout().bill].map(([id,n])=>materials[id][0]+' ×'+n).join('、'));
+  }
+}
+function launchPanel(){
+  if(!inVessel(cabinCell()))return;
+  const plan=flightPlan();
+  if(plan.bus)shipLine('div','積荷 '+plan.cargo+'個　1マス往復 '+plan.cost*2+'　最大片道 '+plan.range+'マス','note');
+  if(plan.error)shipLine('p',plan.error,'note');
+  else shipAction('launch','操縦開始',()=>{
+    const msg=beginPilot();if(msg)return shipPanel(msg);
+    player.pitch=-.21;zoomed=false;storeGame();start();
+    toast(touch?'上昇で離陸。船室で帰航':'Space で離陸　V で視点　H で帰航');
+  }).className='primary';
+}
+function pilotPanel(){
+  const plan=flightPlan(),n=vessel.route.length;
+  shipLine('strong',vessel.returning?'出発地点へ帰航中':'操縦中　高度 '+cabinCell()[1]);
+  shipLine('div','電力 '+Math.floor(storedEnergy(shipDevices(SHIP_CELL)))+'　空気 '+Math.floor(vessel.oxygen)+'%　帰り '+n+'マス分確保','good');
+  if(plan.error)shipLine('div',plan.error,'bad');
+  else shipLine('p','積荷 '+plan.cargo+'個　最大片道 あと'+plan.range+'マス（循環の電力を除く）','note');
+  shipAction('retrace',vessel.returning?'帰航を中断':'来た道を自動で戻る',()=>{
+    vessel.returning=!vessel.returning;storeGame();start();
+  },!n);
+  shipAction('park','ここで操縦を終える',()=>{endPilot();storeGame();shipPanel('停泊しました。帰りの経路を消去しました。');});
+  shipLine('p','操縦を終えると船はその位置に留まり、確保した帰りの経路は消えます。障害物がある場合はその手前で帰航を止めます。','note');
+  shipAction('returnShip','操縦に戻る',start).className='primary';
+}
+function pilotHud(){
+  const flight=!!vessel?.flying,aboard=inVessel(cabinCell())&&shipDevices(SHIP_CELL).length>0;
+  const hud=$('hud');
+  if(hud.classList.contains('aboard')&&!aboard){
+    hud.classList.remove('aboard');updateHud();return;
+  }
+  hud.classList.toggle('piloting',flight);
+  hud.classList.toggle('aboard',aboard);
+  const view=flight?vessel.external?'船外':'船内':settings.thirdPerson?'TPS':'FPS';
+  if($('viewName').textContent!==view){
+    $('viewName').textContent=view;
+    $('viewToggle').setAttribute('aria-label',flight?vessel.external?'船内から見る':'船外から見る':settings.thirdPerson?'一人称に切り替え':'三人称に切り替え');
+  }
+  if(!aboard)return;
+  const energy=Math.floor(storedEnergy(shipDevices(SHIP_CELL)));
+  $('task').hidden=false;
+  const icon=cubeIcon(flight?THRUSTER:SHIP_CELL);
+  if($('taskIcon').src!==icon)$('taskIcon').src=icon;
+  const readout='電力 '+energy+'　空気 '+Math.floor(vessel.oxygen)+'%';
+  if($('mission').textContent!==readout)$('mission').textContent=readout;
+  const hint=flight?(vessel.returning?'帰航 ':'高度 '+cabinCell()[1]+'　帰路 ')+vessel.route.length+'マス':
+    (vessel.isolated?'船内電源':shipDevices(SHIP_CELL).some(d=>poweredLoads.has(d.key))?'地上給電':'給電なし')+(touch?'　船室へ':'　H 船室');
+  if($('hint').textContent!==hint)$('hint').textContent=hint;
+  if(flight){
+    if($('up').textContent!=='上昇')$('up').textContent='上昇';$('down').hidden=false;$('fly').hidden=true;
+  }
+}
+function pilotCamera(){
+  const {yaw,pitch}=player;
+  const first={eye:eyePos(),yaw,pitch,showAvatar:false};
+  if(!vessel.external)return first;
+  const center=axes.map(i=>(vessel.lo[i]+vessel.hi[i]+1)*.5);
+  const radius=Math.hypot(...hullSize(vessel.lo,vessel.hi))*.5;
+  const distance=radius*(innerWidth<innerHeight?4.1:2.65);
+  const dir=look(yaw,pitch);
+  let eye=null;
+  for(let r=0;r<=distance;r+=.15){
+    const p=center.map((v,i)=>v-r*dir[i]);
+    if(inVessel(p.map(Math.floor)))continue;
+    if(cameraBlocked(p))break;
+    eye=p;
+  }
+  return eye?{eye,yaw,pitch,showAvatar:false}:first;
+}
+function engineGlow(g,t){
+  if(!vessel.returning&&!airSupply().cells)return;
+  for(const d of shipDevices(THRUSTER)){
+    if(d.y<1||get(d.x,d.y-1,d.z)!==AIR)continue;
+    const x=d.x+.5,y=d.y,z=d.z+.5;
+    const flame=.42+.08*Math.sin(t*30)+(vessel.cooldown>0 ? .40 : 0);
+    g.cuboid(x,y-.09,z,.84,.18,.84,'#27374e',0);
+    g.cuboid(x,y-.22,z,.70,.1,.70,'#8eeeff',0,1);
+    for(let i=0;i<4;i++){
+      const w=.54-.11*i;
+      g.cuboid(x,y-.28-(i+.5)*flame*.19,z,w,flame*.19,w,['#edfff4','#a9ffff','#36c9ff','#297cdb'][i],0,1);
+    }
+  }
+}
+$('pilotShortcut').onclick=openShip;

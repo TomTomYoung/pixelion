@@ -65,6 +65,7 @@ function chooseTarget(){
   return {cell,side};
 }
 function openEditor(){
+  if(vessel?.flying)return openShip();
   edit={tab:0,index:0,trim:'',armed:false,...chooseTarget()};
   edit.owner??=defaultOwner();
   showPage('editor');

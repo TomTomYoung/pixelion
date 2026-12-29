@@ -542,3 +542,9 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #ship button:disabled{opacity:.6}
 #ship .note{margin:0;line-height:1.55}
 #ship progress{width:100%;height:12px;accent-color:#46d4bb}
+#hud:not(.aboard) #pilotShortcut,#hud.aboard :is(#toolShortcut,#partShortcut,#bearing),#hud.piloting :is(#beltArea,#mine,#build,#mount,#editHud,#useSwitch,#reticle,#scopeMask,#heldSprite,#wornShield,#foodPanel,#tip){display:none!important}
+#hud.aboard #pilotShortcut{display:flex;align-items:center;gap:5px;color:#9fffea}
+#ship summary{cursor:pointer;color:#a9ece7;min-height:28px}
+#ship .primary{min-height:46px}
+@media(max-width:650px){#hud.aboard #watch,#hud.aboard #task img,#hud.aboard #editHud,#hud.aboard #nav kbd{display:none}#hud.aboard #task{max-width:calc(100vw - 164px)}#hud.aboard #nav{gap:5px}#hud.aboard #nav button{padding:6px;font-size:13px;min-width:40px}}
+#hud.piloting #target{top:auto;bottom:5%}
