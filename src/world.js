@@ -1,6 +1,8 @@
 // Pixelion — one unit is one block. Y points up, north is -Z.
 'use strict';
-const N = 144, H = 72, CHUNK = 16, SEA = 22;
+const N = 144, BAND = 72, H = BAND*2, CHUNK = 16, SEA = 22;
+const SPACE_Y=80;
+const inSpace=y=>y>=SPACE_Y;
 const AIR=0, GRASS=1, SOIL=2, ROCK=3, LOG=4, LEAF=5, BLOOM=6, SAND=7,
   ORE=8, WOOD=9, BRICK=10, TILE=11, WHITE=12, PANE=13, LIGHT=14, GOLD=15,
   MOSS=16, DARK=17, CYAN=18, WATER=19, HERB=20, DAISY=21, POPPY=22, BELL=23;
@@ -610,12 +612,20 @@ function noise(x,z) {
   return mix(mix(hash(a,b),hash(a+1,b),x),mix(hash(a,b+1),hash(a+1,b+1),x),z);
 }
 const inside = (x,y,z) => x>=0 && x<N && z>=0 && z<N && y>=0 && y<H;
-const index = (x,y,z) => (z*N+x)*H+y;
+// The lower slab retains every original save key, including those in device
+// records. Keep both slabs in a single array and cross the seam by position.
+const slabSize=N*N*BAND;
+const index=(x,y,z)=>(z*N+x)*BAND+y+(y>=BAND?slabSize-BAND:0);
+function cellAt(key){
+  const lower=key%slabSize;
+  return [Math.floor(lower/BAND)%N,lower%BAND+(key>=slabSize?BAND:0),Math.floor(lower/(BAND*N))];
+}
 const blocks = new Uint16Array(N*N*H);
 const get = (x,y,z) => inside(x,y,z) ? blocks[index(x,y,z)] : AIR;
 function put(x,y,z,id) { if(inside(x,y,z)) blocks[index(x,y,z)]=id; }
-function surface(x,z,withWater=false) {
-  let y=H;
+// Map, spawn and terrestrial weather see the islands, not the asteroid above.
+function surface(x,z,withWater=false,ceiling=BAND) {
+  let y=ceiling;
   while(y && !solid(get(x,y-1,z)) && !(withWater && get(x,y-1,z)===WATER)) --y;
   return y;
 }
@@ -981,6 +991,36 @@ function scatterResources(){
   }
 }
 let terrainKey='';
+// A low cluster to the north of launch and four higher outcrops. Their
+// interiors and silhouettes vary with the same terrain seed as the islands.
+const asteroids=[
+  {name:'青灯岩',pos:[55,86,65],r:[5,4,6],ore:ORE},
+  {name:'紫鉄岩',pos:[96,96,76],r:[7,5,6],ore:METEOR},
+  {name:'銀の冠',pos:[43,103,108],r:[7,5,5],ore:SILVER_ORE},
+  {name:'黒い双子',pos:[102,118,38],r:[9,6,5],ore:OBSIDIAN},
+  {name:'天頂岩',pos:[31,128,39],r:[6,4,8],ore:AZURE}
+];
+function buildOrbit(){
+  function rock([x,y,z],[rx,ry,rz],ore){
+    for(let i=-rx;i<=rx;i++)for(let j=-ry;j<=ry;j++)for(let k=-rz;k<=rz;k++){
+      const a=x+i,b=y+j,c=z+k;
+      const d=sq((i-.22*j)/rx)+sq(j/ry)+sq((k+.17*i)/rz);
+      if(d>.73+.38*noise(a*.36+b*.19,c*.36)+.16*hash(a,c,b))continue;
+      const t=hash(a+31,c-49,b);
+      put(a,b,c,t<.14?ore:t<.19?METEOR:t<.33?OBSIDIAN:ROCK);
+    }
+    put(x,y,z,ore);
+  }
+  for(const {pos,r,ore} of asteroids){
+    rock(pos,r,ore);
+    for(let i=0;i<4;i++){
+      const [x,y,z]=pos;
+      const a=TAU*(i+.6*hash(x+i,z))/4;
+      rock([x+Math.round(11*Math.cos(a)),y+Math.floor(hash(x,z,i)*6),z+Math.round(10*Math.sin(a))],
+        i===0?[2,2,2]:[1,1,1],ore);
+    }
+  }
+}
 function generate(world=null) {
   if(world!==null&&!validWorld(world))throw Error('このワールドの生成方式には対応していません');
   const key=world?world.version+':'+world.seed:'fixed';
@@ -993,6 +1033,7 @@ function generate(world=null) {
     assignRegions(world?.version===2);
     buildTerrain();
     regionalResources();
+    buildOrbit();
   }finally{terrainSalt=0;}
 }
 function buildTerrain(){
@@ -1002,4 +1043,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={index,cellAt,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

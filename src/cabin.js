@@ -15,6 +15,7 @@ function inVessel(p,v=vessel){
 }
 function shiftRegistration(lo,hi,move){
   if(vessel&&inVessel(vessel.lo,{lo,hi})&&inVessel(vessel.hi,{lo,hi})){
+    if(vessel.moored)endPilot();
     vessel.lo=move(vessel.lo);vessel.hi=move(vessel.hi);
   }
   leakTrace=null;
@@ -34,10 +35,13 @@ function loadVessel(data){
   if(v&&[v.lo,v.hi].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&inside(...p))
     &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi,isolated:v.isolated===true,
       oxygen:Number.isFinite(v.oxygen)?clamp(v.oxygen,0,100):0,pump:v.pump!==false};
-  if(vessel&&v.flying===true&&vessel.isolated&&inVessel(cabinCell())&&Array.isArray(v.route)&&
+  const flying=v?.flying===true&&v?.isolated&&inVessel(cabinCell());
+  if(vessel&&(flying||v.moored===true)&&Array.isArray(v.route)&&
     v.route.length<=512&&v.route.every(k=>Number.isInteger(k)&&Math.abs(k)>=1&&Math.abs(k)<=3)){
-    Object.assign(vessel,{flying:true,route:v.route,external:v.external!==false,returning:!!v.returning});
-    player.fly=false;
+    const returning=!!(flying&&v.returning&&v.route.length);
+    Object.assign(vessel,{flying,moored:!flying,route:v.route,external:v.external!==false,returning,
+      ascending:!!(flying&&!returning&&v.ascending&&!inSpace(cabinCell()[1]))});
+    if(flying)player.fly=false;
   }
 }
 function cabinCell(){return [Math.floor(player.x),Math.floor(player.y+.1),Math.floor(player.z)];}

@@ -1,8 +1,8 @@
 'use strict';
 // One grid step is one transaction. Each outbound step also purchases the
 // exact reverse step, so waiting under life support cannot spend the return.
-function flightPlan(){
-  if(!vessel?.isolated)return {error:'地上電源を切り離してください'};
+function flightPlan(preview=false){
+  if(!vessel||!preview&&!vessel.isolated)return {error:'地上電源を切り離してください'};
   const s=shipSystems();
   if(s.error)return {error:s.error};
   const feet=cabinCell();
@@ -32,12 +32,26 @@ function flightPlan(){
 function beginPilot(){
   if(vessel?.flying)return '操縦中です';
   const {error}=flightPlan();if(error)return error;
-  Object.assign(vessel,{flying:true,returning:false,external:true,route:[],cooldown:0});
+  const route=vessel.moored?vessel.route:[];
+  Object.assign(vessel,{flying:true,returning:false,moored:false,ascending:false,external:true,route,cooldown:0});
   Object.assign(player,{fly:false,vy:0,grounded:true});
   return '';
 }
-function endPilot(){
-  Object.assign(vessel,{flying:false,returning:false,route:[],cooldown:0});
+function endPilot(keepRoute=false){
+  const moored=keepRoute&&vessel.route.length>0;
+  Object.assign(vessel,{flying:false,returning:false,ascending:false,moored,route:moored?vessel.route:[],cooldown:0});
+}
+// The reserve pays for the original reverse steps even when ordinary
+// batteries are empty. Never resume from outside a sealed cabin.
+function resumeReturn(){
+  if(!vessel?.moored||!vessel.route?.length)return '帰路の記録がありません';
+  const s=shipSystems();
+  if(s.error)return s.error;
+  if(!s.nets.some(net=>[SHIP_CELL,AIR_UNIT,HELM,THRUSTER].every(id=>net.parts.some(d=>d.id===id))))
+    return '船内の機器と配線を復旧してください';
+  Object.assign(vessel,{moored:false,flying:true,returning:true,isolated:true,ascending:false,external:true,cooldown:0});
+  Object.assign(player,{fly:false,vy:0});
+  return '';
 }
 function pilotStep(axis,sign){
   if(!vessel?.flying||!axes.includes(axis)||![1,-1].includes(sign))return '操縦を開始してください';
@@ -55,24 +69,67 @@ function pilotStep(axis,sign){
   }
   return '';
 }
+// Voluntary, interruptible climb. This only controls the normal pilot inputs.
+// Include a margin for life support through the longest frame-limited ascent.
+function ascentInfo(plan=flightPlan(true)){
+  const steps=Math.max(0,SPACE_Y-cabinCell()[1]);
+  if(!steps||!plan.bus)return {steps,error:plan.error};
+  const required=Math.ceil(steps*(2*plan.cost+.35));
+  const energy=Math.floor(storedEnergy(plan.bus.cells));
+  const error=plan.error||((vessel.route?.length||0)+steps>512?'航路の空きが足りません':
+    energy<required?'宇宙まであと電力 '+(required-energy):'');
+  return {steps,required,energy,error};
+}
+function beginAscent(){
+  const {steps,error}=ascentInfo();
+  if(!steps)return '宇宙を航行中です';
+  if(error)return error;
+  if(!vessel.flying){
+    const isolated=vessel.isolated;
+    vessel.isolated=true;
+    const msg=beginPilot();
+    if(msg){vessel.isolated=isolated;return msg;}
+  }
+  vessel.returning=false;vessel.ascending=true;
+  return '';
+}
+function closestRock(){
+  const p=cabinCell();
+  let best;
+  for(const rock of asteroids){
+    const delta=rock.pos.map((v,i)=>v-p[i]);
+    const distance=Math.hypot(...delta);
+    if(!best||distance<best.distance)best={...rock,delta,distance};
+  }
+  return best;
+}
 function steerVessel(dt,forward,right,vertical){
   const v=vessel;
+  if(vertical||Math.hypot(forward,right)>.25)v.ascending=false;
   v.cooldown=Math.max(0,(v.cooldown||0)-dt);
   if(v.cooldown>0)return '';
   let axis,sign;
   if(v.returning&&v.route.length){
     const code=v.route.at(-1);axis=Math.abs(code)-1;sign=-Math.sign(code);
-  }else if(vertical){axis=1;sign=Math.sign(vertical);}
+  }else if(v.ascending){axis=1;sign=1;}
+  else if(vertical){axis=1;sign=Math.sign(vertical);}
   else{
     const c=Math.cos(player.yaw),s=Math.sin(player.yaw);
     const x=forward*s+right*c,z=-forward*c+right*s;
     if(Math.max(Math.abs(x),Math.abs(z))<.25)return '';
     axis=Math.abs(x)>Math.abs(z)?0:2;sign=Math.sign(axis===0?x:z);
   }
+  const space=inSpace(cabinCell()[1]);
   const error=pilotStep(axis,sign);
-  v.cooldown=error ? .5 : .24;
-  if(error){v.returning=false;return error;}
+  v.cooldown=error ? .5 : v.ascending||v.returning&&space ? .16 : .24;
+  if(error){v.returning=v.ascending=false;return error;}
   if(v.returning&&!v.route.length){endPilot();return '出発地点に帰着しました';}
+  if(!space&&inSpace(cabinCell()[1])){
+    v.ascending=false;
+    const rock=closestRock();
+    return '宇宙空間　'+rock.name+' まで '+Math.ceil(rock.distance)+'マス';
+  }
+  if(space&&!inSpace(cabinCell()[1]))return '大気圏に入りました';
   return '';
 }
 // Only operate the pair selected by the pilot. An obstructed bottom half must
@@ -114,6 +171,7 @@ function skiffLayout(){
 }
 function buildSkiff(){
   if(vessel)return '登録済みの船があります';
+  if(cabinCell()[1]+5>=BAND)return '試験艇は島の近くで建造してください';
   const {blocks:parts,bill}=skiffLayout();
   if(!free){
     const missing=[...bill].filter(([id,n])=>inventory[id]<n).map(([id,n])=>materials[id][0]+' ×'+(n-inventory[id]));
@@ -130,7 +188,7 @@ function buildSkiff(){
     return '生き物から少し離れてください';
   for(let i=-2;i<=1;i++)for(let j=-1;j<=2;j++)for(let k=-1;k<=1;k++){
     const p=at(i,j,k);
-    if(get(...p)!==AIR||crops.has(index(...p)-1))return '足元から幅4・高さ4・奥行3の空間が必要です';
+    if(get(...p)!==AIR||crops.has(index(...shiftCell(p,1,-1))))return '足元から幅4・高さ4・奥行3の空間が必要です';
     for(const [group,keys] of Object.entries(boxSlots(p)))if(keys.some(key=>details[group==='faces'?'panels':group].has(key)))return '部品から少し離れてください';
   }
   if(surface(x-2,z)>y-1)return '風車の上に障害物があります';

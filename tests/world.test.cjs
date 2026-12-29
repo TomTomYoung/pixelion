@@ -1400,7 +1400,7 @@ testGame('Artillery quarry shells collect only unmodified exposed resources with
 });
 testGame('Before iron, a waterside settler replenishes clay; filters, power, bins and work survive saving',()=>{
   const k=blocks.findIndex((v,i)=>v===WATER&&blocks[i+1]===AIR);
-  assert(k>0);const x=Math.floor(k/H)%N,z=Math.floor(k/H/N),y=k%H+1;
+  assert(k>0);const [x,y,z]=shiftCell(cellAt(k),1);
   const at=[x,y,z],key=index(...at);
   inventory[ROCK]=2;inventory[SOIL]=40;inventory[MUD]=0;
   assert(make(recipes.find(([id])=>id===SETTLER)));
@@ -1480,7 +1480,7 @@ testGame('An empty cabin cannot scoop up another build or carry a rider through 
 });
 testGame('Fixed terrain stays identical before and after deterministic random generation',()=>{
   function fingerprint(){
-    let n=0;for(const t of blocks)n=Math.imul(n^t,16777619);return n;
+    let n=0;for(const t of blocks.subarray(0,slabSize))n=Math.imul(n^t,16777619);return n;
   }
   assert.equal(fingerprint(),1104418520);
   const first={version:1,seed:42};generate(first);
@@ -1694,4 +1694,115 @@ testGame('A hand-built cabin with independent panels and a custom bus can fly wi
   details.release(details.points,part,loose);
   assert.equal(pilotStep(1,1),'');assert.equal(pilotStep(0,-1),'');
   assert.equal(player.x,69.5);assert.equal(player.y,46);assert(checkCabin().sealed);assert.equal(flightPlan().error,'');
+  shipDevices(SHIP_CELL)[0].charge=300;
+  assert.equal(beginAscent(),'');
+  for(let i=0;i<90;i++){steerVessel(.1,0,0,0);tickVessel(.1);}
+  assert.equal(player.y,SPACE_Y);assert(checkCabin().sealed);assert.equal(flightPlan().error,'');
+});
+testGame('Orbit extends the old save address space without moving cells or aliasing either slab',()=>{
+  const original=(x,y,z)=>(z*144+x)*72+y;
+  for(const x of [0,64,143])for(const z of [0,87,143])for(const y of [0,1,70,71,72,73,80,143]){
+    assert.deepEqual(cellAt(index(x,y,z)),[x,y,z]);
+    if(y<72)assert.equal(index(x,y,z),original(x,y,z));
+    else assert(index(x,y,z)>=144*144*72);
+  }
+  const chest=original(65,45,88),items=[];items[ROCK]=7;
+  storeGame();
+  const old=JSON.parse(localStorage.getItem(SAVE_KEY));
+  old.changes=[[chest,CHEST],[original(65,71,88),WOOD]];old.chests=[[chest,items]];delete old.vessel;
+  localStorage.setItem(SAVE_KEY,JSON.stringify(old));restoreGame();
+  assert.equal(get(65,45,88),CHEST);assert.equal(chests.get(chest)[ROCK],7);
+  setBlock(65,72,88,IRON);setBlock(65,117,88,HELM);storeGame();restoreGame();
+  assert.equal(get(65,71,88),WOOD);assert.equal(get(65,72,88),IRON);
+  assert.equal(get(65,45,88),CHEST);assert.equal(get(65,117,88),HELM);
+  assert.equal(surface(65,88),72);assert.equal(surface(65,88,false,H),118);
+});
+testGame('Five solid asteroid deposits vary by seed, keep mined cells and never shade a ground wind turbine',()=>{
+  const world={version:2,seed:42};restoreGame(world);
+  const orbit=blocks.slice(slabSize);
+  assert.equal(asteroids.length,5);
+  for(const a of asteroids){
+    assert(solid(get(...a.pos)));assert.equal(get(...a.pos),a.ore);
+    const [x,y,z]=a.pos;assert(surface(x,z)<SPACE_Y);
+    assert(surface(x,z,false,H)>y);
+  }
+  const [x,y,z]=asteroids[0].pos;
+  setBlock(x,60,z,WIND);assert(activePower(devices.get(index(x,60,z))));
+  setBlock(x,y,z,AIR);storeGame();restoreGame({version:2,seed:43});
+  assert.notDeepEqual(blocks.slice(slabSize),orbit);
+  restoreGame(world);assert.equal(get(x,y,z),AIR);
+  setBlock(x,y,z,ORE);assert.deepEqual(blocks.slice(slabSize),orbit);
+});
+testGame('Automatic ascent is interruptible, checks energy up front and stops on real obstructions',()=>{
+  free=true;assert.equal(buildSkiff(),'');tickVessel(4);
+  const need=ascentInfo();assert(need.energy<need.required);
+  assert.match(beginAscent(),/電力/);assert(!vessel.flying&&!vessel.isolated);
+  tickVessel(15);assert.equal(beginAscent(),'');
+  assert(vessel.flying&&vessel.ascending&&vessel.isolated);
+  steerVessel(.1,0,0,0);steerVessel(.3,0,1,0);assert(!vessel.ascending);
+  assert.equal(player.x,65.5);assert.equal(beginAscent(),'');
+  const above=shiftCell(vessel.hi,1),energy=storedEnergy(shipDevices(SHIP_CELL));
+  setBlock(...above,WOOD);assert.match(steerVessel(.3,0,0,0),/塞がって/);
+  assert.equal(storedEnergy(shipDevices(SHIP_CELL)),energy);assert(!vessel.ascending);
+  assert.equal(get(...above),WOOD);assert(vessel.flying);
+});
+testGame('Flight through the old ceiling preserves a cargo hold, seal, circuitry and prepaid return across saves',()=>{
+  free=true;assert.equal(buildSkiff(),'');const start=cabinCell(),floor=vessel.lo.slice();
+  setBlock(...floor,CHEST);const box=materials.map(()=>0);box[MUD]=7;chests.set(index(...floor),box);
+  tickVessel(20);assert.equal(beginAscent(),'');
+  function tickShip(){steerVessel(.1,0,0,0);tickVessel(.1);}
+  for(let i=0;i<110&&player.y<71;i++)tickShip();
+  assert.equal(player.y,71);assert(storeGame());restoreGame();
+  assert(vessel.flying&&vessel.ascending);assert(checkCabin().sealed);
+  for(let i=0;i<50;i++)tickShip();
+  assert.equal(player.y,SPACE_Y);assert(!vessel.ascending&&vessel.flying);assert(closestRock().distance>0);
+  assert.equal(get(62,28,88),WIND);assert.equal(get(...floor),AIR);
+  assert.equal(chests.get(index(...vessel.lo))[MUD],7);assert(checkCabin().sealed);
+  assert.equal(pilotStep(0,1),'');assert.equal(pilotStep(1,1),'');
+  const loc=cabinCell(),energy=storedEnergy(shipDevices(SHIP_CELL)),route=[...vessel.route];
+  assert(storeGame());restoreGame();
+  assert.deepEqual(cabinCell(),loc);assert.deepEqual(vessel.route,route);assert(vessel.flying);
+  assert.equal(storedEnergy(shipDevices(SHIP_CELL)),energy);assert.equal(flightPlan().error,'');
+  endPilot(true);assert(vessel.moored);tickVessel(700);assert.equal(vessel.oxygen,0);
+  assert(storeGame());restoreGame();assert(vessel.moored);
+  assert.equal(resumeReturn(),'');for(let i=0;i<20;i++)tickShip();storeGame();restoreGame();
+  assert(vessel.returning);for(let i=0;i<200;i++)tickShip();
+  assert.deepEqual(cabinCell(),start);assert.deepEqual(vessel.lo,floor);
+  assert.equal(chests.get(index(...floor))[MUD],7);assert.equal(chests.size,1);
+  assert.equal(vessel.route.length,0);assert(!vessel.flying);assert(checkCabin().sealed);
+  vessel.isolated=false;tickVessel(2);assert(storedEnergy(shipDevices(SHIP_CELL))>0);
+});
+testGame('Manual space flight collides with asteroids, preserves reserve and has a hard top',()=>{
+  free=true;Object.assign(player,{x:55.5,y:45,z:65.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
+  assert.equal(beginPilot(),'');let blocked='';
+  for(let i=0;i<65&&!blocked;i++)blocked=pilotStep(1,1);
+  assert.match(blocked,/塞がって/);assert.equal(get(55,86,65),ORE);
+  const e=storedEnergy(shipDevices(SHIP_CELL));assert(pilotStep(1,1));assert.equal(storedEnergy(shipDevices(SHIP_CELL)),e);
+  assert.equal(pilotStep(1,-1),'');assert.equal(shiftHull(vessel.lo,vessel.hi,1,1),'操縦を終えてから移動してください');
+  restoreGame();free=true;assert.equal(buildSkiff(),'');tickVessel(25);vessel.isolated=true;
+  assert.equal(beginPilot(),'');while(vessel.hi[1]<H-1)assert.equal(pilotStep(1,1),'');
+  assert.match(pilotStep(1,1),/範囲/);assert.equal(vessel.hi[1],H-1);
+});
+testGame('In survival a skiff built from inventory flies from spawn and can make a round trip based at altitude 80',()=>{
+  assert(!free);
+  for(const [id,n] of skiffLayout().bill)inventory[id]=n;
+  assert.equal(buildSkiff(),'');
+  for(let i=0;i<90;i++)tickVessel(.1);
+  assert.equal(beginAscent(),'');
+  for(let i=0;i<120;i++){steerVessel(.1,0,0,0);tickVessel(.1);}
+  assert.equal(player.y,80);assert(vessel.flying);assert.equal(vessel.route.length,52);
+  endPilot();assert.equal(beginPilot(),'');
+  assert.equal(pilotStep(1,-1),'');assert.equal(player.y,79);
+  vessel.returning=true;
+  assert.match(steerVessel(.25,0,0,0),/帰着/);
+  assert.equal(player.y,80);assert(!vessel.flying);assert.equal(vessel.route.length,0);
+});
+testGame('Personal flight up from the islands respects the earlier ceiling except in free build',()=>{
+  Object.assign(player,{fly:true,y:69.98,vy:0});
+  for(let i=0;i<50;i++)move(.01,0,0,1,false);
+  assert.equal(player.y,70);
+  free=true;
+  for(let i=0;i<180;i++)move(.01,0,0,1,false);
+  assert(inSpace(player.y));
 });

@@ -149,7 +149,7 @@ function nearbyFire(id){
 function gearReady(id){return hearths.includes(id)?nearbyFire(id):inventory[id]>0;}
 function activePower(d){
   if(d.id===STEAM)return fires.has(d.key);
-  if(d.id===WIND)return surface(d.x,d.z)===d.y+1;
+  if(d.id===WIND)return d.y<BAND&&surface(d.x,d.z)===d.y+1;
   if(d.id!==WATERWHEEL)return false;
   return facesAround.some(([x,y,z])=>get(d.x+x,d.y+y,d.z+z)===WATER);
 }

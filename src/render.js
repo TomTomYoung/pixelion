@@ -27,9 +27,61 @@ const skyProgram=program(`
   in vec2 plane;
   uniform vec3 forward, rightDir, upDir, sun, haze;
   uniform vec2 halfSize;
-  uniform float lightness, clockTime;
+  uniform float lightness, clockTime, orbit;
   out vec4 pixel;
   float random(vec2 p) {return fract(sin(dot(p,vec2(23.41,113.141)))*4325.123);}
+  // Directions are anchored in world space, never in the view plane.
+  float dust(vec2 p){
+    vec2 f=fract(p),i=floor(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(random(i),random(i+vec2(1.,0.)),f.x),
+      mix(random(i+vec2(0.,1.)),random(i+1.),f.x),f.y);
+  }
+  float sparks(vec2 q,float amount){
+    float n=random(floor(q));
+    if(n<amount)return 0.;
+    vec2 v=fract(q)-.5;
+    float size=.052+.095*pow(n,32.);
+    return (1.-smoothstep(size*.32,size,length(v)))*(.7+.28*sin(n*491.+clockTime*1.6));
+  }
+  vec3 starscape(vec3 ray){
+    vec2 p=vec2(atan(ray.x,-ray.z),asin(clamp(ray.y,-1.,1.)));
+    float cloud=dust(p*4.)*.52+dust(p*14.)*.30+dust(p*43.)*.18;
+    float belt=dot(ray,normalize(vec3(.34,.9,.25)))+(cloud-.5)*.26;
+    vec3 mist=mix(vec3(.06,.34,.49),vec3(.42,.12,.51),dust(p*2.1));
+    vec3 c=vec3(.009,.017,.066)+mist*pow(cloud,2.)*exp(-abs(belt)*5.);
+    c+=vec3(.72,.84,1.)*sparks(p*45.,.81)+vec3(1.,.94,.79)*sparks(p*16.,.94);
+    // Gas giant with banded cloud tops, a dark limb and a tilted ring plane.
+    vec3 center=normalize(vec3(.54,.155,-1.));
+    float z=dot(center,ray);
+    if(z>.77){
+      vec3 east=normalize(cross(center,vec3(0.,1.,0.)));
+      vec2 q=vec2(dot(east,ray),dot(cross(east,center),ray))/(z*.176);
+      q=mat2(.96,-.28,.28,.96)*q;
+      q=floor(q*74.)/74.;
+      float r=length(q),ring=length(q*vec2(1.,3.75));
+      c+=vec3(.28,.13,.20)*exp(-max(0.,r-1.)*8.);
+      if(r<1.){
+        vec3 n=vec3(q,sqrt(1.-r*r));
+        float height=q.y-.21*n.z+.018*dust(q*6.);
+        vec3 gas=mix(vec3(.76,.31,.24),vec3(1.,.83,.54),.55+.34*sin(height*20.)+.10*cos(height*73.));
+        float lit=dot(n,normalize(vec3(-.82,.6,.4)));
+        c=mix(vec3(.109,.075,.19),gas,smoothstep(-.13,.73,lit));
+        c+=vec3(.51,.32,.22)*pow(1.-n.z,2.);
+      }
+      if((r>=1.||q.y<0.)&&ring>1.31&&ring<2.03&&abs(ring-1.67)>.05){
+        float line=sin(floor(ring*53.)*3.15);
+        c=mix(c,mix(vec3(.93,.61,.49),vec3(1.,.91,.69),line*.45+.45),ring<1.63?.85:.55);
+      }
+    }
+    // Blue atmospheric limb below the islands and an illuminated cloud deck.
+    float limb=ray.y+.19;
+    c+=vec3(.05,.35,.82)*exp(-abs(limb)*18.);
+    vec2 sea=ray.xz/max(.1,-ray.y);
+    float w=dust(sea*5.)*.7+dust(sea*17.)*.3;
+    return mix(c,mix(vec3(.025,.21,.44),vec3(.62,.91,1.),smoothstep(.36,.75,w)),
+      1.-smoothstep(-.19,.02,limb));
+  }
   void main(){
     vec3 dir=normalize(forward+rightDir*plane.x*halfSize.x+upDir*plane.y*halfSize.y);
     vec3 zenith=mix(vec3(.047,.075,.2),vec3(.025,.38,.84),lightness);
@@ -50,6 +102,7 @@ const skyProgram=program(`
       float h=random(floor(p/12.))*.52+random(floor(p/6.))*.29+random(floor(p/2.))*.19;
       sky=mix(sky,mix(vec3(.31,.62,.83),vec3(.95,1.,1.),floor(h*5.)*.25)*(.28+.72*lightness),smoothstep(0.,.39,-dir.y));
     }
+    if(orbit>0.)sky=mix(sky,starscape(dir),orbit);
     pixel=vec4(sky,1.);
   }`);
 const sceneProgram=program(`
@@ -77,13 +130,16 @@ const sceneProgram=program(`
   flat in float mat;
   uniform sampler2D atlas;
   uniform vec3 eye, haze;
-  uniform float lightness, clockTime;
+  uniform float lightness, clockTime, orbit;
   uniform int lamps;
   uniform vec3 bulb[12], lampColor[12];
   out vec4 pixel;
   void main(){
+    if((mat==6.||mat==7.)&&orbit<.01)discard;
     vec4 albedo=texture(atlas,tex);
     if(albedo.a<.38) discard;
+    // Keep reflections on distant lenses, clear the pilot's sight line.
+    if(mat==8.&&length(world-eye)<2.25&&albedo.r>.75)discard;
     if(mat==5.){
       float radius=length(fract(tex*vec2(8.,64.))*2.-1.);
       pixel=vec4(.105,.065,.06,.42*(1.-smoothstep(.42,.96,radius)));return;
@@ -96,7 +152,8 @@ const sceneProgram=program(`
       if(wave>.84) base+=vec3(.43,.25,.12);
     }
     vec3 lighting=mix(vec3(.28,.33,.56),vec3(1.055,1.025,.99),lightness);
-    if(mat==1.) lighting=vec3(1.17,1.12,1.04);
+    lighting=mix(lighting,vec3(.90,.94,1.14),orbit);
+    if(mat==1.||mat==7.) lighting=vec3(1.17,1.12,1.04);
     if(mat!=4.) for(int i=0;i<12;i++){
       if(i>=lamps) break;
       vec3 q=world-bulb[i];
@@ -106,7 +163,9 @@ const sceneProgram=program(`
     float fog=1.-exp(-pow(max(0.,dist-7.)/(mat==4.?124.:77.),1.75));
     vec3 col=base*lighting;
     if(mat==4.) col=mix(col*vec3(1.14,1.24,1.36),vec3(1.,.61,.49),.38*(1.-abs(lightness*2.-1.)));
-    pixel=vec4(mix(col,haze,fog),1.);
+    vec3 fogColor=mix(haze,mix(vec3(.27,.59,.86),vec3(.026,.046,.115),smoothstep(45.,76.,world.y)),orbit);
+    if(mat==6.||mat==7.)fog=mix(1.,fog*.73,orbit);
+    pixel=vec4(mix(col,fogColor,fog),mat==4.?1.-orbit:1.);
   }`);
 const texture=gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -183,7 +242,7 @@ function drawWildflower(g,x,y,z,id) {
 function chunkGeometry(cx,cz){
   const g=new Geometry();
   for(let x=cx;x<cx+CHUNK;x++)for(let z=cz;z<cz+CHUNK;z++) {
-    const roof=surface(x,z);
+    const roof=surface(x,z),top=surface(x,z,false,H);
     for(let y=0;y<H;y++){
       const id=get(x,y,z);
       if(!id||mobileModel(id)) continue;
@@ -191,11 +250,13 @@ function chunkGeometry(cx,cz){
       const bright=id===ORE||lightSource(id), water=id===WATER;
       let shadow=1;
       if(!bright){
-        if(roof>y+1) shadow=roof-y>6?.69:.85;
+        const cover=y<BAND?roof:top;
+        if(cover>y+1) shadow=cover-y>6?.69:.85;
         for(let j=1;j<=7;j++) if(opaque(get(x-Math.floor(j*.75),y+j,z+Math.floor(j*.42)))){
           shadow*=.78;break;
         }
       }
+      const orbital=y>=SPACE_Y&&!changes.has(index(x,y,z));
       const variation= .955+hash(x,y,z)*.09;
       for(let f=0;f<6;f++) {
         const [n,u,v,shade]=faces[f],a=x+n[0],b=y+n[1],c=z+n[2], next=get(a,b,c);
@@ -210,7 +271,7 @@ function chunkGeometry(cx,cz){
           const occ=l&&r?3:l+r+shadeAt(a+dx+ex,b+dy+ey,c+dz+ez);
           ao.push(bright?1:variation*shade*shadow*(1-occ*.105));
         }
-        g.quad(pts,tileFor(id,f),white,bright?1:water?2:0,ao);
+        g.quad(pts,tileFor(id,f),white,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:0,ao);
       }
     }
   }
@@ -237,7 +298,7 @@ function setupLandscape(){
   rebuild();
   const g=new Geometry();
   for(let i=0;i<58;i++){
-    const x=hash(i,31)*310-80,z=hash(i,32)*310-90,y=49+hash(i,33)*29;
+    const x=hash(i,31)*310-80,z=hash(i,32)*310-90,y=49+hash(i,33)*12;
     for(let k=0;k<6;k++) {
       const h=k===0?6:1+hash(i,k)*4;
       g.cuboid(x+Math.floor(hash(i,k+9)*9)*2,y+h/2,z+Math.floor(hash(i,k+20)*4)*2,8+hash(i,k+27)*9,h,7,'#fffeff',0,4);
@@ -256,11 +317,14 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
   const light=clamp(.54+sun[1]*1.6,0,1);
   const haze=[.73,.923,.98].map((x,i)=>mix([.125,.19,.36][i],x,light)+[.3,.02,-.12][i]*(1-Math.abs(2*light-1)));
   const angle=.61*Math.max(1,Math.min(1.36,1.18*h/w))/zoom;
+  const fraction=mode==='title'?0:clamp((player.y-50)/(SPACE_Y-50),0,1);
+  const orbit=fraction*fraction*(3-2*fraction);
   gl.clear(gl.DEPTH_BUFFER_BIT);
   for(const p of [skyProgram,sceneProgram]) {
     gl.useProgram(p);
     for(const [name,val] of Object.entries({eye,forward,rightDir:right,upDir:up,sun,haze})) gl.uniform3fv(loc(p,name),val);
     gl.uniform2f(loc(p,'halfSize'),angle*w/h,angle);
+    gl.uniform1f(loc(p,'orbit'),orbit);
     gl.uniform1f(loc(p,'lightness'), light);
     gl.uniform1f(loc(p,'clockTime'), t);
     if(p===skyProgram){
@@ -273,17 +337,18 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
         gl.uniform3fv(loc(p,'bulb[0]'),lamps.flat());
         gl.uniform3fv(loc(p,'lampColor[0]'),lamps.flatMap(lamp=>lampTint(get(...lamp.map(Math.floor)))));
       }
-      cloudMesh.draw();
       for(const [k,m] of chunks) {
         const dx=Math.floor(k/N)*CHUNK+8-eye[0],dz=k%N*CHUNK+8-eye[2];
         // Test a sphere around the populated height range against the view cone.
-        const depth=dx*forward[0]+dz*forward[2]+(28-eye[1])*forward[1];
-        const extent=12+44*Math.abs(forward[1]);
+        const depth=dx*forward[0]+dz*forward[2]+(H*.5-eye[1])*forward[1];
+        const extent=12+H*.5*Math.abs(forward[1]);
         if(depth < -extent || Math.abs(dx*right[0]+dz*right[2])>12+(depth+extent)*angle*w/h) continue;
         m.draw();
       }
       drawBoundaries();
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      // Fade local clouds into the distant atmosphere after opaque terrain.
+      if(orbit<.998)cloudMesh.draw();
       actors.update(models,true);actors.draw();
       gl.disable(gl.BLEND);
     }
