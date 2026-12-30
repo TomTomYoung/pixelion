@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('421 items in 24 groups, with 285 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('422 items in 24 groups, with 286 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,24);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,421);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,285);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,422);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,286);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,361);
+  assert.equal(recipes.length,362);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2457,4 +2457,32 @@ testGame('Freight: sorter follows both relative branches, feeds power around a b
   d.left=true;putParcel(d,LOG);turnDrive(2);assert(d.blocked);assert.equal(boxTotal(east),1);
   storeGame();restoreGame();part(50,49,CHEST);turnDrive(.5);
   assert.equal(chests.get(index(50,49,49))[LOG],1);assert.equal(boxTotal(east),1);
+});
+
+testGame('Freight: two powered handlers deliver to and remove from a mill without bypassing speed or receipts',()=>{
+  const part=(x,z,id)=>{setBlock(x,52,z,id);return devices.get(index(x,52,z));};
+  const input=index(48,52,52),out=index(52,52,52);
+  part(48,52,CHEST);part(49,52,HANDLER);part(49,51,WIND);
+  const mill=part(50,52,MILL);mill.axis=2;
+  part(51,52,HANDLER);part(51,51,WIND);part(52,52,CHEST);
+  for(const id of [SOIL,WHEAT]){inventory[id]=2;transferStack(input,id,true,true);}
+  turnDrive(1);assert.equal(bins(mill).stock,1);assert.equal(chests.get(input)[SOIL],2);
+  storeGame();restoreGame();turnDrive(10);
+  const b=bins(devices.get(mill.key));assert.equal(b.stock,2);assert.equal(b.ready,0);
+  const wheel=part(50,51,WHEEL);wheel.hand=20;turnDrive(1);assert.equal(b.work,0);
+  wheel.axis=2;turnDrive(6);assert.equal(b.ready,3);
+  assert.equal(devices.get(index(51,52,52)).parcel,FLOUR);
+  storeGame();restoreGame();turnDrive(4);assert.equal(chests.get(out)[FLOUR],4);
+  assert.equal(boxTotal(input),2);assert.equal(boxTotal(out),4);
+});
+testGame('Freight: handlers limit intake, preserve a reserved item on disconnection and respect mill capacity',()=>{
+  const part=(x,z,id)=>{setBlock(x,52,z,id);return devices.get(index(x,52,z));};
+  const src=index(42,52,49);part(42,49,CHEST);const arm=part(43,49,HANDLER);
+  part(43,48,WIND);const saw=part(44,49,SAWMILL),b=bins(saw);
+  inventory[LOG]=2;transferStack(src,LOG,true,true);arm.filterId=WOOD;
+  turnDrive(1);assert(!arm.parcel);arm.filterId=0;b.stock=32;
+  turnDrive(1);assert.equal(boxTotal(src),2);b.stock=31;
+  turnDrive(.5);assert.equal(arm.parcel,LOG);part(44,49,AIR);turnDrive(1);
+  assert(!dig(arm));assert.equal(boxTotal(src),1);assert(arm.blocked);
+  part(44,49,CHEST);turnDrive(.5);assert.equal(boxTotal(saw.key),1);assert.equal(arm.parcel,LOG);
 });

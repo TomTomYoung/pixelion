@@ -188,6 +188,14 @@ function freightPanel(d,label,action){
     const src=freightNext(d,1);
     label('取込元 ・ '+(isBox(src?.id)?'上の'+materials[src.id][0]+'　残り'+boxTotal(src.key)+'個':'真上に収納を設置'));
   }
+  if(d.id===HANDLER){
+    const source=freightNext(d,mainExit(d)^1);
+    label('取込元 ・ '+pipeNames[mainExit(d)^1]+'　'+(source?.id?materials[source.id][0]:'接続なし'));
+    label('取込条件 ・ '+(d.filterId?materials[d.filterId][0]+'だけ':'自動判定'));
+    const select=freightChoice(label,'搬入品',itemIds,d.filterId||d.parcel||belt[chosen]);
+    action('pickItem','品目を固定',()=>{d.filterId=+select.value;},!!d.parcel);
+    action('pickAny','自動判定に戻す',()=>{d.filterId=0;},!d.filterId||!!d.parcel);
+  }
   if(d.id===SORTER){
     label('分岐 ・ '+(d.filterId?materials[d.filterId][0]+'だけ'+pipeNames[sortExit(d)]+'へ':'未指定のため全て直進'));
     const select=freightChoice(label,'仕分け品',itemIds,d.filterId||d.parcel||belt[chosen]);

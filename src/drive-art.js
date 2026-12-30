@@ -401,6 +401,21 @@ function freightArt(g,d){
   const box=(u,y,v,w,h,l,color,lit=0)=>g.cuboid(x+a*u-b*v,d.y+y,z+b*u+a*v,a?w:l,h,a?l:w,color,0,lit);
   const lamp=d.blocked?'#ff7043':lineEnabled(d)?'#7af4b4':'#778399';
   const trim=materials[d.id][1];
+  if(d.id===HANDLER){
+    box(0,.15,0,.8,.3,.64,'#394c62');box(0,.314,0,.62,.045,.61,trim);
+    const phase=d.parcel?d.travel/parcelSeconds:0,u=-.344*Math.cos(Math.PI*phase);
+    const top=.827+.087*Math.sin(phase*Math.PI);
+    box(0,.57,-.217,.142,.52,.137,trim);
+    box(u/2,top,-.217,.16+Math.abs(u),.121,.15,trim);
+    box(u,top,-.091,.117,.1,.364,'#d9e3db');
+    for(const s of [-1,1]){
+      box(u,top-.1,s*.173,.133,.241,.05,'#a3bdca');
+      box(0,.234,s*.33,.21,.082,.021,lamp,1);
+    }
+    box(.32,.341,0,.112,.028,.287,'#ffe279',1);
+    if(d.parcel)box(u,top-.195,0,.284,.27,.288,materials[d.parcel][1]);
+    return;
+  }
   if(d.id===HOPPER){
     for(let j=0;j<4;j++){
       const w=.39+.154*j;
