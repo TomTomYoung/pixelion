@@ -44,6 +44,7 @@ function oilSite(d){
 function nearestOil(d){
   let best=null,distance=Infinity;
   for(const f of oilFields.values()){
+    if(planet&&planet.zone(f.x)!==planet.zone(d.x))continue;
     const n=Math.hypot(f.x-d.x,f.z-d.z);
     if(f.left&&n<distance){best=f;distance=n;}
   }

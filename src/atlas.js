@@ -144,18 +144,24 @@ function depthHud(){
 
 // Sample the same elevation function as the chunk generator, without loading
 // 4,096 chunks into the cache. The corner inset belongs to the island atlas.
-function openGeology(){
+function openGeology(selected){
+  const home=planet.zone(player.x);
   showPage('geo');
-  const root=$('geo'),body=planet.zone(player.x),base=body*planet.stride;
-  root.innerHTML='<div class="geoBar"><strong id="geoName"></strong><span id="geoPos"></span></div>'+
+  const root=$('geo'),body=Number.isInteger(selected)?selected:home,base=body*planet.stride;
+  root.innerHTML='<label>天体<select id="bodyChoice"></select></label><div class="geoBar"><strong id="geoName"></strong><span id="geoPos"></span></div>'+
     '<canvas width="512" height="512" id="relief" aria-label="地形図。北が上。押すと目的地を変更"></canvas>'+
     '<label>探査地点 <select id="geoSite"></select></label><div id="geoInfo"></div>'+
     '<button class="primary" id="geoGo"></button><section id="chronicle"><strong>地質年表　古い順</strong></section>';
   const map=$('relief'),g=map.getContext('2d'),select=$('geoSite');
-  const sites=[{name:'現在地',x:Math.floor(player.x),z:Math.floor(player.z)},...planet.sites.filter(s=>planet.zone(s.x)===body)];
+  const sites=planet.sites.filter(s=>planet.zone(s.x)===body);
+  if(body===home)sites.unshift({name:'現在地',x:Math.floor(player.x),z:Math.floor(player.z)});
+  else if(!body)sites.unshift({name:'出発群島',x:64,z:88});
+  const choice=$('bodyChoice');
+  planet.bodies.forEach((b,i)=>choice.add(new Option(b.name+(i===home?' ・ 現在地':''),i)));
+  choice.value=body;choice.onchange=()=>openGeology(+choice.value);
   for(const [i,s] of sites.entries())select.add(new Option(s.name,i));
-  $('geoName').textContent='大陸 ・ '+currentWorld.seed;
-  $('geoPos').textContent='X '+Math.floor(player.x)+'　Z '+Math.floor(player.z);
+  $('geoName').textContent=planet.bodies[body].name+' ・ '+currentWorld.seed;
+  $('geoPos').textContent=body!==home?'遠隔観測':'X '+Math.floor(player.x)+'　Z '+Math.floor(player.z);
   const colors=['#17395d','#256f97','#55aab6','#dcc891','#83ad69','#537d56','#857d58','#9e856b','#d3b893','#f4f0dd'];
   for(let x=0;x<1024;x+=4)for(let z=0;z<1024;z+=4){
     const p=planet.profile(base+x,z),v=p.h;
@@ -164,7 +170,7 @@ function openGeology(){
   }
   g.font='bold 17px sans-serif';g.fillStyle='white';
   if(!body)g.fillText('群島',15,28);g.fillText('N',486,23);
-  for(const s of sites.slice(1)){
+  for(const s of sites.slice(body===home?1:0)){
     const x=(s.x-base)/2,z=s.z/2;
     g.fillStyle='#173143';g.fillRect(x-5,z-5,10,10);
     g.fillStyle='#ffd67b';g.fillRect(x-3,z-3,6,6);
@@ -176,8 +182,8 @@ function openGeology(){
     g.lineWidth=3;g.strokeStyle='#ffe379';
     g.beginPath();g.arc((x-base)/2,z/2,10,0,TAU);g.stroke();
     g.fillStyle='white';g.beginPath();g.arc((player.x-base)/2,player.z/2,5,0,TAU);g.fill();
-    $('geoInfo').textContent=(outer(x,z)?p.kind+' ・ 地表 Y '+geologicalY(p.h):'出発群島')+'　X '+x+'　Z '+z+'　距離 '+Math.round(Math.hypot(x-player.x,z-player.z));
-    if(outer(x,z)&&(inventory[SURVEYOR]||free)){
+    $('geoInfo').textContent=(outer(x,z)?p.kind+' ・ 地表 Y '+geologicalY(p.h):'出発群島')+'　X '+x+'　Z '+z+(home===body?'　距離 '+Math.round(Math.hypot(x-player.x,z-player.z)):'');
+    if(body===home&&outer(x,z)&&(inventory[SURVEYOR]||free)){
       const core=[];let prev=-1;
       for(let y=60;y>BOTTOM;y--){
         const id=get(x,y,z);
@@ -186,7 +192,7 @@ function openGeology(){
       }
       $('geoInfo').textContent+='　地層の上端 Y　'+core.join('、');
     }
-    const go=$('geoGo');go.disabled=!free&&!inventory[COMPASS];
+    const go=$('geoGo');if(body!==home){go.hidden=true;return;}go.disabled=!free&&!inventory[COMPASS];
     go.textContent=go.disabled?'案内にはコンパスが必要':'コンパスで案内';
     go.onclick=()=>{
       if(destinations.at(-1).survey)destinations.pop();
@@ -202,10 +208,11 @@ function openGeology(){
   select.onchange();
   for(const [id,k] of planet.samples){
     const [x,y,z]=cellAt(k),row=document.createElement('p');
+    if(planet.zone(x)!==body)continue;
     row.textContent='標本　'+materials[id][0]+'　X '+x+'　Y '+geologicalY(y)+'　Z '+z;
     $('chronicle').append(row);
   }
-  for(const e of planet.history){
+  for(const e of planet.bodies[body].history){
     const row=document.createElement('p');row.textContent=(e.time/100)+'億年前　'+e.label+'　'+e.note;$('chronicle').append(row);
   }
 }

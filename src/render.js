@@ -410,7 +410,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
   const forward=look(yaw,pitch), right=[Math.cos(yaw),0,Math.sin(yaw)], up=look(yaw,pitch+Math.PI/2);
   const sun=[-.05,Math.sin(day*TAU),-Math.cos(day*TAU)];
   const light=clamp(.54+sun[1]*1.6,0,1);
-  const haze=[.73,.923,.98].map((x,i)=>mix([.125,.19,.36][i],x,light)+[.3,.02,-.12][i]*(1-Math.abs(2*light-1)));
+  const haze=(planet?.bodies[planet.zone(player.x)]?.sky||[.73,.923,.98]).map((x,i)=>mix([.125,.19,.36][i],x,light)+[.3,.02,-.12][i]*(1-Math.abs(2*light-1)));
   const angle=.61*Math.max(1,Math.min(1.36,1.18*h/w))/zoom;
   const fraction=mode==='title'?0:clamp((player.y-50)/(SPACE_Y-50),0,1);
   const orbit=fraction*fraction*(3-2*fraction);
