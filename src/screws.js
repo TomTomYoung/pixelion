@@ -42,8 +42,7 @@ function screwStatus(d){
   return d.obstacle||s.travel.toFixed(1)+' mm　'+((s.travel>=100&&rate>0)||(s.travel<=0&&rate<0)?'端で停止':rate.toFixed(1)+' mm/s');
 }
 function pumpSource(d){
-  return facesAround.some(([x,y,z])=>y<=0&&get(d.x+x,d.y+y,d.z+z)===WATER&&
-    details.allows(gridSide([d.x,d.y,d.z],x?0:y?1:2,x+y+z>0),'water'));
+  return intake(d);
 }
 function pumping(d){
   return Math.abs(d.rpm)>=20&&Math.abs(d.rpm)<=120&&!d.jam&&pumpSource(d);
@@ -72,6 +71,6 @@ function screwControls(d,label,action){
     for(const pitch of [1,5,10])action('pitch'+pitch,pitch+' mm／回転',()=>{f.pitch=pitch;},pitch===f.pitch);
     action('reverseFeed',f.reverse?'正送りに戻す':'逆送りに切替',()=>{f.reverse=!f.reverse;d.obstacle='';});
   }
-  if(d.id===SCREW_PUMP)label('側面か底に水が必要。水平半径3マス・上2マスまでの畑が水辺と同じ速度で育ちます。');
+  if(d.id===SCREW_PUMP)label('側面か底に水が必要。半径3・上2マスまで灌漑。天然水なら隣の陶管にも上2マスまで送水。');
   if(d.id===WORM)label('直交する歯車との接続 '+driveLinks(d).filter(([b])=>gearTeeth(b.id)&&b.axis!==d.axis).length+'個。例　X軸のウォームの上にZ軸の歯車。');
 }

@@ -32,14 +32,14 @@ function unloadMachine(d,raw=false,dest=inventory){
 // Gravity settles particles even with the shaft disconnected. A driven
 // paddle supplies additional cycles, without bypassing the water filter.
 function settlingRate(d){
-  return pumpSource(d)?(30+(d.jam?0:Math.min(120,Math.abs(d.rpm||0))))/60:0;
+  return (pumpSource(d)||fedByPipe(d))?(30+(d.jam?0:Math.min(120,Math.abs(d.rpm||0))))/60:0;
 }
 function machineState(d){
   const b=bins(d),p=millRecipe(d),rpm=Math.abs(d.rpm);
   if(b.ready+p.give>p.give*32)return '完成品が満杯';
   if(b.stock<p.need)return b.ready?'完成 '+b.ready+'個':'材料待ち';
   if(!heatForHammer(d))return '隣に点火中の製錬炉が必要';
-  if(d.id===SETTLER)return !settlingRate(d)?'取水不可 ・ 水の横か真上に設置':'沈殿中 '+Math.floor(100*b.work/p.turns)+'%';
+  if(d.id===SETTLER)return !settlingRate(d)?'取水不可 ・ 水の横か真上、または通水中の陶管に接続':'沈殿中 '+Math.floor(100*b.work/p.turns)+'%';
   if(!rpm||d.jam)return '動力待ち';
   if(rpm<p.min)return '増速が必要';
   if(rpm>p.max)return '減速が必要';

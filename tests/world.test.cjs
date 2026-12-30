@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot','interior','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -2118,4 +2118,70 @@ testGame('Interior: filled shelves and drawers preserve stock and direction on t
     const k=index(x,55,42);assert.equal(boxTotal(k),1);assert.equal(devices.get(k).turn,2);
     assert.equal(transferStack(k,BRICK,false,true),1);
   }
+});
+
+testGame('Water: branch pressure, face valves, settling and persisted spout on a natural pond',()=>{
+  const tap={x:63,y:21,z:79,adj:[63,21,80]};
+  assert.equal(get(63,21,76),WATER);
+  for(let z=77;z<=79;z++)setBlock(63,21,z,PIPE);
+  setBlock(63,21,80,AIR);setBlock(63,20,80,ROCK);
+  setBlock(64,21,78,SETTLER);setBlock(62,21,78,PIPE);setBlock(62,22,78,PIPE);
+  const basin=devices.get(index(64,21,78));
+  tickWater(.2);assert.equal(pipeHead.size,4);assert.equal(settlingRate(basin),.5);
+  assert(!pipeHead.has(index(62,22,78)));
+  const valve='2:63:21:78';
+  details.attach(valve,panelKit('board'));tickWater(.2);
+  assert.equal(settlingRate(basin),0);assert.equal(pipeHead.size,1);
+  assert.match(tapPipe(tap),/開栓/);tickWater(.2);assert.equal(get(...tap.adj),AIR);
+  details.take(valve);tickWater(.2);assert.equal(get(...tap.adj),WATER);
+  assert.equal(changes.get(index(...tap.adj)),AIR);
+  storeGame();restoreGame();assert.equal(get(...tap.adj),AIR);
+  tickWater(.2);assert.equal(get(...tap.adj),WATER);
+  assert.match(tapPipe(tap),/止め/);tickWater(.2);assert.equal(get(...tap.adj),AIR);
+  assert.equal(get(63,21,76),WATER);assert.equal(streams.size,0);
+});
+testGame('Water: screw head limits, drive interruption and no self-feeding loop',()=>{
+  setBlock(40,54,40,WIND);setBlock(41,54,40,SCREW_PUMP);setBlock(41,53,40,WATER);
+  for(let y=55;y<=57;y++)setBlock(41,y,40,PIPE);
+  setBlock(42,56,40,PIPE);setBlock(42,55,40,PIPE);
+  const pump=devices.get(index(41,54,40)),tap={x:42,y:56,z:40,adj:[43,56,40]};
+  solveDrive();assert.equal(pump.rpm,60);tickWater(.2);
+  assert.equal(pipeHead.size,4);assert(!pipeHead.has(index(41,57,40)));
+  tapPipe(tap);tickWater(.2);assert.equal(get(...tap.adj),WATER);
+  setBlock(40,54,40,AIR);solveDrive();tickWater(.2);assert.equal(streams.size,0);
+  pump.rpm=121;tickWater(.2);assert.equal(pipeHead.size,0);
+  pump.rpm=20;tickWater(.2);assert.equal(pipeHead.size,4);
+  setBlock(41,53,40,AIR);tickWater(.2);
+  assert.equal(pipeHead.size,0);assert.equal(streams.size,0);
+});
+testGame('Water: sluice releases a bounded stream that falls before spreading and drains when closed',()=>{
+  const h=buildHistory();
+  assert(h.place({kind:'sluice',w:1,h:1},[50,54,50]).ok);
+  const gate='2:50:54:51',flat='1:50:54:50';
+  setBlock(50,54,51,WATER);
+  for(let z=38;z<=52;z++)for(let x=48;x<=52;x++)setBlock(x,52,z,ROCK);
+  tickWater(.3);assert(!streams.size);assert.equal(swingLeaf(gate),'');
+  tickWater(.15);assert.equal(get(50,54,50),WATER);assert.equal(get(50,54,49),AIR);
+  tickWater(.15);assert.equal(get(50,54,49),WATER);assert.equal(get(50,53,49),AIR);
+  tickWater(.15);assert.equal(get(50,53,49),WATER);assert.equal(get(50,54,48),AIR);
+  tickWater(3);assert.equal(get(50,53,44),WATER);assert.equal(get(50,53,43),AIR);
+  setBlock(50,53,49,BRICK);tickWater(.3);
+  assert.equal(swingLeaf(flat),'');tickWater(.3);
+  assert.equal(get(50,53,49),BRICK);assert.equal(get(50,54,51),WATER);assert(!streams.size);
+});
+testGame('Water: fence filters, irrigation, no permanent terrain from construction undo or pipe intakes',()=>{
+  const tap={x:39,y:49,z:39,adj:[40,49,39]},p=tap.adj;
+  setBlock(38,49,39,WATER);setBlock(39,49,39,PIPE);
+  setBlock(41,49,39,PIPE);setBlock(40,48,39,SOIL);
+  const soil={x:40,y:48,z:39};
+  const k=gridSide(p,0,false);
+  details.attach(k,panelKit('fence'));tapPipe(tap);tickWater(.2);
+  assert.equal(cropRate(soil),1.5);assert(!pipeHead.has(index(41,49,39)));
+  details.panels.get(k).pass.water=false;details.rev++;
+  tickWater(.2);assert.equal(cropRate(soil),1);assert.equal(get(...p),AIR);
+  details.take(k);tickWater(.2);
+  const h=buildHistory();assert(h.place({kind:'floor',w:1,d:1,material:WOOD},p).ok);
+  assert.equal(get(...p),WOOD);h.undo();assert.equal(get(...p),AIR);
+  tickWater(.2);assert.equal(get(...p),WATER);
+  setBlock(38,49,39,AIR);tickWater(.2);assert(!streams.size);
 });

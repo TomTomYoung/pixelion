@@ -62,7 +62,7 @@ function planBuild(spec,origin){
   const valid=p=>inside(...p)&&p[1]>BOTTOM;
   const occupied=p=>takenNode(p)||occupiedByStock(p)||occupiedByStock(shiftCell(p,1,-1));
   function cube(pos,id,layer='body'){
-    const before=get(...pos),key=index(...pos);
+    const key=index(...pos),before=streams.has(key)?AIR:get(...pos);
     const item={pos,id,layer,before,edited:changes.has(key)};
     cells.push(item);
     if(!valid(pos))block(pos,'建築範囲の外です');

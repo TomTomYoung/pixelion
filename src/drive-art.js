@@ -31,6 +31,7 @@ function wagonArt(g,d){
 function driveArt(g,eye){
   for(const d of devices.values()){
     if(Math.hypot(d.x-eye[0],d.y-eye[1],d.z-eye[2])>44)continue;
+    if(d.id===PIPE)pipeArt(g,d);
     if(isFurniture(d.id))furnitureArt(g,d);
     if(d.id===CART)wagonArt(g,d);
     if(pottery(d.id))vesselArt(g,d.x+.5,d.y,d.z+.5,d.id);
@@ -221,5 +222,25 @@ function wheelArt(g,d,t){
       const a=spin+i*Math.PI/6;
       g.cuboid(.196*Math.cos(a),.196*Math.sin(a),.332,.071,.114,.171,i%2?'#b96943':'#c7814e',a);
     }
+  }
+}
+
+// Terracotta branches share a waist. The sight glass shows pressure, and
+// the brass lip indicates which face was selected as the spout.
+function pipeArt(g,d){
+  const p=pointOf(d),c=p.map(v=>v+.5),wet=pipeHead.has(d.key);
+  g.cuboid(...c,.52,.52,.52,'#b55139');
+  const indicator=wet?'#49e4fa':'#463734';
+  g.cuboid(...c,.548,.116,.548,indicator,0,wet?.55:0);
+  for(let i=0;i<6;i++){
+    const neighbor=get(...waterNext(p,i)),open=d.outlet===i;
+    if(!open&&![PIPE,SCREW_PUMP,SETTLER].includes(neighbor)&&!(neighbor===WATER&&reservoir(waterNext(p,i))))continue;
+    const branch=(offset,depth,size,color)=>{
+      const v=facesAround[i];
+      g.cuboid(...c.map((q,j)=>q+v[j]*offset),...v.map(n=>n?depth:size),color);
+    };
+    branch(.36,.282,.328,'#d37853');
+    branch(.456,.084,.421,open?'#ffbc49':canFlow(p,i)?'#f5ae76':'#873830');
+    if(open)branch(.503,.021,.28,wet?'#44cde4':'#432930');
   }
 }

@@ -243,7 +243,7 @@ function panelTools(key,face) {
       unpinLeaf(key);finishAction('','固定しました。軸の線と各面は残ります');
     },'','unpin');
   }else if(face.parent===loose&&face.kind!=='slider')choice('辺に木か鉄の線を付け、「辺」で蝶番にすると開閉できます。');
-  choice('空気を止めた面は船室の気密を保ちます。開いた伸縮門は常に空気を通します。水は取水、弾は飛行中の判定に使います。');
+  choice('空気を止めた面は船室の気密を保ちます。開いた伸縮門は常に空気を通します。水は取水・水流・配管、弾は飛行中の判定に使います。');
   const filters=choice('','div','filters');
   for(const channel of channels){
     const name=channel==='air'&&face.kind==='slider'?'閉門時の空気':channelLabels[channel],v=face.pass[channel];

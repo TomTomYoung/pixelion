@@ -148,6 +148,10 @@ function activateTarget(){
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   const pet=stockTarget(hit);if(pet)return openCare(pet);
+  if(hit?.id===PIPE){
+    const message=tapPipe(hit);
+    sfx('tap');storeGame();return toast(message);
+  }
   if(hit?.id===CHAIR){
     const error=sitDown(devices.get(heatKey(hit)));
     if(!error){sfx('tap');updateHud();storeGame();}
