@@ -551,13 +551,17 @@ function useNewTool(id,h){
   if(id===ROD){
     const water=raycast(eyePos(),look(player.yaw,player.pitch),reach,'fishing');
     if(water?.id!==WATER)return '海や池の水面を狙おう';
-    return catchFish(id);
+    return catchFish(id,water);
   }
   return '';
 }
-function catchFish(id){
+function catchFish(id,water){
+  const w=wetColumn(water.x,water.y,water.z);
+  if(!w)return 'ここには地球の魚がいません';
   if(fishDelay>0)return '魚が戻るまで '+Math.ceil(fishDelay)+'秒';
-  const count=id===ROD?(inventory[NET]?3:2):1;
+  const count=Math.min(waterCount(w),id===ROD?(inventory[NET]?3:2):1);
+  if(!count)return 'この漁場は休ませよう';
+  changeShoal(w,count);
   if(!free)inventory[FISH]+=count;
   fishDelay=4;return free?'魚を獲りました':'魚 ＋'+count;
 }

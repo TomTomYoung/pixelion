@@ -86,7 +86,7 @@ function swingWeapon(id,h){
   if(id===DAGGER&&[HIDE,SINEW].includes(h?.id)&&!carriesDetail([h.x,h.y,h.z])&&dig(h))return materials[h.id][0]+'を切り出しました';
   if(d.style==='spear'){
     const water=raycast(eyePos(),look(player.yaw,player.pitch),d.range,'fishing');
-    if(water?.id===WATER)return catchFish(id);
+    if(water?.id===WATER)return catchFish(id,water);
   }
   return materials[id][0]+'　獲物に照準を合わせよう（'+d.range+'マス）';
 }

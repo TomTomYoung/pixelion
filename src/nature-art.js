@@ -78,7 +78,9 @@ function fieldGuide(root,s){
     const row=document.createElement(tag);row.textContent=text;root.append(row);return row;
   };
   const note=t=>{add('p',t).className='note';};
-  if(s.body||s.temp===null||player.y<0)return;
+  if(s.body||s.temp===null)return;
+  waterGuide(add,note);
+  if(player.y<0)return;
   const found=new Map(),dist=p=>Math.hypot(p.x+.5-player.x,p.y+1-player.y,p.z+.5-player.z);
   for(const p of nearbyFlora(player.x,player.z)){
     const item=foraging(p)?.id,d=dist(p);

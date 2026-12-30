@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','ecology','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -3610,4 +3610,40 @@ testGame('Nature: pollinated auto farm replants one, saves the full surplus and 
   turnDrive(16,true);assert.equal(freightMass(d),4);assert(!crops.get(key).pollinated);
   assert(storeGame());restoreGame();assert.equal(freightMass(devices.get(d.key)),4);
   turnDrive(6,true);assert.equal(chests.get(dest)[BERRY],4);
+});
+
+testGame('Water: real pond, reef, open ocean, an estuary and a mountain stream have distinct communities',()=>{
+  const all=new Set(),zones=new Map();
+  const sample=(x,y,z)=>{
+    const w=wetColumn(x,y,z);if(!w||zones.get(w.zone)?.length>160) return;
+    if(!zones.has(w.zone))zones.set(w.zone,[]);
+    zones.get(w.zone).push(w);
+    for(const date of [0,3,9])for(const hour of [6,12,22]){
+      const s={season:dateSeason(date),date,light:hour<18,rain:false,hour};
+      const life=waterLife(w,s);
+      for(const key of [life.fish,life.floor,life.weed])if(key){assert(fauna[key][2].includes(w.zone));all.add(key);}
+    }
+  };
+  for(let x=0;x<N;x++)for(let z=0;z<N;z++){sample(x,-1,z);sample(x,21,z);}
+  assert(zones.has('pool')&&zones.has('reef')&&zones.has('sea'));
+  restoreGame({version:12,seed:173});
+  for(const x of [174,178,208,335,402,538])for(let z=40;z<300;z++){
+    const p=planet.profile(x,z);if(p.river)sample(x,p.water,z);
+  }
+  assert(zones.has('mouth')&&zones.has('run'));
+  assert.deepEqual(Object.keys(fauna).filter(k=>!all.has(k)),[]);
+  const w=zones.get('mouth')[0];assert.equal(waterLife(w,{rain:true,light:true}).fish,'eel');
+  assert.equal(waterLife(w,{date:0,hour:12,light:true}).fish,'bass');
+  assert.equal(waterLife(w,{date:0,hour:6,light:true}).fish,'sardine');
+});
+testGame('Water: harvesting one school leaves distant schools intact, persists and recruits faster by a seaweed bed',()=>{
+  let w;
+  for(let x=1;x<N&&!w;x++)for(let z=1;z<N&&!w;z++){
+    const q=wetColumn(x,-1,z);if(q&&waterLife(q).weed)w=q;
+  }
+  assert(w);changeShoal(w,8);assert.equal(waterCount(w),0);assert.equal(waterStocks.size,1);
+  tickWaters(15);assert(!waterCount(w));assert(storeGame());restoreGame();tickWaters(1);
+  assert.equal(waterCount(w),1);tickWaters(120);assert.equal(waterCount(w),8);
+  setBlock(65,45,88,WATER);assert.equal(wetColumn(65,45,88).zone,'canal');
+  assert(!waterLife(wetColumn(65,45,88)).fish);
 });
