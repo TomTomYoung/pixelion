@@ -151,6 +151,7 @@ function activateTarget(){
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   const pet=stockTarget(hit);if(pet)return openCare(pet);
+  if(hit?.id===WEATHER)return openSky(hit);
   if(hit?.id===PIPE){
     const message=tapPipe(hit);
     sfx('tap');storeGame();return toast(message);
@@ -493,7 +494,7 @@ function showPage(next,filterItem=0){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
@@ -537,7 +538,7 @@ function back(){
   if(mode==='hobby')storeGame();
   if(mode==='geo')return planet?.zone(player.x)?(previous==='pause'?showPage('pause'):start()):openAtlas();
   if(mode==='worlds')return title();
-  if((mode==='ship'||mode==='atlas')&&previous==='pause')return showPage('pause');
+  if((mode==='ship'||mode==='atlas'||mode==='sky')&&previous==='pause')return showPage('pause');
   if(mode==='editor'){closeEditor();return;}
   sfx('tap');
   if(mode==='guide'||mode==='prefsPage'){
@@ -564,7 +565,7 @@ $('cycle').onchange=e=>settings.cycle=e.target.checked;
 $('quality').onchange=e=>settings.quality=+e.target.value;
 $('sound').onchange=e=>{settings.audio=e.target.checked;syncOptions();sfx('tap');};
 $('free').onchange=e=>{
-  free=e.target.checked;
+  free=e.target.checked;if(!free)calendar.override='';
   if(!free && !earned)player.fly=false;
   if(loaded)storeGame();
 };

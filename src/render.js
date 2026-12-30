@@ -28,6 +28,7 @@ const skyProgram=program(`
   uniform vec3 forward, rightDir, upDir, sun, haze;
   uniform vec2 halfSize;
   uniform float lightness, clockTime, orbit, submerged, buried;
+  uniform vec4 weather;
   out vec4 pixel;
   float random(vec2 p) {return fract(sin(dot(p,vec2(23.41,113.141)))*4325.123);}
   // Directions are anchored in world space, never in the view plane.
@@ -90,7 +91,11 @@ const skyProgram=program(`
     sky+=vec3(1.,.8,.45)*(.17*exp(-d*4.)+.38*exp(-d*14.));
     sky=mix(sky,vec3(1.,1.,.85),1.-smoothstep(.047,.051,d));
     float moon=length(dir+sun);
-    sky+=vec3(.72,.91,1.)*(1.-smoothstep(.032,.036,moon)+.20*exp(-moon*13.));
+    vec3 side=normalize(cross(sun,vec3(1.,0.,0.)));
+    vec2 disk=vec2(dot(dir+sun,side),dot(dir+sun,cross(side,sun)))/.038;
+    float moonFace=disk.x*sin(weather.z)-sqrt(max(0.,1.-dot(disk,disk)))*cos(weather.z);
+    float phase=mix(.06,1.,smoothstep(-.04,.04,moonFace));
+    sky+=vec3(.72,.91,1.)*(phase*(1.-smoothstep(.035,.038,moon))+.08*exp(-moon*13.));
     if(lightness<.8 && dir.y>0.){
       vec2 uv=dir.xz/(dir.y+.3)*96.;
       float star=random(floor(uv));
@@ -102,6 +107,13 @@ const skyProgram=program(`
       float h=random(floor(p/12.))*.52+random(floor(p/6.))*.29+random(floor(p/2.))*.19;
       sky=mix(sky,mix(vec3(.31,.62,.83),vec3(.95,1.,1.),floor(h*5.)*.25)*(.28+.72*lightness),smoothstep(0.,.39,-dir.y));
     }
+    if(dir.y>-.02 && weather.x>0.){
+      vec2 p=dir.xz/max(.1,dir.y+.08)*3.+vec2(clockTime*.05,clockTime*.014);
+      float h=dust(p)*.68+dust(p*3.)*.32;
+      float layer=smoothstep(.1,.6,h)*.43+.55;
+      sky=mix(sky,mix(haze,vec3(.75,.79,.86)*(.25+.72*lightness),h),layer*weather.x);
+    }
+    sky=mix(sky,haze,weather.y*.58);
     if(orbit>0.)sky=mix(sky,starscape(dir),orbit);
     sky=mix(sky,vec3(.028,.048,.10),buried);
     if(submerged>.5){
@@ -137,6 +149,7 @@ const sceneProgram=program(`
   uniform sampler2D atlas;
   uniform vec3 eye, haze;
   uniform float lightness, clockTime, orbit, submerged, buried;
+  uniform vec4 weather;
   uniform int lamps;
   uniform vec3 bulb[12], lampColor[12];
   out vec4 pixel;
@@ -174,6 +187,8 @@ const sceneProgram=program(`
     }
     float dist=length(world-eye);
     float fog=1.-exp(-pow(max(0.,dist-7.)/(mat==4.?124.:77.),1.75));
+    fog=max(fog,1.-exp(-max(0.,dist-3.)*weather.y*.095));
+    if(mat==2.)base+=vec3(.11,.18,.23)*weather.w*step(.79,fract(sin(dot(floor(world.xz*5.),vec2(19.7,7.2)))*841.1+clockTime*2.));
     vec3 col=base*lighting;
     if(mat==4.) col=mix(col*vec3(1.14,1.24,1.36),vec3(1.,.61,.49),.38*(1.-abs(lightness*2.-1.)));
     vec3 fogColor=mix(haze,mix(vec3(.27,.59,.86),vec3(.026,.046,.115),smoothstep(45.,76.,world.y)),orbit);
@@ -423,9 +438,14 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
   if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
   streamLandscape(eye);rebuild(eye);
   const forward=look(yaw,pitch), right=[Math.cos(yaw),0,Math.sin(yaw)], up=look(yaw,pitch+Math.PI/2);
-  const sun=[-.05,Math.sin(day*TAU),-Math.cos(day*TAU)];
-  const light=clamp(.54+sun[1]*1.6,0,1);
-  const haze=(planet?.bodies[planet.zone(player.x)]?.sky||[.73,.923,.98]).map((x,i)=>mix([.125,.19,.36][i],x,light)+[.3,.02,-.12][i]*(1-Math.abs(2*light-1)));
+  const preview=mode==='title',angleSun=preview?day*TAU:solarAngle(skyHour(),calendar.date);
+  const sun=[0,Math.sin(angleSun),-Math.cos(angleSun)];
+  const s=preview?{kind:'clear'}:climateAt(player.x,player.y,player.z),k=s.kind;
+  const clouds=({cloud:.65,rain:.86,storm:1,mist:.55,dust:.78,snow:.72,ash:.82})[k]||0;
+  const fog=({mist:.87,storm:.32,rain:.12,snow:.18,dust:.62,ash:.53})[k]||0;
+  const light=clamp(.54+sun[1]*1.65,0,1)*(1-clouds*.39);
+  const skyColor=k==='dust'?[.98,.63,.36]:k==='ash'?[.65,.58,.46]:planet?.bodies[planet.zone(player.x)]?.sky||[.73,.923,.98];
+  const haze=skyColor.map((x,i)=>mix([.125,.19,.36][i],mix(x,.78,clouds*.57),light)+[.30,.02,-.12][i]*Math.max(0,1-Math.abs(sun[1]*3)));
   const angle=.61*Math.max(1,Math.min(1.36,1.18*h/w))/zoom;
   const fraction=mode==='title'?0:clamp((player.y-50)/(SPACE_Y-50),0,1);
   const orbit=fraction*fraction*(3-2*fraction);
@@ -434,6 +454,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
     gl.useProgram(p);
     for(const [name,val] of Object.entries({eye,forward,rightDir:right,upDir:up,sun,haze})) gl.uniform3fv(loc(p,name),val);
     gl.uniform2f(loc(p,'halfSize'),angle*w/h,angle);
+    gl.uniform4f(loc(p,'weather'),clouds,fog,(calendar.date%8)*TAU/8,s.rain?1:0);
     gl.uniform1f(loc(p,'orbit'),orbit);
     gl.uniform1f(loc(p,'submerged'),get(...eye.map(Math.floor))===WATER?1:0);
     gl.uniform1f(loc(p,'buried'),clamp((-eye[1]-1)/9,0,1));
@@ -461,7 +482,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
       drawBoundaries();
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       // Fade local clouds into the distant atmosphere after opaque terrain.
-      if(orbit<.998)cloudMesh.draw();
+      if(orbit<.998&&k!=='vacuum')cloudMesh.draw();
       actors.update(models,true);actors.draw();
       gl.disable(gl.BLEND);
     }

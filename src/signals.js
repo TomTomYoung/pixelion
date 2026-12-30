@@ -77,7 +77,7 @@ function readSignal(d,high,count){
   switch(d.id){
     case LEVER:return !!d.on;
     case PROXIMITY:return Math.hypot(player.x-d.x-.5,player.y+.8-d.y-.5,player.z-d.z-.5)<=(d.radius??6);
-    case PHOTO:return day<.5&&d.y>=0&&d.y<BAND&&surface(d.x,d.z)===d.y+1;
+    case PHOTO:return daylight()&&d.y>=0&&d.y<BAND&&surface(d.x,d.z)===d.y+1;
     case WATER_PROBE:return adjacentWater(d);
     case VOLT_PROBE:return poweredLoads.has(d.key);
     case RELAY:return d.invert?!high:!!high;

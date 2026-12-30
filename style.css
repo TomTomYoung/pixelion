@@ -46,7 +46,7 @@ svg{width:1.3em;height:1.3em;fill:currentColor;flex-shrink:0}
 #task img{width:43px;image-rendering:pixelated}
 #mission{font-size:15px}
 #hint{font-size:13px;color:#ffdf88;line-height:1.6}
-#watch{padding:8px 14px;font:700 16px monospace}
+#watch{padding:8px 14px;font-size:16px;font-variant-numeric:tabular-nums}
 #weather{color:var(--gold)}
 #reticle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:19px;height:19px;filter:drop-shadow(0 1px 2px #031521);background:linear-gradient(90deg,transparent 8px,white 8px 11px,transparent 11px),linear-gradient(0deg,transparent 8px,white 8px 11px,transparent 11px)}
 #beltArea,#toasts,#target,#tip{position:absolute;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:97%}
@@ -638,3 +638,22 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #geoInfo,#chronicle p{line-height:1.65;margin:0}
 #chronicle p{border-top:1px solid #496778;margin-top:6px;padding-top:6px}
 #geoOpen,#geoGo,#worldMode{min-height:41px;height:auto;font-size:14px}
+#watch{min-height:36px;height:auto;color:#ffecbe;white-space:nowrap}
+#skyKind{font-size:13px}
+#sky{gap:11px;font-size:14px}
+#skyCard{padding:16px;border-radius:12px;color:#fff}
+#skyCard strong{font-size:16px}
+#skyCard p{margin:8px 0;font-weight:700}
+#skyCard small{font-size:12px}
+.lightSky{background:linear-gradient(120deg,#135c89,#197673)}
+.nightSky{background:linear-gradient(120deg,#242652,#374779)}
+.sunPath{position:relative;height:6px;margin:15px 6px 10px;background:linear-gradient(90deg,#122642 var(--rise),#ffce6d var(--rise) calc(100% - var(--rise)),#122642 calc(100% - var(--rise)));border-radius:4px}
+.sunPath i{position:absolute;top:-4px;width:12px;height:12px;background:white;border:1px solid #29354a;border-radius:50%;transform:translateX(-50%)}
+#outlook{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#outlook div{display:grid;gap:5px;text-align:center;background:#10283e;padding:9px 0;border-radius:7px;font-size:13px}
+#outlook span:nth-child(2){color:#ffdb87;font-weight:bold}
+#skyLab{display:grid;gap:10px;border-top:1px solid #486073;padding:10px 0 6px}
+#skyLab label{display:flex;align-items:center;justify-content:space-between}
+#skyLab select{min-width:65%;height:38px}
+#sky p.note{margin:0}
+@media(max-width:1050px){#skyKind{display:none}}

@@ -36,7 +36,7 @@ function byTable(){
   return false;
 }
 function restUntilMorning(){
-  day=1/24; // The clock adds six hours. Sleeping does not advance production queues.
+  setHour(7,true); // The clock adds six hours. Sleeping does not advance production queues.
 }
 function bedEnds(d){
   const adjoining=v=>{

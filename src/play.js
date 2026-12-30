@@ -44,7 +44,7 @@ function transferStack(key,id,deposit,all){
 function nextSkyTime(){
   const hours=[7,12,18,22],hour=(day+.25)%1*24;
   const next=hours.find(h=>h>hour+.001)||hours[0];
-  day=((next+18)%24)/24;
+  setHour(next,true);
   return next;
 }
 let loaded=false, saveOK=true;
@@ -66,7 +66,7 @@ function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
       world:currentWorld,vessel:saveVessel(),
-      player,inventory,belt,chosen,outfits,day,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests],limits:saveLimits()
+      player,inventory,belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests],limits:saveLimits()
     }));
     loaded=true;saveOK=true;
     localStorage.setItem(LAST_WORLD,worldKey());
@@ -80,7 +80,7 @@ function restoreGame(world=currentWorld){
   resetVessel();currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);
-  resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
+  loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);loadOutfits(null);
   generate(world);
   resetDestinations();
@@ -99,6 +99,8 @@ function restoreGame(world=currentWorld){
     planet.samples.set(planet.zone(cellAt(r[1])[0])*materials.length+r[0],r[1]);
   }
   settings={...settings,...save.settings};
+  free=!!save.free;day=Number.isFinite(save.day)&&save.day>=0&&save.day<1?save.day:.051;
+  loadClimate(save.calendar);
   details.restore(save.details);loadFood(save.food);loadFrontier(save.frontier);
   if(Array.isArray(save.chests))for(const entry of save.chests){
     if(!Array.isArray(entry))continue;
@@ -112,7 +114,7 @@ function restoreGame(world=currentWorld){
   loadOutfits(save.outfits);
   chosen=clamp(save.chosen|0,0,7);
 
-  earned=!!save.earned;free=!!save.free;day=Number.isFinite(save.day)?save.day:.051;
+  earned=!!save.earned;
   Object.assign(player,save.player);
   if(![player.x,player.y,player.z,player.yaw,player.pitch].every(Number.isFinite) ||
     !inside(player.x,player.y,player.z) || collides(player.x,player.y,player.z)) goHome();

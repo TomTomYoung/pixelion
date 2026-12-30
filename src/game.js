@@ -186,6 +186,8 @@ window.addEventListener('keydown',e=>{
     if(mode==='playing')showPage('pause');else back();
     return;
   }
+  if(k==='KeyL'&&mode==='sky')return back();
+  if(k==='KeyL'&&mode==='playing')return openSky();
   if(k==='KeyH'&&mode==='ship')return start();
   if(vessel?.flying&&mode==='playing'){
     if(k==='KeyH'||k==='KeyR')return openShip();
@@ -346,15 +348,11 @@ function tick(dt,now) {
     if(heldTool()!==REPEATER||!selectRound())action=null;
     else if(!locks.get(REPEATER).delay)interact('place');
   }else if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
-  if(settings.cycle)day=(day+dt/600)%1;
+  advanceSky(dt);
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
   if(now>toastUntil)$('toasts').textContent='';
   if(now>tipUntil)$('tip').textContent='';
-  const min=Math.floor((day+.25)%1*1440);
-  const clock=[Math.floor(min/60),min%60].map(n=>String(n).padStart(2,'0')).join(':');
-  if(clock!==$('time').textContent){
-    $('time').textContent=clock;$('weather').innerHTML=icon(day<.5?'sun':'moon');
-  }
+  skyWatch();
 }
 function draw(t){
   const onTitle=!$('home').hidden;
@@ -366,6 +364,7 @@ function draw(t){
     yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:vessel?.flying?pilotCamera():followCamera(sight,innerWidth/innerHeight);
   const {eye,yaw,pitch}=cam;
   const g=new Geometry();
+  if(!onTitle)precipitation(g,t,eye);
   sails(g,t);wildlife(g,t,eye);foodArt(g,t,cam);frontierArt(g,t,eye);
   for(let i=dust.length-1;i>=0;i--){
     const p=dust[i],time=t-p.birth;
