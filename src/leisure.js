@@ -17,10 +17,11 @@ function serveTea(drink,treat){
   return true;
 }
 function saveLeisure(){
-  return {tasted:[...tasted],games};
+  return {tasted:[...tasted],games,favorites};
 }
 function loadLeisure(data){
   loadGames(data?.games);
+  loadFavorites(data?.favorites);
   tasted.clear();
   if(Array.isArray(data?.tasted))for(const drink of cafeDrinks)for(const treat of cafeTreats){
     const key=cafeMenu(drink,treat).key;
@@ -74,5 +75,32 @@ function takeStones(n){
 function playStones(n){
   if(!takeStones(n))return false;
   if(!games.duo&&stonesLeft())takeStones(stonesLeft()%4||1);
+  return true;
+}
+
+// The mirror stores combinations, never items or an alternate inventory.
+const fashionSlots=['top','bottom','feet'];
+const fashionSets={
+  '水兵服':[age.sailor,age.navy,age.deck],
+  '祭り装束':[age.happi,age.festival,age.tabi],
+  '星間飛行服':[age.pilotJacket,age.pilotLeg,age.orbit]
+};
+let favorites;
+function validLook(ids){
+  return Array.isArray(ids)&&ids.length===3&&fashionSlots.every((slot,i)=>{
+    const id=ids[i];return id===0||Number.isInteger(id)&&equipment[id]?.slot===slot;
+  });
+}
+function loadFavorites(saved){
+  favorites=[0,1].map(mode=>[0,1,2].map(n=>{
+    const ids=saved?.[mode]?.[n];return validLook(ids)?ids.slice():null;
+  }));
+}
+function missingLook(ids){return ids.filter(id=>id&&!free&&!inventory[id]);}
+function wearLook(ids){
+  if(!validLook(ids)||missingLook(ids).length)return false;
+  fashionSlots.forEach((slot,i)=>{
+    if(ids[i])outfits[+free][slot]=ids[i];else takeOff(slot);
+  });
   return true;
 }

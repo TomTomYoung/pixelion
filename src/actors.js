@@ -371,12 +371,24 @@ function kitLeg(box,x,leg,foot){
   if(cut==='wrap')box(x,.536,0,.252,.29,.321,pants);
   if(cut==='short'||cut==='wrap')box(x,.285,0,.216,.16,.23,'#ffaf77');
   if(cut==='wide'||cut==='chaps'||cut==='pants')box(x*1.84,.48,0,.021,.305,.18,cut==='chaps'?'#eaa65f':'#394371');
-  const tall=!foot||['boots','plate','spring'].includes(style);
+  if(cut==='navy')for(const y of [.33,.385])box(x,y,0,.222,.023,.234,'#fff4d3');
+  if(cut==='festival')for(const dx of [-.061,.048])box(x+dx,.46,0,.018,.39,.229,'#9d99c0');
+  if(cut==='cargo'){
+    box(x*1.42,.492,0,.165,.16,.265,'#526682');
+    box(x*1.42,.54,0,.17,.019,.28,'#67ebef');
+  }
+  const tall=!foot||['boots','plate','spring','orbit'].includes(style);
   box(x,.206,0,.221,.21,.237,tall?shoe:cut==='short'||cut==='wrap'?'#ffb67f':pants);
   if(tall)box(x,.289,0,.23,.048,.246,style==='plate'?'#dae7ed':'#de9848');
   const thin=style==='geta'||style==='sandal',fin=style==='fins';
   box(x,.118,-.035,.231,.155,.305,thin?'#ffb784':shoe);
   box(x,.053,-.042,.236,.072,.33,foot?shoe:'#352638');
+  if(style==='deck')box(x,.06,-.04,.24,.053,.339,'#fff4cd');
+  if(style==='tabi'){
+    box(x,.069,-.04,.24,.078,.34,'#a96b36');
+    box(x,.156,-.125,.239,.065,.041,'#cc3627');
+  }
+  if(style==='orbit')for(const y of [.069,.259])box(x,y,-.039,.237,.036,.345,'#5dfafa');
   if(thin)box(x,.153,-.124,.238,.1,.062,shoe);
   if(style==='plate'||style==='shoe')box(x,.147,-.173,.235,.084,.083,'#d4e4f5');
   if(style==='spring')for(let n=0;n<3;n++)box(x,.092+n*.06,.106,.22,.029,.061,'#ffde81');
@@ -388,7 +400,20 @@ function dressedTorso(box,top,armor){
   box(0,.94,0,.493,.61,.309,shirt);
   box(0,1.18,0,.501,.18,.32,top?shirt:'#fff3cb');
   box(0,.654,0,.544,.155,.352,top?shirt:'#155166');
-  if(style==='robe'||style==='tunic'){
+  if(style==='sailor'){
+    box(0,1.164,0,.506,.158,.34,'#27457c');
+    box(0,.871,0,.504,.045,.319,'#27457c');
+    box(0,1.069,-.179,.083,.187,.031,'#dc3a2c');
+    box(0,1.131,-.194,.136,.061,.021,'#ff6552');
+  }else if(style==='happi'){
+    for(const s of [-1,1])box(.09*s,1.039,-.165,.079,.46,.038,'#302538');
+    box(0,.846,0,.516,.069,.348,'#fff0ce');
+    for(const h of [.139,.04])box(0,1.046,.168,h,.18-h,.023,'#ffe4a3');
+  }else if(style==='pilot'){
+    box(0,1.105,0,.502,.06,.346,'#4ae0eb');
+    box(0,.995,-.169,.04,.459,.018,'#112540');
+    box(-.085,1.017,-.176,.079,.061,.023,'#ffb14e');
+  }else if(style==='robe'||style==='tunic'){
     for(const s of [-1,1])box(s*.072,1.095,-.166,.05,.35,.04,'#ffe4be',s*.64);
   }else if(top)box(0,1,0,.035,.485,.322,style==='wet'?'#50f8e8':'#f2c899');
   if(armor){
@@ -412,12 +437,12 @@ function dressedTorso(box,top,armor){
 
 // Local +Z faces the camera. Pose each rigid segment at its joint, then rotate
 // the entire explorer around the feet. The model never enters the voxel grid.
-function explorer(g,t,stride,walking,swingAge,portrait=false){
+function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
   const start=g.v.length,box=(...args)=>g.cuboid(...args);
   const pose=portrait?{x:0,y:0,z:0,fly:false,grounded:true,yaw:0,pitch:0}:player;
   const sitting=!portrait&&inChair();
   const {fly,grounded,pitch}=pose,yaw=sitting?(seated.turn+2)*Math.PI/2:pose.yaw;
-  const top=wearing('top'),armor=wearing('armor'),shield=wearing('shield'),hand=wearing('hand');
+  const top=look('top'),armor=look('armor'),shield=look('shield'),hand=look('hand');
   const guard=portrait?0:Math.sin(guardFlash/.32*Math.PI);
   const swing=Math.sin(stride)*walking,air=!grounded&&!fly;
   const bob=Math.abs(Math.sin(stride))*.045*walking+Math.sin(t*3.7)*.007;
@@ -432,13 +457,13 @@ function explorer(g,t,stride,walking,swingAge,portrait=false){
   for(const side of [-1,1]){
     const first=g.v.length,x=.123*side;
     if(sitting){
-      const pants=kitColor(wearing('bottom'),'#304160'),boot=kitColor(wearing('feet'),'#85442b');
+      const pants=kitColor(look('bottom'),'#304160'),boot=kitColor(look('feet'),'#85442b');
       box(x,.61,-.17,.218,.215,.51,pants);
       box(x,.435,-.345,.204,.346,.219,pants);
       box(x,.208,-.395,.223,.17,.322,boot);
       box(x,.145,-.4,.235,.054,.342,'#352638');
     }else{
-      kitLeg(box,x,wearing('bottom'),wearing('feet'));
+      kitLeg(box,x,look('bottom'),look('feet'));
       bend(first,.65,0,fly?-.64+side*.13:air?side*.42:side*swing*.66);
     }
   }
@@ -449,6 +474,8 @@ function explorer(g,t,stride,walking,swingAge,portrait=false){
     const arm=g.v.length,x=.356*s;
     box(x,1.076,0,.202,.291,.255,top&&equipment[top].style!=='vest'?kitColor(top):'#ffebbd');
     box(x,.949,0,.214,.072,.265,armor?kitColor(armor):kitColor(top,'#1c8d91'));
+    const cuff={sailor:'#254878',happi:'#ffdda2',pilot:'#41eff9'}[equipment[top]?.style];
+    if(cuff&&!armor)box(x,.957,0,.22,.048,.271,cuff);
     box(x,.822,0,.166,.19,.19,'#fcad72');
     box(x,.716,0,.193,.139,.21,'#65353a');
     box(x,.77,0,.197,.041,.216,'#eba236');

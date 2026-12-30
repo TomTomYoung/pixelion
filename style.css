@@ -606,3 +606,13 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #stoneField{grid-template-columns:repeat(6,1fr);min-height:129px;align-content:start}
 #stoneField i{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7df,#caab85 66%,#9e7247 69%);box-shadow:1px 2px #081e33}
 @media(max-width:370px){#hobby .hobbyRow button{padding:5px 3px;font-size:13px}#boardBody{gap:7px}}
+.dressing{display:grid;grid-template-columns:37% minmax(0,1fr);gap:12px;align-items:center}
+#mirrorAvatar{width:100%;background:linear-gradient(#558295,#1b3e55);border:2px solid #a1c7c9;border-radius:10px}
+#dressSlots{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#dressSlots label{align-items:stretch;gap:2px;flex-direction:column;color:#a5e2d6;font-size:12px}
+#hobby #favoritePick{flex:1.6;max-width:48%}
+@media(max-width:400px){
+  .dressing{grid-template-columns:34% minmax(0,1fr);gap:7px}
+  #hobby #dressSlots select,#hobby #favoritePick{font-size:12px}
+  #hobby #fashionSets button{padding-inline:2px;font-size:13px}
+}

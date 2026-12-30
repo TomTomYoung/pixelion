@@ -1,11 +1,12 @@
 'use strict';
-const hobbyLabels={[TEA_TRAY]:'喫茶',[PLAY_BOARD]:'遊ぶ'};
+const hobbyLabels={[TEA_TRAY]:'喫茶',[PLAY_BOARD]:'遊ぶ',[DRESS_MIRROR]:'試着'};
 function openHobby(d){
   if(!d||!hobbyLabels[d.id])return;
   showPage('hobby');
   $('heading').textContent=materials[d.id][0];
   const root=$('hobby');
   root.replaceChildren();
+  if(d.id===DRESS_MIRROR)mirrorPanel(root);
   if(d.id===PLAY_BOARD)boardPanel(root);
   if(d.id===TEA_TRAY)cafePanel(root);
 }
@@ -116,4 +117,50 @@ function stonesPanel(body){
   $('stoneRetry').onclick=()=>{games.takes=[];drawStones();};
   $('stoneChange').onclick=()=>{games.duo=!games.duo;games.takes=[];drawStones();};
   drawStones();
+}
+
+function mirrorPanel(root){
+  const book=favorites[+free],sets=Object.entries(fashionSets);
+  root.innerHTML='<div class="hobbyRow" id="fashionSets"></div>'+
+    '<div class="dressing"><canvas width="300" height="396" id="mirrorAvatar" aria-label="試着姿"></canvas><div id="dressSlots"></div></div>'+
+    '<div class="hobbyRow"><button id="dressReset">着用中</button><button class="primary" id="wearLook">着替える</button></div>'+
+    '<div class="hobbyRow"><select id="favoritePick" aria-label="登録先"></select><button id="dressSave">登録</button><button id="dressRead">試着</button></div>'+
+    '<p role="status" id="dressNote"></p>';
+  const selectors=fashionSlots.map(slot=>{
+    const label=document.createElement('label'),sel=document.createElement('select');
+    label.textContent=wearSlots[slot];sel.id='try-'+slot;sel.add(new Option('なし',0));
+    for(const id of itemIds)if(equipment[id]?.slot===slot){
+      sel.add(new Option(materials[id][0],id));
+    }
+    label.append(sel);$('dressSlots').append(label);sel.onchange=()=>refresh();
+    return sel;
+  });
+  const ids=()=>selectors.map(sel=>+sel.value),pick=()=>+$('favoritePick').value;
+  function refresh(message){
+    const selected=ids(),missing=missingLook(selected),index=pick();
+    portrait($('mirrorAvatar'),slot=>selected[fashionSlots.indexOf(slot)]||0);
+    $('favoritePick').replaceChildren(...book.map((look,i)=>new Option('登録 '+(i+1)+(look?'':'　空き'),i)));
+    $('favoritePick').value=index;
+    $('dressRead').disabled=!book[index];
+    $('dressSave').textContent=book[index]?'上書き':'登録';
+    $('wearLook').disabled=!!missing.length;
+    $('dressNote').textContent=(message||'')+(missing.length?'未所持　'+missing.map(id=>materials[id][0]).join('、'):
+      message?'':'試着中。鎧と楯は外さず、服と履物だけ着替えます。');
+  }
+  function tryOn(look){
+    selectors.forEach((sel,i)=>sel.value=look[i]);refresh();
+  }
+  for(const [name,look] of sets){
+    const btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>tryOn(look);
+    $('fashionSets').append(btn);
+  }
+  $('dressSave').onclick=()=>{book[pick()]=ids();storeGame();refresh('登録 '+(pick()+1)+' に試着中の組み合わせを記録しました。');};
+  $('dressRead').onclick=()=>tryOn(book[pick()]);
+  $('favoritePick').onchange=()=>refresh();
+  $('wearLook').onclick=()=>{
+    if(!wearLook(ids()))return refresh();
+    storeGame();updateHud();sfx('craft');refresh('着替えました。V で三人称に切り替えられます。');
+  };
+  $('dressReset').onclick=()=>tryOn(fashionSlots.map(wearing));
+  $('dressReset').click();
 }
