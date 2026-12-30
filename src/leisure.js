@@ -17,11 +17,12 @@ function serveTea(drink,treat){
   return true;
 }
 function saveLeisure(){
-  return {tasted:[...tasted],games,favorites};
+  return {tasted:[...tasted],games,favorites,art:saveArt()};
 }
 function loadLeisure(data){
   loadGames(data?.games);
   loadFavorites(data?.favorites);
+  loadArt(data?.art);
   tasted.clear();
   if(Array.isArray(data?.tasted))for(const drink of cafeDrinks)for(const treat of cafeTreats){
     const key=cafeMenu(drink,treat).key;

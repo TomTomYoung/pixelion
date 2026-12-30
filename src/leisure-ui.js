@@ -1,11 +1,12 @@
 'use strict';
-const hobbyLabels={[TEA_TRAY]:'喫茶',[PLAY_BOARD]:'遊ぶ',[DRESS_MIRROR]:'試着'};
+const hobbyLabels={[TEA_TRAY]:'喫茶',[PLAY_BOARD]:'遊ぶ',[DRESS_MIRROR]:'試着',[ART_FRAME]:'描く'};
 function openHobby(d){
   if(!d||!hobbyLabels[d.id])return;
   showPage('hobby');
   $('heading').textContent=materials[d.id][0];
   const root=$('hobby');
   root.replaceChildren();
+  if(d.id===ART_FRAME)paintingPanel(root,d);
   if(d.id===DRESS_MIRROR)mirrorPanel(root);
   if(d.id===PLAY_BOARD)boardPanel(root);
   if(d.id===TEA_TRAY)cafePanel(root);

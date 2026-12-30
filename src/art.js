@@ -149,7 +149,12 @@ function materialArt(id,rect,edge){
   }
   if(isFurniture(id)){
     const wood='#ab6538',light='#f2b766';
-    if(id===DRESS_MIRROR){
+    if(id===ART_FRAME){
+      r(0,0,16,16,wood);r(1,1,14,14,light);r(2,2,12,12,'#6fbde3');
+      r(9,3,3,3,'#ffda50');r(2,9,12,5,'#297164');
+      for(let i=0;i<4;i++)r(6-i,6+i,i*2+1,1,i<2?pale:'#3f5898');
+      r(4,11,8,1,'#57dedb');r(3,12,4,1,pale);
+    }else if(id===DRESS_MIRROR){
       r(3,1,10,13,wood);r(4,2,8,11,light);r(5,3,6,9,c);
       for(let i=0;i<4;i++)r(6+i,8-i,2,1,pale);
       for(const x of [3,10])r(x,14,3,1,wood);
