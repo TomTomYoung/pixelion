@@ -90,7 +90,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -534,7 +534,7 @@ const CHAIR=product('chair','木の椅子','b76e39','chair',1,[[WOOD,2]],'隣か
   BED=product('bed','寝台','298e93','bed',1,[[WOOD,2],[COTTON,1]],'R で朝7時まで休む。前後に2台並べると長いベッドになる'),
   DRESSER=product('dresser','箪笥','884336','dresser',1,[[WOOD,4]],'R で収納を開く。引き出しに品物を保管'),
   SHELF=product('shelf','飾り棚','bf7943','shelf',1,[[WOOD,3]],'R で品物を出し入れ。保管した品のうち3種類を棚に表示');
-const furnishings=byCategory[family],isFurniture=id=>furnishings.includes(id);
+const furnitureGroup=byCategory[family];
 // New parts are appended so every saved item and terrain key keeps its ID.
 family='牧畜・動力';
 const PULLEY=product('pulley','滑車','de9c3e','pulley',1,[[WHEEL,1],[AXLE,1],[IRON,1]],'平行な滑車の間に伝動ベルトを並べる。R で径を大小切替',[MALLET]),
@@ -584,6 +584,16 @@ const ACRYLIC=industrial('acrylic','樹脂窓','64c9d7',CHEM_PLANT,3,4,[[RESIN,2
 const BRAKE_MAT=industrial('brakeMat','制動マット','405472',CHEM_PLANT,3,4,[[SYNTH_RUBBER,1],[WOOD,1]],'加速床やレールによる加速を止めます。足場の端や乗降口に。','brakeMat');
 const FUEL_PLANT=product('fuelPlant','ロケット燃料充填機','d87d54','fuelPlant',1,[[STEEL,3],[PISTON,1],[CIRCUIT,1],[PIPE,3]],'精製油と化学製品、星晶石を使って星晶推進器の補助燃料を作ります',[METAL_VISE]);
 const PROPELLANT=industrial('propellant','ロケット燃料','e66745',FUEL_PLANT,8,8,[[REFINED,2],[RESIN,1],[SYNTH_RUBBER,1],[ORE,1]],'星晶推進器に搬入するか、船室で装填。往路1マスに1個使い、往復の推進電力を2に抑えます。');
+family='趣味・文化';
+const TEA_TRAY=product('teaTray','喫茶盆','a34132','teaTray',1,[[WOOD,2],[TEACUP,1],[PLATE,1]],'R で飲み物と菓子を一つずつ選ぶ。二つの効果を同時に楽しめる');
+const ROAST_TEA=dish('roastTea','ほうじ茶','ac562a','cup',2,[[TEA,2]],PAN,'jump',70),
+  HONEY_LATTE=dish('honeyLatte','蜂蜜ラテ','ecb872','cup',2,[[BEANS,1],[MILK,1],[HONEY,1]],IRON_POT,'speed',115),
+  SOY_COCOA=dish('soyCocoa','豆乳ココア','9c5038','cup',2,[[COCOA,1],[MILK,1]],POT,'glow',95),
+  CASTELLA=dish('castella','蜂蜜カステラ','ffc451','sponge',3,[[FLOUR,1],[EGG,1],[HONEY,1]],PAN,'jump',85),
+  COOKIE=dish('cookie','チョコクッキー','dc8e49','cookie',3,[[FLOUR,1],[age.chocolate,1]],PAN,'speed',80),
+  DANGO=dish('dango','黒蜜団子','fff0d1','dango',2,[[RICE,1],[SUGAR,1]],POT,'guard',75);
+const hobbyStations=[TEA_TRAY];
+const furnishings=[...furnitureGroup,...hobbyStations],isFurniture=id=>furnishings.includes(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
@@ -621,7 +631,7 @@ const itemGroups=[
   ['加工品',[REEL,GEARS,COIL,LENS,GOLD_PAPER,GLOWSTONE]],
   ['道具',[HAMMER,SCOPE,SPADE,AXE,PICK,COMPASS,SUSHI_BELL,CHILLER]],
   ['部品',[FENCE,SLIDER,BOARD,WINDOW,BARS,OAK_RAIL,STEEL_RAIL,OAK_PIN,STEEL_PIN,OAK_WINDOW,STEEL_WINDOW,SWITCH,CANVAS_FACE,WEB_FACE,BONE_FACE,MIRROR_FACE,ROPE_EDGE,BONE_EDGE,CU_EDGE,ROPE_PIN,BONE_PIN,CU_PIN]],
-  ['家具・仕掛け',[...furnishings,LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP,PAPER_LAMP,STAR_LAMP]]
+  ['家具・仕掛け',[...furnitureGroup,LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP,PAPER_LAMP,STAR_LAMP]]
 ];
 itemGroups[0][1].push(...resourceIds);
 for(const label of categories)itemGroups.push([label,byCategory[label]]);

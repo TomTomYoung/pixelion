@@ -13,8 +13,11 @@ const foodHomes=[
 ];
 const foodActors=[],foodEffects=[],foodSounds=[];
 const tofuRadius=4.5, fuseSeconds=2.6, biteSeconds=.85;
-let mealEffect='speed';
-function mealActive(effect){return mealTime>0&&mealEffect===effect;}
+let mealEffect='speed',secondEffect=null;
+function beginMeal(effect,seconds,second=null){
+  mealEffect=effect;mealTime=seconds;secondEffect=second;
+}
+function mealActive(effect){return mealTime>0&&!!effect&&(mealEffect===effect||secondEffect===effect);}
 function servingWare(id){
   if(forms[id]==='cup')return TEACUP;
   return id===SOUP||forms[id]==='stew'||id===age.riceBall||id===age.friedRice?BOWL:PLATE;
@@ -28,7 +31,7 @@ function servedNearby(id){
 function eatDish(id){
   if(!isDish(id)||(!free&&!inventory[id]))return false;
   if(!free)inventory[id]--;
-  mealTime=dishes[id].seconds*(servedNearby(id)?1.5:byTable()?1.25:1);mealEffect=dishes[id].effect;
+  beginMeal(dishes[id].effect,dishes[id].seconds*(servedNearby(id)?1.5:byTable()?1.25:1));
   return true;
 }
 let mealTime=0,knockX=0,knockZ=0,bite=null;
@@ -85,7 +88,7 @@ function resetFood(o,home){
   o.gone=0;o.beacon=null;o.chill=0;o.call=0;o.fuse=0;o.joy=0;o.pause=.5+o.id*.17;o.walk=0;o.scared=0;
 }
 function saveFood(){
-  return {mealTime,mealEffect,knockX,knockZ,list:foodActors.map(o=>({
+  return {mealTime,mealEffect,secondEffect,knockX,knockZ,list:foodActors.map(o=>({
     kind:o.kind,node:o.node,to:o.to,progress:o.progress,yaw:o.yaw,bond:o.bond,stay:o.stay,
     gone:o.gone,fuse:o.fuse,pause:o.pause,chill:o.chill,call:o.call,beacon:o.beacon
   }))};
@@ -95,6 +98,7 @@ function loadFood(data){
   const num=(v,lo,hi,def=0)=>Number.isFinite(v)?clamp(v,lo,hi):def;
   const valid=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isInteger)&&inside(...a);
   mealEffect=Object.hasOwn(dishEffects,data?.mealEffect)?data.mealEffect:'speed';
+  secondEffect=Object.hasOwn(dishEffects,data?.secondEffect)&&data.secondEffect!==mealEffect?data.secondEffect:null;
   mealTime=num(data?.mealTime,0,300);knockX=num(data?.knockX,-16,16);knockZ=num(data?.knockZ,-16,16);
   for(const [id,[kind,...home]] of foodHomes.entries()){
     const o={id,kind,home,tofu:kind==='tofu',node:home,to:null,bond:0,stay:false,yaw:0,
@@ -228,7 +232,7 @@ function advanceBite(dt,target){
   bite.age+=dt;
   if(bite.age<biteSeconds)return false;
   clearBite();foodEffect(o,'crumbs');foodSounds.push('eat');
-  o.gone=35;o.bond=0;o.stay=false;o.to=null;mealEffect='speed';mealTime=30;
+  o.gone=35;o.bond=0;o.stay=false;o.to=null;beginMeal('speed',30);
   return true;
 }
 function tofuBlast(o){

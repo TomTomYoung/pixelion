@@ -339,7 +339,7 @@ function tick(dt,now) {
   for(const sound of foodSounds)sfx(sound);
   foodSounds.length=0;
   $('boost').hidden=!(Math.max(dashTime,mealTime)>0&&!player.fly);
-  const boost=dashTime>0?'加速中':dishEffects[mealEffect]+'　'+Math.ceil(mealTime)+'秒';
+  const boost=dashTime>0?'加速中':mealLabel(mealEffect,secondEffect)+'　'+Math.ceil(mealTime)+'秒';
   if($('boost').textContent!==boost)$('boost').textContent=boost;
   if(action==='place'&&!solid(belt[chosen]))action=null;
   if(action==='rapid'){

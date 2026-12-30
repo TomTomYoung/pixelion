@@ -582,3 +582,16 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
   #boxTabs button,#stockSummary,#stockDetails button{font-size:13px}
   #stockDetails .pair,#stockDetails .tabs{gap:7px}
 }
+
+#hobby{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-size:14px;line-height:1.5}
+#hobby p{margin:0}
+#hobby [role=status]{color:#a2eed6}
+#hobby label,.hobbyLine{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#hobby button,#hobby select{min-height:44px;min-width:0;height:auto;font-size:14px;white-space:normal;padding:7px 10px}
+#hobby select{flex:1;color:#fff3d1}
+.hobbyLine b{color:#ffcd75;font-size:17px}
+.hobbyLine span{font-size:12px;text-align:right}
+.hobbyCard,.teaSet{border-radius:10px;background:#112e40;border:1px solid #436379;text-align:center;padding:12px;color:#ffdc93}
+.teaSet{display:flex;justify-content:center;align-items:center;gap:18px;background:linear-gradient(#233748 70%,#89382c 70% 76%,#ecad59 76% 79%,#522c27 79%)}
+.teaSet img{width:72px;image-rendering:pixelated}
+@media(max-width:380px),(max-height:540px){#hobby{gap:8px}.teaSet img{width:54px}#hobby select{padding-inline:4px}}

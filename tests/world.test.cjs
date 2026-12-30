@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','leisure','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('438 items in 25 groups, with 296 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,25);
+testGame('445 items in 26 groups, with 297 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,26);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,438);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,296);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,445);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,297);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,370);
+  assert.equal(recipes.length,377);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -3169,4 +3169,29 @@ testGame('Industry: unattended three-well factory feeds a thruster from one fiel
   assert.equal(devices.get(tank.key).propellant,64);
   assert.equal(inventory[PROPELLANT],0);
   assert(oilFields.get(fieldKey(66,86)).left<80);
+});
+
+testGame('Leisure: tea tray servings are atomic, record 30 pairings, and replace both effects together',()=>{
+  const a=ROAST_TEA,b=COOKIE;
+  inventory[a]=2;inventory[b]=0;
+  assert(!serveTea(a,b));assert(!serveTea(a,a));assert.equal(inventory[a],2);
+  inventory[b]=1;assert(serveTea(a,b));assert.equal(inventory[b],0);assert.equal(inventory[a],1);
+  assert(mealActive('jump')&&mealActive('speed'));assert.equal(mealTime,120);
+  storeGame();loadLeisure(null);restoreGame();assert.equal(tasted.size,1);
+  assert(mealActive('jump')&&mealActive('speed'));
+  assert(eatDish(a));assert(!mealActive('speed'));assert(mealActive('jump'));
+  free=true;
+  for(const drink of cafeDrinks)for(const treat of cafeTreats)assert(serveTea(drink,treat));
+  assert.equal(tasted.size,30);assert(serveTea(HONEY_LATTE,COOKIE));assert.equal(mealTime,180);
+  assert.equal(secondEffect,null);assert.equal(inventory[b],0);
+  loadLeisure({tasted:['invalid',null]});assert(!tasted.size);
+  loadFood({secondEffect:'bad'});assert.equal(secondEffect,null);
+});
+testGame('Leisure: hobby furniture uses one voxel, survives saves with rotation and leaves no stale device',()=>{
+  for(const id of hobbyStations){
+    setBlock(61,46,60,id);const key=index(61,46,60),d=devices.get(key);
+    d.turn=2;assert(isFurniture(id)&&solid(id)&&mobileModel(id));assert(furnitureBoxes(id).length>4);
+    storeGame();restoreGame();assert.equal(devices.get(key).turn,2);
+    setBlock(61,46,60,AIR);assert(!devices.has(key));
+  }
 });
