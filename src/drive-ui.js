@@ -13,7 +13,7 @@ function openDrive(d){
   }
   function refresh(message=''){
     solveDrive();root.replaceChildren();
-    label(materials[d.id][0]+'　'+driveLabel(d),'h3');
+    label(materials[d.id][0]+'　'+(d.id===ASSEMBLER?freightStatus(d):driveLabel(d)),'h3');
     if(isFreight(d.id))freightPanel(d,label,action);
     if(isControl(d.id))signalControls(d,label,action);
     if(isMotion(d.id))motionControls(d,label,action);
@@ -29,7 +29,7 @@ function openDrive(d){
     if(processing[d.id])machinePanel(d,label,action);
     if(d.id===WHEEL)action('handCrank',d.hand?'手回しを止める （残り'+Math.ceil(d.hand)+'秒）':'手で回す ・ 20秒',()=>{d.hand=d.hand?0:20;});
     const help=d.jam?(d.id===MAINSPRING?'動力が競合しています。クラッチで別の動力源を切り離してください。':'大歯車同士の干渉、動力の競合、360 rpm 超過を確認してください。'):itemHelp[d.id];
-    if(message||![LOGIC,TIMER].includes(d.id))label(message||help).setAttribute('role','status');
+    if(message||![LOGIC,TIMER,ASSEMBLER].includes(d.id))label(message||help).setAttribute('role','status');
     const done=label('ゲームに戻る','button');done.className='primary';done.id='finishWorks';done.onclick=back;
   }
   refresh();
@@ -184,6 +184,7 @@ function freightChoice(label,title,ids,value){
 }
 function freightPanel(d,label,action){
   action('pauseLine',d.paused?'運転を再開':'一時停止',()=>{d.paused=!d.paused;});
+  if(d.id===ASSEMBLER)return orderPanel(d,label,action);
   if(d.id===HOPPER){
     const src=freightNext(d,1);
     label('取込元 ・ '+(isBox(src?.id)?'上の'+materials[src.id][0]+'　残り'+boxTotal(src.key)+'個':'真上に収納を設置'));
@@ -202,7 +203,7 @@ function freightPanel(d,label,action){
     action('sortSet','品目を指定',()=>{d.filterId=+select.value;d.blocked=false;});
     action('sortSide',d.left?'右へ分岐に変更':'左へ分岐に変更',()=>{d.left=!d.left;d.blocked=false;});
     action('sortReset','指定解除',()=>{d.filterId=0;d.blocked=false;},!d.filterId);
-    label('直進方向 ・ '+pipeNames[mainExit(d)]);
+    label('直進方向 ・ '+pipeNames[mainExit(d)]+'　指定品は'+pipeNames[sortExit(d)]+'へ');
   }
   const target=freightNext(d,parcelExit(d));
   label('搬送先 ・ '+(target?.id?materials[target.id][0]:'接続なし'));
@@ -218,4 +219,24 @@ function freightPanel(d,label,action){
       action('putParcel','載せる',()=>{loadParcel(d,+select.value);});
     }else label('運べる荷物がありません');
   }
+}
+
+function orderPanel(d,label,action){
+  const j=d.job,p=workOrders.get(j?.target);
+  label('工作する品 ・ 全'+workOrders.size+'種');
+  const choice=freightChoice(label,'工作する品',[...workOrders.keys()],j?.target||WOOD);
+  choice.disabled=!!workMass(d);
+  action('setOrder','決定',()=>{setOrder(d,+choice.value);},choice.disabled);
+  if(!p){label('工作する品を決め、材料と工具を入れてください。風力発電機や回転軸の動力で動きます。');return;}
+  label('2秒で'+materials[p.id][0]+p.count+'個　完成 '+j.ready+'個');
+  for(const [m,n] of p.materials)label(materials[m][0]+'　投入 '+(j.stock[m]||0)+' / 1回 '+n+'　手元 '+inventory[m]);
+  for(const t of p.tools)label('工具 ・ '+materials[t][0]+'　'+(j.stock[t]?'装着済み':'未装着'));
+  for(const id of p.stations)label(materials[id][0]+' ・ '+(workStation(d,id)?'点火中':'4マス以内で点火'));
+  for(const n of [1,8]){
+    const disabled=![...p.limits.keys()].some(m=>inventory[m]&&(j.stock[m]||0)<supplyLimit(p,m,n));
+    action('supplyOrder'+n,n+'回分まで補充',()=>supplyOrder(d,n)+'個補充しました',disabled);
+  }
+  action('collectOrder','完成品を回収',()=>{collectOrder(d);},!j.ready);
+  action('emptyOrder','すべて取り出す',()=>{collectOrder(d,true);},!workMass(d));
+  label(workMass(d)?'品目を変えるときは、中身をすべて取り出します。':'材料はコンベアからも受け取れます。完成品は搬送アームで取り出せます。');
 }

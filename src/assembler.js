@@ -1,0 +1,88 @@
+'use strict';
+// Reuse the crafting book, but with private ingredients, tools and outputs.
+// Neither free build nor a nearby player's equipment pays for a machine cycle.
+const workOrders=new Map(recipes.map(([id,count,materials])=>{
+  const tools=[],stations=[];
+  for(const item of requires[id]||[])(hearths.includes(item)?stations:tools).push(item);
+  const limits=new Map([...materials.map(([m,n])=>[m,n*8]),...tools.map(t=>[t,1])]);
+  return [id,{id,count,materials,tools,stations,limits}];
+}));
+function workMass(d){
+  const job=d.job;
+  return job?job.ready+Object.values(job.stock).reduce((a,b)=>a+b,0):0;
+}
+function setOrder(d,id){
+  if(d.id!==ASSEMBLER||!workOrders.has(id)||workMass(d))return false;
+  d.job={target:id,stock:{},ready:0,seconds:0};
+  return true;
+}
+function acceptsPart(d,id){
+  const job=d.job,order=workOrders.get(job?.target);
+  return !!order&&(job.stock[id]||0)<(order.limits.get(id)||0);
+}
+function receivePart(d,id){
+  if(!acceptsPart(d,id))return false;
+  const stock=d.job.stock;
+  stock[id]=(stock[id]||0)+1;
+  return true;
+}
+const supplyLimit=(order,id,batches)=>order.tools.includes(id)?1:order.limits.get(id)*batches/8;
+function supplyOrder(d,batches=8){
+  const job=d.job,order=workOrders.get(job?.target);
+  if(!order)return 0;
+  let total=0;
+  if(batches!==1&&batches!==8)return 0;
+  for(const id of order.limits.keys()){
+    const n=Math.min(inventory[id],supplyLimit(order,id,batches)-(job.stock[id]||0));
+    if(n>0){
+      inventory[id]-=n;job.stock[id]=(job.stock[id]||0)+n;total+=n;
+      if(!inventory[id]&&wearable(id)&&outfits[0][equipment[id].slot]===id)delete outfits[0][equipment[id].slot];
+    }
+  }
+  return total;
+}
+function collectOrder(d,empty=false){
+  const job=d.job;
+  if(!job)return;
+  inventory[job.target]+=job.ready;job.ready=0;
+  if(empty){
+    for(const [id,n] of Object.entries(job.stock))inventory[id]+=n;
+    job.stock={};job.seconds=0;
+  }
+}
+function workStation(d,id){
+  for(const key of fires){
+    const f=devices.get(key);
+    if(f?.id===id&&Math.hypot(f.x-d.x,f.y-d.y,f.z-d.z)<=4)return true;
+  }
+  return false;
+}
+function orderWait(d){
+  const job=d.job,p=workOrders.get(job?.target);
+  if(!p)return '工作を選択';
+  if(job.ready+p.count>p.count*8)return '完成品が満杯';
+  for(const id of p.stations)if(!workStation(d,id))return materials[id][0]+'の点火待ち';
+  for(const id of p.tools)if(!job.stock[id])return materials[id][0]+'が必要';
+  for(const [id,n] of p.materials)if(!(job.stock[id]>=n))return materials[id][0]+'待ち';
+  return '';
+}
+function runOrder(d,dt){
+  if(orderWait(d))return;
+  const job=d.job,p=workOrders.get(job.target);
+  job.seconds+=dt;
+  // Transport splits simulation time into intervals no longer than 0.5 s.
+  if(job.seconds+1e-9>=2){
+    for(const [id,n] of p.materials)job.stock[id]-=n;
+    job.ready+=p.count;job.seconds=Math.max(0,job.seconds-2);
+  }
+}
+function restoreOrder(d,data){
+  if(!data||!setOrder(d,data.target))return;
+  const job=d.job,p=workOrders.get(data.target);
+  for(const [id,max] of p.limits){
+    const n=data.stock?.[id];
+    if(Number.isInteger(n)&&n>0)job.stock[id]=Math.min(n,max);
+  }
+  if(Number.isInteger(data.ready))job.ready=clamp(data.ready,0,p.count*8);
+  if(Number.isFinite(data.seconds)&&data.seconds>=0&&data.seconds<2)job.seconds=data.seconds;
+}
