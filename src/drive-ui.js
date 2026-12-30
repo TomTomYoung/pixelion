@@ -1,6 +1,7 @@
 'use strict';
 function openDrive(d){
   showPage('works');
+  if(isFreight(d.id))$('heading').textContent='物流・自動化';
   if(isControl(d.id))$('heading').textContent='電気・制御';
   const root=$('works');
   function label(text,tag='p'){
@@ -13,6 +14,7 @@ function openDrive(d){
   function refresh(message=''){
     solveDrive();root.replaceChildren();
     label(materials[d.id][0]+'　'+driveLabel(d),'h3');
+    if(isFreight(d.id))freightPanel(d,label,action);
     if(isControl(d.id))signalControls(d,label,action);
     if(isMotion(d.id))motionControls(d,label,action);
     if(rotary(d.id)){
@@ -152,7 +154,8 @@ function signalControls(d,label,action){
   }
   if(d.id===RELAY){
     action('relayInvert',d.invert?'通常に戻す':'入力を反転',()=>{d.invert=!d.invert;});
-    if(d.loadId)label('制御先 ・ '+materials[d.loadId][0]+'　別途、銅線による送電が必要です。');
+    if(isFreight(d.loadId))label('制御先 ・ '+materials[d.loadId][0]);
+    else if(d.loadId)label('制御先 ・ '+materials[d.loadId][0]+'　別途、銅線による送電が必要です。');
   }
   if(d.id===TIMER){
     action('timerMode',d.repeat?'遅延に切替':'反復に切替',()=>{d.repeat=!d.repeat;d.phase=0;});
@@ -167,4 +170,32 @@ function signalControls(d,label,action){
   }
   if(d.id===SIGNAL_BUS||d.id===RELAY||d.id===LOGIC||d.id===TIMER)
     label('緑は出力、水色は入力。仕切りは信号を遮ります。');
+}
+
+function freightChoice(label,title,ids,value){
+  const select=label('','select');select.setAttribute('aria-label',title);
+  for(const [name,group] of itemGroups){
+    const options=document.createElement('optgroup');options.label=name;
+    for(const id of group)if(ids.includes(id))options.append(new Option(materials[id][0],id));
+    if(options.children.length)select.append(options);
+  }
+  if(ids.includes(value))select.value=value;
+  return select;
+}
+function freightPanel(d,label,action){
+  action('pauseLine',d.paused?'運転を再開':'一時停止',()=>{d.paused=!d.paused;});
+  const target=freightNext(d,parcelExit(d));
+  label('搬送先 ・ '+(target?.id?materials[target.id][0]:'接続なし'));
+  for(const i of linePorts(d))action('exit'+i,pipeNames[i],()=>{d.exitFace=i;d.blocked=false;},mainExit(d)===i);
+  if(d.parcel)action('takeParcel',materials[d.parcel][0]+'を回収',()=>{
+    inventory[d.parcel]++;clearParcel(d);
+  });
+  else{
+    const ids=itemIds.filter(i=>inventory[i]>0);
+    if(ids.length){
+      label('かばんから1個載せる');
+      const select=freightChoice(label,'運ぶ品',ids,belt[chosen]);
+      action('putParcel','載せる',()=>{loadParcel(d,+select.value);});
+    }else label('運べる荷物がありません');
+  }
 }

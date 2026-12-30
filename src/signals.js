@@ -125,7 +125,8 @@ function solveSignals(parts){
     if(d.id===MAG_CLUTCH)d.disengaged=!n.high;
     if(d.id===RELAY){
       const load=contact(d,outputFace(d));
-      d.loadId=load?.id===MOTOR||load?.id===SENSOR?load.id:0;
+      d.loadId=load?.id===MOTOR||load?.id===SENSOR||isFreight(load?.id)?load.id:0;
+      if(isFreight(d.loadId)&&!n.high)load.inhibited=true;
       if(d.loadId&&!n.high)poweredLoads.delete(load.key);
     }
   }

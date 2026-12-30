@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','freight','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('418 items in 23 groups, with 282 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,23);
+testGame('419 items in 24 groups, with 283 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,24);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,418);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,282);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,419);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,283);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,358);
+  assert.equal(recipes.length,359);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2397,4 +2397,31 @@ testGame('Signals: automatic rig works in all four rotations, pays once, stops o
     lever.on=true;turnDrive(.25);assert.equal(arm.rpm,60);
     goHome();solveDrive();assert.equal(arm.rpm,0);assert.equal(t.phase,0);
   }
+});
+
+testGame('Freight: a powered belt conserves its parcel through a panel, blocked exit, save, translation and stop',()=>{
+  const at=x=>devices.get(index(x,50,44));
+  setBlock(50,50,43,WIND);setBlock(50,50,44,CONVEYOR);setBlock(51,50,44,CONVEYOR);
+  inventory[WOOD]=2;assert(loadParcel(at(50),WOOD));assert(!loadParcel(at(50),WOOD));assert.equal(inventory[WOOD],1);
+  const wall=gridSide([50,50,44],0,true);details.attach(wall,panelKit('board'));
+  turnDrive(1);assert(at(50).blocked);assert(!dig(at(50)));details.take(wall);
+  turnDrive(.5);assert.equal(at(51).parcel,WOOD);assert(!at(50).parcel);
+  turnDrive(.25);storeGame();restoreGame();
+  assert.equal(at(51).travel,.25);assert.equal(shiftHull([50,50,43],[51,50,44],0,1),'');
+  turnDrive(.25);assert.equal(at(52).parcel,WOOD);assert(at(52).blocked);
+  setBlock(53,50,44,CHEST);setBlock(51,51,43,ROCK);turnDrive(5);
+  assert.equal(boxTotal(index(53,50,44)),0);
+  setBlock(51,51,43,AIR);turnDrive(2);assert.equal(boxTotal(index(53,50,44)),1);
+  assert(!at(52).parcel);assert.equal(inventory[WOOD],1);
+});
+testGame('Freight: rotating axle, relay and manual stop gate a corner without producing free inventory',()=>{
+  const part=(x,z,id)=>{setBlock(x,53,z,id);return devices.get(index(x,53,z));};
+  const beltA=part(54,52,CONVEYOR),beltB=part(55,52,CONVEYOR);beltB.exitFace=4;
+  part(55,53,CHEST);part(52,52,WIND);const axle=part(53,52,AXLE);
+  const relay=part(54,51,RELAY);relay.port=4;const lever=part(54,50,LEVER);lever.port=4;
+  free=true;assert(!loadParcel(beltA,FE));inventory[FE]=1;assert(loadParcel(beltA,FE));
+  turnDrive(1);assert(beltA.inhibited);assert(!beltB.parcel);
+  lever.on=true;axle.axis=2;turnDrive(1);assert(!beltA.driven);axle.axis=0;turnDrive(.5);
+  beltB.paused=true;turnDrive(1);assert.equal(beltB.parcel,FE);beltB.paused=false;turnDrive(.5);
+  assert.equal(chests.get(index(55,53,53))[FE],1);assert.equal(inventory[FE],0);
 });
