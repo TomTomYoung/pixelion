@@ -401,6 +401,7 @@ function freightArt(g,d){
   const box=(u,y,v,w,h,l,color,lit=0)=>g.cuboid(x+a*u-b*v,d.y+y,z+b*u+a*v,a?w:l,h,a?l:w,color,0,lit);
   const lamp=d.blocked?'#ff7043':lineEnabled(d)?'#7af4b4':'#778399';
   const trim=materials[d.id][1];
+  if(isGatherer(d.id))return gatherArt(box,d,trim,lamp);
   if(d.id===ASSEMBLER){
     const job=d.job,phase=(job?.seconds||0)/2;
     const active=lineEnabled(d)&&!orderWait(d),status=active?'#6afeac':job?.ready?'#ffca54':'#718594';
@@ -467,4 +468,25 @@ function freightArt(g,d){
       g.quad(pts,tileFor(d.parcel,i),[tone,tone,tone]);
     });
   }
+}
+
+// The amber arrow marks the outlet. The auger advances only on powered time.
+function gatherArt(box,d,trim,lamp){
+  const phase=(d.workTime||0)/gatherPeriod(d);
+  box(0,.87,0,.92,.2,.92,trim);
+  box(0,.765,0,.95,.04,.95,lamp,1);
+  box(.14,.98,0,.35,.023,.082,'#fff5ae');
+  for(const s of [-1,1]){
+    box(.245,.98,.083*s,.076,.023,.107,'#fff5ae');
+    box(0,.087,.385*s,.97,.174,.19,'#344658');
+    box(-.354,.46,.385*s,.139,.63,.134,trim);
+  }
+  const drop=.147*Math.sin(phase*Math.PI);
+  box(0,.55-drop/2,0,.177,.43+drop,.177,'#a3c6d8');
+  box(0,.66-drop,0,.413,.164,.41,'#334455');
+  for(let i=0;i<5;i++){
+    const t=i*2.1+phase*6*Math.PI;
+    box(.08*Math.cos(t),.54-drop-.081*i,.08*Math.sin(t),.32-i*.046,.083,.32-i*.046,'#d6e5e7');
+  }
+  if(d.parcel)box(.33,.35,0,.23,.23,.23,materials[d.parcel][1]);
 }

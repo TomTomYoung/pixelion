@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','freight','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('423 items in 24 groups, with 287 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('424 items in 24 groups, with 288 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,24);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,423);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,287);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,424);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,288);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,363);
+  assert.equal(recipes.length,364);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2569,4 +2569,56 @@ testGame('Freight: output saturation, single-batch supply, unloading and two sou
   putParcel(b,GRASS);putParcel(c,WOOD);turnDrive(.5);
   assert(merge.parcel);assert.equal([b,c].filter(d=>d.parcel).length,1);turnDrive(2);
   const box=chests.get(index(59,52,54));assert.equal(box[GRASS],1);assert.equal(box[WOOD],1);
+});
+
+testGame('Gather: drill excavates real terrain, feeds a belt and separates ore, conserving the save across a stop',()=>{
+  const at=(x,z,id)=>{setBlock(x,28,z,id);return devices.get(index(x,28,z));};
+  const drill=at(61,83,MINER),key=drill.key;
+  assert.equal(get(61,27,83),ORE);
+  at(61,82,WIND);at(62,83,CONVEYOR);at(63,83,SORTER).filterId=ORE;
+  at(63,84,CHEST);at(64,83,CHEST);
+  const dest=index(63,28,84),waste=index(64,28,83);
+  turnDrive(4);assert(drill.paused);assert(!putParcel(drill,WOOD));assert(!drill.parcel);
+  drill.depth=32;drill.paused=false;turnDrive(1.5);at(61,82,AIR);turnDrive(2);
+  assert.equal(get(61,27,83),ORE);assert(storeGame());restoreGame();
+  assert.equal(devices.get(key).depth,32);at(61,82,WIND);turnDrive(.5);
+  assert.equal(get(61,27,83),AIR);assert.equal(devices.get(key).parcel,ORE);
+  devices.get(key).paused=true;turnDrive(3);assert.equal(boxTotal(dest),0);
+  devices.get(key).paused=false;turnDrive(1.5);assert.equal(chests.get(dest)[ORE],1);
+  assert.equal(boxTotal(waste),0);assert.equal(inventory[ORE],0);
+  assert(storeGame());restoreGame();assert.equal(get(61,27,83),AIR);assert.equal(boxTotal(dest),1);
+});
+
+testGame('Gather: a blocked outlet holds the actual drop and stops excavation until cleared',()=>{
+  const x=46,y=54,z=64,key=index(x,y,z);
+  setBlock(x,y,z,MINER);setBlock(x-1,y,z,WIND);
+  const d=devices.get(key);d.paused=false;
+  put(x,y-1,z,IRON_ORE);put(x,y-2,z,ROCK);turnDrive(20);
+  assert.equal(d.parcel,IRON_ORE);assert(d.blocked);assert.equal(get(x,y-2,z),ROCK);
+  assert(!dig(d));assert.equal(freightMass(d),1);
+  setBlock(x+1,y,z,HANDLER);setBlock(x+2,y,z,CHEST);
+  const arm=devices.get(index(x+1,y,z));arm.filterId=ROCK;turnDrive(3);
+  assert.equal(d.parcel,IRON_ORE);arm.filterId=IRON_ORE;turnDrive(1);
+  assert.equal(chests.get(index(x+2,y,z))[IRON_ORE],1);
+  turnDrive(2);assert.equal(d.parcel,ROCK);assert(storeGame());restoreGame();
+  assert.equal(devices.get(key).parcel,ROCK);
+  assert.equal(chests.get(index(x+2,y,z))[IRON_ORE],1);
+});
+
+testGame('Gather: bedrock, shafts through air, water, placed blocks, crops, shared fittings and depth limits',()=>{
+  const p=[39,52,51];setBlock(...p,MINER);
+  const d=devices.get(index(...p)),pos=[39,43,51],key=index(...pos);
+  for(let y=42;y<52;y++)put(39,y,51,AIR);
+  put(...pos,TITAN_ORE);assert(drillTarget(d).reason);d.depth=32;
+  assert.equal(drillTarget(d).id,TITAN_ORE);
+  const lid=gridSide([39,48,51],1,true);details.attach(lid,panelKit('board'));
+  assert(drillTarget(d).reason);details.take(lid);
+  put(39,45,51,WATER);assert(drillTarget(d).reason);put(39,45,51,AIR);
+  details.claim(details.edges,boxSlots(pos).edges[0],'copper',loose,true);
+  assert(drillTarget(d).reason);details.edges.clear();
+  put(...pos,SOIL);crops.set(key,{x:39,y:43,z:51,id:WHEAT,paid:true,age:0});
+  assert(drillTarget(d).reason);setBlock(...pos,ROCK);assert(drillTarget(d).reason);
+  put(...pos,AIR);put(39,42,51,LOG);assert(drillTarget(d).reason);
+  d.depth=0;assert.equal(drillTarget({...d,y:BOTTOM+1}).reason,'岩盤に到達');
+  assert.equal(get(39,BOTTOM,51),ROCK);
 });

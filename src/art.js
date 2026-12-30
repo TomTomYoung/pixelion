@@ -240,6 +240,11 @@ function materialArt(id,rect,edge){
     if(id===FORGE)r(11,1,3,9,h);
     return;
   }else if(isFreight(id)){
+    if(id===MINER){
+      r(1,1,14,3,c);r(2,4,2,10,d);r(12,4,2,10,d);r(5,4,6,3,ink);
+      r(6,7,4,5,pale);for(let y=7;y<=11;y+=2)r(5,y,6,1,d);
+      r(7,12,2,3,h);r(1,13,4,2,c);r(11,13,4,2,c);r(11,2,2,1,'#64ffd7');return;
+    }
     if(id===ASSEMBLER){
       r(1,1,14,14);r(3,3,10,10,ink);r(6,2,4,4,h);r(5,6,6,2,'#edaf4f');
       r(5,10,6,2,pale);r(3,13,10,1,'#7df8b0');return;

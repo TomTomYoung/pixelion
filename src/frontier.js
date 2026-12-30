@@ -8,6 +8,7 @@ function trackDevice(x,y,z,id){
   burning.delete(k);fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
   if(isShipDevice(id)||mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER].includes(id))
     devices.set(k,rotary(id)?{id,x,y,z,key:k,axis:0,angle:0,rpm:0}:{id,x,y,z,key:k});
+  if(isGatherer(id))devices.get(k).paused=true;
 }
 // Store seconds of heat separately from the flame. A cold furnace can be refilled.
 const fuelSeconds=new Map(),fuelTime=new Map([[FUEL,60],[COAL,180]]);
