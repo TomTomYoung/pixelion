@@ -184,6 +184,10 @@ function freightChoice(label,title,ids,value){
 }
 function freightPanel(d,label,action){
   action('pauseLine',d.paused?'運転を再開':'一時停止',()=>{d.paused=!d.paused;});
+  if(d.id===HOPPER){
+    const src=freightNext(d,1);
+    label('取込元 ・ '+(isBox(src?.id)?'上の'+materials[src.id][0]+'　残り'+boxTotal(src.key)+'個':'真上に収納を設置'));
+  }
   const target=freightNext(d,parcelExit(d));
   label('搬送先 ・ '+(target?.id?materials[target.id][0]:'接続なし'));
   for(const i of linePorts(d))action('exit'+i,pipeNames[i],()=>{d.exitFace=i;d.blocked=false;},mainExit(d)===i);

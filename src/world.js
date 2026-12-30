@@ -556,7 +556,8 @@ const LEVER=product('lever','信号レバー','ed9940','lever',1,[[SWITCH,1],[IR
   MAG_CLUTCH=product('magClutch','電磁クラッチ','ce7348','magClutch',1,[[CLUTCH,1],[RELAY,1],[COIL,1]],'信号がオンの間だけ回転を伝える。動力源が別に必要',[METAL_VISE]);
 family='物流・自動化';
 const CONVEYOR=product('conveyor','ベルトコンベア','e19436','conveyor',4,[[DRIVE_BELT,1],[AXLE,2],[IRON,1]],'出力方向に並べ、横に風力発電機か回転軸を接続。R で荷物を載せる',[MALLET]);
-const isFreight=id=>id>=CONVEYOR&&id<=CONVEYOR;
+const HOPPER=product('hopper','ホッパー','598da9','hopper',1,[[IRON,3],[CHEST,1],[BOLT,2]],'真上の収納から1個ずつ取り出す。重力で下または横へ搬送',[MALLET]);
+const isFreight=id=>id>=CONVEYOR&&id<=HOPPER;
 const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;

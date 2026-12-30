@@ -401,6 +401,17 @@ function freightArt(g,d){
   const box=(u,y,v,w,h,l,color,lit=0)=>g.cuboid(x+a*u-b*v,d.y+y,z+b*u+a*v,a?w:l,h,a?l:w,color,0,lit);
   const lamp=d.blocked?'#ff7043':lineEnabled(d)?'#7af4b4':'#778399';
   const trim=materials[d.id][1];
+  if(d.id===HOPPER){
+    for(let j=0;j<4;j++){
+      const w=.39+.154*j;
+      g.cuboid(x,d.y+.34+j*.144,z,w,.15,w,j%2?trim:'#39526b');
+    }
+    g.cuboid(x,d.y+.86,z,.7,.052,.7,'#1e3343');
+    g.cuboid(x+.26*a,d.y+.158,z+.26*b,.25+.21*Math.abs(a),.29,.25+.21*Math.abs(b),trim);
+    g.cuboid(x+.34*a,d.y+.165,z+.34*b,.266,.092,.266,lamp,0,1);
+    if(d.parcel)g.cuboid(x,d.y+.93,z,.29,.14,.29,materials[d.parcel][1]);
+    return;
+  }
   box(0,.265,0,.96,.33,.71,'#344b63');
   for(const s of [-1,1]){
     box(0,.32,.396*s,.98,.17,.085,trim);

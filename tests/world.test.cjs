@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('419 items in 24 groups, with 283 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('420 items in 24 groups, with 284 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,24);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,419);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,283);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,420);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,284);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,359);
+  assert.equal(recipes.length,360);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2424,4 +2424,18 @@ testGame('Freight: rotating axle, relay and manual stop gate a corner without pr
   lever.on=true;axle.axis=2;turnDrive(1);assert(!beltA.driven);axle.axis=0;turnDrive(.5);
   beltB.paused=true;turnDrive(1);assert.equal(beltB.parcel,FE);beltB.paused=false;turnDrive(.5);
   assert.equal(chests.get(index(55,53,53))[FE],1);assert.equal(inventory[FE],0);
+});
+
+testGame('Freight: gravity hopper takes turns across stock, never pulls through closed faces or into a full cell',()=>{
+  const part=(y,id)=>{setBlock(54,y,52,id);return devices.get(index(54,y,52));};
+  const top=index(54,55,52),bottom=index(54,53,52);
+  part(55,CHEST);const h=part(54,HOPPER);part(53,STORAGE_JAR);
+  for(const id of [LOG,WOOD]){inventory[id]=3;transferStack(top,id,true,true);}
+  const lid=gridSide(pointOf(h),1,true);
+  details.attach(lid,panelKit('board'));turnDrive(1);assert.equal(boxTotal(top),6);
+  details.take(lid);h.exitFace=2;turnDrive(4);assert.equal(boxTotal(top),5);assert.equal(h.parcel,LOG);assert(h.blocked);
+  h.exitFace=0;turnDrive(.5);assert.equal(h.parcel,WOOD);assert.equal(boxTotal(bottom),1);
+  h.paused=true;storeGame();restoreGame();turnDrive(2);assert.equal(boxTotal(top),4);
+  devices.get(h.key).paused=false;turnDrive(3);
+  assert.equal(boxTotal(top),0);assert.equal(chests.get(bottom)[WOOD],3);assert.equal(chests.get(bottom)[LOG],3);
 });
