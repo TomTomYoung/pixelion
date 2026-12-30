@@ -110,14 +110,56 @@ function slideGate(key,f,t){
 }
 function drawMovingGates(g,t){
   for(const [key,m] of movingGates){
-    if(details.panels.get(key)!==m.f||t-m.start>=.27){
+    if(details.panels.get(key)!==m.f||t-m.start>=(m.hinged ? .4 : .27)||m.hinged&&!m.f.hinge){
       movingGates.delete(key);details.rev++;
+    }else if(m.hinged){
+      const u=clamp((t-m.start)/.4,0,1),start=g.v.length;
+      panelModel(g,key,m.f);
+      const angle=Math.PI*.5*(1-u*u*(3-2*u));
+      for(let k=start;k<g.v.length;k+=9){
+        const p=leafTurn(g.v.slice(k,k+3),m.base,m.f.hinge,angle);
+        for(const a of axes)g.v[k+a]=p[a];
+      }
     }else panelModel(g,key,m.f,gateFraction(m,t));
+  }
+}
+function leafModel(g,key,h){
+  const {span,axle,normal,dir}=leafAxes(h),base=leafRoot(key,h);
+  const part=(r,u,n,w,d,t,c)=>{
+    const p=base.slice(),s=[0,0,0];
+    p[span]+=dir*(h.j+r);p[axle]+=h.i+u;p[normal]+=n;
+    s[span]=w;s[axle]=d;s[normal]=t;
+    g.cuboid(...p,...s,c);
+  };
+  const door=h.style==='door',gate=h.style==='sluice';
+  for(let i=0;i<5;i++){
+    const shade=(i+h.i)%2;
+    const c=gate?(shade?'#22777f':'#318c90'):(shade?'#ba6332':'#d17d3d');
+    if(door)part((i+.5)/5,.5,0,.198,.997,.089,c);
+    else part(.5,(i+.5)/5,0,.997,.198,.115,c);
+  }
+  if(door){
+    for(const u of [.08,.92])part(.5,u,0,.986,.112,.112,'#703f29');
+    for(const r of [.07,.93])part(r,.5,0,.105,.88,.113,'#96502e');
+    if(h.i===Math.floor((h.w-1)/2)){
+      part(.78,.72,0,.16,.24,.14,'#393a43');
+      part(.78,.72,0,.108,.118,.26,'#ffcc51');
+      part(.78,.75,0,.109,.036,.265,'#fff7b2');
+    }
+  }else for(const u of [.09,.91])part(.5,u,0,1,.09,.144,gate?'#233c4c':'#854626');
+  if(h.j===0){
+    const steel=details.edges.get(spindle(base,h))?.type==='iron';
+    for(const u of [.21,.79]){
+      part(.18,u,0,.36,.077,.15,steel?'#445569':'#5c3629');
+      part(.012,u,0,.143,.168,.151,steel?'#94bbcb':'#a07146');
+      part(.305,u,0,.04,.04,.162,'#ffcf65');
+    }
   }
 }
 function panelModel(g,key,f,opened=Number(f.pass.person)) {
   const part=(...args)=>panelBox(g,key,...args);
-  if(f.kind==='net'||f.kind==='bone'){
+  if(f.hinge&&f.hinge.style!=='custom')leafModel(g,key,f.hinge);
+  else if(f.kind==='net'||f.kind==='bone'){
     const bone=f.kind==='bone';
     for(let i=0;i<7;i++){
       const a=.035+.155*i;

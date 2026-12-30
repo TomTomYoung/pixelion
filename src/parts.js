@@ -69,6 +69,7 @@ function placement(hit,mode=mountMode){
     p.group='button';p.parent=panelParent(key);
     p.uv=[clamp(u,.12,.88),clamp(v,.12,.88)];
     const f=details.panels.get(key);
+    if(f.hinge)return fail('蝶番付きの面はそのまま開閉できます');
     if(f.kind==='slider')return fail('門はそのまま開閉できます');
     if(f.button)return fail('スイッチは設置済みです');
     return p;

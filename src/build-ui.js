@@ -1,6 +1,9 @@
 'use strict';
 const buildStudio=(()=>{
   const patterns={
+    door:'M4 2h16v20h-4V5H8v17H4zm5 4h6v16H9zm3 6v3h2v-3z',
+    lift:'M2 17h20v4H2zm0-4L17 2l2 3L4 16zm18-7h2v9h-2z',
+    sluice:'M1 2h3v15H1zm19 0h3v15h-3zM5 4h14v4H5zm0 5h14v4H5zm0 6h5v3H5zm6 3h6v3h-6zm7-3h4v3h-4z',
     house:'M1 11h3V8h3V5h3V2h4v3h3v3h3v3h3v3h-3v8h-6v-7h-4v7H4v-8H1z',
     floor:'M2 9l10-5 10 5-10 5zM2 12l10 5 10-5v4l-10 5-10-5z',
     wall:'M2 4h9v4H2zm11 0h9v4h-9zM2 10h4v4H2zm6 0h8v4H8zm10 0h4v4h-4zM2 16h9v4H2zm11 0h9v4h-9z',
@@ -14,12 +17,13 @@ const buildStudio=(()=>{
   const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+patterns[k]+'"/></svg>';
   const compass=['北','東','南','西'],storage='pixelion.blueprints.1';
   const root=$('buildStudio'),dims=['w','d','h'],names=['幅','奥行','高さ'];
-  let plan=blueprint(),origin,aimed,bearing,view,history,preview,cut=false,placed=false,adjusted=false;
+  let plan=blueprint({door:true}),origin,aimed,bearing,view,history,preview,cut=false,placed=false,adjusted=false;
   let fromPause=false,slots=[],overwrite=-1,changed=false;
   const label=p=>buildShapes[p.kind][0];
   const size=p=>p.kind==='panel'?p.w+' × '+p.h+' 面':[p.w,p.d,p.kind==='stairs'?p.d:p.kind==='roof'?Math.ceil(p.w/2):
     p.kind==='house'?p.h+1+Math.ceil(p.w/2):p.h].join(' × ');
-  const finish=p=>p.kind==='house'?buildThemes[p.theme][0]:materials[p.kind==='panel'?p.face:p.material][0];
+  const moving=p=>['door','lift','sluice'].includes(p.kind);
+  const finish=p=>moving(p)?(p.metal?'鉄の蝶番':'木の蝶番'):p.kind==='house'?buildThemes[p.theme][0]+(p.door?'・戸付き':''):materials[p.kind==='panel'?p.face:p.material][0];
   function open(){
     if(vessel?.flying)return;
     fromPause=mode==='pause';
@@ -64,18 +68,18 @@ const buildStudio=(()=>{
       el.querySelector('button').disabled=plan[k]<=min;
       el.lastElementChild.disabled=plan[k]>=max;
     }
-    const mat=$('bMaterial'),options=house?buildThemes.map((a,i)=>i):panel?buildFaces:buildMaterials;
-    const type=house?'外観':panel?'面の種類':'建材';
+    const mat=$('bMaterial'),options=moving(plan)?[0,1]:house?buildThemes.map((a,i)=>i):panel?buildFaces:buildMaterials;
+    const type=moving(plan)?'蝶番':house?'外観':panel?'面の種類':'建材';
     $('bLabel').textContent=type;
     if(mat.dataset.type!==type){
       mat.dataset.type=type;
-      mat.replaceChildren(...options.map(i=>new Option(house?buildThemes[i][0]:materials[i][0],i)));
+      mat.replaceChildren(...options.map(i=>new Option(moving(plan)?['木の軸','鉄の軸'][i]:house?buildThemes[i][0]:materials[i][0],i)));
     }
-    mat.value=house?theme:panel?face:material;
+    mat.value=moving(plan)?Number(plan.metal):house?theme:panel?face:material;
     const edit=$('bOption');
-    edit.hidden=kind!=='bridge'&&kind!=='wall';
-    edit.textContent=kind==='bridge'?'手すり '+(rail?'あり':'なし'):'入口 '+(opening?'あり':'なし');
-    edit.setAttribute('aria-pressed',kind==='bridge'?rail:opening);
+    edit.hidden=!['house','door','bridge','wall'].includes(kind);
+    edit.textContent=house?'開き戸 '+(plan.door?'あり':'なし'):kind==='door'?(plan.flip?'右吊り':'左吊り'):kind==='bridge'?'手すり '+(rail?'あり':'なし'):'入口 '+(opening?'あり':'なし');
+    edit.setAttribute('aria-pressed',house?plan.door:kind==='door'?plan.flip:kind==='bridge'?rail:opening);
     $('bStock').textContent=free?'自由建築 ・ 消費なし':'必要数 / 手持ち';
     const costs=p.cost;
     $('bCosts').innerHTML=[...costs].map(([id,n])=>'<div class="'+(!placed&&!free&&inventory[id]<n?'danger':'')+
@@ -83,11 +87,12 @@ const buildStudio=(()=>{
     if(placed)$('bStock').textContent=free?'自由建築 ・ 消費なし':'設置した材料';
     const notes=[];
     if(p.reused)notes.push('同じ建材 '+p.reused+' 個を再利用');
-    if(kind==='house')notes.push('入口は'+compass[(turn+2)%4]+'側の中央。四隅には最大3段の脚が付きます。');
+    if(kind==='house')notes.push('入口は'+compass[(turn+2)%4]+'側。四隅に最大3段の脚。');
+    if(moving(plan)||house&&plan.door)notes.push((touch?'面を狙って画面ボタンで開閉。':'面を狙って R で開閉。')+(kind==='lift'?'手前が軸。下ろすと歩けます。':kind==='sluice'?'下辺を軸に奥へ倒します。':'戸は奥へ開きます。'));
     if(kind==='panel'||(kind==='bridge'&&rail))notes.push('面は独立して設置します。通過の設定は細部編集で変更できます。');
     $('bNotes').textContent=notes.join('　');
     $('bPlace').disabled=!!placed||!p.ok;
-    const quantity=panel?p.count+' 面':(p.cells.length-p.reused)+' ブロック'+(p.panels.length?' ＋ '+p.panels.length+' 面':'');
+    const quantity=panel||moving(plan)?p.count+' 面':(p.cells.length-p.reused)+' ブロック'+(p.panels.length?' ＋ '+p.panels.length+' 面':'');
     $('bPlace').textContent=placed?'設置済み':label(plan)+'を設置　'+quantity;
     $('bUndo').disabled=!history.canUndo();$('bRedo').disabled=!history.canRedo();
     if(message)status(message);
@@ -151,7 +156,7 @@ const buildStudio=(()=>{
       if(kind===plan.kind)return;
       if(adjusted&&!placed){origin=aimed;adjusted=false;}
       const selected=buildMaterials.includes(belt[chosen])?belt[chosen]:undefined;
-      plan=blueprint({kind,turn:plan.turn,material:kind==='roof'||kind==='wall'||chosen===0?undefined:selected,
+      plan=blueprint({kind,turn:plan.turn,door:kind==='house',material:kind==='roof'||kind==='wall'||chosen===0?undefined:selected,
         face:buildFaces.includes(belt[chosen])?belt[chosen]:undefined});
       cut=false;edit();
     };
@@ -165,10 +170,11 @@ const buildStudio=(()=>{
     $('bDims').append(row);
   }
   $('bMaterial').onchange=e=>{
-    edit({[plan.kind==='house'?'theme':plan.kind==='panel'?'face':'material']:+e.target.value});
+    if(moving(plan))edit({metal:!!+e.target.value});
+    else edit({[plan.kind==='house'?'theme':plan.kind==='panel'?'face':'material']:+e.target.value});
     e.target.blur();
   };
-  $('bOption').onclick=()=>edit(plan.kind==='bridge'?{rail:!plan.rail}:{opening:!plan.opening});
+  $('bOption').onclick=()=>edit(plan.kind==='house'?{door:!plan.door}:plan.kind==='door'?{flip:!plan.flip}:plan.kind==='bridge'?{rail:!plan.rail}:{opening:!plan.opening});
   $('bRotate').onclick=()=>edit({turn:(plan.turn+1)%4});
   $('bView').onclick=()=>{view=(view+1)%4;refresh();};
   $('bCut').onclick=()=>{cut=!cut;refresh();};

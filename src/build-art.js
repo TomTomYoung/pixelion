@@ -24,7 +24,7 @@ function drawBuildPreview(canvas,p,view,cut){
   for(const f of p.panels){
     const a=local(f.pos),[axis,...base]=gridParts(f.key);
     const normal=local(shiftCell(f.pos,axis,base[axis]>f.pos[axis]?1:-1)).map((v,i)=>v-a[i]);
-    fittings.push({a,normal,id:f.id,clash:p.conflicts.has(f.pos.join())});
+    fittings.push({a,normal,id:f.id,hinge:f.kit.hinge,clash:p.conflicts.has(f.pos.join())});
     foot.push(a);
   }
   for(const pos of p.conflicts.values())bad.push(local(pos));
@@ -35,7 +35,7 @@ function drawBuildPreview(canvas,p,view,cut){
   // must not hide a structure being planned underground or in space.
   for(let u=left;u<=right;u++)for(let z=back;z<=front;z++){
     let depth=0;
-    for(let y=0;y>=bottom;y--){
+    for(let y=p.plan.kind==='lift'?-1:0;y>=bottom;y--){
       const pos=buildOffset(p.origin,view,u,-z,y),id=get(...pos);
       if(!solid(id)&&id!==WATER)continue;
       if(!voxels.has([u,y,z].join()))add(pos,id,true);
@@ -71,12 +71,22 @@ function drawBuildPreview(canvas,p,view,cut){
     g.restore();
     quad(points,clash?'#f9354ec9':shade,clash?'#ffb5a4':'#11203338');
   }
-  function fitting({a:[x,y,z],normal:[nx,,nz],id,clash}){
+  function fitting({a:[x,y,z],normal:[nx,ny,nz],id,clash,hinge}){
+    if(ny){
+      const plate=(a,b,c,d,color)=>quad([[x+a,y,z+b],[x+c,y,z+b],[x+c,y,z+d],[x+a,y,z+d]],clash?'#ff5c5d':color,'#372c24');
+      for(let i=0;i<4;i++)plate(i/4,0,(i+1)/4,1,i%2?'#b96837':'#e79a56');
+      for(const v of [.08,.82])plate(0,v,1,v+.10,'#734330');
+      return;
+    }
     const left=x+(nx>0?1:0),back=z+(nz>0?1:0);
     const pt=(u,v)=>[left+u*Math.abs(nz),y+v,back+u*Math.abs(nx)];
     const rect=(a,b,c,d,col)=>quad([pt(a,b),pt(c,b),pt(c,d),pt(a,d)],clash?'#ff5c5d':col,'#0c2632a0');
     const metal=id===STEEL_WINDOW||id===BARS,edge=metal?'#bdcfdc':'#d19956';
-    if(id===FENCE||id===BARS){
+    if(hinge){
+      for(let i=0;i<5;i++)rect(i/5,0,(i+1)/5,1,hinge.style==='door'?'#c8793b':'#318c90');
+      for(const y of [.05,.84])rect(0,y,1,y+.11,hinge.style==='door'?'#673e2c':'#223b4f');
+      if(hinge.style==='door'&&!hinge.i)rect(.71,.61,.85,.77,'#ffd567');
+    }else if(id===FENCE||id===BARS){
       for(const y of [.2,.68])rect(0,y,1,y+.17,edge);
       for(const x of (metal?[0,.3,.6,.9]:[0,.85]))rect(x,0,x+.15,1,edge);
     }else{

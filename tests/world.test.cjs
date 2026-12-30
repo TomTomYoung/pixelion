@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -2003,4 +2003,78 @@ testGame('Building: undo restores flowers, water and sparse edits, redo cannot b
   inventory[WOOD]=stock;assert(h.redo().ok);
   h.place(spec,[37,48,35]);assert(!h.canRedo());
   setBlock(...a,ROCK);assert(!h.canUndo());assert.equal(get(...a),ROCK);
+});
+
+testGame('Hinge: two-tile doors relocate the seal, collision and projectile barrier in every orientation',()=>{
+  free=true;
+  for(const turn of [0,1,2,3])for(const flip of [false,true]){
+    details.restore(null);
+    const h=buildHistory(),p=h.place({kind:'door',turn,flip},[45,60,45]);
+    assert(p.ok);const [a,b]=p.panels.map(f=>f.key);
+    for(const c of channels)assert(!details.allows(a,c));
+    const before=[...details.edges.keys()].sort();
+    assert.equal(swingLeaf(b),'');assert(!details.panels.has(a));assert(!details.panels.has(b));
+    const now=[...details.panels.keys()];
+    assert.equal(now.length,2);assert.deepEqual([...details.edges.keys()].sort(),before);
+    for(const c of channels){assert(details.allows(a,c));assert(!details.allows(now[1],c));}
+    assert.equal(swingLeaf(now[0]),'');assert(details.panels.has(b));assert(!h.canUndo());
+  }
+  details.restore(null);const p=buildHistory().place({kind:'house',door:true},[50,54,50]);
+  assert(p.ok);assert(checkCabin([50,55,49]).sealed);
+  assert.equal(swingLeaf(p.panels[0].key),'');assert(!checkCabin([50,55,49]).sealed);
+  assert.equal(raycast([50.5,55.5,51.5],[0,0,-1],2,'bullet'),null);
+  assert.equal(raycast([50.5,55.5,50.5],[-1,0,0],1,'bullet').panel,'0:50:55:50');
+});
+testGame('Hinge: paid trim, point, custom button and shared claims rotate and survive reload',()=>{
+  const key='2:51:60:51',dst='0:51:60:50',owner=panelParent(key),kit=panelKit('fence','wood');
+  kit.button=[.25,.75];kit.paidButton=true;
+  details.attach(key,kit);
+  const slot=squareSlots(key),pin=slot.points[1],bar=slot.edges[1];
+  details.claim(details.edges,bar,'wood',loose);details.claim(details.edges,bar,'wood',owner,true);
+  details.claim(details.points,pin,'copper',owner,true);
+  assert.equal(pinPanel(key,3,-1),'');
+  const snapshot=()=>JSON.stringify(details.serialize());
+  const end=squareSlots(dst).edges[3];
+  details.claim(details.edges,end,'iron',loose);const before=snapshot();
+  assert.equal(swingLeaf(key),slotError);assert.equal(snapshot(),before);
+  details.release(details.edges,end,loose);
+  assert.equal(swingLeaf(key),'');
+  assert.deepEqual(details.panels.get(dst).button,[.75,.75]);
+  assert.deepEqual(details.edges.get(bar).parents,new Set([loose]));
+  assert(details.edges.get(end).paid.has(panelParent(dst)));
+  assert(details.points.get(squareSlots(dst).points[0]).paid.has(panelParent(dst)));
+  assert(details.allows(dst,'bullet'));assert(details.allows(dst,'water'));
+  storeGame();restoreGame();
+  assert.equal(swingLeaf(dst),'');assert.deepEqual(details.panels.get(key).button,kit.button);
+  assert(details.points.get(pin).paid.has(owner));assert(details.edges.get(bar).parents.has(loose));
+  assert.equal(inventory[OAK_RAIL],0);assert.equal(inventory[CU_PIN],0);
+});
+testGame('Hinge: raised bridge opens a gap, protects the swept volume and does not split in a jack',()=>{
+  const h=buildHistory(),p=h.place({kind:'lift'},[42,55,42]);
+  assert(p.ok);const k=p.panels[0].key;assert.equal(p.panels.length,6);
+  assert(foodFloor([42,55,42]));assert(collides(42.5,54.99,42.5));
+  Object.assign(player,{x:42.5,y:55,z:41.5});
+  const refuse=()=>{const r=details.rev;assert(swingLeaf(k));assert.equal(details.rev,r);assert(details.panels.has(k));};
+  refuse();Object.assign(player,spawn);
+  setBlock(42,56,41,ROCK);refuse();setBlock(42,56,41,AIR);
+  const o=foodActors[0],old=o.to;o.to=[43,56,41];refuse();o.to=old;
+  details.attach('2:42:55:42',panelKit('glass'));refuse();details.take('2:42:55:42');
+  setBlock(42,54,42,WOOD);
+  assert.match(inspectHull([42,54,42],[42,55,42]).error,/蝶番/);
+  setBlock(42,54,42,AIR);
+  assert.equal(swingLeaf(k),'');assert(!foodFloor([42,55,42]));
+  assert(!details.allows('2:42:57:43','person'));assert(details.allows(k,'person'));
+  assert.equal(swingLeaf('2:42:57:43'),'');assert(foodFloor([42,55,42]));
+});
+testGame('Hinge: water gate stops water intake, retains orientation in transit, undo restores the bill',()=>{
+  const h=buildHistory(),spec={kind:'sluice',metal:true};
+  assert(!h.place(spec,[50,54,50]).ok);inventory[IRON]=2;
+  const stock=inventory.slice(),p=h.place(spec,[50,54,50]);
+  assert(p.ok);assert.equal(inventory[IRON],0);assert.equal(inventory[WOOD],stock[WOOD]-4);
+  h.undo();assert.deepEqual(inventory,stock);assert.equal(details.edges.size,0);assert(h.redo().ok);
+  setBlock(50,53,50,WOOD);
+  assert.equal(shiftHull([50,53,50],[51,55,50],0,1),'');
+  assert.equal(details.panels.size,4);const k='2:51:54:51';
+  assert(!details.allows(k,'water'));assert.equal(swingLeaf(k),'');
+  assert(details.allows(k,'water'));assert(!details.allows('1:51:54:50','water'));
 });

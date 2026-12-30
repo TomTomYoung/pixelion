@@ -103,15 +103,25 @@ function selectPart(tab,i=0){
 function buttonUnderAim(hit){
   if(!hit?.panel)return false;
   const face=details.panels.get(hit.panel);
-  if(face?.kind==='slider')return true;
+  if(face?.hinge||face?.kind==='slider')return true;
   const point=face?.button;
   if(!point)return false;
   const [a,...base]=gridParts(hit.panel);
   return panelAxes[a].every((dim,i)=>Math.abs(hit.spot[dim]-base[dim]-point[i])<=.14);
 }
+function useHinge(key){
+  const face=details.panels.get(key),h=face.hinge;
+  if(movingGates.has(key))return;
+  const error=swingLeaf(key);
+  if(error)return toast(error,1700);
+  sfx('tap');
+  const state=h.style==='lift'?(h.open?'下ろしました':'上げました'):h.open?'閉めました':'開けました';
+  toast(storeGame()?leafNames[h.style]+'を'+state:'自動保存できませんでした');
+}
 function useButton(){
   const hit=aim();
   if(!buttonUnderAim(hit)){toast('面のスイッチに照準を合わせてください');return;}
+  if(details.panels.get(hit.panel).hinge)return useHinge(hit.panel);
   const error=changePass(hit.panel,'person');
   if(error){toast(error);return;}
   const face=details.panels.get(hit.panel);
@@ -225,7 +235,14 @@ function panelTools(key,face) {
     }
     return;
   }
-  choice(panelKinds[face.kind]+'　・　'+parentLabel(face.parent),'b');
+  choice((face.hinge?leafNames[face.hinge.style]:panelKinds[face.kind])+'　・　'+parentLabel(face.parent),'b');
+  if(face.hinge){
+    const h=face.hinge;
+    choice('全'+(h.w*h.l)+'面が一緒に動きます。面を狙って R で'+hingeCommand(h)+'。通過条件はこの面に付いて移ります。');
+    addButton($('choices'),'連動を解除して固定する',()=>{
+      unpinLeaf(key);finishAction('','固定しました。軸の線と各面は残ります');
+    },'','unpin');
+  }else if(face.parent===loose&&face.kind!=='slider')choice('辺に木か鉄の線を付け、「辺」で蝶番にすると開閉できます。');
   choice('空気を止めた面は船室の気密を保ちます。開いた伸縮門は常に空気を通します。水は取水、弾は飛行中の判定に使います。');
   const filters=choice('','div','filters');
   for(const channel of channels){
@@ -236,7 +253,7 @@ function panelTools(key,face) {
   }
   if(face.kind==='slider'){
     choice('伸縮門は枠の中を狙って R または画面のボタンで開閉できます。');
-  }else{
+  }else if(!face.hinge){
     const buttons=choice('','div','actions');
     addButton(buttons,edit.armed?'位置指定をやめる':(face.button?'スイッチを移す':'スイッチを付ける'),()=>{
       edit.armed=!edit.armed;refreshEditor();
@@ -249,7 +266,7 @@ function panelTools(key,face) {
   addButton($('choices'),'面を部品ごと外す',()=>{
     details.take(key);edit.owner=defaultOwner();
     finishAction('','面の子だけを一緒に外しました。「外した面を使う」から再利用できます');
-  },'warn','removeFace');
+  },'warn','removeFace').disabled=!!face.hinge;
 }
 function lineTools(key,point) {
   const group=point?'points':'edges';
@@ -271,7 +288,16 @@ function lineTools(key,point) {
     const rm=addButton($('choices'),'選択した取り付け先から外す',()=>{
       details.release(map,k,edit.owner);finishAction('',map.has(k)?'ほかの取り付け元に残っています':'部品を外しました');
     },'warn','release');
-    rm.disabled=!part.parents.has(edit.owner);
+    const f=details.panels.get(key);
+    const pinned=!point&&f?.hinge&&spindle(leafRoot(key,f.hinge),f.hinge)===k;
+    rm.disabled=!part.parents.has(edit.owner)||pinned&&edit.owner===panelParent(key);
+    if(pinned)choice('蝶番の軸です。「面」で連動を解除すると外せます。');
+    if(!point&&f?.parent===loose&&!f.hinge&&f.kind!=='slider'&&['wood','iron'].includes(part.type)){
+      const actions=choice('','div','actions');
+      for(const s of [1,-1])addButton(actions,sideNames[2*gridParts(key)[0]+(s<0?1:0)]+'へ開く蝶番',()=>{
+        finishAction(pinPanel(key,edit.index,s),'蝶番を付けました。面を狙って R で開閉できます');
+      },'accent','hinge'+s);
+    }
   }
   choice('図の辺や四隅を押して選択。青緑の印は複数の取り付け元で共有中です。');
 }
