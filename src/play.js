@@ -198,7 +198,8 @@ function move(dt,forward,right,up,fast,careful=false){
   const floor=get(Math.floor(p.x),Math.floor(p.y-.01),Math.floor(p.z));
   const standing=p.grounded&&!p.fly&&Math.abs(p.y-Math.round(p.y))<.001;
   if(standing&&floor===LIFT){p.vy=18;p.grounded=false;}
-  if(standing&&(floor===DASH||floor===RAIL))dashTime=2;
+  if(standing&&floor===BRAKE_MAT)dashTime=0;
+  else if(standing&&(floor===DASH||floor===RAIL))dashTime=2;
   else dashTime=Math.max(0,dashTime-dt);
   const speed=(p.fly?8:wet?(mealActive('swim')?6:3)*kitMultiplier('swim'):4.75*kitMultiplier('walk')*(dashTime>0?1.65:mealActive('speed')?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
