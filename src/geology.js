@@ -31,6 +31,32 @@ function makeGeology(seed,version,ids){
         ['石灰岩','頁岩','砂岩'][j%3]+'の層が約'+thickness+'マス重なった。');
     }
   }
+  const plates=[];
+  if(version>=5){
+    for(let i=0;i<16;i++){
+      const angle=rand(i,9,32)*Math.PI*2;
+      plates.push({x:(i%4+.22+.56*rand(i,1,32))*256,z:((i>>2)+.22+.56*rand(i,2,32))*256,
+        dx:Math.cos(angle),dz:Math.sin(angle)});
+    }
+    event(270+Math.floor(rand(34,5)*85),'造山と断裂','16枚のプレートの運動で古い地層が傾き、ずれた。');
+  }
+  // The two closest moving seeds define a local boundary normal.
+  function deform(p){
+    let d1=Infinity,d2=Infinity,a,b;
+    for(const plate of plates){
+      const d=(p.x-plate.x)**2+(p.z-plate.z)**2;
+      if(d<d1){b=a;d2=d1;a=plate;d1=d;}else if(d<d2){d2=d;b=plate;}
+    }
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+    const compression=((a.dx-b.dx)*dx+(a.dz-b.dz)*dz)/len;
+    const dist=(d2-d1)/(2*len),w=smooth(bound(1-dist/52));
+    const fold=Math.cos(dist*.27)*5*w,slip=(dx>0?1:-1)*5*w;
+    const ridge=compression>.15,rift=compression<-.15;
+    p.h+=w*(ridge?23+5*compression:rift?-14:0)+fold+slip;
+    p.offset+=Math.round((fold+slip+w*(ridge?11:rift?-8:0))*p.coast);
+    p.fault=dist<2.5&&p.coast>.95;
+    if(w>.39)p.kind=p.fault?'断層':ridge?'褶曲山脈':rift?'地溝':'断層崖';
+  }
   const zone=x=>Math.floor(x/stride);
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
@@ -38,6 +64,7 @@ function makeGeology(seed,version,ids){
     const upland=10+(noise(x,z,130,1)-.5)*40+(noise(x,z,39,2)-.5)*15+(noise(x,z,10,3)-.5)*5;
     const p={x,z,u,body,coast,h:upland,water:-1,kind:'丘陵'};
     if(version>=4)p.offset=Math.round((noise(x,z,84,223)-.5)*18);
+    if(version>=5)deform(p);
     // Relief passes operate on a continuous height, before voxel rounding.
     p.h=Math.max(-90,Math.min(60,Math.floor(mix(-10,p.h,coast))));
     if(p.h<=-1)p.kind='海底';
@@ -58,6 +85,9 @@ function makeGeology(seed,version,ids){
         if(y>=h-2)break;
         a.fill(layer.rock,i+y,i+h-2);
       }
+    }
+    if(p.fault){
+      for(let y=h;y>Math.max(h-38,BOTTOM);y--)if(rand(x,z,y)>.35)a[i+y]=age.breccia;
     }
     // Subsurface and surface detail passes.
   }
@@ -83,6 +113,13 @@ function makeGeology(seed,version,ids){
     edits.get(k).set(i,id);
   }
   const contains=(x,z)=>x>=0&&x<span&&x%stride<size&&z>=0&&z<size;
+  function locate(name,accept){
+    for(let z=190;z<980;z+=7)for(let x=190;x<980;x+=7){
+      const p=profile(x,z);
+      if(accept(p)){sites.push({x,z,name});return;}
+    }
+  }
+  if(version>=5){locate('造山帯',p=>p.kind==='褶曲山脈'&&p.h>=26);locate('断層の露頭',p=>p.fault&&p.h>4);}
   history.sort((a,b)=>b.time-a.time);
   return {samples:new Map(),read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
 }
