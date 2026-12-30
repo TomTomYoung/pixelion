@@ -3822,3 +3822,20 @@ testGame('Marine: loaded draft, dry shore and collision abort without moving a s
   setBlock(4,1,5,ROCK);assert.match(seaStep(2,1),/塞が/);
   assert.equal(get(4,0,4),LOG);assert.equal(player.z,4.5);assert.equal(sailing.steps,0);
 });
+
+testGame('Marine: opposed rowlocks, build cost, one stroke per step, loss of a rowlock and no wind required',()=>{
+  const spec=boatPlans[1];
+  Object.assign(player,{x:9.5,y:1,z:14.5,yaw:0,fly:false,grounded:true});
+  inventory[WOOD]=8;inventory[STICK]=2;
+  assert.equal(layBoat(spec,wetColumn(9,-1,11)),'');
+  assert.equal(inventory[WOOD]+inventory[STICK],0);
+  player.z=11.5;assert.equal(launchBoat(1),'');
+  assert.equal(sailing.rig.axis,0);
+  assert.equal(helmTick(.01,1,0),'');assert.equal(sailing.steps,1);
+  assert(sailing.pace>2);
+  helmTick(.1,1,0);assert.equal(sailing.steps,1);
+  helmTick(.5,1,0);assert.equal(sailing.steps,2);
+  setBlock(8,0,8,WOOD);assert.match(seaStep(0,1),/木の棒/);
+  sailing=null;assert.match(launchBoat(1),/木の棒/);
+  assert.equal(launchBoat(0),'');
+});
