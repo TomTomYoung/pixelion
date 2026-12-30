@@ -34,7 +34,7 @@ const movingTimber=new Map();
 function drawPistonLoads(g){
   for(const [key,m] of movingTimber){
     const u=clamp((elapsed-m.start)/m.duration,0,1);
-    if(u>=1||blocks[key]!==m.id||devices.get(m.p.key)!==m.p){
+    if(u>=1||blockAt(key)!==m.id||devices.get(m.p.key)!==m.p){
       movingTimber.delete(key);invalidate(m.to[0],m.to[2]);continue;
     }
     const center=m.from.map((v,i)=>mix(v,m.to[i],u*u*(3-2*u))+.5);

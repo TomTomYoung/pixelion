@@ -20,7 +20,7 @@ function freightNext(d,face){
   const axis=[1,0,2][face>>1];
   if(!inside(...q)||blockedJoint(d,axis,facesAround[face][axis]))return null;
   const key=index(...q);
-  return {id:blocks[key],key,device:devices.get(key)};
+  return {id:blockAt(key),key,device:devices.get(key)};
 }
 function linkFreight(){
   freightLine=[];

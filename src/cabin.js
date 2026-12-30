@@ -94,7 +94,7 @@ function checkCabin(origin=cabinCell(),bounds=inVessel(origin)?vessel:null){
       const q=shiftCell(p,axis,sign);
       if(!inside(...q)||bounds&&!inVessel(q,bounds))return result('外に通じる開口部',node,key);
       const n=index(...q);
-      if(cells.has(n)||!airSpace(blocks[n]))continue;
+      if(cells.has(n)||!airSpace(blockAt(n)))continue;
       if(!bounds&&(Math.abs(q[axis]-origin[axis])>16||cells.size>=4096))
         return result('外気または検査範囲外',node,key);
       cells.add(n);queue.push({p:q,prev:node,via:key});

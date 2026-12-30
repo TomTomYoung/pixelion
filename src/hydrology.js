@@ -124,7 +124,7 @@ function planWater(pumps){
   }
   for(const k of streams)if(!reach.has(k)){
     streams.delete(k);
-    if(blocks[k]===WATER)waterCell(cellAt(k),AIR);
+    if(blockAt(k)===WATER)waterCell(cellAt(k),AIR);
   }
   fronts=fronts.filter(Boolean);
 }

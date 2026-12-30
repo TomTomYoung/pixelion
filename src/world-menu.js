@@ -1,5 +1,5 @@
 'use strict';
-function worldName(w){return w?(w.version===1?'旧群島':'群島')+'　'+w.seed:'固定の14島';}
+function worldName(w){return w?(w.version===1?'旧群島':w.version===2?'群島':'惑星 v'+w.version)+'　'+w.seed:'固定の14島';}
 function savedWorlds(){
   const list=[];
   try{
@@ -24,13 +24,13 @@ function chooseWorld(w){
 }
 function seedCandidate(){
   const value=$('seedBox').value.trim();
-  return /^\d{1,10}$/.test(value)&&Number(value)<=4294967295?{version:newestWorld,seed:Number(value)}:null;
+  return /^\d{1,10}$/.test(value)&&Number(value)<=4294967295?{version:+$('worldMode').value||newestWorld,seed:Number(value)}:null;
 }
 function checkSeed(){
   const w=seedCandidate(),exists=w&&savedWorlds().some(o=>worldKey(o)===worldKey(w));
   $('openSeed').disabled=!w;
   $('openSeed').textContent=exists?'保存した世界を選ぶ':'このシードで生成';
-  $('seedNote').textContent=!w?'0〜4294967295の整数を入力してください。':exists?'保存した建物や持ち物から再開します。':'別の世界として保存します。同じシードからは同じ地形ができます。';
+  $('seedNote').textContent=!w?'0〜4294967295の整数を入力してください。':exists?'保存した建物や持ち物から再開します。':w.version>=3?'群島の東と南に大陸が広がります。M で地図と地質年表を開けます。':'別の世界として保存します。同じシードからは同じ地形ができます。';
 }
 function rollSeed(){
   $('seedBox').value=randomWorld().seed;checkSeed();
@@ -40,7 +40,7 @@ $('worldButton').onclick=()=>{
   const root=$('savedSeeds');root.replaceChildren();
   const list=savedWorlds();
   if(list.length){
-    const h=document.createElement('strong');h.textContent='保存した群島';root.append(h);
+    const h=document.createElement('strong');h.textContent='保存した世界';root.append(h);
     for(const w of list){
       const b=document.createElement('button');
       b.textContent=worldName(w)+(worldKey(w)===worldKey()?'　選択中':'');
@@ -49,6 +49,7 @@ $('worldButton').onclick=()=>{
   }
 };
 $('rollSeed').onclick=rollSeed;
+$('worldMode').onchange=checkSeed;
 $('seedBox').oninput=checkSeed;
 $('seedBox').onkeydown=e=>{if(e.key==='Enter')$('openSeed').click();};
 $('openSeed').onclick=()=>{const w=seedCandidate();if(w)chooseWorld(w);};

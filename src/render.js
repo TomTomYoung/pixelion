@@ -276,7 +276,7 @@ function chunkGeometry(cx,cz,low=-1,highY=H){
     for(let y=low;y<highY;y++){
       const id=get(x,y,z);
       if(!id||modelOnly[id]||(movingTimber.size&&movingTimber.has(index(x,y,z))))continue;
-      if(y<0){
+      if(y<0||planet&&outer(x,z)){
         // Most of the seabed is solid and most water has no air boundary.
         const hidden=v=>occlusion[v]||v===id;
         if(hidden(get(x,y+1,z))&&hidden(get(x,y-1,z))&&
@@ -323,11 +323,12 @@ const chunks=new Map(), pending=new Set(),deepChunks=new Map();
 // invalidate neighbouring sections as edits change their exposed faces.
 function drawDepths(eye){
   if(eye[1]>13)return;
-  const [a,b,c]=eye.map(v=>Math.floor(v/CHUNK)),side=N/CHUNK;
+  const [a,b,c]=eye.map(v=>Math.floor(v/CHUNK)),side=mapWidth()/CHUNK;
   const needed=new Set();
   for(let i=Math.max(0,a-2);i<=Math.min(side-1,a+2);i++)
-    for(let k=Math.max(0,c-2);k<=Math.min(side-1,c+2);k++)
+    for(let k=Math.max(0,c-2);k<=Math.min((planet?.size||N)/CHUNK-1,c+2);k++)
       for(let j=Math.max(-8,b-2);j<=Math.min(-1,b+2);j++){
+        if(!inside(i*CHUNK,0,k*CHUNK))continue;
         const key=(i*side+k)*8-j-1;
         needed.add(key);
         let section=deepChunks.get(key);
@@ -349,12 +350,33 @@ function drawDepths(eye){
 function invalidate(x,z) {
   for(const s of deepChunks.values())if(Math.abs(s.x*CHUNK+8-x)<=9&&Math.abs(s.z*CHUNK+8-z)<=9)s.dirty=true;
   for(let i=x-7;i<=x+7;i+=14) for(let j=z-7;j<=z+7;j+=14){
-    if(inside(i,0,j))pending.add(Math.floor(i/CHUNK)*N+Math.floor(j/CHUNK));
+    if(inside(i,0,j)){
+      const k=Math.floor(i/CHUNK)*mapWidth()+Math.floor(j/CHUNK);
+      if(!planet||chunks.has(k))pending.add(k);
+    }
   }
+}
+function discardMesh(m){
+  gl.deleteBuffer(m.i);gl.deleteBuffer(m.v);gl.deleteVertexArray(m.vao);
+}
+let meshWindow='';
+function streamLandscape(eye){
+  if(!planet)return;
+  const a=Math.floor(eye[0]/16),b=Math.floor(eye[2]/16),tag=a+','+b;
+  if(tag===meshWindow)return;
+  meshWindow=tag;
+  const keep=new Set();
+  for(let r=0;r<=5;r++)for(let i=a-r;i<=a+r;i++)for(let j=b-r;j<=b+r;j++){
+    if(Math.max(Math.abs(i-a),Math.abs(j-b))!==r||!inside(i*16,0,j*16))continue;
+    const k=i*mapWidth()+j;
+    keep.add(k);if(!chunks.has(k))pending.add(k);
+  }
+  for(const [k,m] of chunks)if(!keep.has(k)){discardMesh(m);chunks.delete(k);}
+  for(const k of pending)if(!keep.has(k))pending.delete(k);
 }
 function rebuild() {
   for(const k of pending){
-    const x=Math.floor(k/N)*CHUNK,z=k%N*CHUNK;
+    const x=Math.floor(k/mapWidth())*CHUNK,z=k%mapWidth()*CHUNK;
     const m=chunks.get(k)||new Mesh();
     m.update(chunkGeometry(x,z));
     chunks.set(k,m);
@@ -363,8 +385,11 @@ function rebuild() {
 }
 const cloudMesh=new Mesh(), actors=new Mesh();
 function setupLandscape(){
-  for(const s of deepChunks.values())s.dirty=true;
-  for(let x=0;x<N;x+=CHUNK)for(let z=0;z<N;z+=CHUNK)pending.add(x/CHUNK*N+z/CHUNK);
+  for(const m of chunks.values())discardMesh(m);
+  for(const s of deepChunks.values())discardMesh(s.mesh);
+  deepChunks.clear();chunks.clear();pending.clear();meshWindow='';
+  if(planet)streamLandscape([player.x,player.y,player.z]);
+  else for(let x=0;x<N;x+=CHUNK)for(let z=0;z<N;z+=CHUNK)pending.add(x/CHUNK*N+z/CHUNK);
   rebuild();
   const g=new Geometry();
   for(let i=0;i<58;i++){
@@ -381,7 +406,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
   const ratio=Math.min(devicePixelRatio,quality,1900/innerWidth);
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
   if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
-  rebuild();
+  streamLandscape(eye);rebuild();
   const forward=look(yaw,pitch), right=[Math.cos(yaw),0,Math.sin(yaw)], up=look(yaw,pitch+Math.PI/2);
   const sun=[-.05,Math.sin(day*TAU),-Math.cos(day*TAU)];
   const light=clamp(.54+sun[1]*1.6,0,1);
@@ -410,7 +435,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
         gl.uniform3fv(loc(p,'lampColor[0]'),lamps.flatMap(lamp=>lampTint(get(...lamp.map(Math.floor)))));
       }
       for(const [k,m] of chunks) {
-        const dx=Math.floor(k/N)*CHUNK+8-eye[0],dz=k%N*CHUNK+8-eye[2];
+        const dx=Math.floor(k/mapWidth())*CHUNK+8-eye[0],dz=k%mapWidth()*CHUNK+8-eye[2];
         // Test a sphere around the populated height range against the view cone.
         const depth=dx*forward[0]+dz*forward[2]+(H*.5-eye[1])*forward[1];
         const extent=12+H*.5*Math.abs(forward[1]);

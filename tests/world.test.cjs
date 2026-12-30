@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['geology','world','boundaries','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -3295,4 +3295,21 @@ testGame('Leisure: distinct framed works and gallery survive overlapping hull mo
   assert(!exhibit(old,b));assert(!at(43).paint);assert.equal(artBook[0],c);
   loadArt({book:['???'],frames:[[at(43).key,'bad'],null]});
   assert(!at(43).paint);assert.equal(artBook[0],null);
+});
+
+testGame('Geology: distant chunks, old indices, deferred edits, inventory, cache eviction and world boundaries',()=>{
+  const start={version:3,seed:78},p=[319,44,320],home=index(42,-80,50);
+  restoreGame(start);assert.equal(home,index(42,-80,50));assert(inside(1023,0,1023));assert(!inside(1024,0,0));
+  for(const x of [143,144,319,320,1023])for(const y of [BOTTOM,-1,0,71,72,143]){
+    const v=[x,y,320];assert.deepEqual(cellAt(index(...v)),v);
+  }
+  setBlock(...p,CHEST);const k=index(...p);assert(transferStack(k,WOOD,true,false));
+  const sample=get(320,0,320),h=planet.profile(320,320);
+  for(let j=0;j<180;j++)get((j%48)*16,0,352+16*Math.floor(j/48));
+  assert.equal(planet.resident,planet.limit);assert.equal(get(320,0,320),sample);
+  assert.equal(blockAt(k),CHEST);assert.equal(boxTotal(k),1);assert(storeGame());
+  restoreGame({version:2,seed:78});assert(!planet);assert(!inside(...p));assert(!validKey(k));
+  restoreGame(start);assert.equal(get(...p),CHEST);assert.equal(boxTotal(k),1);
+  assert.equal(shiftHull(p,p,0,1),'');assert.equal(boxTotal(index(320,44,320)),1);
+  assert.deepEqual(planet.profile(320,320),h);assert(planet.history.length);
 });

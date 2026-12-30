@@ -31,7 +31,7 @@ function boxTotal(key){
   return chests.get(key)?.reduce((n,count)=>n+count,0)||0;
 }
 function transferStack(key,id,deposit,all){
-  if(!isBox(blocks[key]) || !collectible(id))return 0;
+  if(!isBox(blockAt(key)) || !collectible(id))return 0;
   const box=chests.get(key)||Array(materials.length).fill(0);
   const [from,to]=deposit?[inventory,box]:[box,inventory];
   if(!from[id])return 0;
@@ -91,7 +91,7 @@ function restoreGame(world=currentWorld){
     loadFood(null);loadFrontier(null);return;
   }
   for(const [key,t] of save.changes){
-    if(!Number.isInteger(key) || key<0 || key>=blocks.length || !Number.isInteger(t) || (t!==AIR&&!solid(t)))continue;
+    if(!validKey(key) || !Number.isInteger(t) || (t!==AIR&&!solid(t)))continue;
     setBlock(...cellAt(key),t);
   }
   settings={...settings,...save.settings};
@@ -99,7 +99,7 @@ function restoreGame(world=currentWorld){
   if(Array.isArray(save.chests))for(const entry of save.chests){
     if(!Array.isArray(entry))continue;
     const [key,items]=entry;
-    if(!Number.isInteger(key)||!isBox(blocks[key])||!Array.isArray(items))continue;
+    if(!Number.isInteger(key)||!isBox(blockAt(key))||!Array.isArray(items))continue;
     chests.set(key,materials.map((_,id)=>collectible(id)?Math.max(0,items[id]|0):0));
   }
   loadLimits(save.limits);
@@ -147,7 +147,7 @@ function blocksBody(key) { return intersectsPlane(key,...bodyBounds()); }
 function collides(x,y,z) {
   const eps=.00001;
   if(details.panels.size && details.blocked(...bodyBounds(x,y,z)))return true;
-  if(x<radius || z<radius || x>N-radius || z>N-radius || y+bodyHeight>=H) return true;
+  if(!inside(x-radius,0,z-radius)||!inside(x+radius-eps,0,z+radius-eps) || y+bodyHeight>=H) return true;
   for(let i=Math.floor(x-radius+eps);i<=Math.floor(x+radius-eps);i++)
     for(let k=Math.floor(z-radius+eps);k<=Math.floor(z+radius-eps);k++)
       for(let j=Math.floor(y+eps);j<=Math.floor(y+bodyHeight-eps);j++)

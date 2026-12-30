@@ -3,6 +3,7 @@
 let lastIsland=-1,atlasSelection=0;
 const regionTitle=i=>habitats[regions[i]]?.name||(i===0?'風車の島':'浮島 '+(i+1));
 function localRegion(){
+  if(planet&&outer(player.x,player.z))return planet.profile(player.x,player.z).kind;
   if(player.y<4)return depthName();
   if(inSpace(player.y))return '宇宙空間 ・ '+closestRock().name+' 周辺';
   const i=islandAt(player.x,player.z);
@@ -78,6 +79,7 @@ function selectIsland(i){
   drawAtlas();
 }
 function openAtlas(){
+  $('geoOpen').hidden=!planet;
   showPage('atlas');selectIsland(player.y<4?islands.length:Math.max(0,islandAt(player.x,player.z)));
 }
 $('mapButton').onclick=openAtlas;
@@ -139,3 +141,58 @@ function depthHud(){
   if($('mission').textContent!==label)$('mission').textContent=label;
   if($('hint').textContent!==note)$('hint').textContent=note;
 }
+
+// Sample the same elevation function as the chunk generator, without loading
+// 4,096 chunks into the cache. The corner inset belongs to the island atlas.
+function openGeology(){
+  showPage('geo');
+  const root=$('geo'),body=planet.zone(player.x),base=body*planet.stride;
+  root.innerHTML='<div class="geoBar"><strong id="geoName"></strong><span id="geoPos"></span></div>'+
+    '<canvas width="512" height="512" id="relief" aria-label="地形図。北が上。押すと目的地を変更"></canvas>'+
+    '<label>探査地点 <select id="geoSite"></select></label><div id="geoInfo"></div>'+
+    '<button class="primary" id="geoGo"></button><section id="chronicle"><strong>地質年表　古い順</strong></section>';
+  const map=$('relief'),g=map.getContext('2d'),select=$('geoSite');
+  const sites=[{name:'現在地',x:Math.floor(player.x),z:Math.floor(player.z)},...planet.sites.filter(s=>planet.zone(s.x)===body)];
+  for(const [i,s] of sites.entries())select.add(new Option(s.name,i));
+  $('geoName').textContent='大陸 ・ '+currentWorld.seed;
+  $('geoPos').textContent='X '+Math.floor(player.x)+'　Z '+Math.floor(player.z);
+  const colors=['#17395d','#256f97','#55aab6','#dcc891','#83ad69','#537d56','#857d58','#9e856b','#d3b893','#f4f0dd'];
+  for(let x=0;x<1024;x+=4)for(let z=0;z<1024;z+=4){
+    const p=planet.profile(base+x,z),v=p.h;
+    g.fillStyle=!outer(x+base,z)?'#305174':p.color||colors[v< -9?0:v< -4?1:v<0?2:v<2?3:v<7?4:v<14?5:v<21?6:v<30?7:v<40?8:9];
+    g.fillRect(x/2,z/2,2,2);
+  }
+  g.font='bold 17px sans-serif';g.fillStyle='white';
+  if(!body)g.fillText('群島',15,28);g.fillText('N',486,23);
+  for(const s of sites.slice(1)){
+    const x=(s.x-base)/2,z=s.z/2;
+    g.fillStyle='#173143';g.fillRect(x-5,z-5,10,10);
+    g.fillStyle='#ffd67b';g.fillRect(x-3,z-3,6,6);
+  }
+  const relief=g.getImageData(0,0,512,512);
+  function pin(x,z){
+    const p=planet.profile(x,z);
+    g.putImageData(relief,0,0);
+    g.lineWidth=3;g.strokeStyle='#ffe379';
+    g.beginPath();g.arc((x-base)/2,z/2,10,0,TAU);g.stroke();
+    g.fillStyle='white';g.beginPath();g.arc((player.x-base)/2,player.z/2,5,0,TAU);g.fill();
+    $('geoInfo').textContent=(outer(x,z)?p.kind+' ・ 地表 Y '+geologicalY(p.h):'出発群島')+'　X '+x+'　Z '+z+'　距離 '+Math.round(Math.hypot(x-player.x,z-player.z));
+    const go=$('geoGo');go.disabled=!free&&!inventory[COMPASS];
+    go.textContent=go.disabled?'案内にはコンパスが必要':'コンパスで案内';
+    go.onclick=()=>{
+      if(destinations.at(-1).survey)destinations.pop();
+      destination=destinations.push({x:x+.5,z:z+.5,name:'探査地点',survey:true})-1;
+      equip(COMPASS);start();
+    };
+  }
+  select.onchange=()=>{const s=sites[+select.value];pin(s.x,s.z);};
+  map.onclick=e=>{
+    const r=map.getBoundingClientRect(),x=base+clamp(Math.floor((e.clientX-r.left)/r.width*1024),0,1023),z=clamp(Math.floor((e.clientY-r.top)/r.height*1024),0,1023);
+    select.selectedIndex=-1;pin(x,z);
+  };
+  select.onchange();
+  for(const e of planet.history){
+    const row=document.createElement('p');row.textContent=(e.time/100)+'億年前　'+e.label+'　'+e.note;$('chronicle').append(row);
+  }
+}
+$('geoOpen').onclick=openGeology;

@@ -703,14 +703,22 @@ function noise(x,z) {
   x=x*x*(3-2*x); z=z*z*(3-2*z);
   return mix(mix(hash(a,b),hash(a+1,b),x),mix(hash(a,b+1),hash(a+1,b+1),x),z);
 }
-const inside = (x,y,z) => x>=0 && x<N && z>=0 && z<N && y>=BOTTOM && y<H;
+let planet=null;
+const inside=(x,y,z)=>y>=BOTTOM&&y<H&&(planet?planet.contains(x,z):x>=0&&x<N&&z>=0&&z<N);
+const mapWidth=()=>planet?planet.span:N;
+const outer=(x,z)=>x>=N||z>=N;
+const farHeight=H-BOTTOM,farWidth=8192;
 // The lower slab retains every original save key, including those in device
 // records. Keep both slabs in a single array and cross the seam by position.
 const slabSize=N*N*BAND;
 const oceanBase=2*slabSize,depth=-BOTTOM;
-const index=(x,y,z)=>y<0?oceanBase+(z*N+x)*depth+y-BOTTOM:
+const index=(x,y,z)=>planet&&outer(x,z)?blocks.length+(z*farWidth+x)*farHeight+y-BOTTOM:y<0?oceanBase+(z*N+x)*depth+y-BOTTOM:
   (z*N+x)*BAND+y+(y>=BAND?slabSize-BAND:0);
 function cellAt(key){
+  if(key>=blocks.length){
+    const n=key-blocks.length;
+    return [Math.floor(n/farHeight)%farWidth,BOTTOM+n%farHeight,Math.floor(n/(farWidth*farHeight))];
+  }
   if(key>=oceanBase){
     const n=key-oceanBase;
     return [Math.floor(n/depth)%N,BOTTOM+n%depth,Math.floor(n/(depth*N))];
@@ -719,8 +727,18 @@ function cellAt(key){
   return [Math.floor(lower/BAND)%N,lower%BAND+(key>=slabSize?BAND:0),Math.floor(lower/(BAND*N))];
 }
 const blocks = new Uint16Array(N*N*(H-BOTTOM));
-const get = (x,y,z) => inside(x,y,z) ? blocks[index(x,y,z)] : AIR;
-function put(x,y,z,id) { if(inside(x,y,z)) blocks[index(x,y,z)]=id; }
+const get=(x,y,z)=>!inside(x,y,z)?AIR:outer(x,z)?planet.read(x,y,z):blocks[index(x,y,z)];
+function validKey(key){
+  if(!Number.isSafeInteger(key)||key<0)return false;
+  if(key<blocks.length)return true;
+  const p=cellAt(key);
+  return !!planet&&inside(...p)&&index(...p)===key;
+}
+const blockAt=key=>key<blocks.length?blocks[key]:validKey(key)?get(...cellAt(key)):AIR;
+function put(x,y,z,id){
+  if(!inside(x,y,z))return;
+  if(outer(x,z))planet.write(x,y,z,id);else blocks[index(x,y,z)]=id;
+}
 // Map, spawn and terrestrial weather see the islands, not the asteroid above.
 function surface(x,z,withWater=false,ceiling=BAND) {
   let y=ceiling;
@@ -741,7 +759,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=2;
+const newestWorld=3;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;
@@ -1270,6 +1288,7 @@ function surveyFields(){
 }
 function generate(world=null) {
   if(world!==null&&!validWorld(world))throw Error('このワールドの生成方式には対応していません');
+  planet=null;
   const key=world?world.version+':'+world.seed:'fixed';
   if(key!==terrainKey){veins=null;terrainKey=key;}
   // Use a non-zero generation salt even for seed zero. The original hash
@@ -1277,11 +1296,15 @@ function generate(world=null) {
   terrainSalt=world?(Math.imul(world.seed,0x9e3779b1)^0x517cc1b7)||0x28372a53:0;
   try{
     islands=world?archipelago():fixedIslands;
-    assignRegions(world?.version===2);
+    assignRegions(world?.version>=2);
     buildTerrain();
     regionalResources();
     buildOrbit();
     buildOcean();surveyFields();
+    if(world?.version>=3){
+      const create=typeof makeGeology==='function'?makeGeology:require('./geology.js');
+      planet=create(world.seed,world.version,{ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age});
+    }
   }finally{terrainSalt=0;}
 }
 function buildTerrain(){
@@ -1291,4 +1314,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={get planet(){return planet;},processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
