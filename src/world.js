@@ -574,8 +574,13 @@ function industrial(key,name,color,station,seconds,output,inputs,help){
 }
 const OIL_RIG=product('oilRig','採油機','ee9b39','oilRig',1,[[PISTON,1],[PIPE,2],[GEARBOX,1],[STEEL,2]],'Rで油田の位置を調べ、自然の地面に設置。横に動力と搬送先を接続',[METAL_VISE]);
 const CRUDE=industrial('crude','原油','554660',OIL_RIG,4,1,[],'油田に設置した採油機が4秒で1個くみ上げます。');
+const REFINERY=product('refinery','石油精製塔','d0a552','refinery',1,[[STEEL,3],[PIPE,4],[IRON,2],[CHIMNEY,1]],'動力を接続し、Rで精製油かナフサを選択。原油を入れ、搬送アームで取り出します',[METAL_VISE]);
+const REFINED=industrial('refined','精製油','b87126',REFINERY,6,2,[[CRUDE,2]],'石油精製塔で原油2個から2個。燃料専用の搬送口から送ると1個で240秒。');
+const NAPHTHA=industrial('naphtha','ナフサ','55baba',REFINERY,6,3,[[CRUDE,2]],'石油精製塔で原油2個から3個。化学工業の原料。');
+const isPlant=id=>id===REFINERY;
+const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
-const isFreight=id=>id>=CONVEYOR&&id<=ASSEMBLER||isGatherer(id);
+const isFreight=id=>id>=CONVEYOR&&id<=ASSEMBLER||isGatherer(id)||isPlant(id);
 const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;

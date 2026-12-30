@@ -245,6 +245,13 @@ function materialArt(id,rect,edge){
     if(id===FORGE)r(11,1,3,9,h);
     return;
   }else if(isFreight(id)){
+    if(id===REFINERY){
+      for(const [x,y] of [[2,2],[10,6]]){
+        r(x,y,4,14-y,'#819bb1');r(x,y,1,14-y,pale);
+        for(let j=y;j<14;j+=4)r(x-1,j,6,1,c);
+      }
+      r(6,4,6,1,h);r(1,13,14,2,d);return;
+    }
     if(id===OIL_RIG){
       r(1,13,14,2,d);r(7,4,2,9,pale);r(2,3,1,10,h);r(1,1,4,5,c);
       for(let i=0;i<4;i++)r(3+i*3,2+i,3,2,c);

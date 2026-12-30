@@ -13,7 +13,7 @@ function openDrive(d){
   }
   function refresh(message=''){
     solveDrive();root.replaceChildren();
-    label(materials[d.id][0]+'　'+(d.id===ASSEMBLER||isGatherer(d.id)?freightStatus(d):driveLabel(d)),'h3');
+    label(materials[d.id][0]+'　'+(isWorkshop(d.id)||isGatherer(d.id)?freightStatus(d):driveLabel(d)),'h3');
     if(isFreight(d.id))freightPanel(d,label,action);
     if(isControl(d.id))signalControls(d,label,action);
     if(isMotion(d.id))motionControls(d,label,action);
@@ -29,7 +29,7 @@ function openDrive(d){
     if(processing[d.id])machinePanel(d,label,action);
     if(d.id===WHEEL)action('handCrank',d.hand?'手回しを止める （残り'+Math.ceil(d.hand)+'秒）':'手で回す ・ 20秒',()=>{d.hand=d.hand?0:20;});
     const help=d.jam?(d.id===MAINSPRING?'動力が競合しています。クラッチで別の動力源を切り離してください。':'大歯車同士の干渉、動力の競合、360 rpm 超過を確認してください。'):itemHelp[d.id];
-    if(message||!isGatherer(d.id)&&![LOGIC,TIMER,ASSEMBLER].includes(d.id))label(message||help).setAttribute('role','status');
+    if(message||!isGatherer(d.id)&&!isWorkshop(d.id)&&![LOGIC,TIMER].includes(d.id))label(message||help).setAttribute('role','status');
     const done=label('ゲームに戻る','button');done.className='primary';done.id='finishWorks';done.onclick=back;
   }
   refresh();
@@ -185,7 +185,7 @@ function freightChoice(label,title,ids,value){
 function freightPanel(d,label,action){
   if(isGatherer(d.id))return gatherPanel(d,label,action);
   action('pauseLine',d.paused?'運転を再開':'一時停止',()=>{d.paused=!d.paused;});
-  if(d.id===ASSEMBLER)return orderPanel(d,label,action);
+  if(isWorkshop(d.id))return orderPanel(d,label,action);
   if(d.id===HOPPER){
     const src=freightNext(d,1);
     label('取込元 ・ '+(isBox(src?.id)?'上の'+materials[src.id][0]+'　残り'+boxTotal(src.key)+'個':'真上に収納を設置'));
@@ -194,7 +194,7 @@ function freightPanel(d,label,action){
     const source=freightNext(d,mainExit(d)^1);
     label('取込元 ・ '+pipeNames[mainExit(d)^1]+'　'+(source?.id?materials[source.id][0]:'接続なし'));
     label('取込条件 ・ '+(d.filterId?materials[d.filterId][0]+'だけ':'自動判定'));
-    const select=freightChoice(label,'搬入品',d.fuelMode?[FUEL,COAL]:itemIds,d.filterId||d.parcel||belt[chosen]);
+    const select=freightChoice(label,'搬入品',d.fuelMode?[...fuelTime.keys()]:itemIds,d.filterId||d.parcel||belt[chosen]);
     action('pickItem','品目を固定',()=>{d.filterId=+select.value;},!!d.parcel);
     action('pickAny','自動判定に戻す',()=>{d.filterId=0;},!d.filterId||!!d.parcel);
   }
@@ -212,7 +212,7 @@ function freightPanel(d,label,action){
       setFuelPort(d,!d.fuelMode);
     },!!d.parcel&&!fuelTime.has(d.parcel));
     toggle.setAttribute('aria-pressed',String(!!d.fuelMode));
-    label(d.fuelMode?'残り30秒以下で薪か木炭を1個補給。初回は手動で点火。':
+    label(d.fuelMode?'残り30秒以下で薪・木炭・精製油を1個補給。初回は手動で点火。':
       d.parcel&&!fuelTime.has(d.parcel)?'荷物を回収してから切り替えてください。':'燃料を送るときだけオンにします。');
   }
   label('搬送先 ・ '+(target?.id?materials[target.id][0]:'接続なし'));
@@ -231,13 +231,19 @@ function freightPanel(d,label,action){
 }
 
 function orderPanel(d,label,action){
-  const j=d.job,p=workOrders.get(j?.target);
-  label('工作する品 ・ 全'+workOrders.size+'種');
-  const choice=freightChoice(label,'工作する品',[...workOrders.keys()],j?.target||WOOD);
+  const j=d.job,p=jobSpec(d),book=orderBook(d);
+  const title=isPlant(d.id)?'加工品':'工作する品';
+  label(title+' ・ 全'+book.size+'種');
+  const choice=freightChoice(label,title,[...book.keys()],j?.target||book.keys().next().value);
   choice.disabled=!!workMass(d);
   action('setOrder','決定',()=>{setOrder(d,+choice.value);},choice.disabled);
-  if(!p){label('工作する品を決め、材料と工具を入れてください。風力発電機や回転軸の動力で動きます。');return;}
-  label('2秒で'+materials[p.id][0]+p.count+'個　完成 '+j.ready+'個');
+  if(!p){
+    if(isPlant(d.id))for(const plan of book.values()){
+      label(plan.materials.map(([m,n])=>materials[m][0]+n).join(' ＋ ')+' → '+materials[plan.id][0]+plan.count+'個（'+plan.seconds+'秒）');
+    }
+    label('品目を決めて材料を入れてください。風力発電機や回転軸の動力で動きます。');return;
+  }
+  label(p.seconds+'秒で'+materials[p.id][0]+p.count+'個　完成 '+j.ready+'個');
   for(const [m,n] of p.materials)label(materials[m][0]+'　投入 '+(j.stock[m]||0)+' / 1回 '+n+'　手元 '+inventory[m]);
   for(const t of p.tools)label('工具 ・ '+materials[t][0]+'　'+(j.stock[t]?'装着済み':'未装着'));
   for(const id of p.stations)label(materials[id][0]+' ・ '+(workStation(d,id)?'点火中':'4マス以内で点火'));
