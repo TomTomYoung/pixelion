@@ -115,11 +115,13 @@ function turnDrive(dt,withHeat=false){
   while(dt>0){
     let step=dt;
     for(const d of devices.values()){
+      if(d.id===TIMER)step=Math.min(step,nextSignal(d));
       if(d.hand>0)step=Math.min(step,d.hand);
       if(d.id===MAINSPRING&&d.rpm&&d.release&&d.charge>0)step=Math.min(step,d.charge*2);
     }
     if(withHeat){tickHeat(step);tickCrops(step);}
-    if(stepDrive(step))solveDrive();
+    const changed=stepDrive(step);
+    if(advanceTimers(step)||changed)solveDrive();
     dt-=step;
   }
 }
@@ -138,8 +140,9 @@ function stepDrive(dt){
 }
 function driveLabel(d){
   if(!d)return '';
+  if(isControl(d.id)&&d.id!==MAG_CLUTCH)return signalLabel(d);
   if(d.id===PISTON||d.id===DRIVE_BELT)return motionState(d);
-  const state=isMotion(d.id)?'　'+motionState(d):screwMotion(d.id)?'　'+screwStatus(d):d.id===SCREW_PUMP?(pumping(d)?'　揚水中':!pumpSource(d)?'　水源なし':'　20〜120 rpm 必要'):d.id===BLOWER?'　'+blowerLabel(d):processing[d.id]?'　'+machineState(d):d.id===MOTOR?(poweredLoads.has(d.key)?'　通電':'　未通電'):'';
+  const state=d.id===MAG_CLUTCH?'　'+signalLabel(d):isMotion(d.id)?'　'+motionState(d):screwMotion(d.id)?'　'+screwStatus(d):d.id===SCREW_PUMP?(pumping(d)?'　揚水中':!pumpSource(d)?'　水源なし':'　20〜120 rpm 必要'):d.id===BLOWER?'　'+blowerLabel(d):processing[d.id]?'　'+machineState(d):d.id===MOTOR?(poweredLoads.has(d.key)?'　通電':suppliedLoads.has(d.key)?'　リレー切断':'　未通電'):'';
   if(d.id===SETTLER)return (settlingRate(d)>0.5?'動力補助':'自然沈殿')+state;
   return 'XYZ'[d.axis]+'軸　'+(d.jam?'干渉・競合・過回転':d.rpm?(d.rpm<0?'逆転 ':'正転 ')+Math.round(Math.abs(d.rpm)*10)/10+' rpm':'停止中')+state;
 }

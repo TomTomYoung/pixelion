@@ -239,7 +239,38 @@ function materialArt(id,rect,edge){
     r(4,9,8,6,ink);r(6,7,4,2,ink);r(5,12,6,2,'#f8802d');r(7,10,2,4,'#ffcd5e');
     if(id===FORGE)r(11,1,3,9,h);
     return;
-  }else if(isMotion(id)){
+  }else if(isControl(id)&&id!==MAG_CLUTCH){
+    const lamp='#86ffcc',steel='#bad7de';
+    edge(1,1,14,14,c);r(6,1,4,2,lamp);
+    if(id===LEVER){
+      r(3,10,10,3,d);r(4,10,8,1,steel);
+      for(let i=0;i<6;i++)r(5+i,10-i,2,2,pale);
+      r(9,3,4,4);r(9,3,3,1,h);
+    }else if(id===PROXIMITY){
+      for(let i=0;i<4;i++)r(3+i,7-i,10-i*2,3+i*2,i%2?h:c);
+      r(6,6,4,5,ink);r(7,6,2,2,pale);
+    }else if(id===PHOTO){
+      r(5,5,6,6);r(6,6,4,4,pale);
+      for(const x of [3,11])for(const y of [3,11])r(x,y,2,2,h);
+    }else if(id===WATER_PROBE){
+      for(let i=0;i<4;i++)r(7-i,4+2*i,2+i*2,2,h);
+      r(6,12,4,1);r(6,8,1,3,pale);
+    }else if(id===VOLT_PROBE){
+      for(let i=0;i<5;i++){r(8-i,4+i,4,1,pale);r(8-i,8+i,4,1,h);}
+    }else if(id===SIGNAL_BUS){
+      r(1,7,14,2,lamp);r(7,1,2,14,lamp);r(5,5,6,6,d);r(6,6,4,4,h);
+    }else if(id===LOGIC){
+      for(const i of [4,7,10]){r(i,4,2,9,steel);r(3,i,10,2,steel);}
+      r(4,5,8,7);r(5,6,6,5,ink);r(7,7,2,3,lamp);
+    }else if(id===RELAY){
+      r(3,9,10,3,steel);for(let i=0;i<4;i++)r(4+i*2,8,1,5);
+      for(let i=0;i<8;i++)r(4+i,6-Math.floor(i/3),1,2,pale);
+    }else if(id===TIMER){
+      for(let i=0;i<3;i++)edge(3+i,6-i,10-i*2,6+i*2,h);
+      r(7,5,2,5,pale);r(8,8,4,2,pale);
+    }
+    return;
+  }else if(isMotion(id)||id===MAG_CLUTCH){
     const brass='#ffc96d',steel='#bad7de';
     if(id===PULLEY||id===MAINSPRING){
       for(let i=0;i<16;i++)for(let j=0;j<16;j++){
@@ -248,10 +279,11 @@ function materialArt(id,rect,edge){
       }
       if(id===MAINSPRING){r(4,4,8,2,steel);r(10,5,2,7,steel);r(4,10,8,2,steel);r(4,7,2,4,steel);}
       r(6,6,4,4,c);r(7,7,2,2,pale);
-    }else if(id===CLUTCH){
+    }else if(id===CLUTCH||id===MAG_CLUTCH){
       r(1,6,14,4,steel);
       for(const i of [4,9]){r(i,2,3,12,c);r(i,3,1,10,h);r(i,10,3,3,d);}
       r(7,6,2,4,brass);
+      if(id===MAG_CLUTCH){r(5,1,6,2,'#8bffb4');for(const x of [2,12])r(x,4,2,8,brass);}
     }else if(id===CRANK){
       r(1,8,14,3,steel);r(3,4,4,9,c);r(9,4,4,9,c);r(4,3,8,3,brass);
       r(5,4,2,1,pale);r(9,4,2,1,pale);

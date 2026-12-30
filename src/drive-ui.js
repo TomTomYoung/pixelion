@@ -1,17 +1,19 @@
 'use strict';
 function openDrive(d){
   showPage('works');
+  if(isControl(d.id))$('heading').textContent='電気・制御';
   const root=$('works');
   function label(text,tag='p'){
     const n=document.createElement(tag);n.textContent=text;root.append(n);return n;
   }
   function action(id,text,fn,disabled=false){
     const n=label(text,'button');n.id=id;n.disabled=disabled;
-    n.onclick=()=>{const msg=fn();storeGame();refresh(msg);};return n;
+    n.onclick=()=>{const msg=fn();refresh(msg);storeGame();};return n;
   }
   function refresh(message=''){
     solveDrive();root.replaceChildren();
     label(materials[d.id][0]+'　'+driveLabel(d),'h3');
+    if(isControl(d.id))signalControls(d,label,action);
     if(isMotion(d.id))motionControls(d,label,action);
     if(rotary(d.id)){
       label('軸の向き ・ 両端を同じ向きの部品や動力源に接続します。');
@@ -25,7 +27,7 @@ function openDrive(d){
     if(processing[d.id])machinePanel(d,label,action);
     if(d.id===WHEEL)action('handCrank',d.hand?'手回しを止める （残り'+Math.ceil(d.hand)+'秒）':'手で回す ・ 20秒',()=>{d.hand=d.hand?0:20;});
     const help=d.jam?(d.id===MAINSPRING?'動力が競合しています。クラッチで別の動力源を切り離してください。':'大歯車同士の干渉、動力の競合、360 rpm 超過を確認してください。'):itemHelp[d.id];
-    label(message||help).setAttribute('role','status');
+    if(message||![LOGIC,TIMER].includes(d.id))label(message||help).setAttribute('role','status');
     const done=label('ゲームに戻る','button');done.className='primary';done.id='finishWorks';done.onclick=back;
   }
   refresh();
@@ -130,4 +132,39 @@ function drawHull(g,hit){
     p[j]+=u*size[j]/2;p[k]+=v*size[k]/2;dims[axis]=size[axis]+.04;
     g.cuboid(...p,...dims,color,0,1);
   }
+}
+
+function signalControls(d,label,action){
+  if(signalInput(d)){
+    const incoming=pipeNames.filter((_,i)=>(d.contacts&(1<<i))&&(!hasOutput(d)||outputFace(d)!==i));
+    const sides=incoming.length&&d.id!==SIGNAL_BUS?'　'+incoming.join('・')+'から':'';
+    label(d.fault==='循環配線'?'出力が元の入力に戻っています。配線を分けてください。':
+      '入力 '+d.inputs+'系統 ・ ON '+d.activeInputs+'系統'+sides);
+  }
+  if(d.id===LEVER)action('signalSwitch',d.on?'レバーを切る':'レバーを入れる',()=>{d.on=!d.on;});
+  if(d.id===PROXIMITY){
+    label('検知する半径 ・ 壁越しも含む');
+    for(const n of signalRanges)action('range'+n,n+'マス',()=>{d.radius=n;},(d.radius??6)===n);
+  }
+  if(d.id===LOGIC){
+    for(const [i,k] of logicModes.entries())action('logic'+k,k,()=>{d.gate=i;},signalMode(d)===k);
+    label(['全入力がオンなら運転','どれかがオンなら運転','オンの入力が奇数なら運転','1入力のオン・オフを反転'][d.gate??0]+'。同じ信号線の分岐は1系統です。');
+  }
+  if(d.id===RELAY){
+    action('relayInvert',d.invert?'通常に戻す':'入力を反転',()=>{d.invert=!d.invert;});
+    if(d.loadId)label('制御先 ・ '+materials[d.loadId][0]+'　別途、銅線による送電が必要です。');
+  }
+  if(d.id===TIMER){
+    action('timerMode',d.repeat?'遅延に切替':'反復に切替',()=>{d.repeat=!d.repeat;d.phase=0;});
+    label((d.repeat?'オンから開始し、指定時間ごとに反転':'指定時間の経過後にオン')+'。入力が切れるとリセット。');
+    for(const n of timerSteps)action('delay'+(n*10),n+'秒',()=>{d.seconds=n;d.phase=0;},period(d)===n);
+  }
+  if(hasOutput(d)){
+    const target=contact(d,outputFace(d));
+    const connected=d.loadId||(d.contacts&(1<<outputFace(d)));
+    label('出力方向 ・ '+(connected?materials[target.id][0]+' に接続':'接続先なし'));
+    for(const i of [5,2,4,3,1,0])action('port'+i,pipeNames[i],()=>{d.port=i;},outputFace(d)===i);
+  }
+  if(d.id===SIGNAL_BUS||d.id===RELAY||d.id===LOGIC||d.id===TIMER)
+    label('緑は出力、水色は入力。仕切りは信号を遮ります。');
 }

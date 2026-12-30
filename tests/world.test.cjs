@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,11 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('408 items in 22 groups, with 272 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('418 items in 23 groups, with 282 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,23);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,408);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,272);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,418);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,282);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,348);
+  assert.equal(recipes.length,358);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2278,4 +2279,122 @@ testGame('Motion: isolate, translate and restart a loaded drive without duplicat
   at(57,50).release=true;turnDrive(3);
   assert.equal(get(57,50,48),AIR);assert.equal(get(57,49,48),WOOD);
   assert.equal(at(57,48).rpm,0);assert.equal(at(57,50).charge,0);
+});
+
+testGame('Signals: all logic truth tables, inverted contacts, orientation and invalid inputs',()=>{
+  const part=(x,z,id,port=2)=>{setBlock(x,52,z,id);return Object.assign(devices.get(index(x,52,z)),{port});};
+  const gate=part(51,51,LOGIC),a=part(50,51,LEVER),b=part(51,52,LEVER,5);
+  const relay=part(52,51,RELAY),clutch=part(53,51,MAG_CLUTCH);
+  relay.invert=true;
+  for(const l of [true,false])for(const r of [true,false]){
+    a.on=l;b.on=r;
+    for(const [i,out] of [l&&r,l||r,l!==r].entries()){
+      gate.gate=i;solveDrive();
+      assert.equal(gate.signal,out);assert.equal(relay.signal,!out);
+      assert.equal(clutch.disengaged,out);
+    }
+    gate.gate=3;solveDrive();assert(gate.fault);assert(clutch.disengaged);
+    b.port=0;solveDrive();assert.equal(gate.signal,!l);assert.equal(clutch.disengaged,!l);
+    b.port=5;
+  }
+  gate.port=3;solveDrive();assert.equal(relay.fault,'入力なし');assert(clutch.disengaged);
+});
+testGame('Signals: branched buses, deduplicated inputs, insulated faces and feedback isolation',()=>{
+  const part=(x,z,id,port=2)=>{setBlock(x,52,z,id);return Object.assign(devices.get(index(x,52,z)),{port});};
+  const gate=part(53,50,LOGIC),other=part(54,50,MAG_CLUTCH);
+  const tap=part(52,49,MAG_CLUTCH);
+  const bus=part(52,50,SIGNAL_BUS);
+  part(52,51,SIGNAL_BUS);part(53,51,SIGNAL_BUS);
+  const source=part(51,50,LEVER);source.on=true;
+  solveDrive();assert.equal(gate.inputs,1);assert(gate.fault);assert(other.disengaged);assert(!tap.disengaged);
+  const key=gridSide(pointOf(bus),2,false);
+  details.attach(key,panelKit('board'));solveDrive();assert(tap.disengaged);
+  details.take(key);solveDrive();assert(!tap.disengaged);
+  part(53,49,LEVER,4).on=true;solveDrive();assert(other.signal);
+  // The gate drives the wire feeding its own input via a relay.
+  part(54,50,RELAY,4);part(54,51,SIGNAL_BUS);solveDrive();
+  assert.equal(gate.fault,'循環配線');assert(!bus.signal);assert(tap.disengaged);
+  assert(source.signal);
+  setBlock(54,52,51,AIR);solveDrive();assert(gate.signal);assert(!tap.disengaged);
+});
+testGame('Signals: delay, reset, repeat and exact work across many transitions',()=>{
+  const putAt=(x,id)=>{setBlock(x,50,47,id);return devices.get(index(x,50,47));};
+  const lever=putAt(49,LEVER),clock=putAt(50,TIMER),clutch=putAt(51,MAG_CLUTCH);
+  setBlock(51,50,46,WIND);setBlock(51,50,48,MAINSPRING);
+  const spring=devices.get(index(51,50,48));spring.axis=clutch.axis=2;
+  lever.on=true;turnDrive(1.25);
+  for(let i=0;i<10;i++){solveDrive();updateGrid();deviceLights();}
+  assert.equal(clock.phase,1.25);assert.equal(spring.charge??0,0);
+  lever.on=false;turnDrive(2);assert.equal(clock.phase,0);
+  lever.on=true;turnDrive(2.25);assert.equal(spring.charge,.25);
+  lever.on=false;turnDrive(1);clock.repeat=true;clock.seconds=.5;turnDrive(1);
+  assert.equal(spring.charge,.25);assert(!clock.signal);assert(clutch.disengaged);
+  lever.on=true;turnDrive(8.75);assert.equal(spring.charge,4.75);assert(clutch.disengaged);
+  spring.charge=.25;clock.phase=0;
+  for(let i=0;i<875;i++)turnDrive(.01);
+  assert(Math.abs(spring.charge-4.75)<1e-8);assert(clutch.disengaged);
+});
+testGame('Signals: timer save, resume, moving structure and rejection of invalid saved settings',()=>{
+  const dev=x=>devices.get(index(x,52,50));
+  for(const [i,id] of [LEVER,TIMER,MAG_CLUTCH].entries())setBlock(55-i,52,50,id);
+  Object.assign(dev(55),{port:3,on:true});Object.assign(dev(54),{port:3,repeat:true,seconds:5});
+  turnDrive(3.25);storeGame();restoreGame();solveDrive();
+  assert.equal(dev(54).phase,3.25);assert(dev(53).signal);
+  assert.equal(shiftHull([53,52,50],[55,52,50],0,1),'');
+  turnDrive(1.75);assert.equal(dev(55).phase,5);assert(dev(54).disengaged);
+  turnDrive(5);assert.equal(dev(55).phase,0);assert(!dev(54).disengaged);
+  loadSignals([{key:dev(55).key,id:TIMER,phase:-1,port:99,seconds:-1},null]);
+  assert.equal(dev(55).seconds,5);assert.equal(dev(55).port,3);assert.equal(dev(55).phase,0);
+  setBlock(56,52,50,AIR);turnDrive(.5);assert(dev(54).disengaged);
+});
+testGame('Signals: daylight, proximity and water respect surface, range and impermeable faces',()=>{
+  const putAt=(x,id)=>{setBlock(x,51,60,id);return devices.get(index(x,51,60));};
+  const sun=putAt(43,PHOTO),human=putAt(44,PROXIMITY),water=putAt(45,WATER_PROBE);
+  day=0;solveDrive();assert(sun.signal);assert(!human.signal);assert(!water.signal);
+  setBlock(43,53,60,ROCK);solveDrive();assert(!sun.signal);setBlock(43,53,60,AIR);
+  day=.5;Object.assign(player,{x:44.5,y:51,z:63.5});putAt(46,WATER);
+  solveDrive();assert(!sun.signal);assert(human.signal);assert(water.signal);
+  human.radius=2;
+  const key=gridSide(pointOf(water),0,true);
+  details.attach(key,panelKit('board'));solveDrive();assert(!human.signal);assert(!water.signal);
+  details.take(key);details.attach(key,panelKit('fence'));solveDrive();assert(water.signal);
+  setBlock(46,51,60,AIR);solveDrive();assert(!water.signal);
+});
+testGame('Signals: copper power detector, relay isolation and existing motor and lamp supply',()=>{
+  const putAt=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
+  putAt(50,85,WIND);
+  const probe=putAt(54,85,VOLT_PROBE),m=putAt(60,85,MOTOR),lamp=putAt(62,85,SENSOR);
+  for(let x=51;x<62;x++)details.claim(details.edges,gridKey(0,[x,46,85]),'copper',loose);
+  for(const x of [51,54,60,62])details.claim(details.points,gridKey(3,[x,46,85]),'copper',loose);
+  solveDrive();assert(probe.signal);assert.equal(m.rpm,60);assert(poweredLoads.has(lamp.key));
+  const r=putAt(60,86,RELAY);r.port=5;
+  const l=putAt(62,86,RELAY);l.port=5;
+  const lever=putAt(59,87,LEVER);
+  for(let x=60;x<=62;x++)putAt(x,87,SIGNAL_BUS);
+  solveDrive();assert.equal(m.rpm,0);assert(!poweredLoads.has(lamp.key));assert(probe.signal);
+  lever.on=true;solveDrive();assert.equal(m.rpm,60);assert(poweredLoads.has(lamp.key));
+  const cut=gridKey(0,[53,46,85]);details.release(details.edges,cut,loose);solveDrive();
+  assert(!probe.signal);assert(r.signal);assert.equal(m.rpm,0);assert(!poweredLoads.has(lamp.key));
+  details.claim(details.edges,cut,'copper',loose);solveDrive();assert(probe.signal);assert.equal(m.rpm,60);
+  lever.on=false;solveDrive();assert.equal(m.rpm,0);putAt(60,86,AIR);solveDrive();assert.equal(m.rpm,60);
+});
+testGame('Signals: automatic rig works in all four rotations, pays once, stops on exit and resumes',()=>{
+  for(let turn=0;turn<4;turn++){
+    const origin=[25+turn*15,51,42],at=(u,v,h=0)=>buildOffset(origin,turn,u-1,v,h);
+    const getD=(...a)=>devices.get(index(...at(...a))),history=buildHistory(),spec={kind:'rig',automatic:true,turn};
+    setBlock(...at(0,0,5),ROCK);assert(planBuild(spec,origin).error);setBlock(...at(0,0,5),AIR);
+    const p=planBuild(spec,origin);assert.equal(p.count,14);assert.equal(p.cost.size,13);
+    for(const [id,n] of p.cost)inventory[id]=n;
+    inventory[TIMER]=0;assert(!history.place(spec,origin).ok);assert.equal(inventory[LOGIC],1);
+    inventory[TIMER]=1;assert(history.place(spec,origin).ok);assert(history.undo());assert(history.redo().ok);
+    for(const [id] of p.cost)assert.equal(inventory[id],0);
+    const arm=getD(2,2),lever=getD(0,1,1),t=getD(1,2);
+    solveDrive();assert.equal(arm.rpm,0);
+    const [x,y,z]=at(0,3);Object.assign(player,{x:x+.5,y,z:z+.5});
+    tickFrontier(.5);assert.equal(get(...at(2,2,3)),WOOD);assert.equal(arm.rpm,60);
+    tickFrontier(1.5);assert.equal(arm.rpm,0);assert.equal(get(...at(2,2,2)),WOOD);
+    tickFrontier(2);assert.equal(arm.rpm,60);lever.on=false;solveDrive();assert.equal(arm.rpm,0);
+    lever.on=true;turnDrive(.25);assert.equal(arm.rpm,60);
+    goHome();solveDrive();assert.equal(arm.rpm,0);assert.equal(t.phase,0);
+  }
 });

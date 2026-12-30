@@ -158,7 +158,7 @@ function activePower(d){
 const facesAround=[[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
 // Adjacent copper edges share a grid vertex. Only terminals connect devices.
 let gridRevision=-1,lastSupply='',wireRuns=[],supplyRevision=0;
-const liveEdges=new Set(),livePins=new Set(),poweredLoads=new Set();
+const suppliedLoads=new Set(),liveEdges=new Set(),livePins=new Set(),poweredLoads=new Set();
 function copperRuns(edges,points){
   const graph=new Map();
   for(const [key,e] of edges){
@@ -189,16 +189,23 @@ function traceWires(){
   gridRevision=details.rev;
 }
 function updateGrid(){
-  const supply=[],loads=[];
+  const supply=[],loads=[],controls=[];
   for(const d of devices.values()){
-    if(d.id===SENSOR||d.id===MOTOR||d.id===EAF||d.id===SHIP_CELL)loads.push(d);
+    if(isControl(d.id))controls.push(d);
+    if(d.id===VOLT_PROBE||d.id===SENSOR||d.id===MOTOR||d.id===EAF||d.id===SHIP_CELL)loads.push(d);
     else if(activePower(d))supply.push(d);
   }
+  tracePower(supply,loads);
+  poweredLoads.clear();
+  for(const key of suppliedLoads)poweredLoads.add(key);
+  solveSignals(controls);
+}
+function tracePower(supply,loads){
   const stamp=supply.map(d=>d.key).join(',')+'|'+loads.map(d=>d.key).join(',');
   if(details.rev===gridRevision&&stamp===lastSupply)return;
   if(details.rev!==gridRevision)traceWires();
   lastSupply=stamp;supplyRevision++;
-  liveEdges.clear();livePins.clear();poweredLoads.clear();
+  liveEdges.clear();livePins.clear();suppliedLoads.clear();
   const ports=d=>d.ports??=boxSlots([d.x,d.y,d.z]).points;
   const hot=new Set(supply.flatMap(ports));
   const receivers=new Map();
@@ -213,7 +220,7 @@ function updateGrid(){
     for(const k of run.pins){
       livePins.add(k);
       if(source.length===1&&source[0]===k)continue;
-      for(const key of receivers.get(k)||[])poweredLoads.add(key);
+      for(const key of receivers.get(k)||[])suppliedLoads.add(key);
     }
   }
 }
@@ -222,7 +229,7 @@ function gridLabel(h){
   const d=devices.get(heatKey(h));
   if(!d)return '';
   const wired=boxSlots([d.x,d.y,d.z]).points.some(k=>details.points.get(k)?.type==='copper');
-  if(d.id===SENSOR)return poweredLoads.has(d.key)?'通電中':wired?'未通電　銅の線と電源を確認':'頂点に銅端子が必要';
+  if(d.id===SENSOR)return poweredLoads.has(d.key)?'通電中':suppliedLoads.has(d.key)?'リレー切断':wired?'未通電　銅の線と電源を確認':'頂点に銅端子が必要';
   if(!activePower(d))return '停止中';
   return !wired?'発電中　頂点に銅端子が必要':boxSlots([d.x,d.y,d.z]).points.some(k=>livePins.has(k))?'送電中':'発電中　銅の線が必要';
 }
@@ -322,17 +329,17 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {water:saveWater(),interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {water:saveWater(),interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
-  resetWater();
+  resetWater();circuit=null;
   hauling=null;
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
   loadWater(saved?.water);loadInterior(saved?.interior);
   loadShots(saved?.shots);loadPieces(saved?.pieces);
-  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
+  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
       kindle(h,Math.min(12,h.life));

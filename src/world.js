@@ -90,7 +90,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -543,6 +543,18 @@ const PULLEY=product('pulley','滑車','de9c3e','pulley',1,[[WHEEL,1],[AXLE,1],[
   PISTON=product('piston','ピストン','599caa','piston',1,[[PIPE,1],[IRON_ROD,1],[IRON,1]],'クランクから離れる方向に、自分で置いた木板や石を1マス押して戻す',[MALLET]),
   CLUTCH=product('clutch','クラッチ','59b9a0','clutch',1,[[AXLE,1],[IRON,2],[LEATHER,1]],'軸の間に設置。R で動力をつなぐ・切る',[MALLET]),
   MAINSPRING=product('mainspring','動力ばね','7597c6','mainspring',1,[[SPRING_STEEL,2],[AXLE,1],[COIL,1]],'軸で最大12回転分を蓄え、R で30 rpmの動力を取り出す',[METAL_VISE]);
+family='電気・制御';
+const LEVER=product('lever','信号レバー','ed9940','lever',1,[[SWITCH,1],[IRON_ROD,1]],'R でオン・オフ。緑の端子が出力。面のスイッチとは別に使う'),
+  PROXIMITY=product('proximity','人感センサー','35b8be','proximity',1,[[CIRCUIT,1],[LENS,1],[CU_PIN,1]],'プレイヤーが半径内に入るとオン。R で距離を変更'),
+  PHOTO=product('photo','日照センサー','e5b142','photo',1,[[CIRCUIT,1],[LENS,2],[PANE,1]],'地上で朝6時から夕方6時まで、頭上が開けているとオン'),
+  WATER_PROBE=product('waterProbe','水位センサー','438eda','waterProbe',1,[[CIRCUIT,1],[CU_PIN,2],[PIPE,1]],'水の通る面を挟んで、上下左右前後に水があるとオン'),
+  VOLT_PROBE=product('voltProbe','通電センサー','be7d48','voltProbe',1,[[CIRCUIT,1],[CU_PIN,2],[REEL,1]],'銅端子と銅の線で発電機につなぐと、送電中だけオン'),
+  SIGNAL_BUS=product('signalBus','信号線','39baa0','signalBus',6,[[SILVER_WIRE,2],[REEL,1]],'面同士を接して自由に分岐。どれかの入力がオンなら全体がオン。電力は流さない'),
+  RELAY=product('relay','リレー','987bd6','relay',1,[[COIL,1],[IRON,1],[CU_PIN,2]],'信号を中継。出力を電動機・感知灯に向けると銅線からの給電も切り替える'),
+  LOGIC=product('logic','論理回路','478c8b','logic',1,[[CIRCUIT,2],[CU_PIN,3]],'R で AND・OR・XOR・NOT を選択。水色の入力端子を確認'),
+  TIMER=product('timer','タイマー','5282c7','timer',1,[[CIRCUIT,1],[GEARS,1],[CU_PIN,2]],'入力が続くと遅れてオン、または一定間隔でオン・オフを反復'),
+  MAG_CLUTCH=product('magClutch','電磁クラッチ','ce7348','magClutch',1,[[CLUTCH,1],[RELAY,1],[COIL,1]],'信号がオンの間だけ回転を伝える。動力源が別に必要',[METAL_VISE]);
+const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;
 const isCannon=id=>id===FIELD_GUN||id===MORTAR;
@@ -551,8 +563,8 @@ const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;
 const isGun=id=>id===MATCH_GUN||id===REPEATER;
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
-const rotary=id=>id===PULLEY||id===CRANK||id===CLUTCH||id===MAINSPRING||screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>id===PISTON||id===DRIVE_BELT||id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
+const rotary=id=>id===MAG_CLUTCH||id===PULLEY||id===CRANK||id===CLUTCH||id===MAINSPRING||screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
+const mobileModel=id=>isControl(id)||id===PISTON||id===DRIVE_BELT||id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
 const isBox=id=>id===DRESSER||id===SHELF||id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
