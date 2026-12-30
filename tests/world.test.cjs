@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('425 items in 24 groups, with 289 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('426 items in 24 groups, with 290 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,24);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,425);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,289);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,426);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,290);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,365);
+  assert.equal(recipes.length,366);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2668,4 +2668,118 @@ testGame('Gather: loggers respect protected details, player timbers and other cu
   assert(!stumps.has(key));assert.equal(get(55,29,84),AIR);
   setBlock(55,25,84,AIR);tickCrops(100);assert.equal(get(...p),AIR);
   setBlock(55,25,84,LOG);assert(treeTarget(e).reason);
+});
+
+testGame('Gather: every crop grows on real soil, keeps one seed and exports only the surplus, with irrigation and repeated harvest',()=>{
+  const at=(x,z,id)=>{setBlock(x,57,z,id);return devices.get(index(x,57,z));};
+  const d=at(40,40,FARM),dest=index(42,57,40),key=index(39,56,40);
+  at(40,39,WIND);at(41,40,CONVEYOR);at(42,40,CHEST);
+  d.paused=false;free=true;
+  assert.equal(Object.keys(plant).length,13);
+  for(const id of Object.keys(plant).map(Number))for(const soil of [SOIL,SOIL_RICH]){
+    setBlock(39,56,40,soil);
+    put(39,56,41,soil===SOIL_RICH?WATER:AIR);
+    assert(selectSeed(d,id));inventory[id]=1;
+    assert.equal(supplySeeds(d),1);assert.equal(supplySeeds(d),0);assert.equal(inventory[id],0);
+    assert(!selectSeed(d,MAIZE));assert(!dig(d));
+    const prev=boxTotal(dest);
+    turnDrive(1,true);let c=crops.get(key);assert.equal(c.id,id);assert(c.paid);assert.equal(d.seeds,0);
+    const rate=soil===SOIL_RICH?3:1,n=soil===SOIL_RICH?3:2;
+    assert.equal(cropRate(c),rate);
+    const time=Math.ceil(plant[id].seconds/rate);
+    turnDrive(time-1,true);assert(!d.parcel);assert.equal(boxTotal(dest),prev);
+    turnDrive(1,true);assert.equal(freightMass(d),n);assert.equal(crops.get(key).age,0);
+    // Claims rotate at each tick. Count the belt and sender while the
+    // destination drains, including a tick where the belt is still full.
+    const beltDevice=devices.get(index(41,57,40));
+    const check=total=>{
+      for(let step=0;step<8;step++){
+        assert.equal(boxTotal(dest)+freightMass(d)+freightMass(beltDevice),total);
+        turnDrive(.5,true);
+      }
+      assert.equal(boxTotal(dest),total);assert.equal(freightMass(d),0);
+    };
+    check(prev+n);
+    turnDrive(time-4,true);check(prev+2*n);assert.equal(inventory[id],0);
+    assert.equal(crops.get(key).id,id);
+  }
+});
+
+testGame('Gather: arms select seeds from mixed stock, plant nine reachable plots in every direction, skip unpaid and foreign crops',()=>{
+  const at=(x,z,id)=>{setBlock(x,56,z,id);return devices.get(index(x,56,z));};
+  const d=at(41,41,FARM);
+  for(let x=38;x<=44;x++)for(let z=38;z<=44;z++)setBlock(x,55,z,SOIL);
+  for(const i of horizontalPorts){
+    d.exitFace=i;
+    const f=scanField(d),[a,,b]=facesAround[i];
+    assert.equal(new Set(f.open.map(t=>t.key)).size,9);
+    for(const t of f.open)assert((41-t.x)*a+(41-t.z)*b>=1);
+    const panel=gridSide(pointOf(d),i<4?0:2,i===3||i===5);details.attach(panel,panelKit('bars'));
+    assert.equal(scanField(d).open.length,0);details.take(panel);
+  }
+  d.exitFace=2;const src=index(41,56,43);at(41,43,CHEST);
+  const arm=at(41,42,HANDLER);arm.exitFace=5;at(41,40,WIND);at(42,41,CHEST);
+  assert(selectSeed(d,SOY));d.paused=false;
+  for(const id of [SOY,WOOD,RICE]){inventory[id]=9;transferStack(src,id,true,true);}
+  turnDrive(12,true);
+  assert.equal(scanField(d).growing,9);assert.equal(chests.get(src)[SOY],0);
+  assert.equal(boxTotal(src),18);assert(!arm.parcel);assert.equal(d.seeds,0);
+  const [a,b]=[...crops.values()];a.paid=false;b.id=RICE;
+  turnDrive(70,true);assert.equal(scanField(d).other,2);
+  assert.equal(chests.get(index(42,56,41))[SOY],14);assert.equal(a.age,plant[SOY].seconds);
+  assert.equal(b.age,plant[RICE].seconds);
+});
+
+testGame('Gather: tilling is opt-in, exports hemp, saves the output and seeds, and waits through a jam and loss of drive',()=>{
+  const at=(x,z,id)=>{setBlock(x,57,z,id);return devices.get(index(x,57,z));};
+  const d=at(62,62,FARM),key=index(61,56,62);
+  at(62,61,WIND);setBlock(61,56,62,GRASS);d.paused=false;
+  inventory[MAIZE]=12;assert(selectSeed(d,MAIZE));assert.equal(supplySeeds(d),9);assert.equal(inventory[MAIZE],3);
+  assert(!receiveSeed(d,MAIZE));turnDrive(3,true);assert.equal(get(61,56,62),GRASS);
+  d.till=true;turnDrive(1,true);assert.equal(d.parcel,HEMP);assert.equal(d.seeds,8);
+  assert.equal(crops.get(key).id,MAIZE);assert.equal(get(61,56,62),SOIL);
+  turnDrive(60,true);assert(d.blocked);assert.equal(freightMass(d),9);assert(storeGame());restoreGame();
+  const farm=devices.get(d.key);assert.equal(farm.parcel,HEMP);assert(farm.till);assert.equal(farm.seeds,8);
+  at(63,62,CHEST);turnDrive(1.5,true);
+  assert.equal(farm.parcel,MAIZE);assert.equal(farm.extra,1);assert.equal(freightMass(farm),10);
+  turnDrive(.5,true);assert.equal(farm.extra,0);assert.equal(farm.parcel,MAIZE);
+  at(62,61,AIR);turnDrive(60,true);assert.equal(boxTotal(index(63,57,62)),2);
+  assert(storeGame());restoreGame();at(62,61,WIND);turnDrive(.5,true);
+  const box=chests.get(index(63,57,62));assert.equal(box[MAIZE],2);assert.equal(box[HEMP],1);
+});
+
+testGame('Gather: supply from a hopper, mill farm wheat, save a partial batch without recreating a seed',()=>{
+  const at=(x,y,z,id)=>{setBlock(x,y,z,id);return devices.get(index(x,y,z));};
+  const farm=at(50,52,52,FARM),source=index(50,54,52),out=index(54,52,52);
+  at(49,51,52,SOIL);at(50,53,52,HOPPER);at(50,54,52,CHEST);inventory[WHEAT]=1;
+  assert.equal(transferStack(source,WHEAT,true,true),1);
+  at(51,52,52,HANDLER);const mill=at(52,52,52,MILL);mill.axis=2;
+  at(53,52,52,HANDLER);at(54,52,52,CHEST);
+  at(50,52,51,WIND);at(53,52,51,WIND);
+  farm.paused=false;turnDrive(50,true);
+  assert.equal(boxTotal(source),0);assert.equal(crops.get(index(49,51,52)).id,WHEAT);
+  assert.equal(bins(mill).stock,2);assert.equal(boxTotal(out),0);assert(storeGame());restoreGame();
+  const wheel=at(52,52,51,WHEEL);wheel.axis=2;wheel.hand=20;
+  turnDrive(10,true);
+  assert.equal(chests.get(out)[FLOUR],4);assert.equal(inventory[WHEAT],0);assert.equal(boxTotal(source),0);
+});
+
+testGame('Gather: relay freezes an in-flight harvest, moving a loaded farm never duplicates seeds, crops or output',()=>{
+  const at=(x,z,id)=>{setBlock(x,57,z,id);return devices.get(index(x,57,z));};
+  const farm=at(46,43,FARM);farm.paused=false;
+  at(46,44,WIND);const relay=at(46,42,RELAY);relay.port=4;
+  const lever=at(46,41,LEVER);lever.port=4;
+  setBlock(45,56,43,SOIL_RICH);inventory[WHEAT]=3;supplySeeds(farm);
+  turnDrive(5,true);assert(farm.inhibited);assert.equal(farm.seeds,3);
+  lever.on=true;turnDrive(24,true);assert.equal(farm.parcel,WHEAT);assert.equal(farm.extra,2);
+  lever.on=false;at(47,43,CHEST);turnDrive(3,true);assert.equal(freightMass(farm),5);
+  assert.equal(shiftHull([46,57,41],[47,57,44],0,1),'');
+  assert.equal(farm.x,47);assert.equal(freightMass(farm),5);
+  assert.equal(crops.size,1);assert(crops.has(index(45,56,43)));
+  assert(storeGame());restoreGame();
+  const moved=devices.get(index(47,57,43));
+  assert.equal(freightMass(moved),5);assert.equal(moved.extra,2);
+  devices.get(index(47,57,41)).on=true;turnDrive(2,true);
+  assert.equal(chests.get(index(48,57,43))[WHEAT],3);
+  assert.equal(freightMass(moved),2);assert.equal(crops.size,1);
 });

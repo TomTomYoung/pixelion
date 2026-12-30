@@ -9,7 +9,10 @@ const sortExit=d=>horizontalPorts[(horizontalPorts.indexOf(mainExit(d))+(d.left?
 const parcelExit=d=>d.id===SORTER&&d.filterId&&d.parcel===d.filterId?sortExit(d):mainExit(d);
 const beltPort=(d,i)=>isGatherer(d.id)||d.id===ASSEMBLER||mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
 const beltDrive=d=>isGatherer(d.id)||d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||d.id===ASSEMBLER;
-const freightMass=d=>d?.id===ASSEMBLER?workMass(d):d?.parcel?1:0;
+function freightMass(d){
+  if(d?.id===ASSEMBLER)return workMass(d);
+  return (d?.parcel?1:0)+(d?.extra||0)+(d?.seeds||0);
+}
 function freightNext(d,face){
   const p=pointOf(d),q=waterNext(p,face);
   const axis=[1,0,2][face>>1];
@@ -49,7 +52,10 @@ function putParcel(d,id){
   d.parcel=id;d.travel=0;d.blocked=false;return true;
 }
 function clearParcel(d){
-  d.parcel=0;d.travel=0;d.blocked=false;
+  // Harvest batches leave one item at a time, on distinct transport ticks.
+  if(d.id===FARM&&d.extra)d.extra--;
+  else d.parcel=0;
+  d.travel=0;d.blocked=false;
 }
 function loadParcel(d,id){
   if(!inventory[id]||!putParcel(d,id))return false;
@@ -74,6 +80,7 @@ function handlerAccepts(d,id){
   if(d.filterId&&id!==d.filterId)return false;
   const next=freightNext(d,mainExit(d));
   if(!next||!next.id)return false;
+  if(next.id===FARM)return acceptsSeed(next.device,id);
   if(isGatherer(next.id))return false;
   if(next.id===ASSEMBLER)return acceptsPart(next.device,id);
   if(processing[next.id]){
@@ -99,6 +106,7 @@ function sendParcel(d){
   const next=freightNext(d,parcelExit(d));
   if(!next)return false;
   const {key,id,device}=next;
+  if(id===FARM)return receiveSeed(device,d.parcel);
   if(id===ASSEMBLER)return receivePart(device,d.parcel);
   if(d.id===HANDLER&&processing[id]){
     if(!handlerAccepts(d,d.parcel))return false;

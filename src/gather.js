@@ -4,7 +4,7 @@
 const drillDepths=[8,32,0];
 const drillLimit=d=>d.depth??8;
 const drillingStone=new Set([...miningMaterials[STEEL_PICK],...miningMaterials[HORN_PICK]]);
-const gatherPeriod=d=>d.id===LOGGER?1.5:2;
+const gatherPeriod=d=>d.id===FARM?1:d.id===LOGGER?1.5:2;
 function protectedCell(pos){
   if(!details.panels.size&&!details.edges.size&&!details.points.size)return false;
   const slots=boxSlots(pos);
@@ -37,23 +37,29 @@ function runGatherer(d,dt){
   if(d.workTime+1e-9<gatherPeriod(d))return;
   d.workTime=0;
   // Resolve again at completion. Earlier stations may have changed this cell.
+  if(d.id===FARM)return tendField(d);
   if(d.id===LOGGER)return cutTimber(d);
   const target=drillTarget(d);
   if(!target.reason)gatherBlock(d,target);
 }
 function gatherStatus(d){
   if(d.parcel)return d.blocked?'搬出待ち':'搬出中';
+  if(d.id===FARM)return fieldStatus(d,scanField(d));
   const status=d.id===LOGGER?treeTarget(d).reason:drillTarget(d).reason;
   return status||(d.id===LOGGER?'伐採中 ':'掘削中 ')+Math.floor((d.workTime||0)/gatherPeriod(d)*100)+'%';
 }
 function saveGatherer(d){
-  return {depth:d.depth,workTime:d.workTime};
+  return {depth:d.depth,workTime:d.workTime,seedId:d.seedId,seeds:d.seeds,extra:d.extra,till:d.till};
 }
 function restoreGatherer(d,r){
   const state=r.gather||{};
   d.paused=r.paused!==false;
   if(drillDepths.includes(state.depth))d.depth=state.depth;
-  if(d.id===LOGGER?r.parcel===LOG:drillingStone.has(r.parcel)){
+  if(d.id===FARM)restoreSeeder(d,state);
+  const valid=d.id===FARM?r.parcel===seedType(d)||r.parcel===HEMP:
+    d.id===LOGGER?r.parcel===LOG:drillingStone.has(r.parcel);
+  if(valid){
+    if(d.id===FARM&&r.parcel!==HEMP&&Number.isInteger(state.extra))d.extra=clamp(state.extra,0,2);
     d.parcel=r.parcel;
     d.travel=Number.isFinite(r.travel)?clamp(r.travel,0,parcelSeconds):0;
   }else if(Number.isFinite(state.workTime))d.workTime=clamp(state.workTime,0,gatherPeriod(d));
@@ -133,4 +139,91 @@ function growStumps(dt){
     if(typeof invalidate==='function')invalidate(x,z);
     stumps.delete(key);
   }
+}
+
+// As in hand planting, one unit is both seed and produce. The seed store
+// is separate from the current harvest, even when the two items match.
+const seedType=d=>d.seedId??WHEAT;
+const seedCapacity=9;
+function selectSeed(d,id){
+  if(d.id!==FARM||!Number.isInteger(id)||!plant[id]||freightMass(d))return false;
+  d.seedId=id;d.workTime=0;return true;
+}
+function acceptsSeed(d,id){
+  return d.id===FARM&&id===seedType(d)&&(d.seeds||0)<seedCapacity;
+}
+function receiveSeed(d,id){
+  if(!acceptsSeed(d,id))return false;
+  d.seeds=(d.seeds||0)+1;return true;
+}
+function supplySeeds(d){
+  const id=seedType(d),n=Math.min(inventory[id],seedCapacity-(d.seeds||0));
+  inventory[id]-=n;d.seeds=(d.seeds||0)+n;return n;
+}
+function restoreSeeder(d,state){
+  if(!selectSeed(d,state.seedId??WHEAT))return;
+  d.seeds=Number.isInteger(state.seeds)?clamp(state.seeds,0,seedCapacity):0;
+  d.till=state.till===true;
+}
+// Three rows opposite the outlet. Reach over the centre, then to either
+// side. A solid obstacle or partition stops that reach, even on a corner.
+function fieldReach(from,face){
+  const p=waterNext(from,face);
+  if(!inside(...p)||!canReachSoil(from,face)||solid(get(...p))||get(...p)===WATER)return null;
+  return p;
+}
+function canReachSoil(p,face){
+  return !details.panels.has(gridSide(p,face<4?0:2,face===2||face===4));
+}
+function scanField(d){
+  const state={open:[],ready:[],growing:0,other:0,grass:0,wait:Infinity};
+  const dir=mainExit(d)^1,side=sortExit(d);
+  let centre=pointOf(d);
+  for(let row=0;row<3;row++){
+    centre=fieldReach(centre,dir);
+    if(!centre)break;
+    for(const pos of [centre,fieldReach(centre,side),fieldReach(centre,side^1)]){
+      if(!pos)continue;
+      const [x,y,z]=shiftCell(pos,1,-1);
+      if(y<=BOTTOM||details.panels.has(gridKey(1,pos)))continue;
+      const id=get(x,y,z),key=index(x,y,z),c=crops.get(key);
+      if(id===GRASS){
+        if(protectedCell([x,y,z])||protectedCell(pos))continue;
+        if(!d.till){state.grass++;continue;}
+      }else if((id!==SOIL&&id!==SOIL_RICH)||get(...pos)!==AIR)continue;
+      if(c){
+        if(!c.paid||c.id!==seedType(d)){state.other++;continue;}
+        const left=plant[c.id].seconds-c.age;
+        if(left<=0)state.ready.push(c);
+        else{state.growing++;state.wait=Math.min(state.wait,Math.ceil(left/cropRate(c)));}
+      }else state.open.push({x,y,z,id,key});
+    }
+  }
+  return state;
+}
+function fieldStatus(d,f){
+  if(f.ready.length)return '収穫待ち '+f.ready.length+'株';
+  if(f.open.length&&d.seeds)return '種まき中';
+  if(f.growing)return '収穫まで'+f.wait+'秒';
+  if(f.open.length)return materials[seedType(d)][0]+'の種待ち';
+  if(f.grass)return '草地を耕してください';
+  return f.other?'別の作物・無償株を保護':'畑の位置を確認';
+}
+function tendField(d){
+  const f=scanField(d),c=f.ready[0];
+  if(c){
+    // Replant one in the same cell before exposing the remainder to freight.
+    c.age=0;d.parcel=c.id;d.extra=cropYield(c)-2;d.travel=0;d.blocked=false;
+    return;
+  }
+  if(!d.seeds||!f.open.length)return;
+  const {x,y,z,id,key}=f.open[0];
+  if(id===GRASS){
+    setBlock(x,y,z,SOIL);
+    if(grassOrFlower(get(x,y+1,z)))setBlock(x,y+1,z,AIR);
+    if(typeof invalidate==='function')invalidate(x,z);
+    d.parcel=HEMP;d.travel=0;d.blocked=false;
+  }
+  d.seeds--;
+  crops.set(key,{x,y,z,id:seedType(d),age:0,paid:true});
 }

@@ -38,12 +38,13 @@ function tickCrops(dt){
   growStumps(dt);
   for(const c of crops.values())c.age=Math.min(plant[c.id].seconds,c.age+dt*cropRate(c));
 }
+const cropYield=c=>get(c.x,c.y,c.z)===SOIL_RICH?4:3;
 function harvest(h){
   const c=cropUnderAim(h);
   if(!c)return '';
   if(c.age<plant[c.id].seconds)return cropLabel(h);
   crops.delete(heatKey(h));
-  const count=get(c.x,c.y,c.z)===SOIL_RICH?4:3;
+  const count=cropYield(c);
   if(!free&&c.paid)inventory[c.id]+=count;
   return materials[c.id][0]+'を収穫'+(free||!c.paid?'':'　＋'+count);
 }

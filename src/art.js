@@ -240,6 +240,12 @@ function materialArt(id,rect,edge){
     if(id===FORGE)r(11,1,3,9,h);
     return;
   }else if(isFreight(id)){
+    if(id===FARM){
+      r(1,9,14,5,d);r(3,8,10,3,c);r(7,1,2,8,'#74cb6f');
+      r(3,2,4,3,'#8fdd69');r(9,1,4,3,'#c4ee85');r(5,5,6,2,c);
+      for(const x of [2,7,12])r(x,12,2,3,'#ffd668');
+      return;
+    }
     if(id===LOGGER){
       r(1,7,14,7,c);r(2,10,12,2,d);r(8,3,5,7,d);
       for(let j=-3;j<=3;j++){const t=4-Math.floor(j*j/4);r(5-t,6+j,2*t+1,1,j%2?pale:h);}
