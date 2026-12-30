@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('466 items in 27 groups, with 309 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('468 items in 27 groups, with 311 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,27);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,466);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,309);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,468);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,311);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,398);
+  assert.equal(recipes.length,400);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -3334,4 +3334,15 @@ testGame('Geology: convergent ridges, fracture exposures and reproducible displa
     assert(planet.sites.some(s=>s.name==='造山帯'));
     assert.equal(get(x,BOTTOM,z),ROCK);
   }
+});
+
+testGame('Geology: a continuous river descends across chunk boundaries and exposes canyon walls',()=>{
+  generate({version:6,seed:107});
+  const site=planet.sites.find(s=>s.name==='大峡谷');let z=site.z,level=99;
+  for(let x=site.x;x>=186;x--){
+    const next=[0,1,-1,2,-2,3,-3].map(v=>planet.profile(x,z+v)).find(p=>p.river&&p.water<=level);
+    assert(next);z=next.z;level=next.water;
+    assert.equal(get(x,level,z),WATER);assert(solid(get(x,next.h,z)));
+  }
+  assert(planet.profile(site.x,site.z+21).h-planet.profile(site.x,site.z).h>24);
 });
