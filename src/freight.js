@@ -5,8 +5,10 @@ const horizontalPorts=[5,2,4,3],parcelSeconds=.5;
 let freightLine=[],freightClock=0,freightPriority=0;
 const linePorts=d=>d.id===HOPPER?[0,...horizontalPorts]:horizontalPorts;
 const mainExit=d=>d.exitFace??(d.id===HOPPER?0:2);
-const parcelExit=d=>mainExit(d);
-const beltDrive=d=>d.id===CONVEYOR;
+const sortExit=d=>horizontalPorts[(horizontalPorts.indexOf(mainExit(d))+(d.left?3:1))%4];
+const parcelExit=d=>d.id===SORTER&&d.filterId&&d.parcel===d.filterId?sortExit(d):mainExit(d);
+const beltPort=(d,i)=>mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
+const beltDrive=d=>d.id===CONVEYOR||d.id===SORTER;
 const freightMass=d=>d?.parcel?1:0;
 function freightNext(d,face){
   const p=pointOf(d),q=waterNext(p,face);
@@ -35,7 +37,7 @@ function linkFreight(){
   for(const d of queue)for(const i of horizontalPorts){
     const b=contact(d,i);
     if(!b||!beltDrive(b)||b.driven)continue;
-    if(mainExit(d)!==i&&mainExit(b)!==(i^1))continue;
+    if(!beltPort(d,i)&&!beltPort(b,i^1))continue;
     b.driven=true;queue.push(b);
   }
 }
@@ -103,6 +105,7 @@ function freightStatus(d){
   if(d.inhibited)return 'リレー停止';
   if(!d.driven)return '動力待ち';
   if(d.blocked)return '搬送先を確認';
+  if(d.id===SORTER&&!d.filterId)return '全て直進';
   if(d.id===HOPPER&&!d.parcel&&!isBox(freightNext(d,1)?.id))return '真上に収納が必要';
   return d.parcel?'搬送中':'荷待ち';
 }
@@ -112,8 +115,8 @@ function freightLabel(d){
 function saveFreight(){
   const parts=[];
   for(const d of devices.values())if(isFreight(d.id)){
-    const {key,id,exitFace,paused,parcel,travel,cursor}=d;
-    parts.push({key,id,exitFace,paused,parcel,travel,cursor});
+    const {key,id,exitFace,paused,parcel,travel,cursor,filterId,left}=d;
+    parts.push({key,id,exitFace,paused,parcel,travel,cursor,filterId,left});
   }
   return {clock:freightClock,priority:freightPriority,parts};
 }
@@ -127,6 +130,10 @@ function loadFreight(data){
     if(!d||d.id!==r.id||!isFreight(d.id))continue;
     if(linePorts(d).includes(r.exitFace))d.exitFace=r.exitFace;
     if(Number.isInteger(r.cursor)&&r.cursor>=0&&r.cursor<itemIds.length)d.cursor=r.cursor;
+    if(d.id===SORTER){
+      if(itemIds.includes(r.filterId))d.filterId=r.filterId;
+      d.left=r.left===true;
+    }
     d.paused=r.paused===true;
     if(putParcel(d,r.parcel)&&Number.isFinite(r.travel))d.travel=clamp(r.travel,0,parcelSeconds);
   }

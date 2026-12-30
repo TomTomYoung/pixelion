@@ -557,7 +557,8 @@ const LEVER=product('lever','信号レバー','ed9940','lever',1,[[SWITCH,1],[IR
 family='物流・自動化';
 const CONVEYOR=product('conveyor','ベルトコンベア','e19436','conveyor',4,[[DRIVE_BELT,1],[AXLE,2],[IRON,1]],'出力方向に並べ、横に風力発電機か回転軸を接続。R で荷物を載せる',[MALLET]);
 const HOPPER=product('hopper','ホッパー','598da9','hopper',1,[[IRON,3],[CHEST,1],[BOLT,2]],'真上の収納から1個ずつ取り出す。重力で下または横へ搬送',[MALLET]);
-const isFreight=id=>id>=CONVEYOR&&id<=HOPPER;
+const SORTER=product('sorter','仕分け機','42bab0','sorter',1,[[CONVEYOR,1],[CIRCUIT,1],[SWITCH,1]],'指定した品を横へ分岐。ほかの品は直進。R で品目と方向を設定');
+const isFreight=id=>id>=CONVEYOR&&id<=SORTER;
 const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;

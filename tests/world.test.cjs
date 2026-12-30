@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('420 items in 24 groups, with 284 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('421 items in 24 groups, with 285 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,24);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,420);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,284);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,421);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,285);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,360);
+  assert.equal(recipes.length,361);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2438,4 +2438,23 @@ testGame('Freight: gravity hopper takes turns across stock, never pulls through 
   h.paused=true;storeGame();restoreGame();turnDrive(2);assert.equal(boxTotal(top),4);
   devices.get(h.key).paused=false;turnDrive(3);
   assert.equal(boxTotal(top),0);assert.equal(chests.get(bottom)[WOOD],3);assert.equal(chests.get(bottom)[LOG],3);
+});
+
+testGame('Freight: sorter follows both relative branches, feeds power around a bend and holds blocked matches',()=>{
+  const part=(x,z,id)=>{setBlock(x,49,z,id);return devices.get(index(x,49,z));};
+  const d=part(50,50,SORTER);d.filterId=LOG;
+  for(const face of horizontalPorts)for(const left of [true,false]){
+    d.exitFace=face;d.left=left;
+    const [a,,b]=facesAround[face];
+    assert.deepEqual(facesAround[sortExit(d)],[left?b||0:-b||0,0,left?-a||0:a||0]);
+  }
+  d.exitFace=2;d.left=false;
+  part(49,50,WIND);part(51,50,CHEST);part(50,51,CONVEYOR);part(50,52,CHEST);
+  const east=index(51,49,50),south=index(50,49,52);
+  const belt=devices.get(index(50,49,51));belt.exitFace=4;
+  putParcel(d,LOG);turnDrive(1);assert.equal(chests.get(south)[LOG],1);
+  putParcel(d,WOOD);turnDrive(.5);assert.equal(chests.get(east)[WOOD],1);
+  d.left=true;putParcel(d,LOG);turnDrive(2);assert(d.blocked);assert.equal(boxTotal(east),1);
+  storeGame();restoreGame();part(50,49,CHEST);turnDrive(.5);
+  assert.equal(chests.get(index(50,49,49))[LOG],1);assert.equal(boxTotal(east),1);
 });
