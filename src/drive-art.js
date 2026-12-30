@@ -481,6 +481,19 @@ function gatherArt(box,d,trim,lamp){
     box(0,.087,.385*s,.97,.174,.19,'#344658');
     box(-.354,.46,.385*s,.139,.63,.134,trim);
   }
+  if(d.id===LOGGER){
+    const u=-.246-.13*Math.sin(phase*Math.PI);
+    box(.132,.43,0,.38,.47,.55,'#35485e');
+    box(-.05,.51,0,.52,.16,.155,trim);
+    for(let j=0;j<12;j++){
+      const t=j*Math.PI/6+phase*Math.PI*6;
+      box(u+.21*Math.sin(t),.51+.21*Math.cos(t),0,.123,.123,.091,j%2?'#b3c9d4':'#e9f4ec');
+    }
+    box(u,.51,0,.312,.312,.082,'#6d8398');
+    box(u,.51,0,.119,.119,.139,trim);
+    if(d.parcel)box(.366,.41,0,.22,.254,.25,materials[LOG][1]);
+    return;
+  }
   const drop=.147*Math.sin(phase*Math.PI);
   box(0,.55-drop/2,0,.177,.43+drop,.177,'#a3c6d8');
   box(0,.66-drop,0,.413,.164,.41,'#334455');

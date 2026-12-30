@@ -561,7 +561,8 @@ const SORTER=product('sorter','仕分け機','42bab0','sorter',1,[[CONVEYOR,1],[
 const HANDLER=product('handler','搬送アーム','da7444','handler',1,[[AXLE,1],[PINION,1],[IRON_ROD,1],[BOLT,2]],'背面の収納か加工機から1個取り、正面へ渡す。回転軸などで駆動',[METAL_VISE]);
 const ASSEMBLER=product('assembler','自動工作機','4f99ae','assembler',1,[[HANDLER,1],[LOGIC,1],[GEARBOX,1],[IRON,2]],'R で工作を選び、材料と工具を補充。動力で2秒ごとに工作し、完成品はアームで取り出せる',[METAL_VISE]);
 const MINER=product('miner','自動採掘機','e99536','miner',1,[[STEEL_PICK,1],[GEARBOX,1],[THREADED_BAR,2],[HOPPER,1]],'真下の自然地層を掘削。R で深さと搬出方向を選んで始動。横に動力と収納箱かコンベアを接続',[METAL_VISE]);
-const isGatherer=id=>id===MINER;
+const LOGGER=product('logger','自動伐採機','bc5941','logger',1,[[BRONZE_AXE,1],[AXLE,1],[GEARBOX,1],[STEEL,2]],'搬出口の反対側にある天然木を上から伐採。切り株と葉を残して再生を待つ。R で始動',[METAL_VISE]);
+const isGatherer=id=>id===MINER||id===LOGGER;
 const isFreight=id=>id>=CONVEYOR&&id<=ASSEMBLER||isGatherer(id);
 const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
