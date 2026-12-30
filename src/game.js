@@ -396,6 +396,7 @@ function draw(t){
     g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
   }
   $('hud').classList.toggle('sailing',!!sailing);
+  if(!onTitle)drawBerths(g,t,eye);
   if(sailing)drawBoat(g,t);
   else if(mode==='playing'&&vessel?.flying){
     engineGlow(g,t);

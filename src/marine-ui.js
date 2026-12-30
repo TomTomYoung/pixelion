@@ -63,13 +63,25 @@ function boatCamera(){
   }
   return eye?{eye,yaw,pitch,showAvatar:true}:{eye:eyePos(),yaw,pitch,showAvatar:false};
 }
+function drawBerths(g,t,eye){
+  for(const a of berths){
+    if(a===sailing||Math.hypot(...a.lo.map((n,i)=>n-eye[i]))>42)continue;
+    const s=boatPlans[a.type];
+    if(a.revision!==hullRevision){
+      const b=inspectHull(a.lo,a.hi);
+      a.rig=b.error?null:s.rig(b);
+      a.revision=hullRevision;
+    }
+    if(a.rig)s.draw(g,t,false,a);
+  }
+}
 function drawBoat(g,t){
   const a=sailing,s=boatPlans[a.type],moving=a.clock>0&&a.pace>0;
   const [dx,dz]=a.heading;
   const x=(a.lo[0]+a.hi[0]+1)/2,z=(a.lo[2]+a.hi[2]+1)/2,y=a.lo[1];
   const r=(dx?a.hi[0]-a.lo[0]:a.hi[2]-a.lo[2])*.5+.5;
   const beam=(dz?a.hi[0]-a.lo[0]:a.hi[2]-a.lo[2])*.5+.5;
-  const part=(u,h,v,w,b,d,c,angle=0)=>g.cuboid(x-dz*u+dx*v,y+h,z+dx*u+dz*v,dx?d:w,b,dx?w:d,c,angle);
+  const part=(u,h,v,w,b,d,c,angle=0)=>g.cuboid(x-dz*u+dx*v,y+h,z+dx*u+dz*v,Math.abs(dx)>.75?d:w,b,Math.abs(dx)>.75?w:d,c,angle);
   if(moving)for(const sign of [-1,1])for(let i=0;i<10;i++){
     const j=(t*1.3+i*.31)%3;
     part(sign*(beam*.7+j*.38),-.04,-r-j,.22,.045,.24,i%3?'#acf2ef':'#ffffff');
@@ -102,4 +114,29 @@ boatPlans[1].draw=(g,t,moving,a)=>{
       g.v[i+2-axis]=pivot[2-axis]+u*Math.sin(sweep)+z*Math.cos(sweep);
     }
   }
+};
+
+// Each strip shares the next strip's edge. Billow along the downwind
+// vector, leaving the authored mast and cloth block in the middle.
+boatPlans[2].draw=(g,t,moving,a)=>{
+  const [x,y,z]=a.rig.map((v,i)=>a.lo[i]+v+.5);
+  const s=sailingWeather(),ang=s.wind*Math.PI/4,wx=-Math.sin(ang),wz=Math.cos(ang);
+  const reef=s.kind==='storm',drop=reef?1.1:2.12;
+  const height=y+.68;
+  const vertex=(u,v)=>{
+    const bow=.58+Math.sin(v*Math.PI)*(.18+.035*s.speed)+.04*Math.sin(4*t+3*u+5*v);
+    const across=u*(1.72+.18*v);
+    return [x+wz*across+wx*bow,height-drop*v,z-wx*across+wz*bow];
+  };
+  g.cuboid(x,y+.77,z,.14,1.6,.14,'#77472e');
+  for(const v of [0,1])for(let k=-10;k<=10;k++)
+    g.cuboid(...vertex(k/10,v),.205,.105,.205,'#75402b');
+  for(let i=-6;i<6;i++)for(let j=0;j<10;j++){
+    const pts=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([u,v])=>vertex(u/6,v/10));
+    const trim=j===0||j===9||i===-6||i===5;
+    const mark=Math.abs(i+.5)+Math.abs(j-4.5)<=2;
+    const tint=rgb(trim?'#18939b':mark?'#e16a32':i%2?'#fff2cd':'#f6dfb3');
+    g.quad(pts,flat,tint);g.quad(pts.reverse(),flat,tint);
+  }
+  for(let j=0;j<10;j++)g.cuboid(x+wx*j*.097,y+1.32+.057*Math.sin(t*6-.7*j),z+wz*j*.097,.14,.34-.024*j,.14,'#fe6434');
 };
