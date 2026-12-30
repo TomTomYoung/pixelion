@@ -3865,3 +3865,24 @@ testGame('Marine: a canvas on two logs, following wind, calm, reefing, beating a
   assert.equal(launchBoat(2),'');assert.equal(berths.length,1);
   setBlock(...pos,WOOD);assert.match(seaStep(0,1),/原木/);
 });
+
+testGame('Marine: paddle steamer uses the onboard hearth, accepts logistics, does not spend drive fuel on collision and reloads',()=>{
+  Object.assign(player,{x:9.5,y:1,z:14.5,yaw:0,fly:false,grounded:true});
+  const spec=boatPlans[3];
+  free=true;assert.equal(layBoat(spec,wetColumn(9,-1,11)),'');free=false;
+  player.z=11.5;const b=surveyBoat(),d=paddleEngine(b);
+  assert.match(launchBoat(3),/点火/);
+  assert.equal(takeFuel(d,COAL),true);assert(!fires.has(d.key));
+  assert.match(stokeBoat(b),/火打ち/);inventory[IGNITER]=1;assert.match(stokeBoat(b),/燃焼/);
+  assert.equal(launchBoat(3),'');
+  const k=d.key;setBlock(9,0,6,ROCK);
+  assert.match(seaStep(2,-1),/塞が/);assert.equal(fuelSeconds.get(k),180);
+  setBlock(9,0,6,AIR);assert.equal(seaStep(2,-1),'');assert.notEqual(k,d.key);
+  assert(!fuelSeconds.has(k));assert(fires.has(d.key));assert.equal(fuelSeconds.get(d.key),179.5);
+  tickFuel(151);assert.equal(takeFuel(d,FUEL),true);assert.equal(fuelSeconds.get(d.key),88.5);
+  assert(storeGame());restoreGame();const newEngine=paddleEngine(surveyBoat());
+  assert.equal(fuelSeconds.get(newEngine.key),88.5);
+  assert.equal(launchBoat(3),'');tickFuel(89);assert.match(seaStep(0,1),/点火/);
+  assert(!fires.has(newEngine.key));sailing=null;
+  setBlock(9,2,8,AIR);assert(!paddleRig(surveyBoat()));
+});
