@@ -12,8 +12,8 @@ function stockTarget(hit){
   return a&&livestock[a.species]&&clearSight(eyePos(),foodCentre(a),'edit')?a:null;
 }
 function stockRecord(a){
-  const {species,node,home,hp,gone,bond,order,growth,rest,produce}=a;
-  return {species,node,home,hp,gone,bond,order,growth,rest,produce};
+  const {species,node,home,hp,gone,bond,order,growth,rest,produce,satiety,roaming}=a;
+  return {species,node,home,hp,gone,bond,order,growth,rest,produce,satiety,roaming};
 }
 function stockAnimal(species,node,record={},i=0){
   const limit=gameSpecies[species][1],n=(x,max,min=0)=>Number.isFinite(x)?clamp(x,min,max):min;
@@ -22,6 +22,7 @@ function stockAnimal(species,node,record={},i=0){
   const a={species,home:valid(record.home)?record.home:node,wait:i*.21,yaw:i,phase:0,
     hp:Number.isInteger(record.hp)?n(record.hp,limit,1):limit,gone:bond?0:n(record.gone,55),
     bond,order:Object.hasOwn(orders,record.order)?record.order:'stay',growth:n(record.growth,60),
+    roaming:record.roaming===true,satiety:n(record.satiety,45),
     rest:n(record.rest,90),produce:n(record.produce,45)};
   positionFood(a,valid(record.node)?record.node:node);
   return a;

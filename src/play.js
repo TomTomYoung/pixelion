@@ -52,7 +52,7 @@ function setBlock(x,y,z,t){
   if(!inside(x,y,z)||y===BOTTOM)return;
   const key=index(x,y,z);
   if(typeof movingTimber!=='undefined')movingTimber.delete(key);
-  streams.delete(key);crops.delete(key);
+  streams.delete(key);crops.delete(key);regrowth.delete(key);grazeDrops.delete(key);
   hullRevision++;trackDevice(x,y,z,t);
   if(lightSource(t))litBlocks.set(key,[x+.5,y+.5,z+.5]);
   else litBlocks.delete(key);

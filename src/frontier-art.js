@@ -36,7 +36,7 @@ function animalArt(g,a,t){
     g.cuboid(a.x,h-.25,a.z,.12,.12,.12,'#fff298',0,1);
   }
   atYaw(g,[a.x,a.y,a.z],a.yaw,()=>{
-    const part=(...args)=>g.cuboid(...args.map((v,i)=>a.growth&&i<6?v*.66:v));
+    const part=(...args)=>g.cuboid(...args.map((v,i)=>i<6?v*(a.growth?.66:1)*(a.sleeping&&(i===1||i===4)?.6:1):v));
     if(a.bond)part(0,height+.035,.24,bird?.3:.43,bird?.11:.4,.1,'#1abbab');
     if(canine||horse){
       part(0,height+.06,-.43,.12,.31,.15,canine?'#f0e0ca':'#422c33');
@@ -97,9 +97,12 @@ function cropArt(g,t,c){
     else if(kind.shape==='cob')box(a+.04,H*.85,d,.135,.26,.15,fruit,.22);
     else for(let j=0;j<3;j++)box(a+.055,H-j*.085,d,.09,.093,.09,fruit);
   }
+  if(c.pollinated&&p<1)for(const side of [-1,1])
+    box(side*.065,h+.22,.08,.075,.075,.075,'#ffcf31',.7);
   if(p>=1)box(0,.94+.035*Math.sin(t*3),0,.095,.095,.095,'#ffe57c',.75);
 }
 function frontierArt(g,t,eye){
+  natureArt(g,t,eye);
   driveArt(g,eye);
   for(const c of crops.values())if(Math.hypot(c.x-eye[0],c.y-eye[1],c.z-eye[2])<36)cropArt(g,t,c);
   for(const spark of sparks){

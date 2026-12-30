@@ -6,7 +6,7 @@ function trackDevice(x,y,z,id){
   const k=index(x,y,z);
   if(hauling?.key===k)unhitch();
   burning.delete(k);fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
-  if(isShipDevice(id)||mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER,GEO_GEN].includes(id))
+  if(isShipDevice(id)||mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER,GEO_GEN,CATCHER,APIARY].includes(id))
     devices.set(k,rotary(id)?{id,x,y,z,key:k,axis:0,angle:0,rpm:0}:{id,x,y,z,key:k});
   if(isGatherer(id))devices.get(k).paused=true;
 }
@@ -16,7 +16,7 @@ const fuelSeconds=new Map(),fuelTime=new Map([[FUEL,60],[COAL,180],[REFINED,240]
 const crops=new Map();
 function cropUnderAim(h){return h&&!h.panel?crops.get(heatKey(h)):null;}
 function soilReady(h){
-  return h&&!h.panel&&[SOIL,SOIL_RICH].includes(get(h.x,h.y,h.z))&&h.adj?.[1]===h.y+1;
+  return h&&!h.panel&&sowable(get(h.x,h.y,h.z))&&h.adj?.[1]===h.y+1;
 }
 function sow(h,id){
   if(!plant[id]||!soilReady(h))return '土か培養土の上面を狙おう';
@@ -30,13 +30,13 @@ function sow(h,id){
 }
 function cropRate(c,sky=farmClimate(c)){
   const watered=sky.wet||c.moisture>0||adjacentWater(c)||irrigated(c);
-  return (get(c.x,c.y,c.z)===SOIL_RICH?2:1)*(watered?1.5:1)*sky.factor;
+  return (richBed(get(c.x,c.y,c.z))?2:1)*(watered?1.5:1)*sky.factor;
 }
 function cropLabel(h){
   const c=cropUnderAim(h);if(!c)return '';
   const left=plant[c.id].seconds-c.age;
   const s=farmClimate(c);
-  return materials[c.id][0]+(left<=0?'　収穫できます':'　あと約'+Math.ceil(left/cropRate(c,s))+'秒'+
+  return materials[c.id][0]+(c.pollinated?' ・ 受粉済 ＋1':'')+(left<=0?'　収穫できます':'　あと約'+Math.ceil(left/cropRate(c,s))+'秒'+
     (s.wet||c.moisture>0?' ・ 湿潤':'')+(!s.lit?' ・ 夜間':'')+(s.chill?' ・ 低温':''));
 }
 function tickCrops(dt){
@@ -44,11 +44,11 @@ function tickCrops(dt){
   for(const c of crops.values()){
     const s=farmClimate(c),wet=s.wet?dt:Math.min(dt,c.moisture||0);
     const growth=wet*cropRate(c,s);
-    c.moisture=s.wet?35:Math.max(0,(c.moisture||0)-dt);
+    c.moisture=s.wet?(get(c.x,c.y,c.z)===HERBAL_SOIL?90:35):Math.max(0,(c.moisture||0)-dt);
     c.age=Math.min(plant[c.id].seconds,c.age+growth+(dt-wet)*cropRate(c,s));
   }
 }
-const cropYield=c=>get(c.x,c.y,c.z)===SOIL_RICH?4:3;
+const cropYield=c=>(richBed(get(c.x,c.y,c.z))?4:3)+(c.pollinated?1:0);
 function harvest(h){
   const c=cropUnderAim(h);
   if(!c)return '';
@@ -62,9 +62,9 @@ function restoreCrops(data){
   if(!Array.isArray(data))return;
   for(const c of data){
     if(!c||![c.id,c.x,c.y,c.z].every(Number.isInteger)||!plant[c.id]||
-       !inside(c.x,c.y+1,c.z)||![SOIL,SOIL_RICH].includes(get(c.x,c.y,c.z))||
+       !inside(c.x,c.y+1,c.z)||!sowable(get(c.x,c.y,c.z))||
        get(c.x,c.y+1,c.z)!==AIR||!Number.isFinite(c.age))continue;
-    crops.set(heatKey(c),{x:c.x,y:c.y,z:c.z,id:c.id,age:clamp(c.age,0,plant[c.id].seconds),moisture:Number.isFinite(c.moisture)?clamp(c.moisture,0,35):0,paid:c.paid===true});
+    crops.set(heatKey(c),{x:c.x,y:c.y,z:c.z,id:c.id,age:clamp(c.age,0,plant[c.id].seconds),moisture:Number.isFinite(c.moisture)?clamp(c.moisture,0,get(c.x,c.y,c.z)===HERBAL_SOIL?90:35):0,pollinated:c.pollinated===true,paid:c.paid===true});
   }
 }
 const burning=new Map();
@@ -296,7 +296,7 @@ function stockHerd(saved=[]){
     herd.push(stockAnimal(species,[x,y,z],r,herd.length));
   }
   if(Array.isArray(saved))for(const r of saved.slice(homes.length+habitatHomes.length,48)){
-    if(r?.bond&&livestock[r.species]&&Array.isArray(r.node)&&r.node.length===3&&r.node.every(Number.isInteger)&&inside(...r.node))
+    if(((r?.bond&&livestock[r.species])||(r?.roaming&&[0,1,2,3,6,7].includes(r.species)))&&Array.isArray(r.node)&&r.node.length===3&&r.node.every(Number.isInteger)&&inside(...r.node))
       herd.push(stockAnimal(r.species,r.node,r));
   }
 }
@@ -325,11 +325,12 @@ function tickHerd(dt){
         }else a.wait=.3;
         continue;
       }
+      if(a.sleeping)continue;
       const options=foodNeighbors(a.node).filter(n=>Math.hypot(n[0]-a.home[0],n[2]-a.home[2])<5&&
         !herd.some(b=>b!==a&&!b.gone&&[b.node,b.to].some(m=>m&&n[0]===m[0]&&n[2]===m[2])));
-      a.to=options[Math.floor(hash(a.node[0],a.node[2],Math.floor(a.phase))*options.length)]||null;
+      a.to=ecologyMove(a,options)||options[Math.floor(hash(a.node[0],a.node[2],Math.floor(a.phase))*options.length)]||null;
       if(a.to)a.yaw=Math.atan2(a.to[0]-a.node[0],a.to[2]-a.node[2]);
-      a.wait=1.6+hash(a.species,Math.floor(a.phase))*3;
+      a.wait=a.alert?.1:1.6+hash(a.species,Math.floor(a.phase))*3;
     }
   }
 }
@@ -344,7 +345,7 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {water:saveWater(),interior:saveInterior(),leisure:saveLeisure(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,oil:saveOil(),stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {nature:saveNature(),water:saveWater(),interior:saveInterior(),leisure:saveLeisure(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,oil:saveOil(),stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   resetWater();resetFreight();circuit=null;
@@ -354,7 +355,7 @@ function resetFrontier(){
 function loadFrontier(saved){
   loadWater(saved?.water);loadInterior(saved?.interior);loadLeisure(saved?.leisure);
   loadShots(saved?.shots);loadPieces(saved?.pieces);
-  restoreOil(saved?.oil);stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);loadFreight(saved?.freight);restoreHeat(saved?.heat);restoreCrops(saved?.crops);restoreStumps(saved?.stumps);
+  restoreOil(saved?.oil);stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);loadFreight(saved?.freight);restoreHeat(saved?.heat);restoreCrops(saved?.crops);loadNature(saved?.nature);restoreStumps(saved?.stumps);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
       kindle(h,Math.min(12,h.life));
@@ -488,7 +489,7 @@ function tickFrontier(dt){
   for(const d of devices.values())if(d.aim?.wait)d.aim.wait=Math.max(0,d.aim.wait-dt);
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   const counterMessage=tickCounters(dt);
-  tickHerd(dt);rollCart(dt);
+  tickNature(dt);tickHerd(dt);rollCart(dt);
   let fuelMessage='',left=dt;
   // Settle burn time at each possible delivery, even on a long frame.
   // Otherwise the conveyor would see an outdated fuel level until dt ends.

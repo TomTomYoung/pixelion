@@ -337,6 +337,30 @@ function makeGeology(seed,version,ids){
     }
     // Subsurface and surface detail passes.
   }
+  // Recompute the same grove from both sides of a chunk boundary.
+  // Roots live in disjoint 8-block squares, so no claim depends on load order.
+  function woodland(a,x0,z0){
+    if(version<12||zone(x0))return;
+    for(let x=x0-8;x<x0+24;x+=8)for(let z=z0-8;z<z0+24;z+=8){
+      const u=x+1+Math.floor(rand(x,z,901)*6),v=z+1+Math.floor(rand(x,z,902)*6);
+      if(Math.max(u,v)<194||u<3||v<3||u>size-4||v>size-4)continue;
+      const forest=noise(u,v,59,133);
+      if(forest<.38||rand(x,z,900)>forest*.89)continue;
+      const p=profile(u,v),h=p.h;
+      if(h<3||h>49||p.river||p.shore||p.volcanic||p.ice||p.dune||p.cave||p.fault||p.coastal||p.cliff)continue;
+      const pine=h>=24||v>775,stem=3+Math.floor(rand(u,v,903)*3);
+      const leaf=pine?ids.LEAF:rand(u,v,905)<.15?ids.BLOOM:rand(u,v,906)<.19?ids.GOLD:ids.LEAF;
+      for(let i=Math.max(x0,u-2);i<=Math.min(x0+15,u+2);i++)
+        for(let j=Math.max(z0,v-2);j<=Math.min(z0+15,v+2);j++){
+          const d=Math.hypot(i-u,j-v),at=offset(i,h,j);
+          if(!d)for(let k=1;k<=stem;k++)a[at+k]=ids.LOG;
+          for(let k=-1;k<=(pine?3:2);k++){
+            if(d>(pine?(k===1?1.6:k<0?2.2:k===3?0:1.1):k===2?1.35:2.26))continue;
+            if(!a[at+stem+k])a[at+stem+k]=leaf;
+          }
+        }
+    }
+  }
   function fetchChunk(x,z){
     const k=keyOf(x,z);
     if(k===recent)return data;
@@ -346,6 +370,7 @@ function makeGeology(seed,version,ids){
       a=new Uint16Array(chunk*chunk*height);
       const x0=x&~15,z0=z&~15;
       for(let u=x0;u<x0+chunk;u++)for(let v=z0;v<z0+chunk;v++)column(a,u,v);
+      woodland(a,x0,z0);
       for(const [i,id] of edits.get(k)||[])a[i]=id;
       if(cache.size>=limit)cache.delete(cache.keys().next().value);
     }

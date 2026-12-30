@@ -173,6 +173,8 @@ function activateTarget(){
   if(hit?.panel)return useButton();
   if(cropUnderAim(hit)){toast(harvest(hit));updateHud();storeGame();return;}
   if(isBurning(hit)){putOut(hit);toast('消火しました');storeGame();return;}
+  const picked=gatherNature(hit);
+  if(picked){toast(picked);updateHud();storeGame();sfx('tap');return;}
   if(hit&&!usable(hit.id)&&actionName(hit.id)){
     toast(useDevice(hit));updateHud();sfx('tap');storeGame();return;
   }

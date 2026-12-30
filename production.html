@@ -32,7 +32,7 @@
   const root=document.getElementById('px-production');
   const find=s=>root.querySelector(s);
   const selector=find('#px-item'),quantity=find('#px-quantity'),result=find('#px-result');
-  const {rows,groups,icons}=/*DATA*/;
+  const {rows,groups,icons,prefix}=/*DATA*/;
   /*PLANNER*/
   const create=(tag,cls='',text='')=>{
     const el=document.createElement(tag);
@@ -51,7 +51,7 @@
   function name(id,size=24){
     const wrap=create('span','px-name');
     if(icons[id]){
-      const img=create('img','px-pic');img.alt='';img.width=img.height=size;img.src=icons[id];wrap.append(img);
+      const img=create('img','px-pic');img.alt='';img.width=img.height=size;img.src=prefix+icons[id];wrap.append(img);
     }
     wrap.append(rows[id].name);return wrap;
   }
@@ -147,7 +147,7 @@
     }else{
       const source=create('div','viz-row');
       const [place,...xyz]=row.site;
-      source.append(name(id,32),'× '+n,create('span','','固定の14島 ・ '+place+' （'+xyz.join(', ')+'）'));
+      source.append(name(id,32),'× '+n,create('span','',xyz.length?'固定の14島 ・ '+place+' （'+xyz.join(', ')+'）':place));
       box.append(source);
     }
     const clay=Object.keys(rows).find(i=>rows[i].name==='粘土');
