@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('479 items in 27 groups, with 322 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('483 items in 27 groups, with 326 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,27);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,479);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,322);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,483);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,326);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,411);
+  assert.equal(recipes.length,415);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -3383,4 +3383,14 @@ testGame('Geology: continental wells share reserves with the pump, and belts fol
   const s=planet.sites.find(s=>s.name==='断層の露頭');
   for(let i=-8;i<=8;i++)for(let y=-30;y<52;y++)if([COPPER_ORE,SILVER_ORE].includes(get(s.x+i,y,s.z)))found=true;
   assert(found);
+});
+
+testGame('Geology: glacial trough, leeward dune and sea arch with a solid roof',()=>{
+  generate({version:10,seed:2});
+  const top=s=>get(s.x,planet.profile(s.x,s.z).h,s.z);
+  const pick=name=>planet.sites.find(s=>s.name===name);
+  const a=pick('氷河の谷'),b=pick('赤砂の砂丘'),c=pick('海食アーチ');
+  assert.equal(top(a),GLACIER);assert.equal(top(b),RED_SAND);
+  assert(planet.profile(a.x,a.z+38).h>planet.profile(a.x,a.z).h+15);
+  for(let i=-15;i<=15;i++){assert.equal(get(c.x,-1,c.z+i),WATER);assert.equal(get(c.x,5,c.z+i),AIR);assert(solid(get(c.x,14,c.z+i)));}
 });
