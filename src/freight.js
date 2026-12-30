@@ -7,8 +7,8 @@ const linePorts=d=>d.id===HOPPER?[0,...horizontalPorts]:horizontalPorts;
 const mainExit=d=>d.exitFace??(d.id===HOPPER?0:2);
 const sortExit=d=>horizontalPorts[(horizontalPorts.indexOf(mainExit(d))+(d.left?3:1))%4];
 const parcelExit=d=>d.id===SORTER&&d.filterId&&d.parcel===d.filterId?sortExit(d):mainExit(d);
-const beltPort=(d,i)=>d.id===ASSEMBLER||mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
-const beltDrive=d=>d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||d.id===ASSEMBLER;
+const beltPort=(d,i)=>isGatherer(d.id)||d.id===ASSEMBLER||mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
+const beltDrive=d=>isGatherer(d.id)||d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||d.id===ASSEMBLER;
 const freightMass=d=>d?.id===ASSEMBLER?workMass(d):d?.parcel?1:0;
 function freightNext(d,face){
   const p=pointOf(d),q=waterNext(p,face);
@@ -44,7 +44,7 @@ function linkFreight(){
 }
 const lineEnabled=d=>d.driven&&!d.paused&&!d.inhibited;
 function putParcel(d,id){
-  if(d.id===ASSEMBLER)return false;
+  if(d.id===ASSEMBLER||isGatherer(d.id))return false;
   if(!isFreight(d.id)||d.parcel||!itemIds.includes(id))return false;
   d.parcel=id;d.travel=0;d.blocked=false;return true;
 }
@@ -74,6 +74,7 @@ function handlerAccepts(d,id){
   if(d.filterId&&id!==d.filterId)return false;
   const next=freightNext(d,mainExit(d));
   if(!next||!next.id)return false;
+  if(isGatherer(next.id))return false;
   if(next.id===ASSEMBLER)return acceptsPart(next.device,id);
   if(processing[next.id]){
     const p=millRecipe(next.device);
@@ -118,6 +119,7 @@ function advanceFreight(dt){
   for(const d of freightLine)if(lineEnabled(d)){
     if(d.id===ASSEMBLER)runOrder(d,dt);
     if(d.parcel)d.travel=Math.min(parcelSeconds,d.travel+dt);
+    else if(isGatherer(d.id))runGatherer(d,dt);
   }
   if(freightClock+1e-9<parcelSeconds)return;
   freightClock=0;
@@ -139,6 +141,7 @@ function freightStatus(d){
   if(d.paused)return '一時停止';
   if(d.inhibited)return 'リレー停止';
   if(!d.driven)return '動力待ち';
+  if(isGatherer(d.id))return gatherStatus(d);
   if(d.id===ASSEMBLER)return orderWait(d)||'工作中 '+Math.floor(d.job.seconds*50)+'%';
   if(d.blocked)return '搬送先を確認';
   if(d.id===SORTER&&!d.filterId)return '全て直進';
@@ -154,7 +157,8 @@ function saveFreight(){
   const parts=[];
   for(const d of devices.values())if(isFreight(d.id)){
     const {key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job}=d;
-    parts.push({key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job});
+    parts.push({key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job,
+      gather:isGatherer(id)?saveGatherer(d):undefined});
   }
   return {clock:freightClock,priority:freightPriority,parts};
 }
@@ -173,6 +177,7 @@ function loadFreight(data){
       d.left=r.left===true;
     }
     if(d.id===ASSEMBLER)restoreOrder(d,r.job);
+    if(isGatherer(d.id)){restoreGatherer(d,r);continue;}
     d.paused=r.paused===true;
     if(putParcel(d,r.parcel)&&Number.isFinite(r.travel))d.travel=clamp(r.travel,0,parcelSeconds);
   }

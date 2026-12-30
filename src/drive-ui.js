@@ -13,7 +13,7 @@ function openDrive(d){
   }
   function refresh(message=''){
     solveDrive();root.replaceChildren();
-    label(materials[d.id][0]+'　'+(d.id===ASSEMBLER?freightStatus(d):driveLabel(d)),'h3');
+    label(materials[d.id][0]+'　'+(d.id===ASSEMBLER||isGatherer(d.id)?freightStatus(d):driveLabel(d)),'h3');
     if(isFreight(d.id))freightPanel(d,label,action);
     if(isControl(d.id))signalControls(d,label,action);
     if(isMotion(d.id))motionControls(d,label,action);
@@ -29,7 +29,7 @@ function openDrive(d){
     if(processing[d.id])machinePanel(d,label,action);
     if(d.id===WHEEL)action('handCrank',d.hand?'手回しを止める （残り'+Math.ceil(d.hand)+'秒）':'手で回す ・ 20秒',()=>{d.hand=d.hand?0:20;});
     const help=d.jam?(d.id===MAINSPRING?'動力が競合しています。クラッチで別の動力源を切り離してください。':'大歯車同士の干渉、動力の競合、360 rpm 超過を確認してください。'):itemHelp[d.id];
-    if(message||![LOGIC,TIMER,ASSEMBLER].includes(d.id))label(message||help).setAttribute('role','status');
+    if(message||!isGatherer(d.id)&&![LOGIC,TIMER,ASSEMBLER].includes(d.id))label(message||help).setAttribute('role','status');
     const done=label('ゲームに戻る','button');done.className='primary';done.id='finishWorks';done.onclick=back;
   }
   refresh();
@@ -183,6 +183,7 @@ function freightChoice(label,title,ids,value){
   return select;
 }
 function freightPanel(d,label,action){
+  if(isGatherer(d.id))return gatherPanel(d,label,action);
   action('pauseLine',d.paused?'運転を再開':'一時停止',()=>{d.paused=!d.paused;});
   if(d.id===ASSEMBLER)return orderPanel(d,label,action);
   if(d.id===HOPPER){
@@ -239,4 +240,22 @@ function orderPanel(d,label,action){
   action('collectOrder','完成品を回収',()=>{collectOrder(d);},!j.ready);
   action('emptyOrder','すべて取り出す',()=>{collectOrder(d,true);},!workMass(d));
   label(workMass(d)?'品目を変えるときは、中身をすべて取り出します。':'材料はコンベアからも受け取れます。完成品は搬送アームで取り出せます。');
+}
+
+function gatherPanel(d,label,action){
+  action('pauseLine',d.paused?'運転開始':'一時停止',()=>{d.paused=!d.paused;});
+  if(d.id===MINER){
+    const t=drillTarget(d);
+    label(t.reason||('次の地層 ・ '+materials[t.id][0]+'　Y '+geologicalY(t.y)+'（真下'+(d.y-t.y)+'マス）'));
+    label('掘る深さ ・ 本体から下へ');
+    for(const n of drillDepths)action('depth'+n,n?n+'マス':'岩盤まで',()=>{
+      d.depth=n;d.workTime=0;
+    },n===drillLimit(d));
+    label('2秒で1個。水・仕切り・設置物の手前で停止。');
+  }
+  const t=freightNext(d,mainExit(d));
+  label('搬出 ・ '+pipeNames[mainExit(d)]+'　'+(t?.id?materials[t.id][0]:'箱かコンベアを接続'));
+  for(const i of linePorts(d))action('exit'+i,pipeNames[i],()=>{d.exitFace=i;d.blocked=false;},mainExit(d)===i);
+  if(d.parcel)action('takeParcel',materials[d.parcel][0]+'を回収',()=>{inventory[d.parcel]++;clearParcel(d);});
+  label(!d.driven?'発電機か回転軸を接続してください。':'搬出できるまで次の作業を待ちます。').setAttribute('role','status');
 }
