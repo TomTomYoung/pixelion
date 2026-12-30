@@ -18,7 +18,8 @@ function openFurnace(d){
     const head=el('div','');head.className='kilnHead';
     const icon=el('img','',head);icon.src=cubeIcon(d.id);icon.alt='';
     const supply=d.id===EAF?(hot?'通電中':'電源なし'):'燃料 '+Math.ceil(fuelSeconds.get(d.key)||0)+'秒';
-    const display=el('div','炉熱 '+Math.floor(h.temperature)+' / 100　'+supply,head);
+    const feeder=freightLine.some(b=>b.fuelMode&&freightNext(b,mainExit(b))?.key===d.key);
+    const display=el('div','炉熱 '+Math.floor(h.temperature)+' / 100　' +supply+(feeder?'　自動補給線あり':''),head);
     const progress=el('progress','',display);progress.max=100;progress.value=h.temperature;progress.ariaLabel='炉熱';
     if(d.id===EAF){
       el('p',hot?'電力で予熱・再溶解します。':'発電機と電気炉の頂点に銅端子を付け、銅の線でつないでください。');

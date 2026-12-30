@@ -401,6 +401,9 @@ function freightArt(g,d){
   const box=(u,y,v,w,h,l,color,lit=0)=>g.cuboid(x+a*u-b*v,d.y+y,z+b*u+a*v,a?w:l,h,a?l:w,color,0,lit);
   const lamp=d.blocked?'#ff7043':lineEnabled(d)?'#7af4b4':'#778399';
   const trim=materials[d.id][1];
+  if(d.fuelMode){
+    for(const s of [-1,1])box(.214,.449,.415*s,.384,.086,.144,'#f38834',1);
+  }
   if(isGatherer(d.id))return gatherArt(box,d,trim,lamp);
   if(d.id===ASSEMBLER){
     const job=d.job,phase=(job?.seconds||0)/2;

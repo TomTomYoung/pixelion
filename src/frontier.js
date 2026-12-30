@@ -479,8 +479,11 @@ function tickFrontier(dt){
   const counterMessage=tickCounters(dt);
   tickHerd(dt);rollCart(dt);
   let fuelMessage='',left=dt;
+  // Settle burn time at each possible delivery, even on a long frame.
+  // Otherwise the conveyor would see an outdated fuel level until dt ends.
+  const refilling=[...devices.values()].some(d=>d.fuelMode);
   while(left>0){
-    let step=left;
+    let step=refilling?Math.min(left,parcelSeconds-freightClock):left;
     for(const k of fires){
       const seconds=fuelSeconds.get(k);
       if(seconds>0)step=Math.min(seconds,step);

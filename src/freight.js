@@ -47,7 +47,35 @@ function linkFreight(){
   }
 }
 const lineEnabled=d=>d.driven&&!d.paused&&!d.inhibited;
+// The outlet, not the item, distinguishes process charcoal from fuel.
+// A cold, empty hearth may be primed, but never ignites on delivery.
+const fuelPort=d=>[HANDLER,HOPPER,CONVEYOR].includes(d.id);
+const refillAt=30;
+function needsFuel(next){
+  if(!hearths.includes(next?.id))return false;
+  const left=fuelSeconds.get(next.key)||0;
+  return !left||fires.has(next.key)&&left<=refillAt;
+}
+function takeFuel(next,id){
+  if(!needsFuel(next)||!fuelTime.has(id))return false;
+  fuelSeconds.set(next.key,(fuelSeconds.get(next.key)||0)+fuelTime.get(id));
+  return true;
+}
+function setFuelPort(d,on){
+  if(!fuelPort(d)||on&&d.parcel&&!fuelTime.has(d.parcel))return false;
+  d.fuelMode=on;d.blocked=false;
+  if(on&&d.filterId&&!fuelTime.has(d.filterId))d.filterId=0;
+  return true;
+}
+function fuelStatus(d){
+  const next=freightNext(d,mainExit(d));
+  if(!hearths.includes(next?.id))return '燃料用の炉を接続';
+  const left=Math.ceil(fuelSeconds.get(next.key)||0);
+  if(!fires.has(next.key)&&left)return '点火待ち '+left+'秒';
+  return needsFuel(next)?(d.parcel?'燃料搬送中':'燃料待ち'):'補給待機 '+left+'秒';
+}
 function putParcel(d,id){
+  if(d.fuelMode&&!fuelTime.has(id))return false;
   if(d.id===ASSEMBLER||isGatherer(d.id))return false;
   if(!isFreight(d.id)||d.parcel||!itemIds.includes(id))return false;
   d.parcel=id;d.travel=0;d.blocked=false;return true;
@@ -81,6 +109,7 @@ function handlerAccepts(d,id){
   if(d.filterId&&id!==d.filterId)return false;
   const next=freightNext(d,mainExit(d));
   if(!next||!next.id)return false;
+  if(d.fuelMode)return fuelTime.has(id)&&needsFuel(next);
   if(isFurnace(next.id))return heatAccepts(next.device,id);
   if(next.id===FARM)return acceptsSeed(next.device,id);
   if(isGatherer(next.id))return false;
@@ -115,6 +144,7 @@ function sendParcel(d){
   const next=freightNext(d,parcelExit(d));
   if(!next)return false;
   const {key,id,device}=next;
+  if(d.fuelMode)return takeFuel(next,d.parcel);
   if(isFurnace(id))return receiveHeat(device,d.parcel);
   if(id===FARM)return receiveSeed(device,d.parcel);
   if(id===ASSEMBLER)return receivePart(device,d.parcel);
@@ -151,7 +181,10 @@ function advanceFreight(dt){
   }
   for(const d of freightLine)if(lineEnabled(d)&&!d.parcel){
     if(d.id===HANDLER)fetchParcel(d);
-    if(d.id===HOPPER)pullStorage(d,freightNext(d,1));
+    if(d.id===HOPPER){
+      if(!d.fuelMode)pullStorage(d,freightNext(d,1));
+      else if(needsFuel(freightNext(d,mainExit(d))))pullStorage(d,freightNext(d,1),id=>fuelTime.has(id));
+    }
   }
   freightPriority=(freightPriority+1)%2147483647;
 }
@@ -160,6 +193,7 @@ function freightStatus(d){
   if(d.inhibited)return 'リレー停止';
   if(!d.driven)return '動力待ち';
   if(isGatherer(d.id))return gatherStatus(d);
+  if(d.fuelMode)return fuelStatus(d);
   if(d.id===ASSEMBLER)return orderWait(d)||'工作中 '+Math.floor(d.job.seconds*50)+'%';
   if(d.blocked)return '搬送先を確認';
   if(d.id===SORTER&&!d.filterId)return '全て直進';
@@ -176,7 +210,7 @@ function saveFreight(){
   for(const d of devices.values())if(isFreight(d.id)){
     const {key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job}=d;
     parts.push({key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job,
-      gather:isGatherer(id)?saveGatherer(d):undefined});
+      fuelMode:d.fuelMode,gather:isGatherer(id)?saveGatherer(d):undefined});
   }
   return {clock:freightClock,priority:freightPriority,parts};
 }
@@ -198,5 +232,6 @@ function loadFreight(data){
     if(isGatherer(d.id)){restoreGatherer(d,r);continue;}
     d.paused=r.paused===true;
     if(putParcel(d,r.parcel)&&Number.isFinite(r.travel))d.travel=clamp(r.travel,0,parcelSeconds);
+    if(r.fuelMode===true)setFuelPort(d,true);
   }
 }
