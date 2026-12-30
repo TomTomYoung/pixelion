@@ -14,6 +14,7 @@ function inVessel(p,v=vessel){
   return !!v&&axes.every(i=>p[i]>=v.lo[i]&&p[i]<=v.hi[i]);
 }
 function shiftRegistration(lo,hi,move){
+  translateBerths(lo,hi,move);
   if(vessel&&inVessel(vessel.lo,{lo,hi})&&inVessel(vessel.hi,{lo,hi})){
     if(vessel.moored)endPilot();
     vessel.lo=move(vessel.lo);vessel.hi=move(vessel.hi);

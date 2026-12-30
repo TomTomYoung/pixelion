@@ -3839,3 +3839,29 @@ testGame('Marine: opposed rowlocks, build cost, one stroke per step, loss of a r
   sailing=null;assert.match(launchBoat(1),/木の棒/);
   assert.equal(launchBoat(0),'');
 });
+
+testGame('Marine: a canvas on two logs, following wind, calm, reefing, beating and shoreline collision',()=>{
+  const spec=boatPlans[2];assert.equal(boatShape(spec).cost.get(WOOD),13);
+  Object.assign(player,{x:9.5,y:1,z:14.5,yaw:0,fly:false,grounded:true});
+  free=true;assert.equal(layBoat(spec,wetColumn(9,-1,11)),'');player.z=11.5;
+  const weather={wind:0,speed:5,kind:'clear'};
+  assert.match(sailDrive(weather,0,-1).error,/向かい風/);
+  assert(sailDrive(weather,0,1).speed>sailDrive(weather,1,0).speed);
+  assert(sailDrive(weather,0,1).speed>sailDrive({...weather,kind:'storm'},0,1).speed);
+  assert(sailDrive(weather,0,1).speed>sailDrive({...weather,speed:1},0,1).speed);
+  setHour(8);assert.equal(launchBoat(2),'');
+  const wind=sailingWeather().wind;
+  player.yaw=wind*Math.PI/4;
+  assert.match(helmTick(.1,1,0),/向かい風/);assert.equal(sailing.steps,0);
+  player.yaw=0;
+  if(wind===7||wind===1)player.yaw=Math.PI;
+  assert.equal(helmTick(1,1,1),'');assert.equal(helmTick(2,1,1),'');
+  assert.equal(Math.abs(player.x-9.5),1);assert.equal(Math.abs(player.z-11.5),1);
+  const pos=sailing.rig.map((n,i)=>n+sailing.lo[i]);
+  assert.equal(get(...pos),LINEN);
+  setBlock(...pos,CLOTH);assert(boatMast(surveyBoat(sailing)));
+  assert(storeGame());restoreGame();assert(!sailing);assert.equal(berths.length,1);
+  assert.deepEqual(berths[0].rig.map((n,i)=>n+berths[0].lo[i]),pos);
+  assert.equal(launchBoat(2),'');assert.equal(berths.length,1);
+  setBlock(...pos,WOOD);assert.match(seaStep(0,1),/原木/);
+});

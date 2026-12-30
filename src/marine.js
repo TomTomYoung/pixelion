@@ -2,6 +2,36 @@
 // The voxels are the boat. There is no copied hull or shadow cargo store.
 // Every loaded world resumes at anchor, including after a save under way.
 let sailing=null;
+const berths=[];
+function rememberRig(a){
+  // Only remember how to draw the fittings. The world blocks, their
+  // inventories, and their connections remain the sole authoritative state.
+  for(let j=berths.length-1;j>=0;j--){
+    const b=berths[j];
+    if(axes.every(i=>a.lo[i]<=b.hi[i]&&a.hi[i]>=b.lo[i]))berths.splice(j,1);
+  }
+  if(a.rig)berths.push(a);
+}
+function saveBerths(){
+  return berths.map(({lo,hi,type})=>[lo,hi,type]);
+}
+function loadBerths(list){
+  berths.length=0;
+  if(!Array.isArray(list))return;
+  for(const entry of list){
+    if(!Array.isArray(entry))continue;
+    const [lo,hi,type]=entry,spec=Number.isInteger(type)&&boatPlans[type];
+    if(!spec?.rig)continue;
+    const plan=inspectHull(lo,hi);
+    if(plan.error)continue;
+    const rig=spec.rig(plan);if(rig)rememberRig({lo:plan.lo,hi:plan.hi,rig,type});
+  }
+}
+function translateBerths(lo,hi,move){
+  for(const a of berths)if(a!==sailing&&inVessel(a.lo,{lo,hi})&&inVessel(a.hi,{lo,hi})){
+    a.lo=move(a.lo);a.hi=move(a.hi);
+  }
+}
 const floats=id=>[LOG,WOOD,RAFT,DARK,PARQUET,SAKURA].includes(id);
 const boatPlans=[
   {name:'いかだ',speed:1.35,length:3,width:2,fit:[],hint:'水に接する木板・原木・竹の足場などを2個以上つなぐ',ready:()=>true}
@@ -39,6 +69,10 @@ function layBoat(spec,w){
   for(const [x,y,z,id] of cells){
     setBlock(x,y,z,id);if(!free)inventory[id]--;
     if(typeof invalidate==='function')invalidate(x,z);
+  }
+  if(spec.rig){
+    const plan=inspectHull(axes.map(i=>Math.min(...cells.map(c=>c[i]))),axes.map(i=>Math.max(...cells.map(c=>c[i]))));
+    if(!plan.error)rememberRig({lo:plan.lo,hi:plan.hi,type:boatPlans.indexOf(spec),rig:spec.rig(plan)});
   }
   return '';
 }
@@ -106,10 +140,11 @@ function launchBoat(type){
   if(!spec.ready(b))return spec.hint;
   const issue=spec.check?.(b);if(issue)return issue;
   sailing={rig:spec.rig?.(b),lo:b.lo,hi:b.hi,type,clock:0,pace:0,heading:[0,-1],steps:0,load:b.load,lift:b.lift};
+  rememberRig(sailing);
   player.vy=0;player.grounded=true;
   return '';
 }
-function seaStep(axis,sign){
+function seaStep(axis,sign,course){
   const a=sailing;
   if(!a||![0,2].includes(axis)||![1,-1].includes(sign))return '進行方向を選んでください';
   const b=surveyBoat(a),spec=boatPlans[a.type];
@@ -117,13 +152,13 @@ function seaStep(axis,sign){
   if(!spec.ready(b))return spec.hint;
   const check=floatTest(b,axis,sign);
   if(check.error)return check.error;
-  const drive=spec.drive?.(b,axis,sign)||{};
+  const drive=spec.drive?.(b,axis,sign,course)||{};
   if(drive.error)return drive.error;
   const error=shiftHull(a.lo,a.hi,axis,sign,true);
   if(error)return error;
   drive.pay?.();
   a.lo=shiftCell(a.lo,axis,sign);a.hi=shiftCell(a.hi,axis,sign);
-  a.heading=axis===0?[sign,0]:[0,sign];a.steps++;
+  a.heading=course||(axis===0?[sign,0]:[0,sign]);a.steps++;
   a.load=b.load;a.lift=b.lift;a.pace=(drive.speed||spec.speed)/(1+.55*b.load/b.lift);
   return '';
 }
@@ -134,8 +169,11 @@ function helmTick(dt,forward,right){
   if(Math.hypot(forward,right)<.18||a.clock>0)return '';
   const x=Math.sin(player.yaw)*forward+Math.cos(player.yaw)*right;
   const z=-Math.cos(player.yaw)*forward+Math.sin(player.yaw)*right;
-  const axis=Math.abs(x)>Math.abs(z)?0:2;
-  const issue=seaStep(axis,Math.sign(axis===0?x:z));
+  const diagonal=boatPlans[a.type].tack&&Math.min(Math.abs(x),Math.abs(z))>.415*Math.max(Math.abs(x),Math.abs(z));
+  const axis=diagonal?(a.steps%2?2:0):Math.abs(x)>Math.abs(z)?0:2;
+  // A diagonal leg always checks both grid axes, one step at a time.
+  const course=diagonal?[Math.sign(x)*Math.SQRT1_2,Math.sign(z)*Math.SQRT1_2]:null;
+  const issue=seaStep(axis,Math.sign(axis===0?x:z),course);
   a.clock=issue?.5:1/a.pace;
   if(issue)a.pace=0;
   return issue;
@@ -191,4 +229,35 @@ boatPlans.push({
   hint:'左右の外縁に木の棒を同じ高さで向かい合わせに置く',
   ready:b=>!!rowlocks(b),rig:rowlocks,
   status:a=>'漕ぎ '+a.steps+'回　荷重 '+a.load+'/'+a.lift
+});
+
+// A mast is made of authored blocks. The cloth must sit on the actual logs.
+function boatMast(b){
+  for(const c of b.cells.values())if([LINEN,CLOTH].includes(c.id)){
+    const [x,y,z]=c.pos;
+    if([1,2].every(k=>b.cells.get(index(x,y-k,z))?.id===LOG))
+      return localBoatPoint(b,c.pos);
+  }
+}
+function sailDrive(weather,dx,dz){
+  const angle=weather.wind*Math.PI/4;
+  const dot=dz*Math.cos(angle)-dx*Math.sin(angle);
+  if(dot<-.88)return {error:'向かい風です。斜めに切り返して風上へ'};
+  const storm=weather.kind==='storm',area=storm?.45:1;
+  const speed=(.8+.72*Math.min(7,weather.speed))*(.72+.28*dot)*area;
+  return {speed};
+}
+const sailingWeather=()=>climateAt(player.x,player.y,player.z);
+function sailReport(){
+  const s=sailingWeather();
+  return ['北','北東','東','南東','南','南西','西','北西'][s.wind]+'風 '+s.speed+' m/s'+(s.kind==='storm'?' ・ 縮帆':'');
+}
+boatPlans.push({
+  name:'帆船',width:3,length:5,tack:true,
+  fit:[[1,1,2,LOG],[1,2,2,LOG],[1,3,2,LINEN]],
+  hint:'原木2段の上に麻布か綿布を置いて帆柱を作る',
+  ready:b=>!!boatMast(b),rig:boatMast,
+  note:()=>sailReport()+'。向かい風は斜めに進み、左右に切り返します。',
+  status:sailReport,
+  drive:(b,axis,sign,course)=>sailDrive(sailingWeather(),...(course||(axis===0?[sign,0]:[0,sign])))
 });
