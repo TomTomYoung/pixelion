@@ -240,6 +240,10 @@ function materialArt(id,rect,edge){
     if(id===FORGE)r(11,1,3,9,h);
     return;
   }else if(isFreight(id)){
+    if(id===HOPPER){
+      for(let i=0;i<5;i++)r(1+i,3+2*i,14-2*i,2,i%2?c:d);
+      r(1,2,14,2,h);r(6,11,4,4,c);r(6,11,1,4,h);return;
+    }
     r(1,5,14,7);r(1,6,14,5,ink);
     for(const x of [2,6,10]){r(x,7,3,3,'#96b3bf');dot(x+1,8,pale);}
     r(3,2,8,1,h);r(10,1,2,3,h);r(12,2,1,1,pale);
