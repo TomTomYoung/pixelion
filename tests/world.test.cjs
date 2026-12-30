@@ -3886,3 +3886,72 @@ testGame('Marine: paddle steamer uses the onboard hearth, accepts logistics, doe
   assert(!fires.has(newEngine.key));sailing=null;
   setBlock(9,2,8,AIR);assert(!paddleRig(surveyBoat()));
 });
+
+testGame('Marine: motorboat shaft orientation, reserve-aware fuel, blocked movement, power after reload and battery drive',()=>{
+  Object.assign(player,{x:9.5,y:1,z:14.5,yaw:0,fly:false,grounded:true});
+  const spec=boatPlans[4];free=true;
+  assert.equal(layBoat(spec,wetColumn(9,-1,11)),'');free=false;player.z=11.5;
+  const b=surveyBoat(),rig=screwRig(b);
+  assert.equal(boatShape(spec).cost.get(WOOD),13);
+  assert.equal(rig.axis,2);assert(rig.generator);
+  const shaft=mountedAt(b,rig.shaft);shaft.axis=0;assert(!screwRig(b));shaft.axis=2;
+  assert.match(launchBoat(4),/電力不足/);
+  const key=b.boxes[0].key;assert(setStockRule(key,REFINED,1,2));
+  inventory[REFINED]=3;
+  assert.match(loadMarineOil(b),/1個/);assert.match(launchBoat(4),/電力不足/);
+  assert.match(loadMarineOil(b),/1個/);assert.match(loadMarineOil(b),/空き/);assert.equal(inventory[REFINED],1);
+  assert.equal(launchBoat(4),'');setBlock(9,0,5,ROCK);
+  assert.match(seaStep(2,-1),/塞が/);assert.equal(boxTotal(key),2);
+  setBlock(9,0,5,AIR);assert.equal(seaStep(2,-1),'');assert.equal(seaStep(2,-1),'');
+  const d=mountedAt(sailing,rig.cell);assert.equal(d.charge,116);assert.ok(storeGame());restoreGame();
+  const restored=surveyBoat();
+  assert.equal(boxTotal(restored.boxes[0].key),1);assert.equal(motorSupply(restored).energy,116);
+  assert.equal(launchBoat(4),'');assert.equal(seaStep(0,-1),'');
+  assert.equal(mountedAt(sailing,rig.cell).charge,114);
+});
+testGame('Marine: a wired berth charges a watercraft once, holds the cap and stops on disconnection',()=>{
+  const p=[9,0,10];
+  setBlock(...p,SHIP_CELL);setBlock(7,0,10,WIND);
+  const cell=devices.get(index(...p));
+  for(const x of [7,9])details.claim(details.points,gridKey(3,[x,0,10]),'copper',loose);
+  for(const x of [7,8])details.claim(details.edges,gridKey(0,[x,0,10]),'copper',loose);
+  tickFrontier(1);assert.equal(cell.charge,30);
+  assert.equal(registerVessel(p,p),'');tickFrontier(1);assert.equal(cell.charge,60);
+  vessel=null;tickFrontier(19);assert.equal(cell.charge,CELL_MAX);
+  cell.charge=50;details.release(details.edges,gridKey(0,[8,0,10]),loose);tickFrontier(1);
+  assert.equal(cell.charge,50);
+});
+
+testGame('Marine: on-board traps and racks, chest caps and conservation after one collection',()=>{
+  Object.assign(player,{x:9.5,y:1,z:11.5,yaw:0,fly:false,grounded:true});
+  setBlock(9,0,11,WOOD);setBlock(10,0,11,WOOD);setBlock(10,1,11,CHEST);
+  setBlock(9,0,10,TRAP_NET);setBlock(10,0,10,ALGA_LINE);
+  const net=devices.get(index(9,0,10)),line=devices.get(index(10,0,10));
+  Object.assign(net,{binId:catchIds.tuna,binCount:3});
+  Object.assign(line,{binId:catchIds.kelp,binCount:4});
+  const key=index(10,1,11);assert(setStockRule(key,catchIds.tuna,0,2));
+  const b=surveyBoat();assert.equal(b.cargo,7);assert.match(landCatch(b),/6個/);
+  assert.equal(net.binCount,1);assert.equal(line.binCount,0);assert.equal(line.binId,0);
+  assert.equal(surveyBoat().cargo,7);assert.match(landCatch(b),/収納上限/);
+  assert.equal(boxTotal(key),6);
+});
+
+testGame('Marine: all five layouts launch in all four directions; a blocked construction spends nothing',()=>{
+  for(let i=0;i<boatPlans.length;i++)for(let j=0;j<4;j++){
+    const z=10+i*9,x=10+j*10,s=boatPlans[i];
+    Object.assign(player,{x:x+.5,y:4,z:z+.5,yaw:j*Math.PI/2,fly:false,grounded:true});
+    for(let u=x-6;u<=x+6;u++)for(let v=z-6;v<=z+6;v++){
+      put(u,-1,v,WATER);put(u,-2,v,WATER);
+      for(let h=0;h<5;h++)put(u,h,v,AIR);
+    }
+    const w=wetColumn(x,-1,z);
+    for(const [id,n] of boatShape(s).cost)inventory[id]=n;
+    put(x,0,z,ROCK);
+    assert(layBoat(s,w));for(const [id,n] of boatShape(s).cost)assert.equal(inventory[id],n);
+    put(x,0,z,AIR);assert.equal(layBoat(s,w),'');
+    player.y=1;const b=surveyBoat();assert.equal(b.error,'');assert(s.ready(b));
+    if(i===3){inventory[IGNITER]=1;inventory[COAL]=1;stokeBoat(b);}
+    if(i===4){inventory[REFINED]=1;loadMarineOil(b);}
+    assert.equal(launchBoat(i),'');sailing=null;
+  }
+});

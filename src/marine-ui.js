@@ -25,9 +25,10 @@ function marinePanel(message=''){
     }
     if(b.boxes.length){
       shipAction('seaNet','漁網で獲って船倉へ',()=>refresh(boatCatch(b)));
+      if([...b.cells.values()].some(c=>fishWorks(c.id)))shipAction('landCatch','定置網と養殖設備の収穫を船倉へ',()=>refresh(landCatch(b)));
       for(const load of [true,false])shipAction(load?'dockLoad':'dockUnload',load?'岸の箱から積み込む':'岸の箱へ荷下ろし',()=>refresh(dockTrade(b,load)));
     }
-    shipLine('p','定置網を船底の木材の横に置くと操船中も漁ができます。岸の箱は船の箱と同じ高さで横に接するように置きます。','note');
+    shipLine('p','船底の木材の横に定置網を置くと航行中も漁ができます。船と岸の箱を同じ高さで横に並べると積み下ろしできます。','note');
   }else shipLine('div',b.error,'shipMsg');
   shipLine('strong','水面に組む');
   shipLine('p','水面を狙い H。見本は照準の位置から前方に組みます。自分で木板を水面に置いても構いません。浮上しながら前進して甲板に立ち、もう一度 H。','note');
@@ -168,5 +169,26 @@ boatPlans[3].draw=(g,t,moving,a)=>{
   if(fires.has(d.key))for(let i=0;i<6;i++){
     const p=(t*.7+i/6)%1,r=.29+.3*p;
     g.cuboid(x+.48*p,y+1.86+p*1.9,z+.35*p,r,r*.77,r,i%2?'#c6d3d3':'#eef6ef',p);
+  }
+};
+
+boatPlans[4].service=(b,refresh)=>{
+  if(screwRig(b).generator)shipAction('service4','船倉へ精製油を1個積む',()=>refresh(loadMarineOil(b)));
+};
+boatPlans[4].draw=(g,t,moving,a)=>{
+  const {axis,sign,shaft,cell,generator}=a.rig;
+  const [x,y,z]=shaft.map((n,i)=>n+a.lo[i]+.5);
+  const add=(s,u,v,w,h,b,c)=>g.cuboid(x+(axis?v:s*sign),y+u,z+(axis?s*sign:v),axis?b:w,h,axis?w:b,c);
+  add(.43,-.18,0,.66,.31,.43,'#164056');
+  add(.72,-.39,0,.32,.66,.23,'#235467');
+  add(.96,-.56,0,.41,.24,.24,'#e4ac4e');
+  for(let i=0;i<3;i++)for(let j=1;j<5;j++){
+    const turn=i*TAU/3+(moving?t*11:0)+.105*j;
+    add(1.02,Math.cos(turn)*j*.109-.56,Math.sin(turn)*j*.109,.095,.185,.179,j===4?'#fcce70':'#bd731f');
+  }
+  if(generator){
+    const [u,v,w]=cell.map((n,i)=>n+a.lo[i]+.5);
+    g.cuboid(u,v+1.45,w,1.06,.21,1.05,'#167084');
+    for(let j=-1;j<=1;j++)g.cuboid(u,v+1.59,w+j*.22,.76,.092,.103,'#9bc7c9');
   }
 };
