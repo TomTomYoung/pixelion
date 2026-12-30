@@ -28,7 +28,7 @@ function servedNearby(id){
 function eatDish(id){
   if(!isDish(id)||(!free&&!inventory[id]))return false;
   if(!free)inventory[id]--;
-  mealTime=dishes[id].seconds*(servedNearby(id)?1.5:1);mealEffect=dishes[id].effect;
+  mealTime=dishes[id].seconds*(servedNearby(id)?1.5:byTable()?1.25:1);mealEffect=dishes[id].effect;
   return true;
 }
 let mealTime=0,knockX=0,knockZ=0,bite=null;

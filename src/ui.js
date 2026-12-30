@@ -127,6 +127,9 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id){
+  if(id===CHAIR)return '座る';
+  if(id===BED)return '朝まで休む';
+  if(id===TABLE)return isDish(belt[chosen])?'食べる':'料理';
   if(isShipDevice(id))return '船室';
   if(isCannon(id))return '照準';
   if(isFurnace(id))return '炉を開く';
@@ -140,10 +143,20 @@ function actionName(id){
 function activateTarget(){
   if(vessel?.flying)return openShip();
   if(mode!=='playing')return;
+  if(inChair()){seated=null;toast('立ち上がりました');return;}
   if(holdingJack())return selectHull();
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   const pet=stockTarget(hit);if(pet)return openCare(pet);
+  if(hit?.id===CHAIR){
+    const error=sitDown(devices.get(heatKey(hit)));
+    if(!error){sfx('tap');updateHud();storeGame();}
+    return toast(error||'着席中 ・ 移動で立ち上がります');
+  }
+  if(hit?.id===BED){
+    restUntilMorning();sfx('craft');storeGame();return toast('朝7時まで休みました');
+  }
+  if(hit?.id===TABLE)return isDish(belt[chosen])?interact('place'):showPage('pack',PAN);
   if(isShipDevice(hit?.id))return openShip();
   if(isCannon(hit?.id))return openPiece(devices.get(heatKey(hit)));
   if(isFurnace(hit?.id))return openFurnace(devices.get(heatKey(hit)));
@@ -167,6 +180,7 @@ function activateTarget(){
 }
 function refreshBox(message=''){
   const box=chests.get(openBox)||[],cart=blocks[openBox]===CART;
+  if(isFurniture(blocks[openBox]))$('heading').textContent=materials[blocks[openBox]][0]+' ・ '+boxTotal(openBox)+'個';
   if(blocks[openBox]===STORAGE_JAR)$('heading').textContent='絵付けの保存壺 ・ '+boxTotal(openBox)+'個';
   const controls=$('haul');controls.replaceChildren();controls.hidden=!cart;
   if(cart){

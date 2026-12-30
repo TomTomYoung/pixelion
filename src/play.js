@@ -73,6 +73,7 @@ function storeGame(){
   return saveOK;
 }
 function restoreGame(world=currentWorld){
+  seated=null;
   if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
   resetVessel();currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
@@ -151,6 +152,7 @@ function collides(x,y,z) {
   return false;
 }
 function goHome() {
+  seated=null;
   knockX=knockZ=0;
   dashTime=0;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
@@ -182,6 +184,12 @@ function swimming(){
   return get(Math.floor(player.x),Math.floor(player.y+.15),Math.floor(player.z))===WATER;
 }
 function move(dt,forward,right,up,fast,careful=false){
+  mealTime=Math.max(0,mealTime-dt);
+  moveBlast(dt);
+  if(seated){
+    if(!inChair()||forward||right||up||player.fly||knockX||knockZ)seated=null;
+    else return false;
+  }
   const p=player;
   const wet=swimming();
   const floor=get(Math.floor(p.x),Math.floor(p.y-.01),Math.floor(p.z));
@@ -189,8 +197,6 @@ function move(dt,forward,right,up,fast,careful=false){
   if(standing&&floor===LIFT){p.vy=18;p.grounded=false;}
   if(standing&&(floor===DASH||floor===RAIL))dashTime=2;
   else dashTime=Math.max(0,dashTime-dt);
-  mealTime=Math.max(0,mealTime-dt);
-  moveBlast(dt);
   const speed=(p.fly?8:wet?(mealActive('swim')?6:3)*kitMultiplier('swim'):4.75*kitMultiplier('walk')*(dashTime>0?1.65:mealActive('speed')?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
@@ -269,6 +275,7 @@ function installBlock(cell,t,trim=null,skin=null) {
   }
   if(!free)inventory[t]--;
   setBlock(x,y,z,t);
+  if(isFurniture(t))devices.get(index(x,y,z)).turn=buildBearing();
   if(isCannon(t))train(devices.get(index(x,y,z))).yaw=bearing(player.yaw*360/TAU);
   if(t===LIGHT && lights.size>=3 && !free)earned=true;
   return '';

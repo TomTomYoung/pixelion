@@ -142,6 +142,25 @@ function materialArt(id,rect,edge){
     }
     return;
   }
+  if(isFurniture(id)){
+    const wood='#ab6538',light='#f2b766';
+    if(id===CHAIR||id===TABLE){
+      for(const x of [3,11])r(x,8,2,7,wood);
+      if(id===CHAIR){r(3,1,10,2,light);for(const x of [3,7,11])r(x,3,2,5,wood);}
+      r(1,7,14,3,light);r(2,9,12,1,wood);
+      if(id===TABLE){r(5,5,6,2,pale);r(6,7,4,5,'#d53b32');}
+    }else if(id===BED){
+      r(1,4,14,9,wood);r(1,3,14,8,c);r(2,4,4,6,pale);r(7,3,1,8,h);
+      for(const x of [1,13])r(x,12,2,2,wood);
+    }else{
+      r(1,1,14,14,wood);
+      for(const y of [2,6,10]){
+        r(2,y,12,3,id===DRESSER?d:ink);
+        if(id===DRESSER)r(7,y+1,2,1,pale);else for(const x of [3,7,10])r(x,y+1,2,2,[h,'#83c7ac',pale][x%3]);
+      }
+    }
+    return;
+  }
   if(s==='settler'){
     r(1,3,14,12,d);r(2,4,12,9,'#54c4dd');r(3,9,10,4,'#bb714b');r(1,6,14,1,h);
     r(1,2,14,2,c);r(1,12,14,2,c);r(4,5,4,1,pale);r(9,10,3,1,h);

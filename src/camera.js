@@ -2,7 +2,7 @@
 function look(yaw,pitch){
   return [Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
 }
-function eyePos(){return [player.x,player.y+1.62,player.z];}
+function eyePos(){return [player.x,player.y+(inChair() ? .52 : 1.62),player.z];}
 function aim(){return raycast(eyePos(),look(player.yaw,player.pitch));}
 
 // Sweep a small box along the boom, including thin panels which stop people.

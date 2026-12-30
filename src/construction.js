@@ -8,6 +8,7 @@ const buildShapes={
   house:['小屋',5,4,3], floor:['床',5,4,1], wall:['壁',5,1,3],
   post:['柱',1,1,4],frame:['骨組み',5,4,4],stairs:['階段',2,5,1],
   roof:['切妻屋根',5,4,1],bridge:['橋',3,6,1],panel:['柵・窓',5,1,1],
+  furniture:['家具',1,1,1],
   door:['開き戸',1,1,2],lift:['跳ね橋',2,3,1],sluice:['水門',2,1,2]
 };
 const buildThemes=[
@@ -16,6 +17,7 @@ const buildThemes=[
 ];
 const buildDirections=[[0,-1],[1,0],[0,1],[-1,0]];
 function buildLimits(kind){
+  if(kind==='furniture')return [[1,1],[1,1],[1,1]];
   if(kind==='door')return [[1,1],[1,1],[1,4]];
   if(kind==='lift')return [[1,6],[1,6],[1,1]];
   if(kind==='sluice')return [[1,6],[1,1],[1,5]];
@@ -35,6 +37,7 @@ function blueprint(data={}){
     material:buildMaterials.includes(data?.material)?data.material:kind==='roof'?TILE:kind==='wall'?WHITE:WOOD,
     face:buildFaces.includes(data?.face)?data.face:FENCE,
     theme:buildThemes[data?.theme]&&Number.isInteger(data.theme)?data.theme:0,
+    piece:isFurniture(data?.piece)?data.piece:CHAIR,
     door:data?.door===true,flip:data?.flip===true,metal:data?.metal===true,
     rail:data?.rail!==false,opening:data?.opening===true};
 }
@@ -105,7 +108,20 @@ function planBuild(spec,origin){
   }
   const [,base,beam,wall,glass,roof]=buildThemes[theme];
   if(kind==='house'&&plan.door)leaf('door',at(center,0,1),1,2);
-  if(['door','lift','sluice'].includes(kind)){
+  if(kind==='furniture'){
+    const id=plan.piece,amount=id===BED?2:1;
+    for(let j=0;j<amount;j++){
+      const q=at(0,j,0);cube(q,id);
+      if(id===CHAIR){passage(shiftCell(q,1));passage(shiftCell(q,1,2));}
+    }
+    // Spend finished pieces first. Craft missing units from the same recipe
+    // used in the pack. All furniture recipes yield one and have no tool gate.
+    const n=cost.get(id)||0,ready=free?n:Math.min(n,inventory[id]);
+    if(n>ready){
+      if(!ready)cost.delete(id);else cost.set(id,ready);
+      for(const [mat,count] of recipes.find(r=>r[0]===id)[2])cost.set(mat,count*(n-ready));
+    }
+  }else if(['door','lift','sluice'].includes(kind)){
     const [x,z]=buildDirections[turn];
     leaf(kind,at((x||-z)>0?0:w-1,0,0),w,kind==='lift'?d:h);
   }else for(let i=0;i<w;i++)for(let j=0;j<d;j++){
@@ -198,7 +214,10 @@ function buildHistory(){
     valid();
     const p=planBuild(spec,origin);
     if(!p.ok)return p;
-    for(const c of p.cells)if(!c.same)setBlock(...c.pos,c.id);
+    for(const c of p.cells)if(!c.same){
+      setBlock(...c.pos,c.id);
+      if(isFurniture(c.id))devices.get(index(...c.pos)).turn=p.plan.turn;
+    }
     for(const f of p.panels)details.attach(f.key,f.kit,loose);
     if(!free)for(const [id,n] of p.cost)inventory[id]-=n;
     past.push(p);if(past.length>12)past.shift();
