@@ -71,7 +71,7 @@
       const left=top?name(id,32):link(id);
       const amount=create('span','', '× '+qty);
       entry.append(left,amount);li.append(entry);
-      if(reusable)li.append(create('div','text-small text-muted',rows[id].facility?'設置・点火':'携帯・消費なし'));
+      if(reusable)li.append(create('div','text-small text-muted',rows[id].powered?'設置・動力':rows[id].facility?'設置・点火':'携帯・消費なし'));
       if(used)li.append(create('div','text-end text-small text-muted',used===qty?'余りを使用':'うち '+used+' 個は余りを使用'));
       if(children.length){
         if(!top&&rows[id].depth>=4){
@@ -109,6 +109,10 @@
       const title=create('div','px-title px-head');
       title.append(create('h3','','材料の内訳'),create('span','text-small text-muted','1回で '+row.output+' 個完成'));
       left.append(title,branch([tree],true));
+      if(row.station)left.append(create('p','text-small',rows[row.station].name+'で1回 '+row.seconds+'秒。動力を接続して運転します。'));
+      if(order.some(k=>rows[k].station&&!rows[k].cost.length)){
+        left.append(create('p','text-small','採油機を油田の上に設置します。R で油田中心を確認。動力源と搬送設備は別途用意してください。'));
+      }
       const gather=create('div'),items=create('div','px-source');
       gather.append(create('h3','px-head','採取する素材'),items);
       for(const [key,q] of Object.entries(raw)){
@@ -118,8 +122,8 @@
       if(tools.length){
         const keep=create('div');
         keep.append(create('h3','px-head','繰り返し使うもの'));
-        for(const [station,label] of [[true,'設置・点火'],[false,'携帯']]){
-          const list=tools.filter(key=>!!rows[key].facility===station).map(key=>rows[key].name);
+        for(const [station,label] of [['powered','設置・動力'],['fire','設置・点火'],['tool','携帯']]){
+          const list=tools.filter(key=>(rows[key].powered?'powered':rows[key].facility?'fire':'tool')===station).map(key=>rows[key].name);
           if(list.length)keep.append(create('div','',label+'　'+list.join('・')));
         }
         right.append(keep);
@@ -133,7 +137,7 @@
       for(const key of order){
         const tr=body.insertRow();
         const cell=tr.insertCell();cell.append(name(key,20));
-        if(tools.includes(key))cell.append(create('div','text-small text-muted',rows[key].facility?'設置・点火':'携帯'));
+        if(tools.includes(key))cell.append(create('div','text-small text-muted',rows[key].powered?'設置・動力':rows[key].facility?'設置・点火':'携帯'));
         for(const value of [steps[key],steps[key]*rows[key].output,stock[key]]){
           const td=tr.insertCell();td.className='text-end';td.textContent=value;
         }

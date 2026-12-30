@@ -333,7 +333,7 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {water:saveWater(),interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {water:saveWater(),interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,oil:saveOil(),stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   resetWater();resetFreight();circuit=null;
@@ -343,7 +343,7 @@ function resetFrontier(){
 function loadFrontier(saved){
   loadWater(saved?.water);loadInterior(saved?.interior);
   loadShots(saved?.shots);loadPieces(saved?.pieces);
-  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);loadFreight(saved?.freight);restoreHeat(saved?.heat);restoreCrops(saved?.crops);restoreStumps(saved?.stumps);
+  restoreOil(saved?.oil);stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);loadFreight(saved?.freight);restoreHeat(saved?.heat);restoreCrops(saved?.crops);restoreStumps(saved?.stumps);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
       kindle(h,Math.min(12,h.life));

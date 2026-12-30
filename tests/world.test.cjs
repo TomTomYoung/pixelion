@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('426 items in 24 groups, with 290 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,24);
+testGame('428 items in 25 groups, with 291 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,25);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,426);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,290);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,428);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,291);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,366);
+  assert.equal(recipes.length,367);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -268,6 +268,10 @@ testGame('426 items in 24 groups, with 290 blocks, 39 tools, 14 arrows and 25 pa
     else assert.equal(gunRound(id)?chosenRound:isArrow(id)?selectedArrow:wearable(id)?wearing(equipment[id].slot):belt[chosen],id);
     assert.equal(inventory[id],count);
     assert.equal(inventory.reduce((a,b)=>a+b),count+gear.filter(m=>!hearths.includes(m)).length);
+  }
+  for(const {id,station,inputs} of processes.values()){
+    assert(reachable.has(station));for(const [m] of inputs)assert(reachable.has(m));
+    assert(!recipes.some(r=>r[0]===id));assert(!workOrders.has(id));assert(!solid(id));reachable.add(id);
   }
   for(const id of itemIds)assert(reachable.has(id),materials[id][0]);
   for(let id=WATER;id<=BELL;id++)assert(!solid(id));
@@ -2979,4 +2983,36 @@ testGame('Factory: validate limits, keep empty bins through a move and a reload,
   localStorage.setItem(worldKey(),JSON.stringify(data));restoreGame();assert.equal(stockRoom(chests.get(q),LOG),Infinity);
   loadLimits([{},null,[q,LOG,1],[q,LOG,9,8],[k,LOG,1,2]]);
   assert.deepEqual(saveLimits(),[]);
+});
+testGame('Industry: shared field, wind pump, storage cap, blocked output, exhaustion and world persistence',()=>{
+  const at=(x,z,id)=>{setBlock(x,26,z,id);return devices.get(index(x,26,z));};
+  const a=at(66,86,OIL_RIG),dst=index(67,26,86);at(67,86,CHEST);at(66,85,WIND);
+  const f=oilSite(a).field;assert.equal(f.capacity,80);assert(a.paused);
+  turnDrive(5);assert.equal(f.left,80);
+  a.paused=false;setStockRule(dst,CRUDE,0,1);turnDrive(10);
+  assert.equal(chests.get(dst)[CRUDE],1);assert.equal(a.parcel,CRUDE);assert.equal(f.left,78);
+  assert(!dig(a));assert(storeGame());restoreGame();
+  const b=devices.get(a.key),field=oilSite(b).field;
+  assert.equal(field.left,78);assert.equal(b.parcel,CRUDE);turnDrive(10);assert.equal(field.left,78);
+  setStockRule(dst,CRUDE,0,null);turnDrive(.5);assert.equal(boxTotal(dst),2);
+  const c=at(65,86,OIL_RIG);assert.equal(oilSite(c).field,field);
+  field.left=1;c.paused=false;turnDrive(5);
+  assert.equal(field.left,0);assert.equal(boxTotal(dst)+freightMass(c),3);
+  at(66,86,AIR);assert(oilSite(at(66,86,OIL_RIG)).reason.includes('枯渇'));
+  assert(storeGame());restoreGame({version:newestWorld,seed:23});assert(oilFields.size);
+  assert([...oilFields.values()].every(x=>x.capacity===x.left));restoreGame(null);
+  assert.equal(oilSite(devices.get(a.key)).field.left,0);
+});
+testGame('Industry: survey seeded terrain, protect builds and partitions, plan a real pump for extracted barrels',()=>{
+  for(const world of [null,{version:1,seed:43},{version:newestWorld,seed:872}]){
+    restoreGame(world);
+    const site=nearestOil(spawn);assert(site);
+    const {x,y,z}=site;setBlock(x,y,z,OIL_RIG);const d=devices.get(index(x,y,z));
+    assert(!oilSite(d).reason);d.paused=false;turnDrive(20);assert(!d.parcel);
+    const lid=gridSide([x,y-1,z],1,true);details.attach(lid,panelKit('board'));
+    assert(oilSite(d).reason);details.take(lid);setBlock(x,y-1,z,GRASS);
+    assert(oilSite(d).reason);assert(oilSite({x:0,y:1,z:0}).reason);
+  }
+  const p=production.plan(production.rows,CRUDE,9);
+  assert.equal(p.steps[OIL_RIG],1);assert.equal(p.steps[CRUDE],9);assert(p.raw[IRON_ORE]>0);
 });

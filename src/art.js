@@ -71,6 +71,11 @@ function materialArt(id,rect,edge){
   const c=materials[id][1],s=forms[id],h=tint(c,1.34),d=tint(c,.56),ink='#2a3442',pale='#ffefc4';
   const r=(x,y,w,m,col=c)=>rect(x,y,w,m,col);
   const dot=(x,y,col)=>r(x,y,1,1,col);
+  if(s==='canister'){
+    r(3,3,10,12,ink);r(4,4,8,10,c);r(4,1,4,2,'#c3d4dc');r(9,1,3,2,d);
+    for(const y of [5,12])r(2,y,12,1,'#a2bcc9');
+    r(5,6,1,6,h);r(7,7,2,4,pale);r(6,9,4,2,pale);return;
+  }
   if(mobileModel(id)||s==='scrap'){
     r(0,0,16,16,'#213740');edge(0,0,16,16,'#172937');
   }
@@ -240,6 +245,11 @@ function materialArt(id,rect,edge){
     if(id===FORGE)r(11,1,3,9,h);
     return;
   }else if(isFreight(id)){
+    if(id===OIL_RIG){
+      r(1,13,14,2,d);r(7,4,2,9,pale);r(2,3,1,10,h);r(1,1,4,5,c);
+      for(let i=0;i<4;i++)r(3+i*3,2+i,3,2,c);
+      r(10,8,5,5,'#6d8395');r(12,9,1,3,pale);r(6,3,4,2,ink);return;
+    }
     if(id===FARM){
       r(1,9,14,5,d);r(3,8,10,3,c);r(7,1,2,8,'#74cb6f');
       r(3,2,4,3,'#8fdd69');r(9,1,4,3,'#c4ee85');r(5,5,6,2,c);
@@ -610,7 +620,7 @@ function tileArt(id){
   // Auxiliary tiles share numbers with non-block items, never their pixels.
   let base=(id<turfSide||id>=REEL)&&materials[id]?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
-  if(gunRound(id)||shellRound(id)){materialArt(id,rect,edge);paint.restore();return;}
+  if(processes.has(id)||gunRound(id)||shellRound(id)){materialArt(id,rect,edge);paint.restore();return;}
   if(isTool(id)||isArrow(id)||wearable(id)&&id!==LEATHER_COAT){paintTool(id,rect);paint.restore();return;}
   if(id>=HERB && id<=BELL) {
     for(let i=0;i<6;i++) {
@@ -983,7 +993,7 @@ function cubeIcon(id) {
     paintTool(id,(x,y,w,h,color)=>{p.fillStyle=color;p.fillRect(x,y,w,h);});
     g.drawImage(c2,0,0,64,64);return icons[id]=c.toDataURL();
   }
-  if(shellRound(id)||gunRound(id)||isTool(id)||isArrow(id)||wearable(id)||isDish(id)||isCookware(id)||mobileModel(id)||id===SCRAP){
+  if(processes.has(id)||shellRound(id)||gunRound(id)||isTool(id)||isArrow(id)||wearable(id)||isDish(id)||isCookware(id)||mobileModel(id)||id===SCRAP){
     g.drawImage(atlas,id%8*16,(id>>3)*16,16,16,0,0,64,64);
     return icons[id]=c.toDataURL();
   }

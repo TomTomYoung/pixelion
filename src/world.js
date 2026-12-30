@@ -90,7 +90,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -563,7 +563,18 @@ const ASSEMBLER=product('assembler','自動工作機','4f99ae','assembler',1,[[H
 const MINER=product('miner','自動採掘機','e99536','miner',1,[[STEEL_PICK,1],[GEARBOX,1],[THREADED_BAR,2],[HOPPER,1]],'真下の自然地層を掘削。R で深さと搬出方向を選んで始動。横に動力と収納箱かコンベアを接続',[METAL_VISE]);
 const LOGGER=product('logger','自動伐採機','bc5941','logger',1,[[BRONZE_AXE,1],[AXLE,1],[GEARBOX,1],[STEEL,2]],'搬出口の反対側にある天然木を上から伐採。切り株と葉を残して再生を待つ。R で始動',[METAL_VISE]);
 const FARM=product('farm','自動農耕機','60ac65','farm',1,[[HOE,1],[HANDLER,1],[HOPPER,1],[GEARS,1]],'搬出口の反対側の3×3マスに種まき。収穫時に1個を植え直し、余りを搬出。R で作物を選択',[METAL_VISE]);
-const isGatherer=id=>id===MINER||id===LOGGER||id===FARM;
+family='石油・化学';
+const processes=new Map();
+function industrial(key,name,color,station,seconds,output,inputs,help){
+  // These are physical parcels, not recipes available at the workbench.
+  const id=register(key,name,color,'canister',null,0,null,help);
+  byCategory[family].push(id);
+  processes.set(id,{id,station,seconds,output,inputs});
+  return id;
+}
+const OIL_RIG=product('oilRig','採油機','ee9b39','oilRig',1,[[PISTON,1],[PIPE,2],[GEARBOX,1],[STEEL,2]],'Rで油田の位置を調べ、自然の地面に設置。横に動力と搬送先を接続',[METAL_VISE]);
+const CRUDE=industrial('crude','原油','554660',OIL_RIG,4,1,[],'油田に設置した採油機が4秒で1個くみ上げます。');
+const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
 const isFreight=id=>id>=CONVEYOR&&id<=ASSEMBLER||isGatherer(id);
 const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
@@ -583,10 +594,10 @@ const isGear=id=>forms[id]?.startsWith('tool:')||false;
 const resourceIds=Object.keys(sources).map(Number);
 // Groups added after the legacy categories. Preserve numerical IDs across saves.
 
-const solid = id => (id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&!gunRound(id)&&!shellRound(id)&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id));
+const solid = id => !processes.has(id)&&((id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&!gunRound(id)&&!shellRound(id)&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id)));
 const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
 const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
-const collectible = id => shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
+const collectible = id => processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
 const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
@@ -1206,6 +1217,22 @@ function buildOcean(){
   }
 }
 
+// Reservoirs are a subsurface layer. Survey once, before loading player edits.
+// Leave the terrain and the random sequence of existing saves intact.
+const oilFields=new Map(),oilGround=id=>[GRASS,SOIL,SAND,ROCK,MOSS].includes(id);
+const fieldKey=(x,z)=>Math.floor(z/16)*9+Math.floor(x/16);
+function surveyFields(){
+  oilFields.clear();
+  for(let x=2;x<N-2;x++)for(let z=2;z<N-2;z++){
+    if(x%16<2||x%16>13||z%16<2||z%16>13)continue;
+    const key=fieldKey(x,z),score=(!terrainSalt&&x===66&&z===86)?2:hash(x,z,491);
+    if(score<=(oilFields.get(key)?.score??-1))continue;
+    const y=surface(x,z);
+    if(!y||!oilGround(get(x,y-1,z))||get(x,y,z)!==AIR)continue;
+    const capacity=64+16*Math.floor(hash(x,z,492)*5);
+    oilFields.set(key,{key,x,y,z,score,capacity,left:capacity});
+  }
+}
 function generate(world=null) {
   if(world!==null&&!validWorld(world))throw Error('このワールドの生成方式には対応していません');
   const key=world?world.version+':'+world.seed:'fixed';
@@ -1219,7 +1246,7 @@ function generate(world=null) {
     buildTerrain();
     regionalResources();
     buildOrbit();
-    buildOcean();
+    buildOcean();surveyFields();
   }finally{terrainSalt=0;}
 }
 function buildTerrain(){
@@ -1229,4 +1256,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

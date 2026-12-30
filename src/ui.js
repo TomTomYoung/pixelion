@@ -435,9 +435,10 @@ function refreshPack(message=''){
     if(!match(i))continue;
     const button=document.createElement('button');
     button.className='tile'+(belt[chosen]===i?' current':'');
-    button.disabled=!free&&!inventory[i];button.title=itemInfo(i);
-    button.innerHTML='<img alt="" src="'+cubeIcon(i)+'">'+materials[i][0]+'<small>'+(free?'∞':inventory[i])+'</small>';
+    button.disabled=!processes.has(i)&&!free&&!inventory[i];button.title=itemInfo(i);
+    button.innerHTML='<img alt="" src="'+cubeIcon(i)+'">'+materials[i][0]+'<small>'+(free&&!processes.has(i)?'∞':inventory[i])+'</small>';
     button.onclick=()=>{
+      if(processes.has(i))return refreshPack(itemInfo(i));
       if(wearable(i)){
         equip(i);sfx('tap');refreshPack(storeGame()?materials[i][0]+'を装備しました':'保存できませんでした');return;
       }

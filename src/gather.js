@@ -4,7 +4,7 @@
 const drillDepths=[8,32,0];
 const drillLimit=d=>d.depth??8;
 const drillingStone=new Set([...miningMaterials[STEEL_PICK],...miningMaterials[HORN_PICK]]);
-const gatherPeriod=d=>d.id===FARM?1:d.id===LOGGER?1.5:2;
+const gatherPeriod=d=>d.id===OIL_RIG?processes.get(CRUDE).seconds:d.id===FARM?1:d.id===LOGGER?1.5:2;
 function protectedCell(pos){
   if(!details.panels.size&&!details.edges.size&&!details.points.size)return false;
   const slots=boxSlots(pos);
@@ -32,11 +32,42 @@ function gatherBlock(d,t){
   if(typeof invalidate==='function')invalidate(x,z);
   d.parcel=id;d.travel=0;d.blocked=false;
 }
+function oilSite(d){
+  const field=oilFields.get(fieldKey(d.x,d.z));
+  if(!field||Math.abs(d.x-field.x)>1||Math.abs(d.z-field.z)>1)return {reason:'油田の範囲外'};
+  if(!field.left)return {field,reason:'油田が枯渇'};
+  const base=[d.x,d.y-1,d.z];
+  if(!oilGround(get(...base))||changes.has(index(...base))||d.y<=0||d.y>=BAND)return {field,reason:'自然の地面に設置'};
+  if(details.panels.has(gridSide(base,1,true)))return {field,reason:'底面に仕切りあり'};
+  return {field};
+}
+function nearestOil(d){
+  let best=null,distance=Infinity;
+  for(const f of oilFields.values()){
+    const n=Math.hypot(f.x-d.x,f.z-d.z);
+    if(f.left&&n<distance){best=f;distance=n;}
+  }
+  return best;
+}
+function saveOil(){
+  return [...oilFields.values()].filter(f=>f.left<f.capacity).map(f=>[f.key,f.left]);
+}
+function restoreOil(rows){
+  if(!Array.isArray(rows))return;
+  for(const row of rows)if(Array.isArray(row)){
+    const f=oilFields.get(row[0]);
+    if(f&&Number.isInteger(row[1]))f.left=clamp(row[1],0,f.capacity);
+  }
+}
 function runGatherer(d,dt){
+  if(d.id===OIL_RIG&&oilSite(d).reason){d.workTime=0;return;}
   d.workTime=(d.workTime||0)+dt;
   if(d.workTime+1e-9<gatherPeriod(d))return;
   d.workTime=0;
   // Resolve again at completion. Earlier stations may have changed this cell.
+  if(d.id===OIL_RIG){
+    oilSite(d).field.left--;d.parcel=CRUDE;d.travel=0;d.blocked=false;return;
+  }
   if(d.id===FARM)return tendField(d);
   if(d.id===LOGGER)return cutTimber(d);
   const target=drillTarget(d);
@@ -44,6 +75,7 @@ function runGatherer(d,dt){
 }
 function gatherStatus(d){
   if(d.parcel)return d.blocked?'搬出待ち':'搬出中';
+  if(d.id===OIL_RIG)return oilSite(d).reason||'採油中 '+Math.floor((d.workTime||0)*100/gatherPeriod(d))+'%';
   if(d.id===FARM)return fieldStatus(d,scanField(d));
   const status=d.id===LOGGER?treeTarget(d).reason:drillTarget(d).reason;
   return status||(d.id===LOGGER?'伐採中 ':'掘削中 ')+Math.floor((d.workTime||0)/gatherPeriod(d)*100)+'%';
@@ -56,7 +88,7 @@ function restoreGatherer(d,r){
   d.paused=r.paused!==false;
   if(drillDepths.includes(state.depth))d.depth=state.depth;
   if(d.id===FARM)restoreSeeder(d,state);
-  const valid=d.id===FARM?r.parcel===seedType(d)||r.parcel===HEMP:
+  const valid=d.id===OIL_RIG?r.parcel===CRUDE:d.id===FARM?r.parcel===seedType(d)||r.parcel===HEMP:
     d.id===LOGGER?r.parcel===LOG:drillingStone.has(r.parcel);
   if(valid){
     if(d.id===FARM&&r.parcel!==HEMP&&Number.isInteger(state.extra))d.extra=clamp(state.extra,0,2);
