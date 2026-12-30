@@ -244,6 +244,7 @@ function orderPanel(d,label,action){
 
 function gatherPanel(d,label,action){
   action('pauseLine',d.paused?'運転開始':'一時停止',()=>{d.paused=!d.paused;});
+  if(d.id===FARM)farmPanel(d,label,action);
   if(d.id===MINER){
     const t=drillTarget(d);
     label(t.reason||('次の地層 ・ '+materials[t.id][0]+'　Y '+geologicalY(t.y)+'（真下'+(d.y-t.y)+'マス）'));
@@ -261,6 +262,22 @@ function gatherPanel(d,label,action){
   const t=freightNext(d,mainExit(d));
   label('搬出 ・ '+pipeNames[mainExit(d)]+'　'+(t?.id?materials[t.id][0]:'箱かコンベアを接続'));
   for(const i of linePorts(d))action('exit'+i,pipeNames[i],()=>{d.exitFace=i;d.blocked=false;},mainExit(d)===i);
-  if(d.parcel)action('takeParcel',materials[d.parcel][0]+'を回収',()=>{inventory[d.parcel]++;clearParcel(d);});
-  label(!d.driven?'発電機か回転軸を接続してください。':'搬出できるまで次の作業を待ちます。').setAttribute('role','status');
+  if(d.parcel)action('takeParcel',materials[d.parcel][0]+'を'+(1+(d.extra||0))+'個回収',()=>{
+    while(d.parcel){inventory[d.parcel]++;clearParcel(d);}
+  });
+  const hint=d.id===FARM?(freightMass(d)?'中身を取り出すと作物を変更できます。':'収穫した1個を植え直します。'):'搬出できるまで次の作業を待ちます。';
+  label(!d.driven?'発電機か回転軸を接続してください。':hint).setAttribute('role','status');
+}
+
+function farmPanel(d,label,action){
+  const id=seedType(d),f=scanField(d);
+  label('畑 ・ '+pipeNames[mainExit(d)^1]+'側の3×3　足元の土・培養土');
+  label('空き '+f.open.length+'　生育 '+f.growing+'　収穫可 '+f.ready.length+'　草地 '+f.grass);
+  const select=freightChoice(label,'栽培する作物',Object.keys(plant).map(Number),id);
+  select.disabled=!!freightMass(d);
+  action('setSeed','作物を決定',()=>{selectSeed(d,+select.value);},select.disabled);
+  label('種 ・ '+materials[id][0]+' '+(d.seeds||0)+' / '+seedCapacity+'　手元 '+inventory[id]);
+  action('supplySeeds','種を補充',()=>supplySeeds(d)+'個補充しました',!inventory[id]||!acceptsSeed(d,id));
+  action('unloadSeeds','種を戻す',()=>{inventory[id]+=d.seeds;d.seeds=0;},!d.seeds);
+  action('autoTill',d.till?'草地を耕す ・ オン（麻も搬出）':'草地を耕す ・ オフ',()=>{d.till=!d.till;});
 }
