@@ -476,6 +476,19 @@ function freightArt(g,d){
 // The amber arrow marks the outlet. The auger advances only on powered time.
 function gatherArt(box,d,trim,lamp){
   const phase=(d.workTime||0)/gatherPeriod(d);
+  if(d.id===OIL_RIG){
+    const wave=Math.sin(phase*4*Math.PI),head=.71+wave*.12;
+    box(0,.085,0,.96,.17,.82,'#304051');
+    for(const s of [-1,1])box(0,.44,.13*s,.13,.56,.095,'#7894ab');
+    for(let i=-4;i<=4;i++)box(i*.09,.71-wave*.03*i,0,.095,.098,.19,trim);
+    box(-.364,head,0,.136,.27,.265,trim);
+    box(-.36,head/2,0,.044,head,.044,'#dbeaf5');
+    box(.31,.35,0,.27,.35,.55,'#688199');
+    box(.31,.35,.29,.23,.08,.046,lamp,1);
+    box(.39,.155,0,.18,.035,.21,'#ffc047');
+    if(d.parcel)box(.335,.636,0,.19,.22,.19,materials[CRUDE][1]);
+    return;
+  }
   box(0,.87,0,.92,.2,.92,trim);
   box(0,.765,0,.95,.04,.95,lamp,1);
   box(.14,.98,0,.35,.023,.082,'#fff5ae');

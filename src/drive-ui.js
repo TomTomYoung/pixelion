@@ -252,6 +252,12 @@ function orderPanel(d,label,action){
 
 function gatherPanel(d,label,action){
   action('pauseLine',d.paused?'運転開始':'一時停止',()=>{d.paused=!d.paused;});
+  if(d.id===OIL_RIG){
+    const {reason,field}=oilSite(d),f=field?.left?field:nearestOil(d);
+    if(reason)label(reason);
+    label(f?'油田中心 ・ X '+f.x+'　Y '+geologicalY(f.y)+'　Z '+f.z+'　残り '+f.left+' / '+f.capacity:'残りの油田なし');
+    label('中心と周囲の3×3マスで残量を共有。自然の地面に置き、4秒で原油1個を採取。');
+  }
   if(d.id===FARM)farmPanel(d,label,action);
   if(d.id===MINER){
     const t=drillTarget(d);

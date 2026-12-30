@@ -1,6 +1,6 @@
 // Single source of truth for the production tree, the Page tables and tests.
 'use strict';
-const {materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate,age}=require('./src/world.js');
+const {processes,materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate,age}=require('./src/world.js');
 generate();
 const names=Object.fromEntries(itemIds.map(id=>[id,materials[id][0]]));
 const natural=itemGroups[0][1];
@@ -28,6 +28,12 @@ for(const [id,output,cost] of recipes){
     if(!rows[m]||!Number.isInteger(n)||n<1)throw Error('Invalid ingredient '+m);
     rows[m].uses.push(id);
   }
+}
+for(const {id,station,seconds,output,inputs} of processes.values()){
+  Object.assign(rows[id],{output,cost:inputs,gear:[station],station,seconds});
+  rows[station].powered=true;
+  rows[station].uses.push(id);
+  for(const [m] of inputs)rows[m].uses.push(id);
 }
 function depth(id,path=[]){
   if(natural.includes(id))return 0;
@@ -73,6 +79,10 @@ function tables(){
     const line='| '+names[id]+' | '+input+' | '+n+' |';
     master.push(line);
     groups[rows[id].depth-1].push(line);
+  }
+  for(const {id,station,seconds,output,inputs} of processes.values()){
+    const feed=inputs.map(([m,n])=>names[m]+n+'個').join(' ＋ ')||'油田';
+    groups[rows[id].depth-1].push('| '+names[id]+' | '+feed+' （'+names[station]+'・動力・'+seconds+'秒） | '+output+' |');
   }
   const header='| 完成品 | 1回に使う材料 | 完成数 |\n| --- | --- | ---: |\n';
   return {master:header+master.join('\n'),tiers:groups.map(g=>header+g.join('\n'))};
