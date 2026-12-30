@@ -1,6 +1,7 @@
 'use strict';
 const buildStudio=(()=>{
   const patterns={
+    rig:'M1 7h3V4h3V1h6v3h3v3h3v6h-3v3h-3v3H7v-3H4v-3H1zm6 0v6h6V7zM17 17h5v5h-5z',
     furniture:'M4 2h4v9h12v3H8v8H4zm13 13h3v7h-3zM9 2h6v3H9zm0 4h6v3H9z',
     door:'M4 2h16v20h-4V5H8v17H4zm5 4h6v16H9zm3 6v3h2v-3z',
     lift:'M2 17h20v4H2zm0-4L17 2l2 3L4 16zm18-7h2v9h-2z',
@@ -24,7 +25,7 @@ const buildStudio=(()=>{
   const size=p=>p.kind==='furniture'&&p.piece===BED?'1 × 2 × 1':p.kind==='panel'?p.w+' × '+p.h+' 面':[p.w,p.d,p.kind==='stairs'?p.d:p.kind==='roof'?Math.ceil(p.w/2):
     p.kind==='house'?p.h+1+Math.ceil(p.w/2):p.h].join(' × ');
   const moving=p=>['door','lift','sluice'].includes(p.kind);
-  const finish=p=>p.kind==='furniture'?'':moving(p)?(p.metal?'鉄の蝶番':'木の蝶番'):p.kind==='house'?buildThemes[p.theme][0]+(p.door?'・戸付き':''):materials[p.kind==='panel'?p.face:p.material][0];
+  const finish=p=>p.kind==='rig'?'手回し':p.kind==='furniture'?'':moving(p)?(p.metal?'鉄の蝶番':'木の蝶番'):p.kind==='house'?buildThemes[p.theme][0]+(p.door?'・戸付き':''):materials[p.kind==='panel'?p.face:p.material][0];
   function open(){
     if(vessel?.flying)return;
     fromPause=mode==='pause';
@@ -72,6 +73,7 @@ const buildStudio=(()=>{
     const furniture=kind==='furniture';
     const mat=$('bMaterial'),options=furniture?furnishings:moving(plan)?[0,1]:house?buildThemes.map((a,i)=>i):panel?buildFaces:buildMaterials;
     const type=furniture?'家具':moving(plan)?'蝶番':house?'外観':panel?'面の種類':'建材';
+    mat.parentElement.hidden=kind==='rig';
     $('bLabel').textContent=type;
     if(mat.dataset.type!==type){
       mat.dataset.type=type;
@@ -88,6 +90,7 @@ const buildStudio=(()=>{
       '"><img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+'</span><b>'+n+(free?'':(placed?' 使用':' / '+inventory[id]))+'</b></div>').join('');
     if(placed)$('bStock').textContent=free?'自由建築 ・ 消費なし':'設置した材料';
     const notes=[];
+    if(kind==='rig')notes.push('手前左の車輪で'+(touch?'「機構」':' R ')+'→「手で回す」→ ゲームに戻る。奥の木板が上下します。');
     if(furniture)notes.push(itemHelp[plan.piece]+'。完成品を先に使い、足りない分は材料から作ります。');
     if(p.reused)notes.push('同じ建材 '+p.reused+' 個を再利用');
     if(kind==='house')notes.push('入口は'+compass[(turn+2)%4]+'側。四隅に最大3段の脚。');
@@ -99,7 +102,7 @@ const buildStudio=(()=>{
     $('bPlace').textContent=placed?'設置済み':label(plan)+'を設置　'+quantity;
     $('bUndo').disabled=!history.canUndo();$('bRedo').disabled=!history.canRedo();
     if(message)status(message);
-    else if(placed)status('設置しました。移動すると続けて建てられます');
+    else if(placed)status(kind==='rig'?'建築を閉じ、手前左の車輪で「手で回す」':'設置しました。移動すると続けて建てられます');
     else if(p.error)status(p.error+(p.conflicts.size?'　'+p.conflicts.size+' か所':''),true);
     else if(p.missing.length)status(money(p),true);
     else status((adjusted?'近くの空き地に設置できます':'設置できます')+(p.plants?' ・ 草花 '+p.plants+' 本を刈ります':''));
@@ -161,13 +164,14 @@ const buildStudio=(()=>{
       const selected=buildMaterials.includes(belt[chosen])?belt[chosen]:undefined;
       plan=blueprint({kind,turn:plan.turn,door:kind==='house',material:kind==='roof'||kind==='wall'||chosen===0?undefined:selected,
         face:buildFaces.includes(belt[chosen])?belt[chosen]:undefined});
-      if(kind==='furniture'&&planBuild(plan,origin).error){
+      if(kind==='rig'||(kind==='furniture'&&planBuild(plan,origin).error)){
         const site=buildSite(plan,origin);
         if(site){origin=site;adjusted=true;}
       }
       cut=false;edit();
     };
     if(kind==='furniture')$('bRotate').before(el);
+    else if(kind==='rig'){$('bRotate').before(el);el.title=name;el.innerHTML=glyph(kind)+'機械';}
     else $('bShapes').append(el);
   }
   for(const [i,k] of dims.entries()){

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('402 items in 22 groups, with 266 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('408 items in 22 groups, with 272 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,402);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,266);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,408);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,272);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,342);
+  assert.equal(recipes.length,348);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2184,4 +2184,98 @@ testGame('Water: fence filters, irrigation, no permanent terrain from constructi
   assert.equal(get(...p),WOOD);h.undo();assert.equal(get(...p),AIR);
   tickWater(.2);assert.equal(get(...p),WATER);
   setBlock(38,49,39,AIR);tickWater(.2);assert(!streams.size);
+});
+
+testGame('Motion: straight belts in all planes, diameters, broken spans and crossing refusal',()=>{
+  const add=(p,id,axis=0)=>{setBlock(...p,id);const d=devices.get(index(...p));d.axis=axis;return d;};
+  for(const axis of axes){
+    const along=(axis+1)%3,origin=[25+axis*10,51,27],at=i=>shiftCell(origin,along,i);
+    const drive=add(shiftCell(origin,axis,-1),WHEEL,axis);
+    drive.hand=20;
+    const a=add(origin,PULLEY,axis),b=add(at(9),PULLEY,axis);
+    for(let i=1;i<9;i++)add(at(i),DRIVE_BELT);
+    b.large=true;solveDrive();assert.equal(b.rpm,15);assert(a.span);
+    b.large=false;a.large=true;solveDrive();assert.equal(b.rpm,60);
+    b.axis=along;solveDrive();assert.equal(b.rpm,0);
+    b.axis=axis;const k=gridSide(at(5),along,true);details.attach(k,panelKit('board'));
+    solveDrive();assert.equal(b.rpm,0);details.take(k);solveDrive();assert.equal(b.rpm,60);
+    setBlock(...at(5),AIR);solveDrive();assert(!a.span);assert.equal(b.rpm,0);
+  }
+  for(const x of [59,61])add([x,51,41],PULLEY,1);
+  for(const z of [40,42])add([60,51,z],PULLEY,1);
+  const mid=add([60,51,41],DRIVE_BELT);solveDrive();
+  assert(mid.crossing&&!mid.span);
+  setBlock(61,51,41,AIR);solveDrive();assert(!mid.crossing&&mid.span);
+});
+testGame('Motion: clutch separates conflicting drives in both directions; preserve open state',()=>{
+  const at=x=>devices.get(index(x,48,42));
+  for(const [n,id] of [WHEEL,AXLE,CLUTCH,AXLE,WIND].entries())setBlock(35+n,48,42,id);
+  at(35).hand=10;solveDrive();assert(at(36).jam&&at(38).jam);
+  at(37).disengaged=true;turnDrive(1);
+  assert.deepEqual([36,37,38].map(x=>at(x).rpm),[30,0,60]);
+  assert(storeGame());restoreGame();solveDrive();assert(at(37).disengaged);
+  assert.deepEqual([36,37,38].map(x=>at(x).rpm),[30,0,60]);
+  setBlock(38,48,42,AIR);setBlock(38,48,42,WIND);solveDrive();assert.equal(at(36).rpm,30);
+  at(37).disengaged=false;solveDrive();assert(at(36).jam);
+});
+testGame('Motion: spring stores finite turns, cannot charge another spring, mill stops at exact depletion',()=>{
+  const at=x=>devices.get(index(x,52,42));
+  for(const [n,id] of [WIND,CLUTCH,MAINSPRING,MAINSPRING,MILL].entries())setBlock(32+n,52,42,id);
+  turnDrive(18);assert.equal(at(34).charge,12);
+  at(34).release=true;at(35).charge=0;turnDrive(1);
+  assert(at(34).jam);assert.equal(at(34).charge,12);
+  at(33).disengaged=true;
+  inventory[WHEAT]=12;feedMachine(at(36),true);
+  turnDrive(5);assert.equal(at(34).charge,9.5);assert.equal(at(35).charge,0);
+  assert(storeGame());restoreGame();assert(at(34).release);
+  turnDrive(50);assert.equal(at(34).charge,0);assert.equal(at(34).rpm,0);
+  assert(!at(34).release);assert.equal(at(35).charge,0);
+  assert.equal(bins(at(36)).ready,16);assert.equal(bins(at(36)).stock,4);
+});
+testGame('Motion: rig material bill, undo, rotation, mid-stroke save and restore, and full cycle',()=>{
+  for(let turn=0;turn<4;turn++){
+    const origin=[30+10*turn,55,41],at=(u,v,h=0)=>buildOffset(origin,turn,u-1,v,h);
+    const spec={kind:'rig',turn},h=buildHistory();
+    inventory[MAINSPRING]=0;assert(!h.place(spec,origin).ok);assert.equal(get(...origin),AIR);
+    const cost=planBuild(spec,origin).cost;
+    assert.equal(cost.get(PULLEY),2);assert.equal(cost.get(DRIVE_BELT),1);
+    for(const [id,n] of cost)inventory[id]=n;
+    assert(h.place(spec,origin).ok);assert(h.undo());assert.equal(inventory[PULLEY],2);
+    assert(h.redo().ok);assert.equal(inventory[PULLEY],0);
+    const driver=devices.get(index(...at(0,0)));driver.hand=2;
+    turnDrive(1);assert.equal(get(...at(2,2,3)),WOOD);assert.equal(get(...at(2,2,2)),AIR);
+    assert.equal(devices.get(index(...at(3,0))).large,true);
+    assert(storeGame());restoreGame();turnDrive(1);
+    assert.equal(get(...at(2,2,3)),AIR);assert.equal(get(...at(2,2,2)),WOOD);
+    assert.equal(devices.get(index(...at(2,0))).charge,1);
+  }
+});
+testGame('Motion: slider crank is phase-correct in reverse, stops at obstacles and ignores natural terrain',()=>{
+  const arm=[60,50,45],rod=[60,50,46],near=[60,50,47],far=[60,50,48];
+  setBlock(...arm,CRANK);setBlock(...rod,PISTON);solveDrive();
+  const c=devices.get(index(...arm)),p=devices.get(index(...rod));
+  assert(Math.abs(rodReach(0)-rodReach(Math.PI)-.49)<1e-10);
+  const half=()=>{c.rpm=-30;advancePistons(c,1);c.angle-=Math.PI;};
+  put(...near,ROCK);half();assert.equal(get(...near),ROCK);assert.equal(get(...far),AIR);half();
+  setBlock(...near,BRICK);setBlock(...far,CHEST);half();assert(p.obstacle);half();
+  setBlock(...far,AIR);Object.assign(player,{x:60.5,y:50,z:48.5});half();assert(p.obstacle);half();goHome();
+  const k=gridSide(near,2,true);details.attach(k,panelKit('board'));half();assert(p.obstacle);half();
+  details.take(k);half();assert.equal(get(...far),BRICK);
+  setBlock(...near,WOOD);half();assert.equal(get(...near),WOOD);assert.equal(get(...far),BRICK);
+  setBlock(...near,AIR);half();half();assert.equal(get(...near),BRICK);assert.equal(get(...far),AIR);
+  c.rpm=60;advancePistons(c,4);assert.equal(get(...near),BRICK);
+});
+testGame('Motion: isolate, translate and restart a loaded drive without duplicating cargo',()=>{
+  free=true;
+  const h=buildHistory();assert(h.place({kind:'rig'},[55,47,50]).ok);
+  const at=(x,z)=>devices.get(index(x,47,z));
+  at(54,50).hand=10;turnDrive(1);
+  at(55,50).disengaged=true;solveDrive();
+  assert.equal(get(56,50,48),WOOD);assert.equal(at(56,50).charge,.5);
+  assert.equal(shiftHull([54,47,48],[57,50,50],0,1),'');
+  assert.equal(get(57,50,48),WOOD);assert.equal(get(56,50,48),AIR);
+  assert(storeGame());restoreGame();assert(at(56,50).disengaged);
+  at(57,50).release=true;turnDrive(3);
+  assert.equal(get(57,50,48),AIR);assert.equal(get(57,49,48),WOOD);
+  assert.equal(at(57,48).rpm,0);assert.equal(at(57,50).charge,0);
 });

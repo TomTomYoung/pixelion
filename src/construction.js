@@ -8,7 +8,7 @@ const buildShapes={
   house:['小屋',5,4,3], floor:['床',5,4,1], wall:['壁',5,1,3],
   post:['柱',1,1,4],frame:['骨組み',5,4,4],stairs:['階段',2,5,1],
   roof:['切妻屋根',5,4,1],bridge:['橋',3,6,1],panel:['柵・窓',5,1,1],
-  furniture:['家具',1,1,1],
+  furniture:['家具',1,1,1],rig:['動力実演機',4,3,4],
   door:['開き戸',1,1,2],lift:['跳ね橋',2,3,1],sluice:['水門',2,1,2]
 };
 const buildThemes=[
@@ -17,6 +17,7 @@ const buildThemes=[
 ];
 const buildDirections=[[0,-1],[1,0],[0,1],[-1,0]];
 function buildLimits(kind){
+  if(kind==='rig')return [[4,4],[3,3],[4,4]];
   if(kind==='furniture')return [[1,1],[1,1],[1,1]];
   if(kind==='door')return [[1,1],[1,1],[1,4]];
   if(kind==='lift')return [[1,6],[1,6],[1,1]];
@@ -108,7 +109,16 @@ function planBuild(spec,origin){
   }
   const [,base,beam,wall,glass,roof]=buildThemes[theme];
   if(kind==='house'&&plan.door)leaf('door',at(center,0,1),1,2);
-  if(kind==='furniture'){
+  if(kind==='rig'){
+    // The wheel row drives a parallel crankshaft two cells behind it.
+    // The fourth level is free space for the timber, not a placed block.
+    [WHEEL,CLUTCH,MAINSPRING,PULLEY].forEach((id,i)=>cube(at(i,0,0),id));
+    cube(at(3,1,0),DRIVE_BELT);cube(at(3,2,0),PULLEY);
+    cube(at(2,2,0),CRANK);cube(at(2,2,1),PISTON);cube(at(2,2,2),WOOD);
+    const top=at(2,2,3);passage(top);
+    if(get(...top)!==AIR||occupied(top)||overlaps(...top))block(top,'木板の上を空けてください');
+    if(reused)error||='実演機は空いた場所に設置してください';
+  }else if(kind==='furniture'){
     const id=plan.piece,amount=id===BED?2:1;
     for(let j=0;j<amount;j++){
       const q=at(0,j,0);cube(q,id);
@@ -186,6 +196,9 @@ function buildSite(spec,origin){
     if(Math.max(Math.abs(u),Math.abs(v))!==r)continue;
     const pos=buildOffset(origin,spec.turn,u,v,dy);
     if(!solid(get(...shiftCell(pos,1,-1))))continue;
+    // Leave the controls accessible when choosing a work site on a slope.
+    if(spec.kind==='rig'&&[-1,0,1,2].some(u=>[0,1].some(h=>
+      solid(get(...buildOffset(pos,spec.turn,u,-1,h))))))continue;
     const p=planBuild(spec,pos);
     if(!p.error&&!p.reused)return pos;
   }
@@ -216,6 +229,12 @@ function buildHistory(){
     if(!p.ok)return p;
     for(const c of p.cells)if(!c.same){
       setBlock(...c.pos,c.id);
+      if(p.plan.kind==='rig'&&rotary(c.id)){
+        const d=devices.get(index(...c.pos));
+        d.axis=p.plan.turn%2?2:0;
+        if(d.id===CRANK)d.angle=-Math.PI/2;
+        if(d.id===PULLEY)d.large=true;
+      }
       if(isFurniture(c.id))devices.get(index(...c.pos)).turn=p.plan.turn;
     }
     for(const f of p.panels)details.attach(f.key,f.kit,loose);

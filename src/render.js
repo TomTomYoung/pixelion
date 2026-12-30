@@ -275,7 +275,7 @@ function chunkGeometry(cx,cz,low=-1,highY=H){
     const roof=low<-1?0:surface(x,z),top=low<-1?0:surface(x,z,false,H);
     for(let y=low;y<highY;y++){
       const id=get(x,y,z);
-      if(!id||modelOnly[id]) continue;
+      if(!id||modelOnly[id]||(movingTimber.size&&movingTimber.has(index(x,y,z))))continue;
       if(y<0){
         // Most of the seabed is solid and most water has no air boundary.
         const hidden=v=>occlusion[v]||v===id;
