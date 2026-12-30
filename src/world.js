@@ -196,7 +196,7 @@ const IGNITER=implement('igniter','火打ち具','f5ae44','spark',[[FLINT,1],[PY
   CRUCIBLE=product('crucible','るつぼ','665368','pot',1,[[MUD,1],[FIREBRICK,1]],'合金を作る容器',[KILN]),
   MOLD=product('mold','鋳型','776553','mold',1,[[MUD,1],[SAND,1]],'鋳物を作る型',[KILN]),
   BOTTLE=product('bottle','ガラス瓶','70cacc','jar',4,[[SAND,2],[COAL,1]],'液体の容器',[KILN]),
-  PIPE=product('pipe','陶管','cb6b48','pipe',4,[[MUD,1],[COAL,1]],'煙突の材料',[KILN]),
+  PIPE=product('pipe','陶管','cb6b48','pipe',4,[[MUD,1],[COAL,1]],'水源とつないで通水。放水する側を狙い R で開閉。揚水ねじで上2マスまで送水',[KILN]),
   CHIMNEY=product('chimney','煙突','8a615a','pipe',2,[[PIPE,2],[FIREBRICK,1]]),
   FORGE=product('forge','製錬炉','4f5968','forge',1,[[FIREBRICK,4],[BELLOWS,1],[CHIMNEY,1]],'点火して鉄鉱石や鉧を鉄塊に。鋼と鉄板も連続加工できる',[IGNITER]),
   TORCH=product('torch','松明','ea8043','torch',4,[[STICK,2],[SAP,1]],'暖かい光の照明',[CAMP]),
@@ -543,7 +543,7 @@ const isGun=id=>id===MATCH_GUN||id===REPEATER;
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
+const mobileModel=id=>id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
 const isBox=id=>id===DRESSER||id===SHELF||id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;

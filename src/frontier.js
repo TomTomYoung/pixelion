@@ -58,7 +58,9 @@ const burning=new Map();
 const flammable=new Set([LOG,LEAF,BLOOM,GOLD,WOOD,DARK,SAKURA,PARQUET,BOOKS,GOLD_PAPER,
   PAPER,BARK,FUEL,STICK,HEMP,BAMBOO,COTTON,LINEN,CLOTH,FLEECE,BLANKET,RAFT,ROPE]);
 function isBurning(h){return h&&!h.panel&&burning.has(heatKey(h));}
-function adjacentWater(h){return facesAround.some(([x,y,z])=>get(h.x+x,h.y+y,h.z+z)===WATER);}
+function adjacentWater(h){
+  return facesAround.some(([x,y,z],i)=>get(h.x+x,h.y+y,h.z+z)===WATER&&canFlow(pointOf(h),i));
+}
 function putOut(h){
   const k=heatKey(h);if(!burning.delete(k))return false;
   litBlocks.delete(k);return true;
@@ -151,7 +153,7 @@ function activePower(d){
   if(d.id===STEAM)return fires.has(d.key);
   if(d.id===WIND)return d.y<BAND&&surface(d.x,d.z)===d.y+1;
   if(d.id!==WATERWHEEL)return false;
-  return facesAround.some(([x,y,z])=>get(d.x+x,d.y+y,d.z+z)===WATER);
+  return adjacentWater(d);
 }
 const facesAround=[[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
 // Adjacent copper edges share a grid vertex. Only terminals connect devices.
@@ -320,14 +322,15 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {water:saveWater(),interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
+  resetWater();
   hauling=null;
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
-  loadInterior(saved?.interior);
+  loadWater(saved?.water);loadInterior(saved?.interior);
   loadShots(saved?.shots);loadPieces(saved?.pieces);
   stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
@@ -477,6 +480,7 @@ function tickFrontier(dt){
     if(fires.size!==count)solveDrive();
     left-=step;
   }
+  tickWater(dt);
   let message=tickSpread(dt)||counterMessage||fuelMessage,dirty=!!message;
   for(let i=flights.length-1;i>=0;i--){
     const a=flights[i],steps=Math.ceil(dt*120);

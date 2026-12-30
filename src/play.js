@@ -51,7 +51,7 @@ let loaded=false, saveOK=true;
 function setBlock(x,y,z,t){
   if(!inside(x,y,z)||y===BOTTOM)return;
   const key=index(x,y,z);
-  crops.delete(key);
+  streams.delete(key);crops.delete(key);
   hullRevision++;trackDevice(x,y,z,t);
   if(lightSource(t))litBlocks.set(key,[x+.5,y+.5,z+.5]);
   else litBlocks.delete(key);

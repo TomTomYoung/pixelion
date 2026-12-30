@@ -302,7 +302,9 @@ function chunkGeometry(cx,cz,low=-1,highY=H){
         for(const [s,t] of corners) {
           const dx=u[0]*s,dy=u[1]*s,dz=u[2]*s,ex=v[0]*t,ey=v[1]*t,ez=v[2]*t;
           const high=n[1]+dy+ey;
-          const dip=water && high===1 && get(x,y+1,z)!==WATER?.13:0;
+          // Extend a falling side to meet the lowered surface in the next cell.
+          const lip=water&&high===-1&&n[1]===0&&get(x,y-1,z)===WATER&&get(a,y-1,c)===WATER;
+          const dip=water&&(lip||(high===1&&get(x,y+1,z)!==WATER))?.13:0;
           pts.push([x+.5*(1+n[0]+dx+ex),y+.5*(1+high)-dip,z+.5*(1+n[2]+dz+ez)]);
           const l=shadeAt(a+dx,b+dy,c+dz),r=shadeAt(a+ex,b+ey,c+ez);
           const occ=l&&r?3:l+r+shadeAt(a+dx+ex,b+dy+ey,c+dz+ez);
