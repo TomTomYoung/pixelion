@@ -141,6 +141,42 @@ function makeGeology(seed,version,ids){
     p.water=u<1?19:-1;p.kind=p.vent?'噴気地帯':h<19?'カルデラ湖':u<.64?'火山島':'外輪山';
     p.color=p.vent?'#f57537':h<19?'#29acbb':u<.68?'#8e633d':'#58495b';
   }
+  const basinX=440+Math.floor(rand(9,8,31)*48),basinZ=732+Math.floor(rand(9,12,94)*51);
+  const wells=[];
+  if(version>=9){
+    event(143+Math.floor(rand(2,4,58)*18),'石油の集積','盆地の砂岩層に原油がたまり、頁岩の下に閉じ込められた。');
+    for(let j=0;j<7;j++){
+      const x=(basinX&~15)+16*((j%3)-1)+4+Math.floor(rand(33,j)*8);
+      const z=(basinZ&~15)+16*(Math.floor(j/3)-1)+5+Math.floor(rand(43,j)*6);
+      wells.push({x,z,capacity:96+16*Math.floor(rand(x,z,77)*7)});
+    }
+    sites.push({...wells[0],name:'盆地の油田'});
+  }
+  function basin(p){
+    const dist=Math.hypot(p.x-basinX,p.z-basinZ);
+    if(dist>=96)return;
+    p.h=mix(p.h,6+dist*.085,smooth(bound((96-dist)/50)));
+    if(dist>46)return;
+    p.kind='堆積盆地';p.basin=true;p.fault=false;
+  }
+  function deposits(p,a,i){
+    const {x,z,h}=p;
+    if(p.basin){
+      const roof=i-16+Math.round(noise(x,z,18,23)*5);
+      a.fill(age.oilSand,roof-6,roof);a.fill(age.shale,roof,roof+5);
+    }
+    if(p.shore&&rand(x,z,29)>.92)a[i+h]=age.dustGold;
+    if(p.cave||p.river||p.vent||p.basin)return;
+    // Follow the fracture down dip; metal concentrates in linked lenses.
+    if(p.fault||p.volcanic)for(let y=h-1;y>Math.max(BOTTOM,h-38);y--){
+      if(noise(x+y,z-y,6,56)<.72)continue;
+      a[i+y]=rand(x,z,y+5)<.68?ids.COPPER_ORE:p.volcanic?ids.GOLD_ORE:age.silverOre;
+    }
+    for(let y=-112;y<=Math.min(h-5,-18);y+=1){
+      if((y+p.offset+120)%17>1||noise(x-y,z,14,568)<.67)continue;
+      if(a[i+y]===age.granite||a[i+y]===age.shale)a[i+y]=ids.IRON_ORE;
+    }
+  }
   const zone=x=>Math.floor(x/stride);
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
@@ -152,6 +188,7 @@ function makeGeology(seed,version,ids){
     if(version>=6)erode(p);
     if(version>=7)karst(p);
     if(version>=8)caldera(p);
+    if(version>=9)basin(p);
     // Relief passes operate on a continuous height, before voxel rounding.
     p.h=Math.max(-90,Math.min(60,Math.floor(mix(-10,p.h,coast))));
     if(p.h<=-1&&!p.river)p.kind='海底';
@@ -184,6 +221,7 @@ function makeGeology(seed,version,ids){
       if(p.vent)a[i+h]=age.thermalVent;
       else if(rand(x,z,934)>.96)a[i+h]=age.obsidian;
     }
+    if(version>=9)deposits(p,a,i);
     // Subsurface and surface detail passes.
   }
   function fetchChunk(x,z){
@@ -216,6 +254,6 @@ function makeGeology(seed,version,ids){
   }
   if(version>=5){locate('造山帯',p=>p.kind==='褶曲山脈'&&p.h>=26);locate('断層の露頭',p=>p.fault&&p.h>4);}
   history.sort((a,b)=>b.time-a.time);
-  return {samples:new Map(),read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
+  return {wells,samples:new Map(),read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
 }
 if(typeof module!=='undefined')module.exports=makeGeology;

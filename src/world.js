@@ -627,6 +627,11 @@ const BASALT=stone('basalt','玄武岩','383647','speckle',[[ROCK,2],[OBSIDIAN,1
   VENT=stone('thermalVent','熱水噴出口','cf5324','vent',[[BASALT,1],[GLOWSTONE,1]],'天然の噴出口だけが熱源になる。採取後は装飾用'),
   GEO_GEN=stone('geoGen','地熱発電機','b97940','turbine',[[BASALT,2],[PIPE,2],[REEL,1],[GEARBOX,1]],'天然の熱水噴出口の真上に設置。銅配線と回転軸で出力');
 product('basaltBrick','玄武岩レンガ','474557','ashlar',4,[[BASALT,2]],'火山の黒い外壁材',[MALLET]);
+const GOLD_ORE=stone('goldOre','金鉱石','cb9938','speckle',[[DUST_GOLD,1],[ROCK,1]]);
+product('giltTile','金象嵌タイル','ddab47','polish',4,[[GOLD_ORE,1],[BASALT,1]],'金の模様が入る床材',[MALLET]);
+const OIL_SAND=stone('oilSand','含油砂岩','59433b','strata',[[SANDSTONE,1],[CRUDE,1]],'油田の目印。原油の採取には採油機を使う');
+const SURVEYOR=stone('geoSurvey','地層探査器','569691','turbine',[[CIRCUIT,1],[LENS,1],[BRECCIA,1],[COPPER,1]],'かばんに入れて大陸地図を開き、調べたい場所を選ぶ');
+product('bitumenRoad','瀝青舗装','38404e','ashlar',6,[[OIL_SAND,1],[COBBLES,2]],'含油砂岩と玉石を固めた舗装');
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
@@ -780,7 +785,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=8;
+const newestWorld=9;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;
@@ -1294,7 +1299,7 @@ function buildOcean(){
 // Reservoirs are a subsurface layer. Survey once, before loading player edits.
 // Leave the terrain and the random sequence of existing saves intact.
 const oilFields=new Map(),oilGround=id=>[GRASS,SOIL,SAND,ROCK,MOSS].includes(id);
-const fieldKey=(x,z)=>Math.floor(z/16)*9+Math.floor(x/16);
+const fieldKey=(x,z)=>outer(x,z)?1000+Math.floor(z/16)*512+Math.floor(x/16):Math.floor(z/16)*9+Math.floor(x/16);
 function surveyFields(){
   oilFields.clear();
   for(let x=2;x<N-2;x++)for(let z=2;z<N-2;z++){
@@ -1324,7 +1329,11 @@ function generate(world=null) {
     buildOcean();surveyFields();
     if(world?.version>=3){
       const create=typeof makeGeology==='function'?makeGeology:require('./geology.js');
-      planet=create(world.seed,world.version,{ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age});
+      planet=create(world.seed,world.version,{ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,COPPER_ORE,IRON_ORE,GOLD_ORE});
+      for(const {x,z,capacity} of planet.wells){
+        const key=fieldKey(x,z),y=planet.profile(x,z).h+1;
+        oilFields.set(key,{key,x,y,z,capacity,left:capacity});
+      }
     }
   }finally{terrainSalt=0;}
 }
