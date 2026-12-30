@@ -149,7 +149,11 @@ function materialArt(id,rect,edge){
   }
   if(isFurniture(id)){
     const wood='#ab6538',light='#f2b766';
-    if(id===CHAIR||id===TABLE){
+    if(id===TEA_TRAY){
+      r(0,9,16,3,c);r(1,9,14,1,'#ffb63b');r(2,12,2,3,wood);r(12,12,2,3,wood);
+      r(2,4,5,5,pale);r(2,4,5,1,'#7db939');r(2,7,5,1,'#60a69d');r(4,1,1,2,pale);
+      r(8,8,7,1,'#9bd7b6');r(9,5,5,3,'#ffcc70');r(9,5,5,1,wood);
+    }else if(id===CHAIR||id===TABLE){
       for(const x of [3,11])r(x,8,2,7,wood);
       if(id===CHAIR){r(3,1,10,2,light);for(const x of [3,7,11])r(x,3,2,5,wood);}
       r(1,7,14,3,light);r(2,9,12,1,wood);
@@ -387,6 +391,9 @@ function materialArt(id,rect,edge){
       if(y>4&&y<(plate?12:10))r(9-w,y,w*2-2,1,id===FRIED_EGG?'#fffaf0':c);
     }
     if(s==='cup'){r(2,6,11,8,'#f1e5c7');r(3,5,9,3,c);edge(12,7,4,5,pale);r(5,1,1,3,pale);r(8,2,1,2,pale);}
+    else if(s==='sponge'){r(3,3,10,8,c);r(3,3,10,2,'#9f4622');r(3,10,10,1,d);r(5,6,2,1,h);r(10,8,1,1,h);}
+    else if(s==='cookie'){r(4,3,8,10,c);r(3,5,10,6,c);for(const [x,y] of [[5,4],[9,5],[7,7],[10,9],[5,10]])r(x,y,2,2,'#632e20');}
+    else if(s==='dango'){r(1,7,15,1,'#99512a');for(const x of [1,5,9]){r(x,5,4,5,c);r(x,5,4,2,'#803413');r(x+1,6,1,2,'#c57336');r(x+3,8,1,2,d);}}
     else if(s==='choco'){for(let x=2;x<13;x+=4)for(let y=4;y<13;y+=3){r(x,y,4,3,d);r(x,y,3,2,c);r(x,y,3,1,h);}}
     else if(s==='ball'){r(5,3,6,9,c);r(3,6,10,6,c);r(6,9,4,4,'#264238');}
     else if(s==='yam'){r(3,6,10,5,c);r(5,5,6,7,c);r(4,7,3,3,'#ffcf65');}

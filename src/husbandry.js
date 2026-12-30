@@ -48,7 +48,7 @@ function convertStock(a,to){
 function collectStock(a){
   const d=livestock[a.species];
   if(!d?.task||!a.bond||a.gone||a.growth||a.produce)return false;
-  if(d.milk){mealEffect='guard';mealTime=45;}
+  if(d.milk){beginMeal('guard',45);}
   else if(!free)inventory[d.yield]++;
   a.produce=45;return true;
 }

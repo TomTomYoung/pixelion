@@ -53,7 +53,18 @@ function furnitureBoxes(id,ends=[true,true],goods=[]){
   const legs=(reach,height)=>{
     for(const x of [-reach,reach])for(const z of [-reach,reach])box(x,height/2,z,.095,height,.095,dark);
   };
-  if(id===CHAIR){
+  if(id===TEA_TRAY){
+    legs(.32,.42);
+    box(0,.43,0,.95,.09,.81,'#832b2c');
+    box(0,.48,0,.89,.035,.75,'#bf4834');
+    for(const z of [-.39,.39])box(0,.51,z,.96,.07,.05,brass);
+    box(-.23,.6,0,.26,.21,.26,cream);box(-.23,.708,0,.213,.01,.213,'#78963b');
+    box(-.23,.57,0,.264,.035,.264,'#45938a');
+    box(.195,.53,0,.4,.049,.36,'#86d3b6');
+    for(const z of [-.08,.08]){
+      box(.2,.62,z,.24,.13,.137,'#ffcb68');box(.2,.694,z,.24,.026,.137,'#a94f22');
+    }
+  }else if(id===CHAIR){
     legs(.263,.38);box(0,.343,0,.65,.087,.7,oak);
     box(0,.398,0,.634,.055,.62,'#e4a655');
     for(const x of [-.267,0,.267])box(x,.65,-.31,.076,.57,.079,dark);

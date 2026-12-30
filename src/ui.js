@@ -127,6 +127,7 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id){
+  if(hobbyStations.includes(id))return hobbyLabels[id];
   if(id===CHAIR)return '座る';
   if(id===BED)return '朝まで休む';
   if(id===TABLE)return isDish(belt[chosen])?'食べる':'料理';
@@ -154,6 +155,7 @@ function activateTarget(){
     const message=tapPipe(hit);
     sfx('tap');storeGame();return toast(message);
   }
+  if(hobbyStations.includes(hit?.id))return openHobby(devices.get(heatKey(hit)));
   if(hit?.id===CHAIR){
     const error=sitDown(devices.get(heatKey(hit)));
     if(!error){sfx('tap');updateHud();storeGame();}
@@ -491,7 +493,7 @@ function showPage(next,filterItem=0){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={ship:'船室の点検',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={ship:'船室の点検',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
