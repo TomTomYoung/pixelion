@@ -57,6 +57,37 @@ function makeGeology(seed,version,ids){
     p.fault=dist<2.5&&p.coast>.95;
     if(w>.39)p.kind=p.fault?'断層':ridge?'褶曲山脈':rift?'地溝':'断層崖';
   }
+  const phase=rand(10,13,64)*Math.PI*2;
+  const riverZ=x=>Math.round(90+Math.min(1,(x-144)/260)*(150+24*Math.sin(x/50+phase)+8*Math.sin(x/19+phase)));
+  const riverLine=x=>Math.floor(Math.max(0,x-176)/42)-1;
+  const forks=[368+Math.floor(rand(2,33)*65),614+Math.floor(rand(6,56)*62)];
+  if(version>=6){
+    event(165+Math.floor(rand(13,6)*45),'大河の侵食','二つの支流が合流し、隆起した岩盤に谷を刻んだ。');
+    sites.push({name:'大峡谷',x:538,z:riverZ(538)},{name:'河口',x:174,z:riverZ(174)});
+  }
+  function erode(p){
+    const {x,z}=p;if(x<144||z>520)return;
+    let center=riverZ(x),r=Math.abs(z-center),level=riverLine(x);
+    const discharge=1+forks.filter(v=>x<v).length;
+    let width=2+discharge;
+    for(const [i,start] of forks.entries()){
+      if(x<start||x>start+248)continue;
+      const t=x-start,offset=t*(i?-.6:.87)+8*Math.sin(t/17);
+      const dr=Math.hypot(z-center-Math.round(offset),Math.max(0,t-231));
+      if(dr-2<r-width){r=dr;width=2;level+=Math.floor(t/56);}
+    }
+    const bank=r-width;
+    if(bank>39)return;
+    const strength=smooth(bound((x-173)/150))*smooth(bound((1024-x)/140));
+    const rise=bank<=0?-2:Math.min(34,1+Math.floor(bank*.65)+Math.floor(bank/5)*6);
+    p.h=mix(p.h,level+rise*mix(.28,1,strength),smooth(bound((39-bank)/17)));
+    if(bank<=0){
+      p.h=level-2;p.water=level;p.kind='河川';p.river=true;p.color='#43c1d4';p.fault=false;
+    }else if(bank<18){
+      p.kind=bank<4?'川原':'峡谷';p.shore=bank<4;p.cliff=!p.shore;
+      if(p.shore)p.h=Math.max(level+1,p.h);
+    }
+  }
   const zone=x=>Math.floor(x/stride);
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
@@ -65,9 +96,10 @@ function makeGeology(seed,version,ids){
     const p={x,z,u,body,coast,h:upland,water:-1,kind:'丘陵'};
     if(version>=4)p.offset=Math.round((noise(x,z,84,223)-.5)*18);
     if(version>=5)deform(p);
+    if(version>=6)erode(p);
     // Relief passes operate on a continuous height, before voxel rounding.
     p.h=Math.max(-90,Math.min(60,Math.floor(mix(-10,p.h,coast))));
-    if(p.h<=-1)p.kind='海底';
+    if(p.h<=-1&&!p.river)p.kind='海底';
     return p;
   }
   const offset=(x,y,z)=>((z&15)*16+(x&15))*height+y-BOTTOM;
@@ -89,6 +121,8 @@ function makeGeology(seed,version,ids){
     if(p.fault){
       for(let y=h;y>Math.max(h-38,BOTTOM);y--)if(rand(x,z,y)>.35)a[i+y]=age.breccia;
     }
+    if(p.river||p.shore)a[i+h]=rand(x,z,55)>.28?age.cobbles:SAND;
+    if(p.cliff)a.fill(a[i+h-3],i+h-2,i+h+1);
     // Subsurface and surface detail passes.
   }
   function fetchChunk(x,z){
