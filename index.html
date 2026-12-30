@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#173447">
   <title>PIXELION ｜ 星灯りの浮島</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="building.css">
 </head>
 <body>
 <canvas id="world" aria-label="星灯りの浮島"></canvas>
@@ -44,6 +45,7 @@
     <button id="viewToggle" title="視点を切り替え"><span id="viewName">FPS</span><kbd>V</kbd></button>
     <button id="toolShortcut" aria-label="道具を開く">道具</button>
     <button id="partShortcut" aria-label="部品を開く">部品<kbd>G</kbd></button>
+    <button id="buildShortcut" aria-label="建築を開く">建築<kbd>N</kbd></button>
     <button id="editHud" aria-label="細部編集">細部 <kbd>B</kbd></button>
     <button id="pauseButton" class="square" aria-label="メニュー"><span data-icon="pause"></span></button>
   </div>
@@ -113,7 +115,7 @@
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
         <button id="shipButton">船室の点検　H</button>
         <button id="mapButton">群島図 ・ 島の資源を探す</button>
-        <button id="editPause">細部編集</button>
+        <div class="pair"><button id="buildPause">建築　N</button><button id="editPause">細部編集</button></div>
         <button id="return"><span data-icon="home"></span>最初の場所に戻る</button>
         <button id="quit"><span data-icon="save"></span>保存してタイトルへ</button>
         <div id="saveState"></div>
@@ -128,6 +130,7 @@
         <p class="note"><b>荷車</b>　石槌で車輪を2個作り、木板とロープで荷車に。地面に置き R か「荷車」で積み込み、手引きや馬・牛による牽引を選びます。</p>
         <p class="note"><b>お寿司と豆腐</b>　寿司を狙い、R または「なでる」を3回で仲間に。もう一度押すと「待て」「おいで」を切り替えます。X または「食べる」の長押しで寿司を食べると、30秒間、陸で足が速くなります。</p>
         <p class="note">豆腐に近づくか、狙って R または「つつく」を押すと赤く点滅します。2.6秒後に爆発するので、4.5マス以上離れましょう。建物は壊れません。</p>
+        <p class="note"><b>建築　N</b>　地面や壁に照準を合わせて開きます。小屋・床・壁・柱・骨組み・階段・切妻屋根・橋・柵や窓から選び、寸法と建材を調整します。赤い部分には置けません。矢印で移動、Q / E で上下、R で回転、Enter で設置。画面を閉じるまで取り消せます。「設計図」には形と寸法、材料、向きが残ります。</p>
         <p class="note">T キーか右上の「道具」で工作一覧を開きます。橋かけ槌で足場の端を狙うと、前方に敷ける木板が緑の枠で見えます。右クリックか「使う」で設置します。</p>
         <p class="note">G キーか右上の「部品」で木柵や伸縮門を作れます。地面の縁を狙って右クリックか「取付」で立てます。Q または「取付先」で本体・独立を選べます。門は枠内を狙って R か「開ける」で通れます。</p>
         <p class="note"><b>武器と防具</b>　K または「かばん」→「装備」。右手で木剣、楯で木の楯を作れます。剣は前方を横斬り、槍は一直線に突きます。右クリックか「斬る」「突く」で狩り。猪の頭上に赤い印が出たら離れるか楯を向けます。楯は正面の衝撃を自動で軽減します。</p>
@@ -215,6 +218,46 @@
     <footer id="packFoot"><div id="packBelt" class="slots"></div><button class="primary" id="done">戻る</button></footer>
   </section>
 </div>
+<section id="buildStudio" hidden aria-label="建築">
+  <div class="bTop">
+    <h2><span id="bMark"></span>建築</h2>
+    <div><button id="bUndo">元に戻す</button><button id="bRedo">やり直す</button></div>
+    <button id="bPlans">設計図</button>
+    <button id="bClose" aria-label="建築を閉じる"><span data-icon="close"></span></button>
+  </div>
+  <div id="bSite">
+    <div class="bCaption"><div><strong id="bTitle"></strong><div id="bLocation"></div></div>
+      <div><button id="bCut">屋根を外す</button><button id="bView">視点回転</button></div>
+    </div>
+    <canvas id="bModel" aria-label="設置予定地と建物の立体図"></canvas>
+    <div id="bPosition">
+      <div><button id="bAim" title="照準に戻す">照準へ</button><button id="bFind" title="空き地を探す">空き地<span>を探す</span></button></div>
+      <div><button id="bLeft">左</button><button id="bFar">奥</button><button id="bNear">手前</button><button id="bRight">右</button>
+        <button id="bUp">上</button><button id="bDown">下</button></div>
+    </div>
+  </div>
+  <div id="bInspector">
+    <div id="bScroll">
+      <div class="bHeading"><h3>かたち</h3><button id="bRotate">90° 回転 <kbd>R</kbd></button></div>
+      <div id="bShapes"></div>
+      <div id="bDims"></div>
+      <div class="bFinish"><label for="bMaterial" id="bLabel">建材</label><select id="bMaterial"></select><button id="bOption"></button></div>
+      <div class="bHeading"><h3>必要な材料</h3><small id="bStock"></small></div>
+      <div id="bCosts"></div>
+      <p id="bNotes"></p>
+      <p id="bKeys">矢印 移動　Q / E 上下　Enter 設置　N 閉じる</p>
+    </div>
+    <div id="bFoot">
+      <div id="bStatus" role="status"></div>
+      <button id="bPlace"></button>
+    </div>
+  </div>
+  <div id="bLibrary" hidden>
+    <div><div class="bHeading"><h3>設計図</h3><button id="bDismiss">閉じる</button></div>
+    <p>形・寸法・向き・建材をこのブラウザに保存します。別の島や世界でも読み込めます。</p>
+    <div id="bSlots"></div><p id="bNote" role="status"></p></div>
+  </div>
+</section>
 <div id="fatal" hidden>3D表示を開始できませんでした。WebGL 2 が使える Chrome または Edge で、グラフィック アクセラレーションを有効にして開いてください。</div>
 <script src="src/world.js"></script>
 <script src="src/art.js"></script>
@@ -239,6 +282,7 @@
 <script src="src/assembly.js"></script>
 <script src="src/cabin.js"></script>
 <script src="src/pilot.js"></script>
+<script src="src/construction.js"></script>
 <script src="src/drive-art.js"></script>
 <script src="src/frontier-art.js"></script>
 <script src="src/food-art.js"></script>
@@ -252,6 +296,8 @@
 <script src="src/world-menu.js"></script>
 <script src="src/atlas.js"></script>
 <script src="src/ship-ui.js"></script>
+<script src="src/build-art.js"></script>
+<script src="src/build-ui.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

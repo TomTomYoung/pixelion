@@ -1,0 +1,160 @@
+#buildShortcut{min-height:42px;font-size:14px;padding:5px 12px;gap:7px;white-space:nowrap;color:#a8ffdd}
+#buildShortcut kbd{font:700 13px monospace;color:#ffdf70}
+#hud.piloting #buildShortcut{display:none}
+@media(max-width:1000px){
+  #nav #watch,#nav kbd,#nav #toolShortcut::after{display:none}
+  #nav{gap:6px}
+  #nav button:not(.square){padding:3px 8px;min-height:38px;font-size:13px}
+}
+@media(max-width:660px){
+  #nav #buildShortcut,#nav #partShortcut,#nav #toolShortcut,#nav #viewToggle{position:absolute;top:51px;width:47px;white-space:nowrap}
+  #nav #buildShortcut{right:162px}#nav #partShortcut{right:108px}#nav #toolShortcut{right:54px}#nav #viewToggle{right:0}
+}
+@media(max-width:368px){
+  #nav #buildShortcut,#nav #partShortcut,#nav #toolShortcut,#nav #viewToggle{top:65px}
+}
+#buildStudio{
+  position:fixed;inset:0;z-index:5;display:grid;grid-template-rows:auto minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr) clamp(386px,34vw,482px);background:#112c40;color:#fffaeb;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  --muted:#b1c9d6;--line:#36556a;--gap:clamp(12px,2vh,22px);font-size:14px;line-height:1.45
+}
+#buildStudio button,#buildStudio select{
+  font-size:14px;min-height:38px;border:1px solid #547388;box-shadow:inset 0 -3px #081e324a;
+  border-radius:7px;padding:5px 12px;gap:7px;background:#27465d;white-space:nowrap;outline-offset:1px
+}
+#buildStudio button:active{transform:translateY(1px)}
+#buildStudio button:disabled{opacity:.45}
+#buildStudio button[aria-pressed=true]{background:#164f51;color:#a4ffe1;border-color:#86ebcb;box-shadow:inset 0 0 0 1px #70dbbc}
+#buildStudio kbd{font:700 12px monospace;color:#ffdc76}
+#buildStudio h2,#buildStudio h3{margin:0;display:flex;align-items:center;gap:12px}
+#buildStudio h2{font-size:21px;letter-spacing:.1em;margin-right:auto}
+#buildStudio h3{font-size:15px}
+#buildStudio p,#buildStudio small{font-size:12px;color:var(--muted)}
+#buildStudio .danger{color:#ffad9c}
+#buildStudio .bTop,.bCaption,.bCaption>div+div,.bTop>div,#bPosition,#bPosition>div,.bHeading,.bFinish,#bSlots>div{
+  display:flex;align-items:center;justify-content:space-between;gap:8px
+}
+#buildStudio .bTop{grid-column:1/-1;background:#102538;padding:12px 22px;gap:18px;border-bottom:1px solid var(--line)}
+#bMark{color:var(--teal);display:flex}
+#buildStudio #bClose{padding-inline:10px}
+#buildStudio #bPlans{color:var(--gold)}
+#bSite{
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0;
+  background:radial-gradient(#a9e7f026 1px,transparent 1.1px) center/23px 23px,radial-gradient(ellipse at 50% 45%,#275065,#122b40 85%);
+  padding:clamp(10px,2vw,30px)
+}
+#bTitle{font-size:19px;letter-spacing:.03em}
+#bLocation{font-size:12px;color:#a7e1de;margin-top:3px}
+#bModel{width:100%;height:100%;min-width:0;min-height:0;filter:drop-shadow(0 13px 12px #04111e55)}
+#bPosition{flex-wrap:wrap;justify-content:center;gap:14px}
+#bPosition>div{gap:5px}
+#buildStudio #bPosition button{min-width:40px;padding:6px 9px}
+#buildStudio :is(#bUp,#bDown){color:#a1f6dc}
+#bInspector{display:flex;flex-direction:column;background:#152f43;border-left:1px solid var(--line);min-height:0;min-width:0}
+#bScroll,#bLibrary>div{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#648094 #152f43}
+#bScroll{padding:var(--gap) 22px;flex:1;min-height:0}
+.bHeading{margin-bottom:10px}
+#buildStudio #bRotate{min-height:32px;font-size:13px}
+#bShapes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#buildStudio #bShapes button{min-height:clamp(39px,5.6vh,53px);padding:5px 1px}
+#bShapes svg{color:#9fc1cf;font-size:16px}
+#bShapes [aria-pressed=true] svg{color:var(--teal)}
+#bDims{display:flex;gap:8px;margin:var(--gap) 0 12px}
+#bDims>div{flex:1;max-width:155px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:center;row-gap:6px}
+#bDims span{grid-column:1/-1;text-align:left;font-size:13px;color:var(--muted)}
+#bDims b{font:700 18px monospace}
+#buildStudio #bDims button{font-size:17px;padding:1px;width:34px;min-height:35px}
+.bFinish{margin-bottom:var(--gap);padding-bottom:var(--gap);border-bottom:1px solid var(--line)}
+#buildStudio #bMaterial{flex:1;min-width:0;background:#10273b}
+#bCosts{display:grid;grid-template-columns:1fr 1fr;gap:6px 15px}
+#bCosts>div{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+#bCosts b{margin-left:auto;font-size:12px}
+#bCosts img{width:30px;image-rendering:pixelated}
+#bNotes{margin-top:12px;line-height:1.7}
+#bFoot{background:#112638;border-top:1px solid var(--line);padding:13px 22px 20px}
+#bStatus{color:var(--teal);font-size:13px;margin-bottom:9px;text-align:center}
+#buildStudio #bPlace{
+  background:linear-gradient(#ffde6a,#ffc03a);width:100%;font-size:17px;letter-spacing:.04em;color:#432b19;
+  min-height:49px;border-color:#f7ad32;box-shadow:inset 0 2px #fff3a2,0 4px #af5c21
+}
+#buildStudio #bPlace:disabled{background:#324e62;color:#bbced7;border-color:#36566c;box-shadow:none;opacity:1}
+#bLibrary{position:absolute;inset:0;display:grid;place-items:center;background:#061426ae;padding:12px}
+#bLibrary>div{width:min(100%,450px);max-height:100%;background:#183448;border:1px solid #7090a2;border-radius:14px;padding:20px}
+#bSlots{margin:15px 0}
+#bSlots>div{padding:13px 0;border-top:1px solid var(--line)}
+#bSlots span{margin-right:auto}
+#bSlots small{display:block}#bSlots b{color:var(--gold)}
+@media(min-width:721px) and (max-width:1040px){
+  #buildStudio{grid-template-columns:minmax(0,1fr) 359px}
+  #bScroll,#bFoot{padding-inline:13px}
+  #bPosition{gap:6px}
+  #bSite{padding:12px}
+  #bTitle{font-size:16px}
+  #buildStudio .bCaption button{padding:4px 7px}
+}
+@media(max-height:720px),(max-width:720px){
+  #buildStudio{--gap:10px}
+  #buildStudio .bTop{padding:8px 14px;gap:10px}
+  #bScroll{padding:10px 14px}
+  #bFoot{padding:8px 14px 13px}
+  #buildStudio #bPlace{min-height:41px}
+  #bStatus{margin-bottom:6px;font-size:12px}
+  #bShapes,.bHeading{gap:5px}
+  .bHeading{margin-bottom:7px}
+  #bDims{margin-bottom:9px}
+  #bCosts{gap:3px 10px}
+  #bCosts img{width:24px}
+  #bCosts>div{font-size:12px}
+  #bNotes{margin-top:7px}
+}
+@media(max-width:720px) and (orientation:portrait){
+  #buildStudio{grid-template-columns:100%;grid-template-rows:auto minmax(180px,40fr) minmax(0,60fr)}
+  #bSite{padding:6px 10px 8px;position:relative;grid-template-rows:auto 1fr auto}
+  #bInspector{border-left:none;border-top:1px solid var(--line)}
+  #buildStudio h2{font-size:16px;gap:6px}
+  #buildStudio button,#buildStudio select{padding:4px 7px;min-height:34px;font-size:13px;gap:5px}
+  #buildStudio .bTop{padding:7px 9px;gap:6px}
+  #bTitle{font-size:15px}
+  #bLocation{font-size:10px;margin:0}
+  #bPosition{gap:6px}
+  #bPosition>div:first-child{position:absolute;top:51%;transform:translateY(-50%);left:8px;flex-direction:column;z-index:1}
+  #buildStudio #bPosition>div:first-child button{white-space:normal;font-size:12px;width:56px;padding:3px;line-height:1.4}
+  #bPosition>div:last-child{justify-content:center;width:100%}
+  #buildStudio #bPosition>div:last-child button{flex:1}
+  #bModel{width:calc(100% - 50px);margin-left:50px}
+  #bDims>div{max-width:initial}
+  #buildStudio #bShapes button{min-height:36px}
+  #bShapes svg{font-size:14px}
+  #buildStudio kbd{display:none}
+  #bScroll{padding:6px 12px 12px}
+  #bFoot{padding:6px 12px 12px}
+  #bLibrary>div{padding:12px}
+}
+@media(max-width:365px),(max-height:510px){
+  #buildStudio #bMark{display:none}
+  #buildStudio button,#buildStudio select,#buildStudio #bPosition button{padding:3px 5px;min-height:32px;font-size:12px;min-width:30px}
+  #buildStudio #bClose{padding-inline:6px}
+  #bCosts img{width:19px}
+  #bCosts>div{gap:3px;font-size:11px}
+  #bCosts b{font-size:11px}
+}
+@media(max-height:510px) and (orientation:landscape){
+  #buildStudio{grid-template-columns:minmax(0,1fr) min(49vw,345px);--gap:8px}
+  #buildStudio .bTop{padding:4px 10px}
+  #bSite,#bScroll{padding:6px 10px}
+  #bTitle{font-size:14px}
+  #bLocation{font-size:10px}
+  #bPosition{gap:5px}
+  #buildStudio #bShapes button{min-height:32px}
+  #buildStudio #bPlace{min-height:35px;font-size:14px}
+  #bFoot{padding:5px 10px 9px}
+}
+#buildStudio #bFind{gap:0}
+#buildStudio #bKeys{margin-top:10px;font-size:12px;color:#95dace}
+.touch #bKeys{display:none}
+@media(max-width:720px) and (orientation:portrait){
+  #bFind span{display:none}
+  #buildStudio #bPosition>div:first-child button{width:52px;min-height:36px}
+  #buildStudio{grid-template-rows:auto minmax(180px,36fr) minmax(0,64fr)}
+}

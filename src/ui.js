@@ -400,6 +400,7 @@ function showPage(next,filterItem=0){
   }
   if(next==='prefsPage')syncOptions();
   if(next==='pause'){
+    $('buildPause').disabled=!!vessel?.flying;
     $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島 ・ '+localRegion();
     $('mapButton').textContent='群島図 ・ 海と地底';
     $('progress').textContent=free?'自由建築':earned?'飛行を習得しました':'星灯りを置く　'+lights.size+' / 3';
@@ -415,7 +416,7 @@ function start(){
   updateHud();resetInput();lockMouse();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 K 装備　 T 道具　 Y 弓矢　 J 料理　 G 部品　 V 視点　 R 仕掛け　 B 細部　 Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 K 装備　 T 道具　 Y 弓矢　 J 料理　 G 部品　 V 視点　 R 仕掛け　 N 建築　 B 細部　 Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }

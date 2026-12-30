@@ -169,6 +169,7 @@ function selectSlot(i){
   if(mode==='pack') refreshPack();else updateHud();
 }
 window.addEventListener('keydown',e=>{
+  if(mode==='builder')return buildStudio.key(e);
   if(mode==='worlds'&&e.code!=='Escape')return;
   if(e.target===$('findItem')&&e.code!=='Escape')return;
   if(e.metaKey||e.ctrlKey||e.altKey || e.repeat)return;
@@ -189,6 +190,7 @@ window.addEventListener('keydown',e=>{
     if(k==='Space')e.preventDefault();
     keys.add(k);return;
   }
+  if(k==='KeyN'&&(mode==='playing'||mode==='pause'))return buildStudio.open();
   if(k==='KeyB' && (mode==='playing'||mode==='editor')){
     if(mode==='playing')openEditor();else closeEditor();
     return;

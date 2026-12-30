@@ -1,0 +1,208 @@
+'use strict';
+// A blueprint contains dimensions and materials only. Resolve terrain, shared
+// slots, actor bounds and costs afresh for every placement, including redo.
+const buildMaterials=[WOOD,BRICK,WHITE,TILE,PANE,LOG,ROCK,DARK,CYAN,PARQUET,MARBLE,SAKURA,STAINED,ROAD,
+  CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,IRON,COPPER,MOSS,GRASS,SOIL,SAND];
+const buildFaces=[FENCE,BOARD,WINDOW,BARS,OAK_WINDOW,STEEL_WINDOW];
+const buildShapes={
+  house:['小屋',5,4,3], floor:['床',5,4,1], wall:['壁',5,1,3],
+  post:['柱',1,1,4],frame:['骨組み',5,4,4],stairs:['階段',2,5,1],
+  roof:['切妻屋根',5,4,1],bridge:['橋',3,6,1],panel:['柵・窓',5,1,1]
+};
+const buildThemes=[
+  ['赤瓦',BRICK,WOOD,WHITE,PANE,TILE],['桜の家',PARQUET,SAKURA,WHITE,LATTICE,DARK],
+  ['山小屋',ROCK,LOG,WOOD,PANE,CYAN],['白亜の家',MARBLE,BRICK,WHITE,STAINED,CELADON]
+];
+const buildDirections=[[0,-1],[1,0],[0,1],[-1,0]];
+function buildLimits(kind){
+  if(kind==='house')return [[5,13],[4,12],[3,8]];
+  if(kind==='frame')return [[3,16],[3,16],[2,16]];
+  if(kind==='roof')return [[3,16],[1,16],[1,1]];
+  const [one,len]=[[1,1],[1,16]];
+  return [kind==='post'?one:len,['wall','post','panel'].includes(kind)?one:len,
+    ['wall','post','panel'].includes(kind)?len:one];
+}
+function blueprint(data={}){
+  const kind=Object.hasOwn(buildShapes,data?.kind)?data.kind:'house';
+  const defaults=buildShapes[kind],limits=buildLimits(kind);
+  const dim=(v,i)=>clamp(Number.isInteger(v)?v:defaults[i+1],...limits[i]);
+  return {kind,w:dim(data?.w,0),d:dim(data?.d,1),h:dim(data?.h,2),
+    turn:[0,1,2,3].includes(data?.turn)?data.turn:0,
+    material:buildMaterials.includes(data?.material)?data.material:kind==='roof'?TILE:kind==='wall'?WHITE:WOOD,
+    face:buildFaces.includes(data?.face)?data.face:FENCE,
+    theme:buildThemes[data?.theme]&&Number.isInteger(data.theme)?data.theme:0,
+    rail:data?.rail!==false,opening:data?.opening===true};
+}
+function buildBearing(){
+  const [axis,sign]=ahead();
+  return axis===0?(sign>0?1:3):(sign>0?2:0);
+}
+function buildOffset([x,y,z],turn,u,v,h=0){
+  const [dx,dz]=buildDirections[turn];
+  return [x-dz*u+dx*v,y+h,z+dx*u+dz*v];
+}
+function buildTarget(hit=aim()){
+  return hit?.adj?.slice()||buildOffset([player.x,player.y,player.z].map(Math.floor),buildBearing(),0,3);
+}
+function planBuild(spec,origin){
+  const plan=blueprint(spec),{kind,w,d,h,turn,material,face,theme,rail,opening}=plan;
+  const cells=[],panels=[],conflicts=new Map(),cost=new Map(),clearance=[];
+  const center=Math.floor((w-1)/2),at=(i,j,y)=>buildOffset(origin,turn,i-center,j,y);
+  const charge=id=>cost.set(id,(cost.get(id)||0)+1);
+  let error='',reused=0,plants=0;
+  function block(pos,why){conflicts.set(pos.join(),pos);error||=why;}
+  const valid=p=>inside(...p)&&p[1]>BOTTOM;
+  const occupied=p=>takenNode(p)||occupiedByStock(p)||occupiedByStock(shiftCell(p,1,-1));
+  function cube(pos,id,layer='body'){
+    const before=get(...pos),key=index(...pos);
+    const item={pos,id,layer,before,edited:changes.has(key)};
+    cells.push(item);
+    if(!valid(pos))block(pos,'建築範囲の外です');
+    else if(before===id){item.same=true;reused++;return;}
+    else if(solid(before))block(pos,'地形・建物と重なります');
+    else if(overlaps(...pos))block(pos,'自分と重なります');
+    else if(occupied(pos))block(pos,'生き物がいます');
+    else if(crops.has(index(...shiftCell(pos,1,-1))))block(pos,'作物があります');
+    else if(details.panels.size&&boxSlots(pos).faces.some(k=>details.panels.has(k)&&
+      solid(get(...shiftCell(pos,...buildSide(k,pos))))))block(pos,'既存の面が埋まります');
+    if(grassOrFlower(before))plants++;
+    charge(id);
+  }
+  function panel(pos,dir,id){
+    const [dx,dz]=buildDirections[dir%4],axis=dx?0:2;
+    const key=gridSide(pos,axis,dx+dz>0),kit=panelKit(...faceItems[id]);
+    panels.push({pos,key,id,kit});
+    const issue=details.checkPanel(key,kit);
+    if(!valid(pos)||!validSlot(key))block(pos,'建築範囲の外です');
+    else if(solid(get(...pos)))block(pos,'柵・窓と地形が重なります');
+    else if(blocksBody(key))block(pos,'自分と重なります');
+    else if(occupied(pos))block(pos,'生き物がいます');
+    else if(issue)block(pos,issue);
+    charge(id);
+  }
+  function passage(pos){
+    clearance.push(pos);
+    if(!valid(pos)||solid(get(...pos)))block(pos,'通り道が塞がっています');
+  }
+  const [,base,beam,wall,glass,roof]=buildThemes[theme];
+  for(let i=0;i<w;i++)for(let j=0;j<d;j++){
+    const pos=y=>at(i,j,y),side=i===0||i===w-1,end=j===0||j===d-1;
+    const ridge=Math.min(i,w-1-i);
+    if(kind==='house'){
+      cube(pos(0),base);
+      if(side&&end){
+        // Downward stilts adapt the four corners to slopes and shallow water.
+        for(let y=-1;y>=-3&&!solid(get(...pos(y)));y--)cube(pos(y),beam);
+      }
+      for(let y=1;y<=h;y++){
+        if(!(side||end)||(j===0&&i===center&&y<=2)){passage(pos(y));continue;}
+        const window=y===2&&!(side&&end)&&
+          (end?Math.abs(i-center)<=1:Math.abs(j-(d-1)/2)<=1);
+        cube(pos(y),side&&end?beam:window?glass:wall);
+      }
+      if(end)for(let y=0;y<ridge;y++)cube(pos(h+1+y),beam,'gable');
+      cube(pos(h+1+ridge),roof,'roof');
+    }else if(kind==='roof')cube(pos(ridge),material,'roof');
+    else if(kind==='panel'){
+      for(let y=0;y<h;y++)panel(pos(y),turn,face);
+    }else if(kind==='bridge'||kind==='stairs'){
+      const y=kind==='stairs'?j:0;
+      cube(pos(y),material);
+      passage(pos(y+1));passage(pos(y+2));
+      if(kind==='bridge'&&rail){
+        if(i===0)panel(pos(1),turn+3,FENCE);
+        if(i===w-1)panel(pos(1),turn+1,FENCE);
+      }
+    }else{
+      for(let y=0;y<h;y++){
+        if(kind==='frame'&&!(side&&end||y===h-1&&(side||end)))continue;
+        if(kind==='wall'&&opening&&i===center&&y<2){passage(pos(y));continue;}
+        cube(pos(y),material);
+      }
+    }
+  }
+  // Avoid burying a freestanding panel between two new neighbours.
+  if(details.panels.size){
+    const added=new Set(cells.filter(c=>!c.same).map(c=>c.pos.join()));
+    for(const {pos} of cells)if(added.has(pos.join())){
+      for(const key of boxSlots(pos).faces)if(details.panels.has(key)&&
+        added.has(shiftCell(pos,...buildSide(key,pos)).join()))block(pos,'既存の面が埋まります');
+    }
+    for(const pos of clearance)if(boxSlots(pos).faces.some(k=>details.panels.get(k)?.pass.person===false))
+      block(pos,'通り道に面があります');
+  }
+  if(vessel?.flying)error='操縦中は建築できません';
+  if(!cost.size)error||='すでに設置されています';
+  const missing=[...cost].filter(([id,n])=>!free&&inventory[id]<n);
+  return {plan,origin:origin.slice(),cells,panels,cost,reused,plants,conflicts,error,missing,
+    ok:!error&&!missing.length,count:cells.length+panels.length-reused};
+}
+function buildSide(key,pos){
+  const [axis,...corner]=gridParts(key);
+  return [axis,corner[axis]>pos[axis]?1:-1];
+}
+// Search horizontally around the target. Never alter the chosen site on commit.
+function buildSite(spec,origin){
+  for(let r=0;r<=5;r++)for(const dy of [0,1,-1])for(let v=r;v>=-r;v--)for(let u=-r;u<=r;u++){
+    if(Math.max(Math.abs(u),Math.abs(v))!==r)continue;
+    const pos=buildOffset(origin,spec.turn,u,v,dy);
+    if(!solid(get(...shiftCell(pos,1,-1))))continue;
+    const p=planBuild(spec,pos);
+    if(!p.error&&!p.reused)return pos;
+  }
+  return null;
+}
+// Local history is valid only until the world or build mode changes. Undo never
+// uses mining drops or the panel rack and therefore cannot mint extra items.
+function buildHistory(){
+  const past=[],future=[];
+  let stamp;
+  const revision=()=>[worldKey(),free,hullRevision,details.rev].join('/');
+  function valid(){
+    if(stamp!==revision())past.length=future.length=0;
+    return stamp===revision();
+  }
+  function flush(p){
+    if(typeof invalidate==='function'){
+      const columns=new Set();
+      for(const {pos:[x,,z],same} of p.cells)if(!same&&!columns.has(z*N+x)){
+        columns.add(z*N+x);invalidate(x,z);
+      }
+    }
+    stamp=revision();storeGame();
+  }
+  function execute(spec,origin,repeat=false){
+    valid();
+    const p=planBuild(spec,origin);
+    if(!p.ok)return p;
+    for(const c of p.cells)if(!c.same)setBlock(...c.pos,c.id);
+    for(const f of p.panels)details.attach(f.key,f.kit,loose);
+    if(!free)for(const [id,n] of p.cost)inventory[id]-=n;
+    past.push(p);if(past.length>12)past.shift();
+    if(repeat)future.pop();else future.length=0;
+    flush(p);
+    return p;
+  }
+  function undo(){
+    if(!valid()||!past.length)return null;
+    const p=past.pop();
+    for(const f of p.panels){
+      const owner=panelParent(f.key);
+      for(const k of squareSlots(f.key).edges)details.release(details.edges,k,owner,true);
+      details.panels.delete(f.key);details.rev++;
+    }
+    for(const c of p.cells)if(!c.same){
+      setBlock(...c.pos,c.before);
+      if(!c.edited)changes.delete(index(...c.pos));
+    }
+    if(!free)for(const [id,n] of p.cost)inventory[id]+=n;
+    future.push(p);flush(p);return p;
+  }
+  function redo(){
+    if(!valid()||!future.length)return null;
+    const last=future.at(-1);
+    return execute(last.plan,last.origin,true);
+  }
+  return {place:(spec,origin)=>execute(spec,origin),undo,redo,
+    canUndo:()=>valid()&&past.length>0,canRedo:()=>valid()&&future.length>0};
+}
