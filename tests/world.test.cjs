@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('436 items in 25 groups, with 295 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('438 items in 25 groups, with 296 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,25);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,436);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,295);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,438);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,296);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,369);
+  assert.equal(recipes.length,370);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1003,7 +1003,7 @@ testGame('All thirteen crops plant, grow, reload, harvest once and respect occup
 
 testGame('All 50 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
   const ids=Object.keys(equipment).map(Number);
-  assert.equal(ids.length,436);
+  assert.equal(ids.length,50);
   for(const id of ids){
     const {slot}=equipment[id];inventory[id]=1;equip(id);assert.equal(wearing(slot),id);
     assert.equal(inventory[id],1);
@@ -3076,4 +3076,97 @@ testGame('Industry: both chemical lines make functional glazing and braking floo
   setBlock(60,44,60,BRAKE_MAT);Object.assign(player,{x:60.5,y:45,z:60.5,grounded:true});
   dashTime=1.9;move(.02,0,0,0);assert.equal(dashTime,0);
   assert(storeGame());restoreGame();assert.equal(get(60,44,60),BRAKE_MAT);assert(checkCabin(pos).sealed);
+});
+testGame('Industry: one well through both refinery programs and polymers to eight rocket fuel units, no raw shortcut',()=>{
+  const at=(x,z,id)=>{setBlock(x,26,z,id);return devices.get(index(x,26,z));};
+  const d=at(66,86,OIL_RIG);at(66,85,WIND);d.paused=false;
+  const tower=at(67,86,REFINERY);at(68,86,HANDLER);at(69,86,CHEST);
+  const dest=index(69,26,86);assert(setOrder(tower,REFINED));turnDrive(9);d.paused=true;turnDrive(8);
+  assert.equal(transferStack(dest,REFINED,false,true),2);
+  assert(setOrder(tower,NAPHTHA));d.paused=false;turnDrive(9);d.paused=true;turnDrive(9);
+  assert.equal(transferStack(dest,NAPHTHA,false,true),3);assert.equal(oilSite(d).field.left,76);
+  const plant=at(67,86,CHEM_PLANT);inventory[COAL]=1;
+  for(const m of [RESIN,SYNTH_RUBBER]){
+    assert(setOrder(plant,m));assert(supplyOrder(plant,1));turnDrive(8);
+    assert.equal(transferStack(dest,m,false,true),processes.get(m).output);
+  }
+  const fill=at(67,86,FUEL_PLANT);assert(setOrder(fill,PROPELLANT));
+  assert(!receivePart(fill,CRUDE));assert.equal(supplyOrder(fill,1),4);
+  turnDrive(10);assert.equal(fill.job.seconds,0);assert(!boxTotal(dest));
+  inventory[ORE]=1;assert.equal(supplyOrder(fill,1),1);turnDrive(13);
+  assert.equal(transferStack(dest,PROPELLANT,false,true),8);
+  assert.equal(inventory[RESIN],2);assert.equal(inventory[SYNTH_RUBBER],1);
+  const p=production.plan(production.rows,PROPELLANT,8);
+  assert.equal(p.steps[CRUDE],4);assert.equal(p.steps[REFINERY],1);
+  assert.equal(p.steps[CHEM_PLANT],1);assert.equal(p.stock[RESIN],2);assert.equal(p.stock[SYNTH_RUBBER],1);
+});
+testGame('Industry: automatic propellant loading keeps box reserves, tank cap, saved cargo and off-ship unloading',()=>{
+  const at=(x,z,id)=>{setBlock(x,48,z,id);return devices.get(index(x,48,z));};
+  const k=index(60,48,60);at(60,60,CHEST);at(61,59,WIND);
+  const arm=at(61,60,HANDLER),thruster=at(62,60,THRUSTER);
+  for(const id of [CRUDE,PROPELLANT]){inventory[id]=70;transferStack(k,id,true,true);}
+  setStockRule(k,PROPELLANT,10,null);turnDrive(40);
+  assert.equal(thruster.propellant,60);assert.equal(chests.get(k)[PROPELLANT],10);
+  setStockRule(k,PROPELLANT,0,null);turnDrive(10);
+  assert.equal(thruster.propellant,64);assert.equal(chests.get(k)[PROPELLANT],6);
+  assert.equal(chests.get(k)[CRUDE],70);assert(!arm.parcel);assert(!dig(thruster));
+  assert(storeGame());restoreGame();const tanks=[devices.get(thruster.key)];
+  assert.equal(transferPropellant(tanks,true),64);assert.equal(inventory[PROPELLANT],64);
+  assert(dig(thruster));assert(!transferPropellant(tanks));
+});
+testGame('Industry: step transaction and route reserve, failed thrust, dry fallback, switch and save',()=>{
+  free=true;assert.equal(buildSkiff(),'');tickVessel(16);vessel.isolated=true;
+  const tanks=shipDevices(THRUSTER);inventory[PROPELLANT]=2;assert.equal(transferPropellant(tanks),2);
+  vessel.boost=false;const dry=flightPlan();assert.equal(dry.fuel,0);assert(dry.cost>1);
+  assert(storeGame());restoreGame();assert.equal(vessel.boost,false);vessel.boost=true;
+  const initial=flightPlan();assert(initial.range>dry.range);assert.equal(initial.cost,1);
+  assert.equal(beginPilot(),'');const obstacle=shiftCell(vessel.hi,1),e=storedEnergy(initial.bus.cells);
+  setBlock(...obstacle,ROCK);assert(pilotStep(1,1));assert.equal(flightPlan().loaded,2);
+  assert.equal(storedEnergy(initial.bus.cells),e);setBlock(...obstacle,AIR);
+  assert.equal(pilotStep(1,1),'');assert.equal(flightPlan().loaded,1);assert.equal(storedEnergy(initial.bus.cells),e-2);
+  assert(storeGame());restoreGame();assert.equal(flightPlan().fuel,1);
+  assert.equal(pilotStep(1,1),'');assert.equal(flightPlan().loaded,0);
+  const plain=flightPlan();assert(plain.cost>1);assert.equal(pilotStep(1,1),'');
+  const paid=storedEnergy(plain.bus.cells);assert.equal(paid,e-4-plain.cost*2);
+  for(let i=0;i<3;i++)assert.equal(pilotStep(1,-1),'');
+  assert.equal(storedEnergy(plain.bus.cells),paid);assert.equal(vessel.route.length,0);assert.equal(player.y,28);
+});
+testGame('Industry: assisted skiff reaches space on a smaller charge and returns with remaining propellant intact',()=>{
+  free=true;assert.equal(buildSkiff(),'');tickVessel(6);
+  assert(ascentInfo().error);inventory[PROPELLANT]=56;
+  assert.equal(transferPropellant(shipDevices(THRUSTER)),56);
+  const info=ascentInfo();assert.equal(info.steps,52);assert.equal(info.required,123);
+  assert.equal(beginAscent(),'');
+  for(let i=0;i<170&&vessel.ascending;i++){steerVessel(.1,0,0,0);tickVessel(.1);}
+  assert.equal(player.y,SPACE_Y);assert.equal(flightPlan().loaded,4);
+  assert(storeGame());restoreGame();vessel.returning=true;
+  for(let i=0;i<170&&vessel.flying;i++){steerVessel(.1,0,0,0);tickVessel(.1);}
+  assert.equal(player.y,28);assert(!vessel.flying);assert.equal(shipDevices(THRUSTER)[0].propellant,4);
+});
+testGame('Industry: unattended three-well factory feeds a thruster from one field plus two supply boxes',()=>{
+  const at=(x,z,id,y=26)=>{setBlock(x,y,z,id);return devices.get(index(x,y,z));};
+  const feed=(x,z,id)=>{
+    at(x,z,HOPPER,27);at(x,z,CHEST,28);
+    inventory[id]=16;transferStack(index(x,28,z),id,true,true);
+  };
+  at(65,86,WIND);
+  for(const z of [85,86,87]){
+    const rig=at(66,z,OIL_RIG);assert(!oilSite(rig).reason);rig.paused=false;
+    assert(setOrder(at(67,z,REFINERY),z===86?REFINED:NAPHTHA));
+    at(68,z,HANDLER);
+    if(z===86){at(69,z,CONVEYOR);at(70,z,CONVEYOR);}
+    else{
+      assert(setOrder(at(69,z,CHEM_PLANT),z===85?RESIN:SYNTH_RUBBER));
+      at(70,z,HANDLER);at(72,z,CONVEYOR).exitFace=z===85?4:5;
+    }
+    at(71,z,CONVEYOR);
+  }
+  const fill=at(72,86,FUEL_PLANT);assert(setOrder(fill,PROPELLANT));
+  feed(69,87,COAL);feed(72,86,ORE);at(73,86,HANDLER);
+  const tank=at(74,86,THRUSTER);
+  tickFrontier(52);assert(tank.propellant>=8);
+  assert(storeGame());restoreGame();tickFrontier(73);
+  assert.equal(devices.get(tank.key).propellant,64);
+  assert.equal(inventory[PROPELLANT],0);
+  assert(oilFields.get(fieldKey(66,86)).left<80);
 });

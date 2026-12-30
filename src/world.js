@@ -525,7 +525,7 @@ family='宇宙船';
 const SHIP_CELL=product('shipCell','船内電源','25658b','shipCell',1,[[BATTERY,2],[REEL,1],[CIRCUIT,1]],'発電機と銅線・端子で結び、H で充電と切り離しを確認');
 const AIR_UNIT=product('airUnit','空気循環器','278e8e','airUnit',1,[[MOTOR,1],[PIPE,1],[RUBBER,1],[BOTTLE,1]],'船室の内側に面して設置し、船内電源と銅配線でつなぐ');
 const HELM=product('helm','操縦盤','3b578a','helm',1,[[CIRCUIT,1],[SWITCH,1],[LENS,1]],'船室の隣に設置し、H で操縦開始。V で視点を切り替え'),
-  THRUSTER=product('thruster','星晶推進器','49579c','thruster',1,[[LIFT,1],[STEEL,4],[FINE_GEAR,1]],'船内電源・空気循環器・操縦盤と同じ銅配線に接続');
+  THRUSTER=product('thruster','星晶推進器','49579c','thruster',1,[[LIFT,1],[STEEL,4],[FINE_GEAR,1]],'船内電源・空気循環器・操縦盤と同じ銅配線に接続。ロケット燃料を64個まで装填可能');
 // Append to the original furniture group without renumbering prior items.
 byCategory['家具・仕掛け']=[];
 family='家具・仕掛け';
@@ -582,7 +582,9 @@ const RESIN=industrial('resin','合成樹脂','46b0db',CHEM_PLANT,5,3,[[NAPHTHA,
 const SYNTH_RUBBER=industrial('synthRubber','合成ゴム','544877',CHEM_PLANT,5,2,[[NAPHTHA,1],[COAL,1]],'化学反応槽で生産。制動マットの材料。');
 const ACRYLIC=industrial('acrylic','樹脂窓','64c9d7',CHEM_PLANT,3,4,[[RESIN,2],[IRON,1]],'金属枠付きの透明な窓。船室の壁として気密を保つ。','acrylic');
 const BRAKE_MAT=industrial('brakeMat','制動マット','405472',CHEM_PLANT,3,4,[[SYNTH_RUBBER,1],[WOOD,1]],'加速床やレールによる加速を止めます。足場の端や乗降口に。','brakeMat');
-const isPlant=id=>id===REFINERY||id===CHEM_PLANT;
+const FUEL_PLANT=product('fuelPlant','ロケット燃料充填機','d87d54','fuelPlant',1,[[STEEL,3],[PISTON,1],[CIRCUIT,1],[PIPE,3]],'精製油と化学製品、星晶石を使って星晶推進器の補助燃料を作ります',[METAL_VISE]);
+const PROPELLANT=industrial('propellant','ロケット燃料','e66745',FUEL_PLANT,8,8,[[REFINED,2],[RESIN,1],[SYNTH_RUBBER,1],[ORE,1]],'星晶推進器に搬入するか、船室で装填。往路1マスに1個使い、往復の推進電力を2に抑えます。');
+const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
 const isFreight=id=>id>=CONVEYOR&&id<=ASSEMBLER||isGatherer(id)||isPlant(id);

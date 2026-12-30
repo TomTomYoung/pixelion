@@ -163,7 +163,7 @@ function activateTarget(){
     restUntilMorning();sfx('craft');storeGame();return toast('朝7時まで休みました');
   }
   if(hit?.id===TABLE)return isDish(belt[chosen])?interact('place'):showPage('pack',PAN);
-  if(isShipDevice(hit?.id))return openShip();
+  if(isShipDevice(hit?.id))return openShip(devices.get(heatKey(hit)));
   if(isCannon(hit?.id))return openPiece(devices.get(heatKey(hit)));
   if(isFurnace(hit?.id))return openFurnace(devices.get(heatKey(hit)));
   if(isFreight(hit?.id)||isControl(hit?.id)||rotary(hit?.id)||isMotion(hit?.id))return openDrive(devices.get(heatKey(hit)));
