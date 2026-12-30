@@ -212,10 +212,10 @@ function pilotHud(){
   if(!flight)$('orbitNav').hidden=true;
   hud.classList.toggle('piloting',flight);
   hud.classList.toggle('aboard',aboard);
-  const view=flight?vessel.external?'船外':'船内':settings.thirdPerson?'TPS':'FPS';
+  const view=flight?vessel.external?'船外':'船内':cameraLabel();
   if($('viewName').textContent!==view){
     $('viewName').textContent=view;
-    $('viewToggle').setAttribute('aria-label',flight?vessel.external?'船内から見る':'船外から見る':settings.thirdPerson?'一人称に切り替え':'三人称に切り替え');
+    $('viewToggle').setAttribute('aria-label',flight?vessel.external?'船内から見る':'船外から見る':nextCameraLabel());
   }
   if(!aboard)return;
   const energy=Math.floor(storedEnergy(shipDevices(SHIP_CELL)));

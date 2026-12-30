@@ -91,6 +91,7 @@ function useHandTool(hit){
   swingTime=elapsed;sfx(placing?'place':'dig');updateHud();
 }
 function interact(which){
+  if(resumeRear())return;
   if(vessel?.flying)return;
   const hit=aim();
   if(which==='place'&&fishWorks(belt[chosen])){
@@ -163,6 +164,7 @@ function interact(which){
   swingTime=elapsed;updateHud();
 }
 function hold(which){
+  if(resumeRear())return;
   if(vessel?.flying)return;
   if(which==='place'&&heldTool()===REPEATER){
     interact(which);action=selectRound()?'rapid':null;return;
@@ -249,6 +251,7 @@ canvas.addEventListener('wheel',e=>{
 canvas.addEventListener('pointerdown',e=>{
   if(mode!=='playing')return;
   if(e.button===1){
+    if(resumeRear())return;
     const hit=aim();
     if(hit && !hit.panel && (free||inventory[hit.id])) {equip(hit.id);updateHud();}
     return;
@@ -371,8 +374,9 @@ function draw(t){
   const focus=onTitle?null:foodTarget(hit);
   const sight=focus?{distance:Math.hypot(...foodCentre(focus).map((v,i)=>v-eyePos()[i]))}:hit;
   const cam=onTitle?{eye:[67.1,31.5+.12*Math.sin(t*.43),91.5],
-    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:vessel?.flying?pilotCamera():followCamera(sight,innerWidth/innerHeight);
+    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:vessel?.flying?pilotCamera():trackingCamera(sight,innerWidth/innerHeight,t);
   const {eye,yaw,pitch}=cam;
+  $('hud').classList.toggle('faceView',!!cam.front);
   const g=new Geometry();
   if(!onTitle)precipitation(g,t,eye);
   sails(g,t);wildlife(g,t,eye);foodArt(g,t,cam);frontierArt(g,t,eye);
@@ -388,6 +392,10 @@ function draw(t){
     $('useSwitch').textContent='船室';
     const label=touch?'':vessel.ascending?'宇宙へ自動上昇　移動操作で中断':vessel.returning?'帰航中　H で中断':'WASD 移動　Space 上昇　C 下降　V 視点　H 操縦盤';
     if($('target').textContent!==label)$('target').textContent=label;
+  }else if(mode==='playing'&&cameraMode()==='front'){
+    $('useSwitch').hidden=true;foodHud(null);
+    $('target').textContent=cam.front?'':'正面に空間がありません';
+    showToolState(cam,planTool(hit),t,null);
   }else if(mode==='playing'){
     const plan=planTool(hit),part=placement(hit);
     showToolState(cam,plan,t,part);
@@ -416,7 +424,7 @@ function draw(t){
   if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
   const sources=[...litBlocks.values(),...deviceLights(),...mineLights.filter(p=>eye[1]<8&&lightSource(get(...p.map(Math.floor)))&&!litBlocks.has(index(...p.map(Math.floor))))].filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
-  render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality,!onTitle&&magnified()?3:1);
+  render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality,!onTitle&&magnified()?3:1,!!cam.showAvatar);
 }
 let prev=0,drawAt=0,stride=0,walking=0,swingTime=-1;
 function frame(now) {

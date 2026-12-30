@@ -24,7 +24,7 @@ const player={...spawn,vy:0,grounded:true,fly:false};
 const inventory=Array(materials.length).fill(0);
 const belt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT];
 let chosen=0,day=.051,free=false,earned=false;
-let settings={audio:true,spread:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false};
+let settings={audio:true,spread:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false,frontView:false};
 const changes=new Map(),lights=new Map(),litBlocks=new Map(),chests=new Map();
 let dashTime=0;
 function boxTotal(key){
@@ -77,7 +77,7 @@ function restoreGame(world=currentWorld){
   seated=null;
   if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
   if(typeof movingTimber!=='undefined')movingTimber.clear();
-  resetVessel();currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
+  resetVessel();lastBoom=null;currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
@@ -99,6 +99,7 @@ function restoreGame(world=currentWorld){
     planet.samples.set(planet.zone(cellAt(r[1])[0])*materials.length+r[0],r[1]);
   }
   settings={...settings,...save.settings};
+  settings.frontView=!!(settings.thirdPerson&&save.settings?.frontView===true);
   free=!!save.free;day=Number.isFinite(save.day)&&save.day>=0&&save.day<1?save.day:.051;
   loadClimate(save.calendar);
   details.restore(save.details);loadFood(save.food);loadFrontier(save.frontier);
@@ -247,11 +248,12 @@ function raycast(origin,dir,range=reach,channel="edit"){
         const spot=origin.map((v,i)=>v+dir[i]*dist[axis]);
         const face=details.panels.get(key);
         const switchHit=channel==='switch'&&face.button&&panelAxes[axis].every((v,i)=>Math.abs(spot[v]-gridParts(key)[v+1]-face.button[i])<=.14);
-        if(switchHit||channel==='edit'||channel==='fishing'||!details.allows(key,channel==='switch'?'bullet':channel))return {panel:key,adj,spot,axis,distance:dist[axis],positive:step[axis]>0};
+        if(switchHit||channel==='edit'||channel==='fishing'||!details.allows(key,channel==='switch'?'bullet':channel==='camera'?'person':channel))return {panel:key,adj,spot,axis,distance:dist[axis],positive:step[axis]>0};
       }
     }
     pos[axis]+=step[axis];dist[axis]+=delta[axis];
     const id=get(...pos);
+    if(channel==='camera'&&softTree(...pos,id))continue;
     if(solid(id)||(channel==='fishing'&&id===WATER)) return {x:pos[0],y:pos[1],z:pos[2],adj,id,distance};
   }
 }
