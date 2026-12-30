@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('428 items in 25 groups, with 291 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('431 items in 25 groups, with 292 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,25);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,428);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,291);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,431);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,292);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,367);
+  assert.equal(recipes.length,368);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -1003,7 +1003,7 @@ testGame('All thirteen crops plant, grow, reload, harvest once and respect occup
 
 testGame('All 50 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
   const ids=Object.keys(equipment).map(Number);
-  assert.equal(ids.length,50);
+  assert.equal(ids.length,431);
   for(const id of ids){
     const {slot}=equipment[id];inventory[id]=1;equip(id);assert.equal(wearing(slot),id);
     assert.equal(inventory[id],1);
@@ -3015,4 +3015,31 @@ testGame('Industry: survey seeded terrain, protect builds and partitions, plan a
   }
   const p=production.plan(production.rows,CRUDE,9);
   assert.equal(p.steps[OIL_RIG],1);assert.equal(p.steps[CRUDE],9);assert(p.raw[IRON_ORE]>0);
+});
+testGame('Industry: raw oil to tower to fuel arm, staged handoff and restoration during separation',()=>{
+  const at=(x,z,id)=>{setBlock(x,26,z,id);return devices.get(index(x,26,z));};
+  const rig=at(66,86,OIL_RIG);at(66,85,WIND);rig.paused=false;
+  const tower=at(67,86,REFINERY),arm=at(68,86,HANDLER),forge=at(69,86,FORGE);
+  assert(setOrder(tower,REFINED));assert(setFuelPort(arm,true));
+  assert(!receivePart(tower,REFINED));assert(!setOrder(tower,WOOD));
+  turnDrive(11);assert.equal(tower.job.stock[CRUDE],2);assert(tower.job.seconds>0);
+  assert(!setOrder(tower,NAPHTHA));assert(storeGame());restoreGame();
+  const t=devices.get(tower.key);assert.equal(t.job.seconds,tower.job.seconds);
+  turnDrive(6);assert.equal(fuelSeconds.get(forge.key),240);assert(!fires.has(forge.key));
+  assert.equal(t.job.ready,1);assert.equal(t.job.stock[CRUDE],1);
+  turnDrive(1);assert.equal(t.job.stock[CRUDE],2);
+  collectOrder(t,true);assert.equal(inventory[REFINED],1);assert.equal(inventory[CRUDE],2);
+  assert.equal(oilSite(rig).field.left,76);
+});
+testGame('Industry: naphtha is tower-only, stops without power, honors the eight batch output cap',()=>{
+  const at=(x,z,id)=>{setBlock(x,46,z,id);return devices.get(index(x,46,z));};
+  const t=at(53,60,REFINERY);
+  assert(setOrder(t,NAPHTHA));inventory[CRUDE]=18;assert.equal(supplyOrder(t,8),16);
+  turnDrive(10);assert(!t.job.seconds);assert(!t.job.ready);
+  at(53,59,WIND);turnDrive(48);assert.equal(t.job.ready,24);
+  assert.equal(supplyOrder(t,1),2);turnDrive(7);assert.equal(t.job.stock[CRUDE],2);
+  const a=at(54,60,HANDLER);at(55,60,CHEST);
+  turnDrive(17);assert.equal(chests.get(index(55,46,60))[NAPHTHA],27);assert(!freightMass(t));assert(!a.parcel);
+  const p=production.plan(production.rows,NAPHTHA,5);
+  assert.equal(p.steps[CRUDE],4);assert.equal(p.steps[REFINERY],1);assert.equal(p.stock[NAPHTHA],1);
 });

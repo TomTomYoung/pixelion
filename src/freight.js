@@ -7,10 +7,10 @@ const linePorts=d=>d.id===HOPPER?[0,...horizontalPorts]:horizontalPorts;
 const mainExit=d=>d.exitFace??(d.id===HOPPER?0:2);
 const sortExit=d=>horizontalPorts[(horizontalPorts.indexOf(mainExit(d))+(d.left?3:1))%4];
 const parcelExit=d=>d.id===SORTER&&d.filterId&&d.parcel===d.filterId?sortExit(d):mainExit(d);
-const beltPort=(d,i)=>isGatherer(d.id)||d.id===ASSEMBLER||mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
-const beltDrive=d=>isGatherer(d.id)||d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||d.id===ASSEMBLER;
+const beltPort=(d,i)=>isGatherer(d.id)||isWorkshop(d.id)||mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
+const beltDrive=d=>isGatherer(d.id)||d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||isWorkshop(d.id);
 function freightMass(d){
-  if(d?.id===ASSEMBLER)return workMass(d);
+  if(isWorkshop(d?.id))return workMass(d);
   if(d?.heat)return furnaceCargo(d.heat);
   return (d?.parcel?1:0)+(d?.extra||0)+(d?.seeds||0);
 }
@@ -76,7 +76,7 @@ function fuelStatus(d){
 }
 function putParcel(d,id){
   if(d.fuelMode&&!fuelTime.has(id))return false;
-  if(d.id===ASSEMBLER||isGatherer(d.id))return false;
+  if(isWorkshop(d.id)||isGatherer(d.id))return false;
   if(!isFreight(d.id)||d.parcel||!itemIds.includes(id))return false;
   d.parcel=id;d.travel=0;d.blocked=false;return true;
 }
@@ -113,7 +113,7 @@ function handlerAccepts(d,id){
   if(isFurnace(next.id))return heatAccepts(next.device,id);
   if(next.id===FARM)return acceptsSeed(next.device,id);
   if(isGatherer(next.id))return false;
-  if(next.id===ASSEMBLER)return acceptsPart(next.device,id);
+  if(isWorkshop(next.id))return acceptsPart(next.device,id);
   if(processing[next.id]){
     const p=millRecipe(next.device);
     return p.raw===id&&bins(next.device).stock<p.need*32;
@@ -131,7 +131,7 @@ function fetchParcel(d){
       if(handlerAccepts(d,id)&&putParcel(d,id))h.ready--;
     }
   }
-  if(src.id===ASSEMBLER){
+  if(isWorkshop(src.id)){
     const job=src.device.job;
     if(job?.ready&&handlerAccepts(d,job.target)&&putParcel(d,job.target))job.ready--;
   }
@@ -147,7 +147,7 @@ function sendParcel(d){
   if(d.fuelMode)return takeFuel(next,d.parcel);
   if(isFurnace(id))return receiveHeat(device,d.parcel);
   if(id===FARM)return receiveSeed(device,d.parcel);
-  if(id===ASSEMBLER)return receivePart(device,d.parcel);
+  if(isWorkshop(id))return receivePart(device,d.parcel);
   if(d.id===HANDLER&&processing[id]){
     if(!handlerAccepts(d,d.parcel))return false;
     bins(device).stock++;return true;
@@ -167,7 +167,7 @@ function advanceFreight(dt){
   if(!freightLine.length)return;
   freightClock+=dt;
   for(const d of freightLine)if(lineEnabled(d)){
-    if(d.id===ASSEMBLER)runOrder(d,dt);
+    if(isWorkshop(d.id))runOrder(d,dt);
     if(d.parcel)d.travel=Math.min(parcelSeconds,d.travel+dt);
     else if(isGatherer(d.id))runGatherer(d,dt);
   }
@@ -199,7 +199,7 @@ function freightStatus(d){
   if(!d.driven)return '動力待ち';
   if(isGatherer(d.id))return gatherStatus(d);
   if(d.fuelMode)return fuelStatus(d);
-  if(d.id===ASSEMBLER)return orderWait(d)||'工作中 '+Math.floor(d.job.seconds*50)+'%';
+  if(isWorkshop(d.id))return orderWait(d)||'工作中 '+Math.floor(d.job.seconds*100/jobSpec(d).seconds)+'%';
   if(d.blocked){
     const target=freightNext(d,parcelExit(d));
     if(isBox(target?.id)&&!stockRoom(chests.get(target.key),d.parcel))return '搬入上限に到達';
@@ -211,7 +211,7 @@ function freightStatus(d){
   return d.parcel?'搬送中':'荷待ち';
 }
 function freightLabel(d){
-  if(d.id===ASSEMBLER)return (d.job?materials[d.job.target][0]+' × '+d.job.ready+'　':'')+freightStatus(d);
+  if(isWorkshop(d.id))return (d.job?materials[d.job.target][0]+' × '+d.job.ready+'　':'')+freightStatus(d);
   return pipeNames[parcelExit(d)]+'へ　'+(d.parcel?materials[d.parcel][0]+'　':'')+freightStatus(d);
 }
 function saveFreight(){
@@ -237,7 +237,7 @@ function loadFreight(data){
       if(itemIds.includes(r.filterId))d.filterId=r.filterId;
       d.left=r.left===true;
     }
-    if(d.id===ASSEMBLER)restoreOrder(d,r.job);
+    if(isWorkshop(d.id))restoreOrder(d,r.job);
     if(isGatherer(d.id)){restoreGatherer(d,r);continue;}
     d.paused=r.paused===true;
     if(putParcel(d,r.parcel)&&Number.isFinite(r.travel))d.travel=clamp(r.travel,0,parcelSeconds);

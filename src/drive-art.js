@@ -405,6 +405,22 @@ function freightArt(g,d){
     for(const s of [-1,1])box(.214,.449,.415*s,.384,.086,.144,'#f38834',1);
   }
   if(isGatherer(d.id))return gatherArt(box,d,trim,lamp);
+  if(isPlant(d.id)){
+    const job=d.job,p=jobSpec(d),phase=p?(job.seconds/p.seconds):0;
+    const status=job?.ready?'#ffd660':p&&lineEnabled(d)&&!orderWait(d)?'#81ffd6':'#61758c';
+    box(0,.095,0,.94,.19,.94,'#32485b');
+    box(0,.187,0,.94,.054,.94,trim);
+    box(0,.13,.473,.48,.05,.024,status,1);
+    for(const [u,h] of [[-.21,.96],[.22,.69]]){
+      box(u,.1+h/2,0,.316,h-.2,.46,'#8196a7');
+      box(u-.063,.1+h/2,.233,.041,h-.22,.018,'#c6dfeb');
+      for(let y=h;y>.26;y-=.21)box(u,y,0,.368,.046,.52,trim);
+    }
+    box(.008,.758,0,.45,.047,.062,'#e89c43');
+    box(.221,.72,0,.063,.112,.062,'#e89c43');
+    if(p)box(.22,.275+.31*phase,.271,.184,.063,.034,materials[p.id][1],1);
+    return;
+  }
   if(d.id===ASSEMBLER){
     const job=d.job,phase=(job?.seconds||0)/2;
     const active=lineEnabled(d)&&!orderWait(d),status=active?'#6afeac':job?.ready?'#ffca54':'#718594';
