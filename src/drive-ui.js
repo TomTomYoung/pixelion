@@ -194,7 +194,7 @@ function freightPanel(d,label,action){
     const source=freightNext(d,mainExit(d)^1);
     label('取込元 ・ '+pipeNames[mainExit(d)^1]+'　'+(source?.id?materials[source.id][0]:'接続なし'));
     label('取込条件 ・ '+(d.filterId?materials[d.filterId][0]+'だけ':'自動判定'));
-    const select=freightChoice(label,'搬入品',itemIds,d.filterId||d.parcel||belt[chosen]);
+    const select=freightChoice(label,'搬入品',d.fuelMode?[FUEL,COAL]:itemIds,d.filterId||d.parcel||belt[chosen]);
     action('pickItem','品目を固定',()=>{d.filterId=+select.value;},!!d.parcel);
     action('pickAny','自動判定に戻す',()=>{d.filterId=0;},!d.filterId||!!d.parcel);
   }
@@ -207,13 +207,21 @@ function freightPanel(d,label,action){
     label('直進方向 ・ '+pipeNames[mainExit(d)]+'　指定品は'+pipeNames[sortExit(d)]+'へ');
   }
   const target=freightNext(d,parcelExit(d));
+  if(fuelPort(d)&&(d.fuelMode||hearths.includes(target?.id))){
+    const toggle=action('fuelPort',d.fuelMode?'燃料専用 ・ オン':'燃料専用 ・ オフ',()=>{
+      setFuelPort(d,!d.fuelMode);
+    },!!d.parcel&&!fuelTime.has(d.parcel));
+    toggle.setAttribute('aria-pressed',String(!!d.fuelMode));
+    label(d.fuelMode?'残り30秒以下で薪か木炭を1個補給。初回は手動で点火。':
+      d.parcel&&!fuelTime.has(d.parcel)?'荷物を回収してから切り替えてください。':'燃料を送るときだけオンにします。');
+  }
   label('搬送先 ・ '+(target?.id?materials[target.id][0]:'接続なし'));
   for(const i of linePorts(d))action('exit'+i,pipeNames[i],()=>{d.exitFace=i;d.blocked=false;},mainExit(d)===i);
   if(d.parcel)action('takeParcel',materials[d.parcel][0]+'を回収',()=>{
     inventory[d.parcel]++;clearParcel(d);
   });
   else{
-    const ids=itemIds.filter(i=>inventory[i]>0);
+    const ids=itemIds.filter(i=>inventory[i]>0&&(!d.fuelMode||fuelTime.has(i)));
     if(ids.length){
       label('かばんから1個載せる');
       const select=freightChoice(label,'運ぶ品',ids,belt[chosen]);

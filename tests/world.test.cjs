@@ -2853,3 +2853,50 @@ testGame('Factory: miner and hopper feed different ingredients through separate 
   assert.equal(boxTotal(index(52,51,55)),0);assert.equal(fuelSeconds.get(f.key),30);
   assert.equal(devices.get(index(51,49,55)).parcel,ROCK);
 });
+
+testGame('Factory: a fuel hopper primes one cold hearth, never lights it and handles long frames and a manual stop',()=>{
+  const at=(y,id)=>{setBlock(42,y,47,id);return devices.get(index(42,y,47));};
+  const d=at(46,FORGE),h=at(47,HOPPER),src=index(42,48,47);at(48,CHEST);
+  inventory[FUEL]=4;inventory[ROCK]=1;for(const id of [FUEL,ROCK])transferStack(src,id,true,true);
+  assert(setFuelPort(h,true));tickFrontier(3);assert.equal(fuelSeconds.get(d.key),60);
+  assert(!fires.has(d.key));assert.equal(boxTotal(src),4);
+  fireState(d,true);tickFrontier(115);assert.equal(fuelSeconds.get(d.key),65);
+  assert.equal(chests.get(src)[FUEL],1);assert.equal(chests.get(src)[ROCK],1);
+  fireState(d,false);tickFrontier(70);assert.equal(fuelSeconds.get(d.key),65);assert(!fires.has(d.key));
+  fireState(d,true);tickFrontier(35.5);assert.equal(h.parcel,FUEL);
+  fireState(d,false);tickFrontier(10);assert.equal(h.parcel,FUEL);assert(!fires.has(d.key));
+  assert(storeGame());restoreGame();const feeder=devices.get(h.key);
+  assert(feeder.fuelMode);assert.equal(feeder.parcel,FUEL);
+  assert(fireState(devices.get(d.key),true));tickFrontier(1);
+  assert.equal(fuelSeconds.get(d.key),88.5);assert.equal(boxTotal(src),1);
+});
+testGame('Factory: fuel and material charcoal are separate; two lines cannot spend the same fuel slot twice',()=>{
+  const at=(x,z,id)=>{setBlock(x,51,z,id);return devices.get(index(x,51,z));};
+  const d=at(60,60,FORGE),west=at(59,60,CONVEYOR),north=at(60,59,CONVEYOR);
+  at(58,60,WIND);at(60,58,WIND);north.exitFace=4;startHeatLine(d,'iron');
+  putParcel(west,IRON_ORE);assert(!setFuelPort(west,true));tickFrontier(.5);
+  putParcel(west,COAL);tickFrontier(.5);assert.equal(d.heat.tray[COAL],1);assert(!fuelSeconds.has(d.key));
+  for(const f of [west,north]){assert(setFuelPort(f,true));assert(!putParcel(f,IRON_ORE));assert(putParcel(f,COAL));}
+  tickFrontier(1);assert.equal(fuelSeconds.get(d.key),180);assert.equal(freightMass(west)+freightMass(north),1);
+  assert(receiveHeat(d,IRON_ORE));fireState(d,true);tickFrontier(151);
+  assert.equal(d.heat.ready,5);assert.equal(fuelSeconds.get(d.key),209);
+  assert.equal(freightMass(west)+freightMass(north),0);
+});
+testGame('Factory: filtered arm only removes fuel on demand; partitions, disconnected outlets and arc furnaces block fuel',()=>{
+  const at=(x,z,id)=>{setBlock(x,51,z,id);return devices.get(index(x,51,z));};
+  const src=index(58,51,60);at(58,60,CHEST);
+  const d=at(59,60,HANDLER);at(59,59,WIND);at(60,60,EAF);
+  inventory[WOOD]=4;inventory[COAL]=4;
+  for(const m of [COAL,WOOD])transferStack(src,m,true,true);
+  assert(setFuelPort(d,true));tickFrontier(5);assert.equal(boxTotal(src),8);
+  const steam=at(60,60,STEAM),wall=gridSide(pointOf(d),0,true);
+  details.attach(wall,panelKit('board'));tickFrontier(2);assert.equal(boxTotal(src),8);
+  details.take(wall);tickFrontier(.5);assert.equal(d.parcel,COAL);at(60,60,CHEST);tickFrontier(2);
+  assert.equal(boxTotal(steam.key),0);assert.equal(d.parcel,COAL);
+  at(60,60,STEAM);tickFrontier(2);assert.equal(boxTotal(src),7);
+  assert.equal(fuelSeconds.get(steam.key),180);
+  for(const id of hearths){
+    const b=at(60,60,id);
+    assert(takeFuel(b,FUEL));assert.equal(fuelSeconds.get(b.key),60);assert(!fires.has(b.key));
+  }
+});
