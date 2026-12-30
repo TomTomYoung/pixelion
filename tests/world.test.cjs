@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -1901,4 +1901,106 @@ test('The ocean marker on the atlas is selectable by map position and guides the
       assert.equal(destinations.filter(p=>p===mineMouth).length,1);
     }`,['assert','$','localStorage','module']);
   run(assert,$,{getItem:()=>null},undefined);
+});
+
+testGame('Building: starter house avoids the sushi, has a usable door, consumes stock and persists',()=>{
+  player.pitch=-.50;
+  const spec=blueprint(),aimed=buildTarget(),h=buildHistory(),stock=inventory.slice();
+  assert.match(planBuild(spec,aimed).error,/生き物/);
+  const site=buildSite(spec,aimed);
+  assert(site);assert.notDeepEqual(site,aimed);
+  const p=h.place(spec,site);
+  assert(p.ok,p.error);assert.equal(p.cost.get(BRICK),20);assert.equal(p.cost.get(TILE),20);
+  assert.equal(p.cost.get(WHITE),19);assert.equal(p.cost.get(PANE),9);
+  for(const [id,n] of p.cost)assert.equal(inventory[id],stock[id]-n);
+  const [x,y,z]=site;
+  assert(!collides(x+.5,y+1,z+.5));assert(!collides(x+.5,y+1,z-.5));
+  assert(collides(x+1.5,y+1,z+.5));
+  assert.equal(get(x,y+6,z),TILE);assert.equal(get(x-1,y+2,z),PANE);
+  const paid=inventory.slice();restoreGame();
+  for(const c of p.cells)assert.equal(get(...c.pos),c.id);
+  assert.deepEqual(inventory,paid);assert(!h.canUndo());
+});
+testGame('Building: shapes, rotation, openings, stairs and bounded blueprint data',()=>{
+  const o=[42,48,42];
+  for(const [kind,n] of Object.entries({floor:20,wall:15,post:4,stairs:10,roof:20,frame:26,bridge:30,panel:5})){
+    const p=planBuild({kind},o);
+    assert.equal(p.count,n,kind);
+    assert.equal(new Set(p.cells.map(c=>c.pos.join())).size,p.cells.length);
+    assert(p.cells.every(c=>solid(c.id)));
+  }
+  const stairs=planBuild({kind:'stairs',w:1,d:4,turn:1},o);
+  assert.deepEqual(stairs.cells.map(c=>c.pos),[o,[43,49,42],[44,50,42],[45,51,42]]);
+  const wall=planBuild({kind:'wall',opening:true,turn:2},o);
+  assert.equal(wall.count,13);assert(!wall.cells.some(c=>c.pos[0]===42&&c.pos[1]<50));
+  assert.equal(planBuild({kind:'bridge',rail:false},o).panels.length,0);
+  const forged=blueprint({kind:'floor',material:CHEST,turn:-4,w:1e9,d:-4,h:16});
+  assert.deepEqual([forged.w,forged.d,forged.h,forged.material,forged.turn],[16,1,1,WOOD,0]);
+  assert.equal(blueprint({kind:'__proto__'}).kind,'house');
+  assert.equal(blueprint({kind:'panel',face:LIGHT}).face,FENCE);
+});
+testGame('Building: all or nothing at cliffs, hard rock, crops, player, blocked passage and insufficient stock',()=>{
+  const h=buildHistory(),o=[40,48,40],spec={kind:'floor',w:1,d:3},a=[40,48,38];
+  const refused=(s,p)=>{
+    const inv=inventory.slice(),diff=[...changes],rev=details.rev;
+    assert(!h.place(s,p).ok);
+    assert.deepEqual(inventory,inv);assert.deepEqual([...changes],diff);assert.equal(details.rev,rev);
+  };
+  refused(spec,[40,BOTTOM,40]);refused(spec,[40,48,1]);refused(spec,[64,26,88]);
+  refused({kind:'post',h:4},[40,H-2,40]);
+  inventory[WOOD]=2;refused(spec,o);inventory[WOOD]=3;
+  setBlock(...a,ROCK);refused(spec,o);setBlock(...a,AIR);
+  crops.set(index(40,47,38),{});refused(spec,o);crops.clear();
+  setBlock(40,50,38,ROCK);refused({...spec,kind:'bridge',rail:false},o);
+  inventory[WOOD]=0;free=true;
+  assert(h.place(spec,o).ok);assert.equal(inventory[WOOD],0);
+  free=false;assert.equal(h.undo(),null);
+});
+testGame('Building: a bridge uses real independent, permeable fences and refunds only its new floor',()=>{
+  const o=[32,48,32],spec={kind:'bridge',w:1,d:3},h=buildHistory();
+  setBlock(...o,WOOD);inventory[FENCE]=5;
+  const initial=inventory.slice(),rev=details.rev;
+  assert(!h.place(spec,o).ok);assert.equal(details.rev,rev);assert.deepEqual(inventory,initial);
+  inventory[FENCE]++;
+  const p=h.place(spec,o);
+  assert(p.ok);assert.equal(p.reused,1);assert.equal(p.cost.get(WOOD),2);
+  assert.equal(inventory[FENCE],0);assert.equal(p.panels.length,6);
+  for(const {key} of p.panels){
+    assert.equal(details.panels.get(key).parent,loose);
+    assert(!details.allows(key,'person'));assert(details.allows(key,'water'));assert(details.allows(key,'bullet'));
+  }
+  assert(!h.place(spec,o).ok);
+  assert(h.undo());assert.equal(inventory[FENCE],6);assert.equal(inventory[WOOD],initial[WOOD]);
+  assert.equal(get(...o),WOOD);assert.equal(get(32,48,31),AIR);assert.equal(details.rack.length,0);
+  assert(h.redo().ok);restoreGame();
+  for(const {key} of p.panels)assert.equal(details.panels.get(key).kind,'fence');
+});
+testGame('Building: window rows merge identical shared edges, retain parents and reject conflicts before writes',()=>{
+  const spec={kind:'panel',face:OAK_WINDOW,w:2},o=[32,48,32],h=buildHistory();
+  inventory[OAK_WINDOW]=2;
+  const [a,b]=planBuild(spec,o).panels.map(p=>p.key);
+  const common=squareSlots(a).edges.find(k=>squareSlots(b).edges.includes(k));
+  details.claim(details.edges,common,'iron',loose);
+  assert(!h.place(spec,o).ok);assert(!details.panels.has(a));assert.equal(inventory[OAK_WINDOW],2);
+  details.release(details.edges,common,loose);details.claim(details.edges,common,'wood',loose,true);
+  assert(h.place(spec,o).ok);
+  assert.deepEqual(details.edges.get(common).parents,new Set([loose,panelParent(a),panelParent(b)]));
+  h.undo();
+  assert.deepEqual(details.edges.get(common).parents,new Set([loose]));
+  assert(details.edges.get(common).paid.has(loose));assert.equal(inventory[OAK_WINDOW],2);
+  h.redo();details.take(a);
+  assert.equal(h.undo(),null);assert(details.panels.has(b));assert.equal(inventory[OAK_WINDOW],0);
+});
+testGame('Building: undo restores flowers, water and sparse edits, redo cannot bypass new costs',()=>{
+  const o=[35,48,35],a=[35,48,34],h=buildHistory(),spec={kind:'floor',w:1,d:2};
+  put(...o,HERB);put(...a,WATER);
+  const stock=inventory[WOOD],c=[...changes];
+  assert.equal(h.place(spec,o).plants,1);
+  h.place(spec,[36,48,35]);h.undo();h.undo();
+  assert.deepEqual([...changes],c);assert.equal(get(...o),HERB);assert.equal(get(...a),WATER);
+  assert.equal(inventory[WOOD],stock);
+  inventory[WOOD]=1;assert(!h.redo().ok);assert.equal(get(...a),WATER);
+  inventory[WOOD]=stock;assert(h.redo().ok);
+  h.place(spec,[37,48,35]);assert(!h.canRedo());
+  setBlock(...a,ROCK);assert(!h.canUndo());assert.equal(get(...a),ROCK);
 });
