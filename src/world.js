@@ -632,6 +632,10 @@ product('giltTile','金象嵌タイル','ddab47','polish',4,[[GOLD_ORE,1],[BASAL
 const OIL_SAND=stone('oilSand','含油砂岩','59433b','strata',[[SANDSTONE,1],[CRUDE,1]],'油田の目印。原油の採取には採油機を使う');
 const SURVEYOR=stone('geoSurvey','地層探査器','569691','turbine',[[CIRCUIT,1],[LENS,1],[BRECCIA,1],[COPPER,1]],'かばんに入れて大陸地図を開き、調べたい場所を選ぶ');
 product('bitumenRoad','瀝青舗装','38404e','ashlar',6,[[OIL_SAND,1],[COBBLES,2]],'含油砂岩と玉石を固めた舗装');
+const GLACIER=stone('glacier','氷河氷','97dcf4','ice',[[PANE,1],[AZURE,1]]),
+  RED_SAND=stone('redSand','赤砂','cf7146','speckle',[[SAND,1],[IRON_SAND,1]]);
+product('iceTile','氷のタイル','75c9e7','polish',4,[[GLACIER,1],[PANE,1]],'白い縁のある青い床');
+product('rustBrick','赤砂レンガ','b35d35','ashlar',4,[[RED_SAND,2],[MUD,1]],'砂丘の赤砂を焼いたレンガ',[KILN]);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
@@ -785,7 +789,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=9;
+const newestWorld=10;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;

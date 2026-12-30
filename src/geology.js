@@ -177,6 +177,37 @@ function makeGeology(seed,version,ids){
       if(a[i+y]===age.granite||a[i+y]===age.shale)a[i+y]=ids.IRON_ORE;
     }
   }
+  const iceZ=x=>885+Math.round(16*Math.sin(x/47+phase)),duneX=770+Math.floor(rand(8,9,33)*130);
+  const cape=410+Math.floor(rand(8,13,99)*45);
+  if(version>=10){
+    event(1+Math.floor(rand(0,9,32)*8),'氷河期','氷河が南の山地を削り、幅広い谷を残した。');
+    event(.1,'海岸と砂丘の形成','波が岬を穿ち、風が北東の赤砂を運んだ。');
+    sites.push({name:'氷河の谷',x:320,z:iceZ(320)},{name:'赤砂の砂丘',x:duneX,z:100},{name:'海食アーチ',x:88,z:cape});
+  }
+  function climate(p){
+    const {x,z}=p;
+    if(z>798&&x<650){
+      const t=Math.abs(z-iceZ(x)),w=smooth(bound((74-t)/26))*smooth(bound((650-x)/70));
+      if(!w)return;
+      const base=4+Math.floor(x/53),curve=30*bound((t/36)**2);
+      p.h=mix(p.h,base+curve+noise(x,z,14,95)*3,w);
+      if(w===1){
+        p.kind='U字谷';p.fault=false;
+        if(t<13&&x>160+2*t){p.ice=3+Math.floor((13-t)/3);p.h+=p.ice;p.kind='氷河';p.color='#a5def9';}
+      }
+    }else if(z<191&&x>570){
+      const w=smooth(bound((162-Math.hypot(x-duneX,z-100))/53));
+      const wave=(x*.82+z*.34+noise(x,z,54,2)*28)/24;
+      const r=wave-Math.floor(wave);
+      p.h=mix(p.h,7+Math.min(r/.74,(1-r)/.26)*9+noise(x,z,50,8)*6,w);
+      if(w>.5){p.kind='砂丘';p.dune=true;p.fault=false;p.color=r>.72?'#ae623e':'#e59f60';}
+    }else if(x<202&&Math.abs(z-cape)<70){
+      const d=Math.abs(z-cape);
+      p.h=mix(p.h,x<56?-9:d<16?16+noise(x,z,12,8)*5:-6,smooth(bound((202-x)/55))*smooth(bound((70-d)/24)));
+      if(x<147){p.fault=false;p.coastal=d<16&&x>=56;p.arch=p.coastal&&Math.abs(x-88)<10;}
+      if(p.coastal){p.kind=p.arch?'海食アーチ':'海食崖';p.color='#d9b272';}
+    }
+  }
   const zone=x=>Math.floor(x/stride);
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
@@ -189,6 +220,7 @@ function makeGeology(seed,version,ids){
     if(version>=7)karst(p);
     if(version>=8)caldera(p);
     if(version>=9)basin(p);
+    if(version>=10)climate(p);
     // Relief passes operate on a continuous height, before voxel rounding.
     p.h=Math.max(-90,Math.min(60,Math.floor(mix(-10,p.h,coast))));
     if(p.h<=-1&&!p.river)p.kind='海底';
@@ -222,6 +254,13 @@ function makeGeology(seed,version,ids){
       else if(rand(x,z,934)>.96)a[i+h]=age.obsidian;
     }
     if(version>=9)deposits(p,a,i);
+    if(p.ice)a.fill(age.glacier,i+h-p.ice+1,i+h+1);
+    if(p.dune)a.fill(age.redSand,i+h-6,i+h+1);
+    if(p.coastal)a.fill(age.sandstone,i-6,i+h+1);
+    if(p.arch){
+      a.fill(WATER,i-5,i);
+      a.fill(AIR,i,i+5+Math.floor(7*Math.sqrt(1-((x-88)/10)**2)));
+    }
     // Subsurface and surface detail passes.
   }
   function fetchChunk(x,z){
