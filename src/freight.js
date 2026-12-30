@@ -7,12 +7,13 @@ const linePorts=d=>d.id===HOPPER?[0,...horizontalPorts]:horizontalPorts;
 const mainExit=d=>d.exitFace??(d.id===HOPPER?0:2);
 const sortExit=d=>horizontalPorts[(horizontalPorts.indexOf(mainExit(d))+(d.left?3:1))%4];
 const parcelExit=d=>d.id===SORTER&&d.filterId&&d.parcel===d.filterId?sortExit(d):mainExit(d);
-const beltPort=(d,i)=>mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
-const beltDrive=d=>d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER;
-const freightMass=d=>d?.parcel?1:0;
+const beltPort=(d,i)=>d.id===ASSEMBLER||mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
+const beltDrive=d=>d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||d.id===ASSEMBLER;
+const freightMass=d=>d?.id===ASSEMBLER?workMass(d):d?.parcel?1:0;
 function freightNext(d,face){
   const p=pointOf(d),q=waterNext(p,face);
-  if(!inside(...q)||blockedJoint(d,[1,0,2][face>>1],facesAround[face].reduce((a,b)=>a+b)))return null;
+  const axis=[1,0,2][face>>1];
+  if(!inside(...q)||blockedJoint(d,axis,facesAround[face][axis]))return null;
   const key=index(...q);
   return {id:blocks[key],key,device:devices.get(key)};
 }
@@ -43,6 +44,7 @@ function linkFreight(){
 }
 const lineEnabled=d=>d.driven&&!d.paused&&!d.inhibited;
 function putParcel(d,id){
+  if(d.id===ASSEMBLER)return false;
   if(!isFreight(d.id)||d.parcel||!itemIds.includes(id))return false;
   d.parcel=id;d.travel=0;d.blocked=false;return true;
 }
@@ -51,7 +53,8 @@ function clearParcel(d){
 }
 function loadParcel(d,id){
   if(!inventory[id]||!putParcel(d,id))return false;
-  if(!--inventory[id]&&wearable(id)&&outfits[0][equipment[id].slot]===id)delete outfits[0][equipment[id].slot];
+  inventory[id]--;
+  if(!inventory[id]&&wearable(id)&&outfits[0][equipment[id].slot]===id)delete outfits[0][equipment[id].slot];
   return true;
 }
 // Round-robin over stock types, including items that cannot be put on the hotbar.
@@ -71,6 +74,7 @@ function handlerAccepts(d,id){
   if(d.filterId&&id!==d.filterId)return false;
   const next=freightNext(d,mainExit(d));
   if(!next||!next.id)return false;
+  if(next.id===ASSEMBLER)return acceptsPart(next.device,id);
   if(processing[next.id]){
     const p=millRecipe(next.device);
     return p.raw===id&&bins(next.device).stock<p.need*32;
@@ -81,6 +85,10 @@ function fetchParcel(d){
   const src=freightNext(d,mainExit(d)^1);
   if(!src)return;
   if(isBox(src.id))return pullStorage(d,src,id=>handlerAccepts(d,id));
+  if(src.id===ASSEMBLER){
+    const job=src.device.job;
+    if(job?.ready&&handlerAccepts(d,job.target)&&putParcel(d,job.target))job.ready--;
+  }
   if(processing[src.id]){
     const b=bins(src.device),id=millRecipe(src.device).out;
     if(b.ready&&handlerAccepts(d,id)&&putParcel(d,id))b.ready--;
@@ -90,6 +98,7 @@ function sendParcel(d){
   const next=freightNext(d,parcelExit(d));
   if(!next)return false;
   const {key,id,device}=next;
+  if(id===ASSEMBLER)return receivePart(device,d.parcel);
   if(d.id===HANDLER&&processing[id]){
     if(!handlerAccepts(d,d.parcel))return false;
     bins(device).stock++;return true;
@@ -107,6 +116,7 @@ function advanceFreight(dt){
   if(!freightLine.length)return;
   freightClock+=dt;
   for(const d of freightLine)if(lineEnabled(d)){
+    if(d.id===ASSEMBLER)runOrder(d,dt);
     if(d.parcel)d.travel=Math.min(parcelSeconds,d.travel+dt);
   }
   if(freightClock+1e-9<parcelSeconds)return;
@@ -129,6 +139,7 @@ function freightStatus(d){
   if(d.paused)return '一時停止';
   if(d.inhibited)return 'リレー停止';
   if(!d.driven)return '動力待ち';
+  if(d.id===ASSEMBLER)return orderWait(d)||'工作中 '+Math.floor(d.job.seconds*50)+'%';
   if(d.blocked)return '搬送先を確認';
   if(d.id===SORTER&&!d.filterId)return '全て直進';
   if(d.id===HANDLER&&!freightNext(d,mainExit(d))?.id)return '搬送先なし';
@@ -136,13 +147,14 @@ function freightStatus(d){
   return d.parcel?'搬送中':'荷待ち';
 }
 function freightLabel(d){
+  if(d.id===ASSEMBLER)return (d.job?materials[d.job.target][0]+' × '+d.job.ready+'　':'')+freightStatus(d);
   return pipeNames[parcelExit(d)]+'へ　'+(d.parcel?materials[d.parcel][0]+'　':'')+freightStatus(d);
 }
 function saveFreight(){
   const parts=[];
   for(const d of devices.values())if(isFreight(d.id)){
-    const {key,id,exitFace,paused,parcel,travel,cursor,filterId,left}=d;
-    parts.push({key,id,exitFace,paused,parcel,travel,cursor,filterId,left});
+    const {key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job}=d;
+    parts.push({key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job});
   }
   return {clock:freightClock,priority:freightPriority,parts};
 }
@@ -160,6 +172,7 @@ function loadFreight(data){
       if(itemIds.includes(r.filterId))d.filterId=r.filterId;
       d.left=r.left===true;
     }
+    if(d.id===ASSEMBLER)restoreOrder(d,r.job);
     d.paused=r.paused===true;
     if(putParcel(d,r.parcel)&&Number.isFinite(r.travel))d.travel=clamp(r.travel,0,parcelSeconds);
   }

@@ -401,6 +401,21 @@ function freightArt(g,d){
   const box=(u,y,v,w,h,l,color,lit=0)=>g.cuboid(x+a*u-b*v,d.y+y,z+b*u+a*v,a?w:l,h,a?l:w,color,0,lit);
   const lamp=d.blocked?'#ff7043':lineEnabled(d)?'#7af4b4':'#778399';
   const trim=materials[d.id][1];
+  if(d.id===ASSEMBLER){
+    const job=d.job,phase=(job?.seconds||0)/2;
+    const active=lineEnabled(d)&&!orderWait(d),status=active?'#6afeac':job?.ready?'#ffca54':'#718594';
+    const block=(u,y,v,w,h,l,c,k=0)=>g.cuboid(x+u,d.y+y,z+v,w,h,l,c,0,k);
+    block(0,.14,0,.91,.28,.91,'#334458');
+    block(0,.31,0,.94,.065,.94,trim);
+    block(0,.912,0,.98,.152,.98,trim);
+    for(const s of [-1,1])for(const t of [-1,1])block(s*.392,.58,t*.392,.108,.57,.108,'#cfdae4');
+    const press=.128+.22*Math.sin(phase*Math.PI);
+    block(0,.846-press/2,0,.189,press,.189,'#8692a0');
+    block(0,.82-press,0,.48,.078,.48,'#ed9b3a');
+    block(0,.866,0,.987,.035,.987,status,1);
+    if(job)block(0,.398,0,.349,.112,.349,materials[job.target][1]);
+    return;
+  }
   if(d.id===HANDLER){
     box(0,.15,0,.8,.3,.64,'#394c62');box(0,.314,0,.62,.045,.61,trim);
     const phase=d.parcel?d.travel/parcelSeconds:0,u=-.344*Math.cos(Math.PI*phase);

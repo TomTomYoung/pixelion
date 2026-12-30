@@ -550,7 +550,7 @@ const LEVER=product('lever','信号レバー','ed9940','lever',1,[[SWITCH,1],[IR
   WATER_PROBE=product('waterProbe','水位センサー','438eda','waterProbe',1,[[CIRCUIT,1],[CU_PIN,2],[PIPE,1]],'水の通る面を挟んで、上下左右前後に水があるとオン'),
   VOLT_PROBE=product('voltProbe','通電センサー','be7d48','voltProbe',1,[[CIRCUIT,1],[CU_PIN,2],[REEL,1]],'銅端子と銅の線で発電機につなぐと、送電中だけオン'),
   SIGNAL_BUS=product('signalBus','信号線','39baa0','signalBus',6,[[SILVER_WIRE,2],[REEL,1]],'面同士を接して自由に分岐。どれかの入力がオンなら全体がオン。電力は流さない'),
-  RELAY=product('relay','リレー','987bd6','relay',1,[[COIL,1],[IRON,1],[CU_PIN,2]],'信号を中継。出力を電動機・感知灯に向けると銅線からの給電も切り替える'),
+  RELAY=product('relay','リレー','987bd6','relay',1,[[COIL,1],[IRON,1],[CU_PIN,2]],'信号を中継。電動機・感知灯の給電や物流設備の運転を切り替える'),
   LOGIC=product('logic','論理回路','478c8b','logic',1,[[CIRCUIT,2],[CU_PIN,3]],'R で AND・OR・XOR・NOT を選択。水色の入力端子を確認'),
   TIMER=product('timer','タイマー','5282c7','timer',1,[[CIRCUIT,1],[GEARS,1],[CU_PIN,2]],'入力が続くと遅れてオン、または一定間隔でオン・オフを反復'),
   MAG_CLUTCH=product('magClutch','電磁クラッチ','ce7348','magClutch',1,[[CLUTCH,1],[RELAY,1],[COIL,1]],'信号がオンの間だけ回転を伝える。動力源が別に必要',[METAL_VISE]);
@@ -559,7 +559,8 @@ const CONVEYOR=product('conveyor','ベルトコンベア','e19436','conveyor',4,
 const HOPPER=product('hopper','ホッパー','598da9','hopper',1,[[IRON,3],[CHEST,1],[BOLT,2]],'真上の収納から1個ずつ取り出す。重力で下または横へ搬送',[MALLET]);
 const SORTER=product('sorter','仕分け機','42bab0','sorter',1,[[CONVEYOR,1],[CIRCUIT,1],[SWITCH,1]],'指定した品を横へ分岐。ほかの品は直進。R で品目と方向を設定');
 const HANDLER=product('handler','搬送アーム','da7444','handler',1,[[AXLE,1],[PINION,1],[IRON_ROD,1],[BOLT,2]],'背面の収納か加工機から1個取り、正面へ渡す。回転軸などで駆動',[METAL_VISE]);
-const isFreight=id=>id>=CONVEYOR&&id<=HANDLER;
+const ASSEMBLER=product('assembler','自動工作機','4f99ae','assembler',1,[[HANDLER,1],[LOGIC,1],[GEARBOX,1],[IRON,2]],'R で工作を選び、材料と工具を補充。動力で2秒ごとに工作し、完成品はアームで取り出せる',[METAL_VISE]);
+const isFreight=id=>id>=CONVEYOR&&id<=ASSEMBLER;
 const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;

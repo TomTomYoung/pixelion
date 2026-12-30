@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','freight','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','freight','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('422 items in 24 groups, with 286 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('423 items in 24 groups, with 287 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,24);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,422);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,286);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,423);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,287);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,362);
+  assert.equal(recipes.length,363);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2485,4 +2485,88 @@ testGame('Freight: handlers limit intake, preserve a reserved item on disconnect
   turnDrive(.5);assert.equal(arm.parcel,LOG);part(44,49,AIR);turnDrive(1);
   assert(!dig(arm));assert.equal(boxTotal(src),1);assert(arm.blocked);
   part(44,49,CHEST);turnDrive(.5);assert.equal(boxTotal(saw.key),1);assert.equal(arm.parcel,LOG);
+});
+
+testGame('Freight: each automatic order uses actual crafting inputs, returns reusable tools and produces one real batch',()=>{
+  const at=[65,49,62];setBlock(...at,ASSEMBLER);setBlock(64,49,62,WIND);
+  const d=devices.get(index(...at));
+  assert.equal(workOrders.size,recipes.length);
+  for(const [id,n,cost] of recipes){
+    assert(setOrder(d,id));inventory.fill(0);
+    for(const [m,q] of cost)inventory[m]=q;
+    const gear=requires[id]||[],tools=gear.filter(t=>!hearths.includes(t));
+    for(const t of tools)inventory[t]=1;
+    for(const [i,t] of gear.filter(t=>hearths.includes(t)).entries()){
+      const pos=[66+i,49,62];setBlock(...pos,t);inventory[FUEL]++;assert(fireState(devices.get(index(...pos)),true));
+    }
+    supplyOrder(d);assert.equal(orderWait(d),'',materials[id][0]);
+    assert.equal(inventory.reduce((a,b)=>a+b),0);
+    turnDrive(1.99);assert.equal(d.job.ready,0);
+    turnDrive(.01);assert.equal(d.job.ready,n,materials[id][0]);
+    collectOrder(d,true);assert.equal(inventory[id],n);
+    for(const t of tools)assert.equal(inventory[t],1);
+    assert.equal(inventory.reduce((a,b)=>a+b),n+tools.length);
+  }
+});
+testGame('Freight: iron plate requires a local lit forge and installed mallet even in free build, pause resumes without duplication',()=>{
+  free=true;
+  const pos=[53,51,58],getBench=()=>devices.get(index(...pos));
+  setBlock(...pos,ASSEMBLER);setBlock(52,51,58,WIND);setOrder(getBench(),IRON);
+  const forge=[57,51,58];setBlock(...forge,FORGE);
+  const light=()=>fireState(devices.get(index(...forge)),true);
+  inventory[FE]=2;supplyOrder(getBench());turnDrive(4);
+  assert.equal(getBench().job.seconds,0);assert(light());turnDrive(4);assert.equal(getBench().job.ready,0);
+  inventory[MALLET]=1;supplyOrder(getBench());turnDrive(.75);
+  assert.equal(getBench().job.seconds,.75);assert(!setOrder(getBench(),WOOD));assert(!dig(getBench()));
+  fireState(devices.get(index(...forge)),false);turnDrive(10);assert.equal(getBench().job.seconds,.75);
+  assert(storeGame());restoreGame();assert(light());turnDrive(1.25);
+  assert.equal(getBench().job.ready,4);collectOrder(getBench(),true);collectOrder(getBench(),true);
+  assert.equal(inventory[IRON],4);assert.equal(inventory[FE],0);assert.equal(inventory[MALLET],1);
+});
+testGame('Freight: logistics blueprint rotates, charges parts, separates stock and ships a chest made from four planks',()=>{
+  for(let turn=0;turn<4;turn++){
+    const origin=[32+turn*16,52,49],at=(x,z=0,y=0)=>buildOffset(origin,turn,x-2,z,y);
+    const spec={kind:'rig',factory:true,turn},p=planBuild(spec,origin),h=buildHistory();
+    assert.equal(p.cost.get(CHEST),3);assert.equal(p.count,9);
+    for(const [id,q] of p.cost)inventory[id]=q;
+    inventory[HANDLER]=0;assert(!h.place(spec,origin).ok);inventory[HANDLER]=1;
+    assert(h.place(spec,origin).ok);assert(h.undo());assert(h.redo().ok);
+    const top=index(...at(0,0,1)),side=index(...at(1,1)),end=index(...at(5));
+    for(const [id,q] of [[WOOD,4],[GRASS,2]]){inventory[id]=q;transferStack(top,id,true,true);}
+    assert(!h.undo());turnDrive(2.25);assert(storeGame());restoreGame();
+    turnDrive(15);assert.equal(boxTotal(top),0);
+    assert.equal(chests.get(side)[GRASS],2);assert.equal(boxTotal(side),2);
+    assert.equal(chests.get(end)[CHEST],1);assert.equal(boxTotal(end),1);
+    assert.equal(freightLine.reduce((n,d)=>n+freightMass(d),0),0);
+  }
+});
+testGame('Freight: feed a ship part from a mixed box, stop on power loss and move the occupied assembler intact',()=>{
+  const putAt=(x,id)=>{setBlock(x,51,55,id);return devices.get(index(x,51,55));};
+  putAt(45,CHEST);const input=index(45,51,55),out=index(49,51,55);
+  putAt(46,HANDLER);const a=putAt(47,ASSEMBLER);putAt(48,HANDLER);putAt(49,CHEST);
+  setOrder(a,THRUSTER);setBlock(47,51,54,WIND);
+  for(const [id,n] of [[SOIL,3],...workOrders.get(THRUSTER).materials]){
+    inventory[id]=n;transferStack(input,id,true,true);
+  }
+  turnDrive(4);assert.equal(boxTotal(input),3);
+  setBlock(47,52,54,ROCK);const t=a.job.seconds;turnDrive(5);
+  assert.equal(a.job.seconds,t);assert.equal(workMass(a),6);
+  setBlock(47,52,54,AIR);assert.equal(shiftHull([45,51,54],[49,51,55],2,1),'');
+  turnDrive(6);assert.equal(boxTotal(out),0);
+  assert.equal(chests.get(index(49,51,56))[THRUSTER],1);
+  assert.equal(boxTotal(index(45,51,56)),3);
+});
+testGame('Freight: output saturation, single-batch supply, unloading and two sources competing for one merge',()=>{
+  const add=(x,z,id)=>{setBlock(x,52,z,id);return devices.get(index(x,52,z));};
+  const a=add(55,55,ASSEMBLER);add(55,54,WIND);setOrder(a,WOOD);
+  inventory[LOG]=18;assert.equal(supplyOrder(a,1),1);assert.equal(supplyOrder(a,1),0);
+  assert.equal(supplyOrder(a,8),7);turnDrive(17);assert.equal(a.job.ready,32);assert.equal(supplyOrder(a,8),8);
+  turnDrive(20);assert.equal(a.job.stock[LOG],8);assert.equal(a.job.ready,32);assert.equal(a.job.seconds,0);
+  collectOrder(a);turnDrive(2);assert.equal(a.job.ready,4);collectOrder(a,true);
+  assert.equal(inventory[LOG],9);assert.equal(inventory[WOOD],68);
+  const b=add(57,54,CONVEYOR),c=add(58,53,CONVEYOR),merge=add(58,54,CONVEYOR);
+  add(56,54,WIND);add(59,54,CHEST);c.exitFace=4;
+  putParcel(b,GRASS);putParcel(c,WOOD);turnDrive(.5);
+  assert(merge.parcel);assert.equal([b,c].filter(d=>d.parcel).length,1);turnDrive(2);
+  const box=chests.get(index(59,52,54));assert.equal(box[GRASS],1);assert.equal(box[WOOD],1);
 });

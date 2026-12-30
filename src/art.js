@@ -240,6 +240,10 @@ function materialArt(id,rect,edge){
     if(id===FORGE)r(11,1,3,9,h);
     return;
   }else if(isFreight(id)){
+    if(id===ASSEMBLER){
+      r(1,1,14,14);r(3,3,10,10,ink);r(6,2,4,4,h);r(5,6,6,2,'#edaf4f');
+      r(5,10,6,2,pale);r(3,13,10,1,'#7df8b0');return;
+    }
     if(id===HANDLER){
       r(1,12,10,3,d);r(3,5,4,8,c);r(4,4,10,3,h);r(2,4,4,4,pale);
       r(10,6,2,4,pale);r(13,6,2,4,pale);r(3,5,2,2,ink);return;

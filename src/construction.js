@@ -33,13 +33,14 @@ function blueprint(data={}){
   const kind=Object.hasOwn(buildShapes,data?.kind)?data.kind:'house';
   const defaults=buildShapes[kind],limits=buildLimits(kind);
   const dim=(v,i)=>clamp(Number.isInteger(v)?v:defaults[i+1],...limits[i]);
-  return {kind,w:dim(data?.w,0),d:dim(data?.d,1),h:dim(data?.h,2),
+  const factory=kind==='rig'&&data?.factory===true;
+  return {kind,factory,w:factory?6:dim(data?.w,0),d:factory?2:dim(data?.d,1),h:factory?2:dim(data?.h,2),
     turn:[0,1,2,3].includes(data?.turn)?data.turn:0,
     material:buildMaterials.includes(data?.material)?data.material:kind==='roof'?TILE:kind==='wall'?WHITE:WOOD,
     face:buildFaces.includes(data?.face)?data.face:FENCE,
     theme:buildThemes[data?.theme]&&Number.isInteger(data.theme)?data.theme:0,
     piece:isFurniture(data?.piece)?data.piece:CHAIR,
-    automatic:kind==='rig'&&data?.automatic===true,
+    automatic:!factory&&kind==='rig'&&data?.automatic===true,
     door:data?.door===true,flip:data?.flip===true,metal:data?.metal===true,
     rail:data?.rail!==false,opening:data?.opening===true};
 }
@@ -110,7 +111,15 @@ function planBuild(spec,origin){
   }
   const [,base,beam,wall,glass,roof]=buildThemes[theme];
   if(kind==='house'&&plan.door)leaf('door',at(center,0,1),1,2);
-  if(kind==='rig'){
+  if(plan.factory){
+    // Wood turns right to the assembly line. All other stock exits behind.
+    [HOPPER,SORTER,CONVEYOR,ASSEMBLER,HANDLER,CHEST].forEach((id,i)=>cube(at(i,0,0),id));
+    cube(at(0,0,1),CHEST);cube(at(1,1,0),CHEST);
+    const wind=at(3,1,0);cube(wind,WIND);
+    if(wind[1]<0||wind[1]>=BAND||surface(wind[0],wind[2])>wind[1])
+      block(wind,'風力発電機は地上で上空の開いた場所に設置してください');
+    if(reused)error||='実演機は空いた場所に設置してください';
+  }else if(kind==='rig'){
     // The wheel row drives a parallel crankshaft two cells behind it.
     // The fourth level is free space for the timber, not a placed block.
     const drive=plan.automatic?[WIND,MAG_CLUTCH]:[WHEEL,CLUTCH];
@@ -206,7 +215,7 @@ function buildSite(spec,origin){
     const pos=buildOffset(origin,spec.turn,u,v,dy);
     if(!solid(get(...shiftCell(pos,1,-1))))continue;
     // Leave the controls accessible when choosing a work site on a slope.
-    if(spec.kind==='rig'&&[-1,0,1,2].some(u=>[0,1].some(h=>
+    if(spec.kind==='rig'&&(spec.factory?[-2,-1,0,1,2,3]:[-1,0,1,2]).some(u=>[0,1].some(h=>
       solid(get(...buildOffset(pos,spec.turn,u,-1,h))))))continue;
     const p=planBuild(spec,pos);
     if(!p.error&&!p.reused)return pos;
@@ -244,6 +253,12 @@ function buildHistory(){
         if(d.id===CRANK)d.angle=-Math.PI/2;
         if(d.id===PULLEY)d.large=true;
       }
+      if(p.plan.factory&&isFreight(c.id)){
+        const d=devices.get(index(...c.pos));
+        d.exitFace=horizontalPorts[(p.plan.turn+1)%4];
+        if(c.id===SORTER){d.exitFace=horizontalPorts[p.plan.turn];d.filterId=WOOD;}
+        if(c.id===ASSEMBLER)setOrder(d,CHEST);
+      }
       if(p.plan.automatic&&isControl(c.id)&&c.id!==MAG_CLUTCH){
         const d=devices.get(index(...c.pos)),turn=p.plan.turn;
         // Lever down into relay. Two parallel inputs feed AND towards the clutch.
@@ -262,7 +277,9 @@ function buildHistory(){
   }
   function undo(){
     if(!valid()||!past.length)return null;
-    const p=past.pop();
+    const p=past.at(-1);
+    if(p.cells.some(c=>!c.same&&(boxTotal(index(...c.pos))||freightMass(devices.get(index(...c.pos))))))return null;
+    past.pop();
     for(const f of p.panels){
       const owner=panelParent(f.key);
       for(const k of squareSlots(f.key).edges)details.release(details.edges,k,owner,true);
