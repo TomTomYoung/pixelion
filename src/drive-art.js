@@ -61,6 +61,7 @@ function driveArt(g,eye){
     if(d.id===CART)wagonArt(g,d);
     if(pottery(d.id))vesselArt(g,d.x+.5,d.y,d.z+.5,d.id);
     if(rotary(d.id))rotaryArt(g,d);
+    if(isControl(d.id))controlArt(g,d);
   }
 }
 // Build along local +Z, then map the right-handed frame onto the chosen world axis.
@@ -75,7 +76,7 @@ function rotaryArt(g,d){
     g.cuboid(.133*Math.cos(t),.133*Math.sin(t),s*.402,.05,.071,.14,d.jam?'#ff5745':d.rpm?'#56ffd3':'#b5c1c4',t,1);
   }
   if(gearTeeth(d.id))gearArt(g,d);
-  if(isMotion(d.id))motionArt(g,d);
+  if(isMotion(d.id)||d.id===MAG_CLUTCH)motionArt(g,d);
   if(screwMotion(d.id)||d.id===SCREW_PUMP||d.id===WORM){
     const radius=d.id===SCREW_PUMP?.28:d.id===WORM?.24:.14;
     for(let j=0;j<32;j++){
@@ -293,11 +294,12 @@ function motionArt(g,d){
       for(let i=0;i<3;i++)box(0,0,z,2*radius,.053,.063,'#bc783e',t+i*Math.PI/3);
     }
     if(d.span?.a===d)beltArt(g,d.span);
-  }else if(d.id===CLUTCH){
+  }else if(d.id===CLUTCH||d.id===MAG_CLUTCH){
     for(const sign of [-1,1]){
       const z=sign*(d.disengaged?.219:.088);
       box(0,0,sign*.325,.185,.185,.35,iron,t);
-      box(0,0,z,.58,.58,.149,blue,t);
+      box(0,0,z,.58,.58,.149,d.id===MAG_CLUTCH?'#cc713d':blue,t);
+      if(d.id===MAG_CLUTCH)box(0,0,z+sign*.08,.46,.46,.034,brass,t);
       box(0,0,z-sign*.074,.5,.5,.034,'#9f5533',t);
       for(let j=0;j<4;j++){
         const a=t+j*TAU/4;
@@ -344,4 +346,50 @@ function beltArt(g,{a,b,axis,parts}){
     const offset=(-side*a.angle*r%pitch+pitch)%pitch;
     for(let pos=offset;pos<length;pos+=pitch)strip(pos,.046,.065,'#ffce7e');
   }
+}
+
+// Shrink the housing to expose the contacts between adjacent control cells.
+function controlArt(g,d){
+  const id=d.id,x=d.x+.5,y=d.y+.5,z=d.z+.5,base=materials[id][1];
+  const lamp=d.fault?'#ff6843':d.signal?'#86ffd2':'#223c49',metal='#364b62',gold='#ffbb50';
+  const part=(u,v,w,a,b,c,col,lit=0)=>g.cuboid(x+u,y+v,z+w,a,b,c,col,0,lit);
+  const bus=id===SIGNAL_BUS,mag=id===MAG_CLUTCH;
+  for(let i=0;i<6;i++){
+    const out=hasOutput(d)&&outputFace(d)===i;
+    if(!out&&!(d.contacts&(1<<i)))continue;
+    const [u,v,w]=facesAround[i];
+    const plug=(r,len,s,c,lit=0)=>part(u*r,v*r,w*r,u?len:s,v?len:s,w?len:s,c,lit);
+    if(bus)plug(.25,.5,.119,d.signal?lamp:'#4d8f94',+!!d.signal);
+    else{
+      plug(.38,.203,.15,metal);
+      plug(.447,.102,.208,out?'#61ee91':'#69cffe',1);
+    }
+  }
+  if(mag)return;
+  if(bus){part(0,0,0,.278,.278,.278,metal);part(0,0,0,.286,.168,.286,lamp,1);return;}
+  part(0,0,0,.675,.576,.675,metal);
+  part(0,-.199,0,.728,.092,.728,base);
+  part(0,.143,0,.697,.072,.697,lamp,1);
+  part(0,.28,0,.62,.052,.62,base);
+  if(id===LEVER){
+    part(0,.315,0,.46,.048,.169,'#192637');
+    part(d.on?.134:-.134,.388,0,.122,.127,.122,'#d8dbcf');
+    part(d.on?.134:-.134,.45,0,.176,.089,.28,gold);
+  }else if(id===TIMER){
+    for(let j=0;j<8;j++){
+      const a=TAU*j/8;
+      part(.216*Math.sin(a),.327,-.216*Math.cos(a),.087,.05,.087,
+        d.running&&j<8*(d.phase/period(d)-(d.phase>=period(d)&&d.repeat?1:0))?gold:metal,1);
+    }
+  }else if(id===PROXIMITY){
+    part(0,.33,0,.474,.1,.474,'#226880');part(0,.402,0,.309,.058,.309,'#b6f6ff',1);
+  }else if(id===RELAY){
+    for(let j=-2;j<=2;j++)part(.104*j,.337,0,.055,.088,.362,gold);
+    part(0,d.signal?.399:.462,0,.532,.045,.141,'#e6eced');
+  }else if(id===PHOTO){
+    for(const a of [-.13,.13])for(const b of [-.13,.13])part(a,.321,b,.223,.04,.223,'#374c85');
+  }else if(id===LOGIC){
+    part(0,.337,0,.348,.074,.348,metal);
+    for(const s of [-1,1])for(let j=-1;j<=1;j++)part(.212*s,.343,j*.127,.135,.033,.052,gold);
+  }else for(const s of [-1,1])part(.164*s,.366,0,.095,.147,.146,id===VOLT_PROBE?gold:'#c6e6fa');
 }

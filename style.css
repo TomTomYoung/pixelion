@@ -479,6 +479,10 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #works>:is(h3,p){font-size:14px}
 #works>h3{font-size:17px}
 #works{gap:7px}
+#works>button:is([id^="port"],[id^="delay"]){flex:1 0 14%;padding-inline:3px;white-space:nowrap}
+@media(max-width:389px){
+  #works>button:is([id^="port"],[id^="delay"]){flex-basis:28%}
+}
 #works button{font-size:14px;padding:7px 10px}
 #furnace{gap:9px;font-size:14px;line-height:1.45}
 #furnace p{margin:0;overflow-wrap:anywhere}

@@ -25,7 +25,7 @@ const buildStudio=(()=>{
   const size=p=>p.kind==='furniture'&&p.piece===BED?'1 × 2 × 1':p.kind==='panel'?p.w+' × '+p.h+' 面':[p.w,p.d,p.kind==='stairs'?p.d:p.kind==='roof'?Math.ceil(p.w/2):
     p.kind==='house'?p.h+1+Math.ceil(p.w/2):p.h].join(' × ');
   const moving=p=>['door','lift','sluice'].includes(p.kind);
-  const finish=p=>p.kind==='rig'?'手回し':p.kind==='furniture'?'':moving(p)?(p.metal?'鉄の蝶番':'木の蝶番'):p.kind==='house'?buildThemes[p.theme][0]+(p.door?'・戸付き':''):materials[p.kind==='panel'?p.face:p.material][0];
+  const finish=p=>p.kind==='rig'?(p.automatic?'自動制御':'手回し'):p.kind==='furniture'?'':moving(p)?(p.metal?'鉄の蝶番':'木の蝶番'):p.kind==='house'?buildThemes[p.theme][0]+(p.door?'・戸付き':''):materials[p.kind==='panel'?p.face:p.material][0];
   function open(){
     if(vessel?.flying)return;
     fromPause=mode==='pause';
@@ -73,24 +73,26 @@ const buildStudio=(()=>{
     const furniture=kind==='furniture';
     const mat=$('bMaterial'),options=furniture?furnishings:moving(plan)?[0,1]:house?buildThemes.map((a,i)=>i):panel?buildFaces:buildMaterials;
     const type=furniture?'家具':moving(plan)?'蝶番':house?'外観':panel?'面の種類':'建材';
-    mat.parentElement.hidden=kind==='rig';
-    $('bLabel').textContent=type;
+    mat.hidden=kind==='rig';
+    $('bLabel').htmlFor=mat.hidden?'bOption':'bMaterial';
+    $('bLabel').textContent=mat.hidden?'運転方式 ・ '+finish(plan):type;
     if(mat.dataset.type!==type){
       mat.dataset.type=type;
       mat.replaceChildren(...options.map(i=>new Option(moving(plan)?['木の軸','鉄の軸'][i]:house?buildThemes[i][0]:materials[i][0],i)));
     }
     mat.value=furniture?plan.piece:moving(plan)?Number(plan.metal):house?theme:panel?face:material;
     const edit=$('bOption');
-    edit.hidden=!['house','door','bridge','wall'].includes(kind);
-    edit.textContent=house?'開き戸 '+(plan.door?'あり':'なし'):kind==='door'?(plan.flip?'右吊り':'左吊り'):kind==='bridge'?'手すり '+(rail?'あり':'なし'):'入口 '+(opening?'あり':'なし');
-    edit.setAttribute('aria-pressed',house?plan.door:kind==='door'?plan.flip:kind==='bridge'?rail:opening);
+    edit.hidden=!['house','door','bridge','wall','rig'].includes(kind);
+    edit.textContent=kind==='rig'?(plan.automatic?'手回しに戻す':'自動制御に切替'):house?'開き戸 '+(plan.door?'あり':'なし'):kind==='door'?(plan.flip?'右吊り':'左吊り'):kind==='bridge'?'手すり '+(rail?'あり':'なし'):'入口 '+(opening?'あり':'なし');
+    edit.setAttribute('aria-pressed',kind==='rig'?plan.automatic:house?plan.door:kind==='door'?plan.flip:kind==='bridge'?rail:opening);
     $('bStock').textContent=free?'自由建築 ・ 消費なし':'必要数 / 手持ち';
     const costs=p.cost;
     $('bCosts').innerHTML=[...costs].map(([id,n])=>'<div class="'+(!placed&&!free&&inventory[id]<n?'danger':'')+
       '"><img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+'</span><b>'+n+(free?'':(placed?' 使用':' / '+inventory[id]))+'</b></div>').join('');
     if(placed)$('bStock').textContent=free?'自由建築 ・ 消費なし':'設置した材料';
     const notes=[];
-    if(kind==='rig')notes.push('手前左の車輪で'+(touch?'「機構」':' R ')+'→「手で回す」→ ゲームに戻る。奥の木板が上下します。');
+    if(plan.automatic)notes.push('人感センサーの半径6マス以内で2秒運転・2秒停止。左上のレバーを切ると止まります。');
+    else if(kind==='rig')notes.push('手前左の車輪で'+(touch?'「機構」':' R ')+'→「手で回す」→ ゲームに戻る。奥の木板が上下します。');
     if(furniture)notes.push(itemHelp[plan.piece]+'。完成品を先に使い、足りない分は材料から作ります。');
     if(p.reused)notes.push('同じ建材 '+p.reused+' 個を再利用');
     if(kind==='house')notes.push('入口は'+compass[(turn+2)%4]+'側。四隅に最大3段の脚。');
@@ -102,7 +104,7 @@ const buildStudio=(()=>{
     $('bPlace').textContent=placed?'設置済み':label(plan)+'を設置　'+quantity;
     $('bUndo').disabled=!history.canUndo();$('bRedo').disabled=!history.canRedo();
     if(message)status(message);
-    else if(placed)status(kind==='rig'?'建築を閉じ、手前左の車輪で「手で回す」':'設置しました。移動すると続けて建てられます');
+    else if(placed)status(plan.automatic?'建築を閉じ、実演機の左奥に近づいてください':kind==='rig'?'建築を閉じ、手前左の車輪で「手で回す」':'設置しました。移動すると続けて建てられます');
     else if(p.error)status(p.error+(p.conflicts.size?'　'+p.conflicts.size+' か所':''),true);
     else if(p.missing.length)status(money(p),true);
     else status((adjusted?'近くの空き地に設置できます':'設置できます')+(p.plants?' ・ 草花 '+p.plants+' 本を刈ります':''));
@@ -187,7 +189,18 @@ const buildStudio=(()=>{
     else edit({[plan.kind==='house'?'theme':plan.kind==='panel'?'face':'material']:+e.target.value});
     e.target.blur();
   };
-  $('bOption').onclick=()=>edit(plan.kind==='house'?{door:!plan.door}:plan.kind==='door'?{flip:!plan.flip}:plan.kind==='bridge'?{rail:!plan.rail}:{opening:!plan.opening});
+  $('bOption').onclick=()=>{
+    if(plan.kind==='rig'){
+      const next=blueprint({...plan,automatic:!plan.automatic});
+      if(!placed&&planBuild(next,origin).error){
+        const site=buildSite(next,origin);
+        if(site){origin=site;adjusted=true;}
+      }
+      edit(next);
+      return;
+    }
+    edit(plan.kind==='house'?{door:!plan.door}:plan.kind==='door'?{flip:!plan.flip}:plan.kind==='bridge'?{rail:!plan.rail}:{opening:!plan.opening});
+  };
   $('bRotate').onclick=()=>edit({turn:(plan.turn+1)%4});
   $('bView').onclick=()=>{view=(view+1)%4;refresh();};
   $('bCut').onclick=()=>{cut=!cut;refresh();};

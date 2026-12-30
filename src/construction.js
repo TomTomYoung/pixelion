@@ -39,6 +39,7 @@ function blueprint(data={}){
     face:buildFaces.includes(data?.face)?data.face:FENCE,
     theme:buildThemes[data?.theme]&&Number.isInteger(data.theme)?data.theme:0,
     piece:isFurniture(data?.piece)?data.piece:CHAIR,
+    automatic:kind==='rig'&&data?.automatic===true,
     door:data?.door===true,flip:data?.flip===true,metal:data?.metal===true,
     rail:data?.rail!==false,opening:data?.opening===true};
 }
@@ -112,7 +113,15 @@ function planBuild(spec,origin){
   if(kind==='rig'){
     // The wheel row drives a parallel crankshaft two cells behind it.
     // The fourth level is free space for the timber, not a placed block.
-    [WHEEL,CLUTCH,MAINSPRING,PULLEY].forEach((id,i)=>cube(at(i,0,0),id));
+    const drive=plan.automatic?[WIND,MAG_CLUTCH]:[WHEEL,CLUTCH];
+    [...drive,MAINSPRING,PULLEY].forEach((id,i)=>cube(at(i,0,0),id));
+    if(plan.automatic){
+      const wind=at(0,0,0);
+      if(wind[1]<0||wind[1]>=BAND||surface(wind[0],wind[2])>wind[1])
+        block(wind,'風力発電機は地上で上空の開いた場所に設置してください');
+      cube(at(0,2,0),PROXIMITY);cube(at(1,2,0),TIMER);
+      cube(at(0,1,1),LEVER);cube(at(0,1,0),RELAY);cube(at(1,1,0),LOGIC);
+    }
     cube(at(3,1,0),DRIVE_BELT);cube(at(3,2,0),PULLEY);
     cube(at(2,2,0),CRANK);cube(at(2,2,1),PISTON);cube(at(2,2,2),WOOD);
     const top=at(2,2,3);passage(top);
@@ -234,6 +243,13 @@ function buildHistory(){
         d.axis=p.plan.turn%2?2:0;
         if(d.id===CRANK)d.angle=-Math.PI/2;
         if(d.id===PULLEY)d.large=true;
+      }
+      if(p.plan.automatic&&isControl(c.id)&&c.id!==MAG_CLUTCH){
+        const d=devices.get(index(...c.pos)),turn=p.plan.turn;
+        // Lever down into relay. Two parallel inputs feed AND towards the clutch.
+        d.port=d.id===LEVER?0:d.id===TIMER||d.id===LOGIC?[4,3,5,2][turn]:[2,4,3,5][turn];
+        if(d.id===LEVER)d.on=true;
+        if(d.id===TIMER)d.repeat=true;
       }
       if(isFurniture(c.id))devices.get(index(...c.pos)).turn=p.plan.turn;
     }
