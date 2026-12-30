@@ -253,6 +253,11 @@ function gatherPanel(d,label,action){
     },n===drillLimit(d));
     label('2秒で1個。水・仕切り・設置物の手前で停止。');
   }
+  if(d.id===LOGGER){
+    const t=treeTarget(d);
+    label('伐採側 ・ '+pipeNames[mainExit(d)^1]+'　'+(t.reason||'原木 残り'+t.remaining+'個'));
+    label('根元と同じ高さに設置。1.5秒で上から1個切り、切り株と葉が残れば60秒で再生します。');
+  }
   const t=freightNext(d,mainExit(d));
   label('搬出 ・ '+pipeNames[mainExit(d)]+'　'+(t?.id?materials[t.id][0]:'箱かコンベアを接続'));
   for(const i of linePorts(d))action('exit'+i,pipeNames[i],()=>{d.exitFace=i;d.blocked=false;},mainExit(d)===i);

@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('424 items in 24 groups, with 288 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('425 items in 24 groups, with 289 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,24);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,424);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,288);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,425);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,289);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,364);
+  assert.equal(recipes.length,365);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2621,4 +2621,51 @@ testGame('Gather: bedrock, shafts through air, water, placed blocks, crops, shar
   put(...pos,AIR);put(39,42,51,LOG);assert(drillTarget(d).reason);
   d.depth=0;assert.equal(drillTarget({...d,y:BOTTOM+1}).reason,'岩盤に到達');
   assert.equal(get(39,BOTTOM,51),ROCK);
+});
+
+testGame('Gather: harvest one natural cherry trunk, save the stump, protect its airspace and grow exactly the cut logs back',()=>{
+  const p=[55,25,84],key=index(...p),dest=index(58,25,84);
+  const at=(x,z,id)=>{setBlock(x,25,z,id);return devices.get(index(x,25,z));};
+  const d=at(56,84,LOGGER),wheel=at(56,83,WHEEL);wheel.axis=2;wheel.hand=20;
+  at(57,84,CONVEYOR);at(58,84,CHEST);
+  d.paused=false;assert.equal(treeTarget(d).remaining,5);
+  turnDrive(1.5,true);assert.equal(d.parcel,LOG);assert.equal(get(55,30,84),AIR);
+  assert(storeGame());restoreGame();turnDrive(10,true);
+  assert.equal(chests.get(dest)[LOG],5);assert.equal(get(...p),LOG);assert.equal(get(55,26,84),AIR);
+  assert.equal(stumps.get(key).cut,5);
+  devices.get(d.key).paused=true;tickCrops(30);assert(storeGame());restoreGame();
+  const left=60-stumps.get(key).age;tickCrops(left-.01);assert.equal(get(55,26,84),AIR);
+  Object.assign(player,{x:55.5,y:26,z:84.5});tickCrops(1);assert.equal(get(55,26,84),AIR);
+  Object.assign(player,spawn);setBlock(55,26,84,WOOD);tickCrops(10);
+  assert.equal(get(55,26,84),WOOD);assert.equal(get(55,27,84),AIR);
+  setBlock(55,26,84,AIR);tickCrops(.5);
+  assert(!stumps.has(key));assert.equal(get(55,30,84),LOG);assert.equal(get(55,31,84),BLOOM);
+  assert(storeGame());restoreGame();assert.equal(treeTarget(devices.get(d.key)).remaining,5);
+  assert.equal(chests.get(dest)[LOG],5);
+});
+
+testGame('Gather: powered sawmill accepts cut logs from an arm and ships six boards per log',()=>{
+  const at=(x,z,id)=>{setBlock(x,24,z,id);return devices.get(index(x,24,z));};
+  const d=at(48,93,LOGGER);at(49,93,HANDLER);
+  const saw=at(50,93,SAWMILL);saw.axis=2;at(51,93,HANDLER);at(52,93,CHEST);
+  for(const x of [48,50,51]){
+    const engine=at(x,92,STEAM);inventory[FUEL]++;assert(fireState(engine,true));
+  }
+  assert.equal(treeTarget(d).remaining,3);d.paused=false;tickFrontier(24);
+  assert.equal(saw.rpm,90);assert.equal(chests.get(index(52,24,93))[WOOD],18);
+  assert.equal(get(47,24,93),LOG);assert.equal(get(47,25,93),AIR);
+});
+
+testGame('Gather: loggers respect protected details, player timbers and other cutters, and never revive uprooted trees',()=>{
+  const p=[55,25,84],key=index(...p);
+  setBlock(56,25,84,LOGGER);setBlock(54,25,84,LOGGER);
+  const d=devices.get(index(56,25,84)),e=devices.get(index(54,25,84));e.exitFace=3;
+  const face=gridSide([55,27,84],0,true);
+  details.attach(face,panelKit('board'));assert(treeTarget(d).reason);details.take(face);
+  cutTimber(d);cutTimber(e);assert.equal(stumps.get(key).cut,2);
+  assert.equal(get(55,28,84),LOG);assert.equal(get(55,29,84),AIR);
+  setBlock(55,27,84,LOG);assert(treeTarget(d).reason);tickCrops(61);
+  assert(!stumps.has(key));assert.equal(get(55,29,84),AIR);
+  setBlock(55,25,84,AIR);tickCrops(100);assert.equal(get(...p),AIR);
+  setBlock(55,25,84,LOG);assert(treeTarget(e).reason);
 });
