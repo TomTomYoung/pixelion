@@ -99,7 +99,7 @@ function pullStorage(d,source,accept=()=>true){
   if(!box)return false;
   for(let n=0;n<itemIds.length;n++){
     const slot=((d.cursor||0)+n)%itemIds.length,id=itemIds[slot];
-    if(!box[id]||!accept(id))continue;
+    if(!box[id]||!stockOut(box,id)||!accept(id))continue;
     if(!putParcel(d,id))return false;
     box[id]--;d.cursor=(slot+1)%itemIds.length;return true;
   }
@@ -118,7 +118,7 @@ function handlerAccepts(d,id){
     const p=millRecipe(next.device);
     return p.raw===id&&bins(next.device).stock<p.need*32;
   }
-  return isBox(next.id)||isFreight(next.id);
+  return isBox(next.id)?stockRoom(chests.get(next.key),id)>0:isFreight(next.id);
 }
 function fetchParcel(d){
   const src=freightNext(d,mainExit(d)^1);
@@ -156,6 +156,8 @@ function sendParcel(d){
   if(isBox(id)){
     if(!chests.has(key))chests.set(key,Array(materials.length).fill(0));
     const box=chests.get(key);
+    // Another line may have filled the last slot during this delivery tick.
+    if(!stockRoom(box,d.parcel))return false;
     box[d.parcel]=(box[d.parcel]||0)+1;
     return true;
   }
@@ -182,8 +184,11 @@ function advanceFreight(dt){
   for(const d of freightLine)if(lineEnabled(d)&&!d.parcel){
     if(d.id===HANDLER)fetchParcel(d);
     if(d.id===HOPPER){
-      if(!d.fuelMode)pullStorage(d,freightNext(d,1));
-      else if(needsFuel(freightNext(d,mainExit(d))))pullStorage(d,freightNext(d,1),id=>fuelTime.has(id));
+      const next=freightNext(d,mainExit(d));
+      if(d.fuelMode){
+        if(needsFuel(next))pullStorage(d,freightNext(d,1),id=>fuelTime.has(id));
+      }else if(isBox(next?.id))pullStorage(d,freightNext(d,1),id=>stockRoom(chests.get(next.key),id)>0);
+      else pullStorage(d,freightNext(d,1));
     }
   }
   freightPriority=(freightPriority+1)%2147483647;
@@ -195,7 +200,11 @@ function freightStatus(d){
   if(isGatherer(d.id))return gatherStatus(d);
   if(d.fuelMode)return fuelStatus(d);
   if(d.id===ASSEMBLER)return orderWait(d)||'工作中 '+Math.floor(d.job.seconds*50)+'%';
-  if(d.blocked)return '搬送先を確認';
+  if(d.blocked){
+    const target=freightNext(d,parcelExit(d));
+    if(isBox(target?.id)&&!stockRoom(chests.get(target.key),d.parcel))return '搬入上限に到達';
+    return '搬送先を確認';
+  }
   if(d.id===SORTER&&!d.filterId)return '全て直進';
   if(d.id===HANDLER&&!freightNext(d,mainExit(d))?.id)return '搬送先なし';
   if(d.id===HOPPER&&!d.parcel&&!isBox(freightNext(d,1)?.id))return '真上に収納が必要';

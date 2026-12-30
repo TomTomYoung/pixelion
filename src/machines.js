@@ -18,14 +18,15 @@ function machineBusy(key){
 }
 function feedMachine(d,all=false,source=inventory){
   const p=millRecipe(d),b=bins(d);
-  const batches=Math.min(Math.floor((source[p.raw]||0)/p.need),32-b.stock/p.need,all?32:1);
+  const batches=Math.min(Math.floor(stockOut(source,p.raw)/p.need),32-b.stock/p.need,all?32:1);
   if(batches<1)return 0;
   const n=Math.floor(batches)*p.need;
   source[p.raw]-=n;b.stock+=n;return n;
 }
 function unloadMachine(d,raw=false,dest=inventory){
   const p=millRecipe(d),b=bins(d),key=raw?'stock':'ready',id=raw?p.raw:p.out;
-  const n=b[key];b[key]=0;dest[id]=(dest[id]||0)+n;
+  const n=Math.min(b[key],stockRoom(dest,id));
+  b[key]-=n;dest[id]=(dest[id]||0)+n;
   if(raw)b.work=0;
   return n;
 }

@@ -174,7 +174,7 @@ function selectSlot(i){
 window.addEventListener('keydown',e=>{
   if(mode==='builder')return buildStudio.key(e);
   if(mode==='worlds'&&e.code!=='Escape')return;
-  if(e.target===$('findItem')&&e.code!=='Escape')return;
+  if((e.target===$('findItem')||mode==='storage'&&e.target.matches?.('input,select'))&&e.code!=='Escape')return;
   if(e.metaKey||e.ctrlKey||e.altKey || e.repeat)return;
   const k=e.code;
   if(mode==='title') {

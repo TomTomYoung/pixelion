@@ -562,3 +562,23 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 @media(max-height:480px){#orbitNav{top:auto;bottom:10px}#hud.piloting #toasts{top:21%}}
 #works>select{max-width:100%;min-width:0;flex:1 1 57%;height:44px;background:#204762;color:#fff;border:1px solid #6badbf;border-radius:7px;font-size:16px;padding:4px}
 #works>button[id^="exit"]{flex:1 1 15%;padding-inline:5px}
+
+/* Storage and warehouse controls */
+#boxTabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#boxTabs button,#stockDetails button{padding:5px 2px;min-height:41px}
+#warehouse,#stockDetails,#stockPlaces>div{display:flex;flex-direction:column;gap:9px}
+#warehouse input,#stockPick{background:#102a3b;color:var(--paper);font:inherit;font-size:16px;min-width:0;width:100%;border:1px solid #7097a8;border-radius:8px;padding:7px 10px;min-height:41px}
+#warehouse input{cursor:text;user-select:text;-webkit-user-select:text}
+#warehouse input::placeholder{color:#b7cdd6}
+#stockSummary{color:var(--gold);font-size:14px;font-variant-numeric:tabular-nums}
+#stockDetails label{min-width:0;flex-direction:column;align-items:flex-start;font-size:14px}
+#stockDetails .note{line-height:1.6}
+#stockMessage{color:var(--teal);font-size:14px}
+#stockMessage:empty{display:none}
+#stockPlaces>div{border-top:1px solid #507083;gap:3px;padding:9px 0;font-size:14px}
+#stockPlaces small{font-size:13px;color:#c7dfec}
+#stockPlaces .stockAlert{color:#ffcf81}
+@media(max-width:380px){
+  #boxTabs button,#stockSummary,#stockDetails button{font-size:13px}
+  #stockDetails .pair,#stockDetails .tabs{gap:7px}
+}

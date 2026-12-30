@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -1095,11 +1095,13 @@ testGame('Cart hauls persistent cargo without tunnelling through a fence or dupl
   Object.assign(player,{x:64.5,y:45,z:88.5});
   setBlock(64,45,83,CART);const k=index(64,45,83);
   inventory[LOG]=13;assert.equal(transferStack(k,LOG,true,true),13);
+  assert(setStockRule(k,LOG,8,20));
   assert(!dig({x:64,y:45,z:83}));assert(hitch(k));rollCart(.02);
   const next=index(64,45,84);assert.equal(hauling.key,next);assert(!boxTotal(k));assert.equal(boxTotal(next),13);
   const gate=gridKey(2,[64,45,85]);assert.equal(details.attach(gate,panelKit('fence'),loose),'');
   rollCart(1);assert.equal(hauling.key,next);
   storeGame();restoreGame();assert.equal(hauling.key,next);assert.equal(boxTotal(next),13);
+  assert.deepEqual(saveLimits(),[[next,LOG,8,20]]);
   details.take(gate);setBlock(64,45,85,ROCK);rollCart(.5);assert.equal(hauling.key,next);
   const a=herd[13];positionFood(a,[64,46,85]);inventory[WHEAT]=1;feedStock(a);
   positionFood(a,[64,45,82]);assert(hitch(next,13));positionFood(a,[64,45,87]);
@@ -2899,4 +2901,82 @@ testGame('Factory: filtered arm only removes fuel on demand; partitions, disconn
     const b=at(60,60,id);
     assert(takeFuel(b,FUEL));assert.equal(fuelSeconds.get(b.key),60);assert(!fires.has(b.key));
   }
+});
+
+testGame('Factory: reserve two ore, cap three ingots, then release both gates without losing any output',()=>{
+  const at=(x,z,id)=>{setBlock(x,46,z,id);return devices.get(index(x,46,z));};
+  const src=index(59,46,60),end=index(63,46,60);
+  at(59,60,CHEST);at(60,60,HANDLER);at(60,59,WIND);
+  const d=at(61,60,FORGE);at(62,60,HANDLER);at(62,59,WIND);at(63,60,CHEST);
+  for(const [id,n] of [[IRON_ORE,4],[COAL,2]]){inventory[id]=n;transferStack(src,id,true,true);}
+  assert(setStockRule(src,IRON_ORE,2,null));assert(setStockRule(end,FE,0,3));
+  inventory[COAL]=1;assert(startHeatLine(d,'iron'));assert(fireState(d,true));
+  tickFrontier(45);
+  assert.equal(chests.get(src)[IRON_ORE],2);assert.equal(chests.get(end)[FE],3);
+  assert.equal(d.heat.ready,2);assert.equal(stockReport(src,IRON_ORE).available,0);
+  assert(storeGame());restoreGame();
+  assert.equal(stockOut(chests.get(src),IRON_ORE),0);
+  assert.equal(stockRoom(chests.get(end),FE),0);
+  assert(setStockRule(src,IRON_ORE,0,null));assert(setStockRule(end,FE,0,null));
+  tickFrontier(35);
+  assert.equal(boxTotal(src),0);assert.equal(boxTotal(end),10);
+  assert.equal(devices.get(d.key).heat.ready,0);assert.deepEqual(saveLimits(),[]);
+});
+testGame('Factory: two belts compete at one cap, retain blocked cargo across reload and honor manual overrides',()=>{
+  const at=(x,z,id)=>{setBlock(x,51,z,id);return devices.get(index(x,51,z));};
+  const k=index(60,51,60);at(60,60,SHELF);
+  const west=at(59,60,CONVEYOR),north=at(60,59,CONVEYOR);
+  at(58,60,WIND);at(60,58,WIND);north.exitFace=4;
+  assert(setStockRule(k,LOG,1,1));
+  for(const d of [west,north])assert(putParcel(d,LOG));
+  turnDrive(2);assert.equal(boxTotal(k),1);assert.equal(freightMass(west)+freightMass(north),1);
+  const waiting=west.parcel?west:north;
+  assert.equal(freightStatus(waiting),'搬入上限に到達');
+  inventory[LOG]=5;assert.equal(transferStack(k,LOG,true,true),5);
+  assert.equal(stockRoom(chests.get(k),LOG),0);assert.equal(stockReport(k,LOG).available,5);
+  assert(storeGame());restoreGame();turnDrive(2);assert.equal(boxTotal(k),6);
+  assert.equal(transferStack(k,LOG,false,true),6);turnDrive(2);assert.equal(boxTotal(k),1);
+  assert.equal(freightMass(devices.get(waiting.key)),0);assert.equal(inventory[LOG],6);
+});
+testGame('Factory: gravity skips disabled stock, preserves reserves for fuel, counts only the active world',()=>{
+  const at=(y,id)=>{setBlock(42,y,47,id);return devices.get(index(42,y,47));};
+  const src=index(42,48,47),dst=index(42,46,47);
+  at(48,DRESSER);const h=at(47,HOPPER);at(46,STORAGE_JAR);
+  for(const id of [FUEL,COAL,ROCK]){inventory[id]=4;transferStack(src,id,true,true);}
+  setStockRule(src,FUEL,4,null);setStockRule(src,COAL,3,null);
+  setStockRule(dst,COAL,0,0);setStockRule(dst,ROCK,0,2);
+  tickFrontier(9);assert.equal(chests.get(dst)[ROCK],2);assert(!h.parcel);
+  const r=stockReport(dst,ROCK);assert.equal(r.total,4);assert.equal(r.rows.length,2);assert.equal(r.rows[0].key,dst);
+  assert.equal(transferStack(dst,ROCK,false,true),2);
+  const d=at(46,FORGE);setFuelPort(h,true);tickFrontier(5);
+  assert.equal(fuelSeconds.get(d.key),180);assert.equal(chests.get(src)[COAL],3);
+  fireState(d,true);tickFrontier(200);assert(!fires.has(d.key));
+  assert.equal(boxTotal(src),9);assert.equal(stockReport(src,FUEL).available,0);
+  assert(storeGame());restoreGame({version:newestWorld,seed:380});
+  assert.deepEqual(saveLimits(),[]);restoreGame(null);assert.equal(saveLimits().length,2);
+});
+testGame('Factory: direct sawmill link respects source reserve and splits a batch at the receiving limit',()=>{
+  const add=(x,y,id)=>{setBlock(x,y,85,id);return devices.get(index(x,y,85));};
+  const input=index(62,47,85),output=index(62,45,85);
+  add(62,47,CHEST);add(62,45,CHEST);add(61,46,WIND);
+  const saw=add(62,46,SAWMILL);bins(saw).auto=true;
+  inventory[LOG]=3;transferStack(input,LOG,true,true);
+  setStockRule(input,LOG,2,null);setStockRule(output,WOOD,0,4);turnDrive(30);
+  assert.equal(boxTotal(input),2);assert.equal(boxTotal(output),4);assert.equal(bins(saw).ready,2);
+  setStockRule(output,WOOD,0,null);turnDrive(10);
+  assert.equal(boxTotal(output),6);assert.equal(bins(saw).ready,0);
+});
+testGame('Factory: validate limits, keep empty bins through a move and a reload, discard rules on demolition',()=>{
+  const p=[64,44,85],k=index(...p),q=index(64,45,85);setBlock(...p,CHEST);
+  for(const [id,min,max] of [[LOG,-1,3],[LOG,1,0],[LOG,0,2.7],[LOG,0,1000000],[LOG,null,null],[AIR,0,0],[LOG,0,undefined]]){
+    assert(!setStockRule(k,id,min,max));
+  }
+  assert(setStockRule(k,LOG,3,7));assert.equal(boxTotal(k),0);
+  assert.equal(shiftHull(p,p,1,1),'');assert.deepEqual(saveLimits(),[[q,LOG,3,7]]);
+  assert(storeGame());restoreGame();assert.deepEqual(saveLimits(),[[q,LOG,3,7]]);
+  setBlock(64,45,85,AIR);setBlock(64,45,85,CHEST);assert.deepEqual(saveLimits(),[]);
+  const data=JSON.parse(localStorage.getItem(worldKey()));delete data.limits;
+  localStorage.setItem(worldKey(),JSON.stringify(data));restoreGame();assert.equal(stockRoom(chests.get(q),LOG),Infinity);
+  loadLimits([{},null,[q,LOG,1],[q,LOG,9,8],[k,LOG,1,2]]);
+  assert.deepEqual(saveLimits(),[]);
 });

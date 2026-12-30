@@ -205,6 +205,10 @@ function refreshBox(message=''){
     }
     message||=active?'移動すると荷車が続きます':'手引きは平地用。5マス以内の飼育中の馬や牛なら1段の坂も登れます。';
   }
+  $('warehouse').hidden=true;
+  $('manageStock').setAttribute('aria-expanded','false');
+  $('manageStock').classList.remove('current');
+  $('contents').hidden=$('boxMessage').hidden=false;
   $('one').classList.toggle('current',!wholeStack);
   $('stack').classList.toggle('current',wholeStack);
   $('boxMessage').textContent=message||(free?'冒険で集めた分だけを出し入れします。':'預けるか取り出すかを選びます。');
@@ -213,6 +217,8 @@ function refreshBox(message=''){
     if(!inventory[id]&&!box[id])continue;
     const row=document.createElement('div'),name=materials[id][0];
     row.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><b>'+name+'<small>手元 '+inventory[id]+'　箱 '+(box[id]||0)+'</small></b>';
+    const rule=stockRules.get(box)?.get(id);
+    if(rule)row.querySelector('small').append(' ・ '+stockLabel(rule));
     for(const deposit of [true,false]){
       const b=document.createElement('button');
       b.textContent=deposit?'預ける':'取り出す';
@@ -230,6 +236,81 @@ function refreshBox(message=''){
   }
   if(!rows.children.length)rows.textContent='手元も収納箱も空です。';
 }
+function stockLabel(rule){
+  return '残す '+rule.min+'　上限 '+(rule.max??'なし');
+}
+function showStock(message=''){
+  const id=+$('stockPick').value;
+  $('stockDetails').hidden=!id;
+  if(!id){$('stockSummary').textContent='該当する品目がありません';return;}
+  const {total,available,rows}=stockReport(openBox,id),{rule,count}=rows[0];
+  $('stockSummary').textContent='ここ '+count+'個　全収納 '+total+'個　搬出可 '+available+'個';
+  $('stockMin').value=rule?.min??0;
+  $('stockMax').value=rule?.max??'';
+  $('resetStock').disabled=!rule;
+  $('stockMessage').textContent=message;
+  const list=$('stockPlaces');list.replaceChildren();
+  for(const row of rows){
+    const [x,y,z]=cellAt(row.key),line=document.createElement('div');
+    const name=document.createElement('strong'),place=document.createElement('small');
+    const here=row.key===openBox;
+    name.textContent=(here?'ここ ・ ':'')+materials[blocks[row.key]][0]+'　'+row.count+'個';
+    place.textContent='X '+x+'　Y '+geologicalY(y)+'　Z '+z+'　搬出可 '+row.out;
+    line.append(name,place);
+    if(row.rule){
+      const {min,max}=row.rule,limit=document.createElement('small');
+      const state=row.count<min?'不足 '+(min-row.count)+'個':max!=null&&row.count>=max?'搬入停止':'';
+      limit.textContent=stockLabel(row.rule)+(state?' ・ '+state:'');
+      if(state)limit.className='stockAlert';
+      line.append(limit);
+    }
+    list.append(line);
+  }
+}
+function filterStock(selected=0,message=''){
+  const pick=$('stockPick'),box=chests.get(openBox),rules=stockRules.get(box);
+  const query=$('stockSearch').value.trim().replaceAll('盾','楯').replaceAll('ネジ','ねじ');
+  const pending=new Set(itemIds.filter(id=>materials[id][0].includes(query)));
+  pick.replaceChildren();
+  function add(name,ids){
+    const group=document.createElement('optgroup');group.label=name;
+    for(const id of ids)if(pending.delete(id))group.append(new Option(materials[id][0],id));
+    if(group.children.length)pick.append(group);
+  }
+  if(rules)add('この収納で設定中',rules.keys());
+  add('この収納にある品',itemIds.filter(id=>box?.[id]));
+  for(const [name,ids] of itemGroups)add(name,ids);
+  pick.disabled=!pick.options.length;
+  if(selected)pick.value=selected;
+  showStock(message);
+}
+function changeStock(reset){
+  const id=+$('stockPick').value;
+  const read=(el,fallback)=>{
+    const v=$(el).value.trim().normalize('NFKC');
+    return reset||!v?fallback:/^\d+$/.test(v)?Number(v):NaN;
+  };
+  const min=read('stockMin',0),max=read('stockMax',null);
+  if(!setStockRule(openBox,id,min,max)){
+    $('stockMessage').textContent=validCount(min)&&validCount(max)&&max<min?
+      '搬入上限は残す数以上にしてください。':'0〜999999の整数を入力してください。';
+    return;
+  }
+  const saved=storeGame();
+  filterStock(id,saved?materials[id][0]+(reset?'の設定を解除しました':'の設定を保存しました'):'反映しましたが、保存できませんでした。');
+}
+$('manageStock').onclick=()=>{
+  if(!$('warehouse').hidden)return refreshBox();
+  $('warehouse').hidden=false;
+  $('contents').hidden=$('boxMessage').hidden=$('haul').hidden=true;
+  for(const id of ['one','stack','manageStock'])$(id).classList.toggle('current',id==='manageStock');
+  $('manageStock').setAttribute('aria-expanded','true');
+  $('stockSearch').value='';filterStock();
+};
+$('stockSearch').oninput=()=>filterStock();
+$('stockPick').onchange=()=>showStock();
+$('applyStock').onclick=()=>changeStock(false);
+$('resetStock').onclick=()=>changeStock(true);
 $('one').onclick=()=>{wholeStack=false;refreshBox();};
 $('stack').onclick=()=>{wholeStack=true;refreshBox();};
 $('viewToggle').onclick=switchView;

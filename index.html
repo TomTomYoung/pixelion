@@ -211,7 +211,28 @@
       <div id="care" class="page" hidden></div>
       <div id="storage" class="page">
         <div id="haul" class="tabs" hidden></div>
-        <div class="tabs"><button id="one">1個ずつ</button><button id="stack">まとめて</button></div>
+        <div class="tabs" id="boxTabs">
+          <button id="one">1個ずつ</button><button id="stack">まとめて</button>
+          <button id="manageStock" aria-controls="warehouse" aria-expanded="false">在庫管理</button>
+        </div>
+        <section id="warehouse" hidden>
+          <input type="search" id="stockSearch" placeholder="品名で検索" aria-label="在庫の品名で検索">
+          <select id="stockPick" aria-label="管理する品目"></select>
+          <p id="stockSummary" role="status"></p>
+          <div id="stockDetails" hidden>
+            <div class="pair">
+              <label>残す数<input id="stockMin" inputmode="numeric" placeholder="0"></label>
+              <label>搬入上限<input id="stockMax" inputmode="numeric" placeholder="無制限"></label>
+            </div>
+            <p class="note">この収納の自動搬送に適用。手動の出し入れは自由です。</p>
+            <div class="tabs">
+              <button id="applyStock" class="primary">設定を保存</button>
+              <button id="resetStock">この品を解除</button>
+            </div>
+            <p id="stockMessage" role="status"></p>
+            <div id="stockPlaces"></div>
+          </div>
+        </section>
         <div id="boxMessage" role="status"></div>
         <div id="contents"></div>
       </div>
@@ -267,6 +288,7 @@
 <script src="src/actors.js"></script>
 <script src="src/boundaries.js"></script>
 <script src="src/play.js"></script>
+<script src="src/warehouse.js"></script>
 <script src="src/equipment.js"></script>
 <script src="src/tools.js"></script>
 <script src="src/parts.js"></script>
