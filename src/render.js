@@ -152,6 +152,7 @@ const sceneProgram=program(`
   uniform vec4 weather;
   uniform int lamps;
   uniform float foliage;
+  uniform vec4 cameraPivot;
   uniform vec3 bulb[12], lampColor[12];
   out vec4 pixel;
   void main(){
@@ -164,10 +165,15 @@ const sceneProgram=program(`
       float radius=length(fract(tex*vec2(8.,128.))*2.-1.);
       pixel=vec4(.105,.065,.06,.42*(1.-smoothstep(.42,.96,radius)));return;
     }
+    if((mat==11.||mat==12.)&&cameraPivot.w>.5){
+      vec3 v=cameraPivot.xyz-eye;
+      float u=dot(world-eye,v)/max(.01,dot(v,v));
+      if(u<1.05&&distance(world,eye+v*clamp(u,0.,1.))<1.12)discard;
+    }
     vec3 base=albedo.rgb*tint;
-    if(mat==9.||mat==10.){
+    if(mat==9.||mat==10.||mat==12.){
       vec3 target=foliage<.5?vec3(.63,.9,.34):foliage<1.5?vec3(.16,.65,.34):
-        foliage<2.5?(mat==9.?vec3(.98,.38,.09):vec3(.77,.61,.25)):vec3(.66,.79,.85);
+        foliage<2.5?(mat!=10.?vec3(.98,.38,.09):vec3(.77,.61,.25)):vec3(.66,.79,.85);
       base=mix(base,target*tint,foliage<1.5?.22:.64);
     }
     if(mat==2.){
@@ -328,6 +334,7 @@ function chunkGeometry(cx,cz,low=-1,highY=H){
           shadow*=.78;break;
         }
       }
+      const foliageKind=softTree(x,y,z,id)?(id===LEAF?12:11):id===LEAF?9:id===GRASS?10:0;
       const orbital=y>=SPACE_Y&&!changes.has(index(x,y,z));
       const variation= .955+hash(x,y,z)*.09;
       for(let f=0;f<6;f++) {
@@ -348,7 +355,7 @@ function chunkGeometry(cx,cz,low=-1,highY=H){
         const tone=y===BOTTOM?[.28,.29,.38]:id!==ROCK?white:
           y<-85?[.58,.53,.85]:y<-42?[.78,.77,.9]:y<-10?[1.09,.9,.77]:white;
         const batch=water?(g.water??=new Geometry()):g;
-        batch.quad(pts,tileFor(id,f),tone,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:id===LEAF?9:id===GRASS?10:0,ao);
+        batch.quad(pts,tileFor(id,f),tone,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:foliageKind,ao);
       }
     }
   }
@@ -444,7 +451,7 @@ function setupLandscape(){
   cloudMesh.update(g);
 }
 const loc=(p,k)=>gl.getUniformLocation(p,k);
-function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
+function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1,third=false) {
   const ratio=Math.min(devicePixelRatio,quality,1900/innerWidth);
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
   if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
@@ -466,6 +473,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
     gl.useProgram(p);
     for(const [name,val] of Object.entries({eye,forward,rightDir:right,upDir:up,sun,haze})) gl.uniform3fv(loc(p,name),val);
     gl.uniform2f(loc(p,'halfSize'),angle*w/h,angle);
+    gl.uniform4f(loc(p,'cameraPivot'),player.x,player.y+(inChair()?.63:1),player.z,third?1:0);
     gl.uniform1f(loc(p,'foliage'),dateSeason(calendar.date));
     gl.uniform4f(loc(p,'weather'),clouds,fog,(calendar.date%8)*TAU/8,s.rain?1:0);
     gl.uniform1f(loc(p,'orbit'),orbit);

@@ -121,9 +121,10 @@ function switchView(){
   if(vessel?.flying){
     vessel.external=!vessel.external;pilotHud();storeGame();return;
   }
-  settings.thirdPerson=!settings.thirdPerson;
+  action=null;clearBite();
+  setCameraMode({first:'back',back:'front',front:'first'}[cameraMode()]);
   syncOptions();sfx('tap');
-  toast(settings.thirdPerson?'三人称視点（TPS）':'一人称視点（FPS）',1200);
+  toast({first:'一人称視点（FPS）',back:'背面視点（TPS）',front:'正面視点'}[cameraMode()],1200);
   if(loaded)storeGame();
 }
 function actionName(id){
@@ -143,7 +144,12 @@ function actionName(id){
   if([GEO_GEN,WIND,WEATHER,WATERWHEEL,SENSOR].includes(id))return '調べる';
   return id===CART?'荷車':isBox(id)?'開ける':id===CLOCK?'時刻変更':id===GATE?'帰還':'';
 }
+function resumeRear(){
+  if(vessel?.flying||cameraMode()!=='front')return false;
+  action=null;setCameraMode('back');syncOptions();storeGame();toast('背面視点に戻りました');return true;
+}
 function activateTarget(){
+  if(mode==='playing'&&resumeRear())return;
   if(vessel?.flying)return openShip();
   if(mode!=='playing')return;
   if(inChair()){seated=null;toast('立ち上がりました');return;}
@@ -343,7 +349,7 @@ function cycleMount(){
   toast(['狙った面・本体を自動で選びます','ボクセルに直接取り付けます','親を持たずに置きます'][mountMode],1150);
 }
 $('mount').onclick=cycleMount;
-$('thirdPerson').onchange=e=>{settings.thirdPerson=e.target.checked;syncOptions();};
+$('thirdPerson').onchange=e=>{setCameraMode(e.target.value);syncOptions();if(loaded)storeGame();};
 function itemInfo(id){
   if(touch&&id===SPRING)return '上に乗ると約5段分跳ねる';
   return itemHelp[id]||'';
@@ -484,9 +490,9 @@ function refreshPack(message=''){
 }
 function syncOptions(){
   document.body.classList.toggle('thirdPerson',settings.thirdPerson);
-  $('thirdPerson').checked=settings.thirdPerson;
-  $('viewName').textContent=settings.thirdPerson?'TPS':'FPS';
-  $('viewToggle').setAttribute('aria-label',settings.thirdPerson?'一人称に切り替え':'三人称に切り替え');
+  $('thirdPerson').value=cameraMode();
+  $('viewName').textContent=cameraLabel();
+  $('viewToggle').setAttribute('aria-label',nextCameraLabel());
   $('sound').checked=settings.audio;$('audio').innerHTML=icon(settings.audio?'sound':'mute');
   $('audio').setAttribute('aria-label',settings.audio?'効果音を切る':'効果音を入れる');
   $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;$('spread').checked=settings.spread;
@@ -591,6 +597,7 @@ function useFood(o){
   if(!storeGame())toast('保存できませんでした');
 }
 function startEating(){
+  if(mode==='playing'&&resumeRear())return;
   if(mode==='playing'&&!beginBite(foodTarget()))toast('近くの寿司に照準を合わせてください',1100);
 }
 $('petFood').onclick=()=>useFood(foodTarget());

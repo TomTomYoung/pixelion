@@ -349,10 +349,10 @@ testGame('Both cameras converge at the original hit without extending reach, inc
 testGame('Camera retracts against a wall, yields to a thin fence, and returns in open space',()=>{
   settings.thirdPerson=true;player.pitch=0;
   const full=followCamera(aim());assert(full.showAvatar);
-  setBlock(65,27,91,ROCK);
+  setBlock(64,28,91,ROCK);
   const short=followCamera(aim());
   assert(short.showAvatar&&short.eye[2]<90.87&&short.eye[2]>89);
-  setBlock(65,27,91,AIR);
+  setBlock(64,28,91,AIR);
   const k=gridSide([64,27,88],2,true);
   assert.equal(details.attach(k,panelKit('fence')),'');
   assert.deepEqual(followCamera(aim()).eye,eyePos());
@@ -374,8 +374,9 @@ testGame('Near chest stays visible in portrait and very close work falls back to
   const hit=aim(),cam=followCamera(hit,.46);assert(cam.showAvatar);
   const dir=look(cam.yaw,cam.pitch),chest=raycast(cam.eye,dir,16);
   assert.equal(chest.id,CHEST);
-  const shoulder=cam.eye[0]+dir[0]*(player.z-cam.eye[2])/dir[2]-player.x;
-  assert(shoulder>.45);
+  assert.equal(cam.eye[0],player.x);assert.equal(cam.yaw,player.yaw);
+  const above=cam.eye[1]+dir[1]*(player.z-cam.eye[2])/dir[2]-player.y;
+  assert(above>1.85);
   player.pitch=0;setBlock(64,27,87,CHEST);
   assert.deepEqual(followCamera(aim(),.46).eye,eyePos());
   assert.equal(aim().id,CHEST);
@@ -3728,4 +3729,38 @@ testGame('Seafood: every species has a use, catches feed legacy recipes, board c
   assert.equal(get(60,45,80),SOIL_RICH);assert.equal(inventory[FISH_MANURE],0);
   setBlock(60,46,80,NACRE_LAMP);assert(litBlocks.has(index(60,46,80)));
   assert(storeGame());restoreGame();assert.equal(mealEffect,'speed');assert.equal(mealTime,100);
+});
+
+testGame('Camera: exact rear centering, frontal framing and view persistence at arbitrary yaw',()=>{
+  Object.assign(player,{x:60.5,y:44,z:82.5});
+  for(const yaw of [0,.13,.9,Math.PI/2,2.7,-2.1])for(const pitch of [-1.25,-.6,0,.32,1.24]){
+    Object.assign(player,{yaw,pitch});const old=aim();
+    setCameraMode('back');
+    const cam=followCamera(old);assert(cam.showAvatar);assert.equal(cam.yaw,yaw);
+    const dir=look(cam.yaw,cam.pitch);
+    const target=look(yaw,pitch).map((q,i)=>eyePos()[i]+q*reach-cam.eye[i]);
+    assert(target.every((v,i)=>Math.abs(v-dir[i]*Math.hypot(...target))<1e-9));
+    setCameraMode('front');
+    const portrait=followCamera(aim());assert(portrait.front);assert.equal(portrait.yaw,yaw+Math.PI);
+    const ray=look(portrait.yaw,portrait.pitch),centre=[player.x,player.y+1,player.z];
+    const depth=Math.hypot(...portrait.eye.map((x,i)=>centre[i]-x));
+    assert(ray.every((v,i)=>Math.abs(portrait.eye[i]+v*depth-centre[i])<1e-9));
+    assert.deepEqual(aim(),old);
+  }
+  assert(storeGame());setCameraMode('first');restoreGame();assert.equal(cameraMode(),'front');
+  setCameraMode('first');assert(!followCamera(aim()).showAvatar);
+});
+testGame('Camera: natural canopies pass, placed logs and panels stop the boom, extension is gradual',()=>{
+  Object.assign(player,{x:64.5,y:44,z:88.5,yaw:0,pitch:0});setCameraMode('back');
+  const full=trackingCamera(null,1,0);
+  put(64,46,91,LOG);put(64,47,91,LEAF);put(64,46,92,BLOOM);
+  assert.deepEqual(trackingCamera(null,1,.01),full);
+  assert.equal(raycast([64.5,46.5,89.5],[0,0,1]).id,LOG);
+  setBlock(64,46,91,LOG);const wall=trackingCamera(null,1,.02);assert(wall.ratio<1);
+  setBlock(64,46,91,AIR);const mid=trackingCamera(null,1,.04);
+  assert(mid.ratio>wall.ratio&&mid.ratio<1);
+  for(let i=1;i<=20;i++)trackingCamera(null,1,.04+i*.03);
+  assert.deepEqual(trackingCamera(null,1,.65),full);
+  setCameraMode('front');setBlock(64,45,87,ROCK);assert(!followCamera(null).showAvatar);
+  setBlock(64,45,87,AIR);assert(followCamera(null).front);
 });
