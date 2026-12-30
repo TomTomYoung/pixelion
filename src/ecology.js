@@ -167,16 +167,16 @@ function tickNature(dt){
     if(d.id===CATCHER)collectWeather(d,s,elapsed);
     else visitFlowers(d,s,elapsed);
   }
-  tickWaters(elapsed);wildlifeCycle(elapsed);
+  tickWaters(elapsed);tickFishery(elapsed);wildlifeCycle(elapsed);
 }
 function saveNature(){
   const boxes=[];
   for(const d of devices.values())if(naturalStation(d.id))
     boxes.push([d.key,d.binId,d.binCount,d.bioTime,d.filling,d.lastHoney]);
-  return {stocks:[...waterStocks.values()],fishDelay,patches:[...regrowth],manure:[...grazeDrops],boxes,step:natureStep};
+  return {fishery:saveFishery(),stocks:[...waterStocks.values()],fishDelay,patches:[...regrowth],manure:[...grazeDrops],boxes,step:natureStep};
 }
 function loadNature(data){
-  loadWaters(data?.stocks);fishDelay=Number.isFinite(data?.fishDelay)?clamp(data.fishDelay,0,4):0;
+  loadWaters(data?.stocks);loadFishery(data?.fishery);fishDelay=Number.isFinite(data?.fishDelay)?clamp(data.fishDelay,0,4):0;
   fieldCache=null;natureStep=Number.isFinite(data?.step)?clamp(data.step,0,.999999):0;
   for(const [m,rows,max] of [[regrowth,data?.patches,110],[grazeDrops,data?.manure,120]]){
     m.clear();

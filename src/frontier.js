@@ -6,7 +6,7 @@ function trackDevice(x,y,z,id){
   const k=index(x,y,z);
   if(hauling?.key===k)unhitch();
   burning.delete(k);fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
-  if(isShipDevice(id)||mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER,GEO_GEN,CATCHER,APIARY].includes(id))
+  if(fishWorks(id)||isShipDevice(id)||mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER,GEO_GEN,CATCHER,APIARY].includes(id))
     devices.set(k,rotary(id)?{id,x,y,z,key:k,axis:0,angle:0,rpm:0}:{id,x,y,z,key:k});
   if(isGatherer(id))devices.get(k).paused=true;
 }
@@ -562,6 +562,7 @@ function catchFish(id,water){
   const count=Math.min(waterCount(w),id===ROD?(inventory[NET]?3:2):1);
   if(!count)return 'この漁場は休ませよう';
   changeShoal(w,count);
-  if(!free)inventory[FISH]+=count;
-  fishDelay=4;return free?'魚を獲りました':'魚 ＋'+count;
+  const item=catchIds[waterLife(w).fish]||FISH;
+  if(!free)inventory[item]+=count;
+  fishDelay=4;return materials[item][0]+(free?'を獲りました':' ＋'+count);
 }

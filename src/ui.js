@@ -151,6 +151,11 @@ function activateTarget(){
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
   const pet=stockTarget(hit);if(pet)return openCare(pet);
+  const bedCatch=bottomCatch();
+  if(bedCatch||fishWorks(hit?.id)){
+    toast(bedCatch?harvestBed(bedCatch):useFishery(devices.get(heatKey(hit))),2000);
+    sfx('tap');updateHud();storeGame();return;
+  }
   if(hit?.id===WEATHER)return openSky(hit);
   if(hit?.id===PIPE){
     const message=tapPipe(hit);

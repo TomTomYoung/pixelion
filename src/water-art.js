@@ -15,6 +15,8 @@ function waterGuide(add,note){
   }
   for(const [name,c] of found)note(fauna[name][0]+'　X '+c.x+'　Z '+c.z+'　水深'+c.depth);
   note('魚群は8×8マスの漁場ごとに回復します。近くに藻場を残すと稚魚が育ちます。');
+  note('釣り竿か槍で魚を獲ります。貝や藻は根元を狙って R。深いときは潜ります。干潮のアサリとカキは2個採れます。');
+  note('定置網・生け簀・養殖棚・養殖縄は水面に置きます。種苗を持って R、魚には養魚飼料を追加。漁網を持って R で育成を中止できます。');
 }
 function drawFish(g,t,kind,pos,yaw,k){
   const color=fauna[kind][1],squid=kind==='squid',eel=kind==='eel';
@@ -72,6 +74,16 @@ function drawSeabed(g,w,kind,t){
   }
 }
 function shoals(g,t,eye){
+  for(const d of devices.values()){
+    if(!fishWorks(d.id)||Math.hypot(d.x-eye[0],d.y-eye[1],d.z-eye[2])>16)continue;
+    const h=d.y+1.18+.038*Math.sin(t*2.7+d.x);
+    const kind=catchKinds[d.spawnId||d.binId];
+    if(d.binCount)g.cuboid(d.x+.5,h+.08,d.z+.5,.22,.22,.22,'#ffdb59',.74,1);
+    if(kind&&farmWater(d)){
+      if(schoolFish.includes(kind))drawFish(g,t,kind,[d.x+.5,d.y-.56,d.z+.5],t,.48+.28*(d.grow||0)/60);
+      else drawSeabed(g,{...d,bed:d.y-.81,depth:1},kind,t);
+    }
+  }
   const s=climateAt(...eye),seen=new Set();
   for(const w of nearbyWater(eye)){
     const {x,z,bed,depth,top}=w,dx=x+.5-eye[0],dz=z+.5-eye[2],d2=dx*dx+dz*dz;

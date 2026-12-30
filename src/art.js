@@ -147,10 +147,29 @@ function materialArt(id,rect,edge){
     }
     return;
   }
-  if(wildSources[id]||byCategory['自然の恵み'].includes(id)&&!isDish(id)){
+  if(wildSources[id]||byCategory['漁業・養殖'].includes(id)||byCategory['自然の恵み'].includes(id)&&!isDish(id)){
     r(0,0,16,16,c);edge(0,0,16,16,d);
     const leaf='#54963e',shadow='#235042';
-    if(s==='basin'||s==='glowJar'||s==='jar'){
+    if(s==='shoal'||s==='seabed'||s==='algae'){
+      r(1,1,14,14,'#234a5e');r(1,2,14,1,'#427b91');
+      if(s==='shoal'){
+        const kind=catchKinds[id],long=kind==='eel';
+        r(3,long?7:5,9,long?3:6,c);r(2,7,12,2,c);r(4,long?9:10,6,1,pale);
+        if(!long){r(12,5,2,6,c);r(7,4,3,1,h);r(7,11,2,1,d);}
+        if(kind==='squid')for(let y=5;y<12;y+=2)r(11,y,4,1,h);
+        r(4,6,2,2,ink);r(4,6,1,1,pale);r(8,6,1,3,h);
+      }else if(s==='algae'){
+        for(let i=0;i<3;i++){const x=3+i*4;r(x,5+i%2*2,2,9,c);r(x+1,5,1,7,h);r(x-1,9,3,2,c);r(x+1,6,2,2,h);}
+      }else{
+        r(3,7,10,5,c);r(5,5,6,2,h);r(4,12,8,1,d);
+        for(let x=3;x<14;x+=3)r(x,6,1,4,h);
+        if(id===catchIds.crab||id===catchIds.shrimp)for(let x of [1,12]){r(x,5,3,3,c);r(x,10,3,1,c);}
+      }
+    }else if(s==='netPen'||s==='rack'){
+      r(1,1,14,14,'#216080');edge(0,0,16,16,h);edge(1,1,14,14,c);
+      for(let i=3;i<14;i+=3){r(i,2,1,12,c);if(s==='netPen')r(2,i,12,1,h);}
+      for(const x of [1,13])for(const y of [1,13])r(x,y,2,2,'#ffca67');
+    }else if(s==='basin'||s==='glowJar'||s==='jar'){
       edge(1,1,14,14,h);edge(2,2,12,12,ink);r(3,3,10,10,d);r(4,5,8,7,c);
       r(5,6,2,3,pale);r(8,10,3,1,h);if(s==='glowJar'){r(6,6,5,5,'#dcff75');r(7,7,3,3,pale);}
     }else if(s==='beeBox'||s==='grainBoard'||s==='thatch'||s==='weave'){
