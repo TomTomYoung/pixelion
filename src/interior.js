@@ -53,7 +53,15 @@ function furnitureBoxes(id,ends=[true,true],goods=[]){
   const legs=(reach,height)=>{
     for(const x of [-reach,reach])for(const z of [-reach,reach])box(x,height/2,z,.095,height,.095,dark);
   };
-  if(id===DRESS_MIRROR){
+  if(id===ART_FRAME){
+    box(0,.5,0,.99,.99,.104,dark);
+    for(const s of [-1,1]){
+      box(s*.46,.5,.061,.072,.99,.056,honey);
+      box(0,.5+s*.46,.061,.858,.072,.056,oak);
+    }
+    box(0,.5,.06,.855,.855,.032,brass);
+    box(0,.5,.079,.813,.813,.012,artColors[0]);
+  }else if(id===DRESS_MIRROR){
     box(0,.45,0,.68,.88,.11,dark);box(0,.515,.061,.61,.82,.033,brass);
     box(0,.515,.083,.54,.75,.024,'#7cbbd5');
     for(const i of [-1,1]){
@@ -126,6 +134,14 @@ function furnitureBoxes(id,ends=[true,true],goods=[]){
 function furnitureArt(g,d){
   const goods=d.id===SHELF?itemIds.filter(id=>chests.get(d.key)?.[id]).slice(0,3):[];
   const [dx]=buildDirections[d.turn||0],p=[d.x+.5,d.y,d.z+.5];
+  if(d.id===ART_FRAME&&d.paint){
+    const unit=.81/artSize;
+    artworkRuns(d.paint,(x,y,w,color)=>{
+      const points=corners.map(([a,b])=>buildOffset(p,d.turn||0,
+        -.405+(x+(a>0?w:0))*unit,-.087,.905-(y+(b>0?0:1))*unit));
+      g.quad(points,flat,rgb(color));
+    });
+  }
   for(const [x,y,z,w,h,l,c,item] of furnitureBoxes(d.id,d.id===BED?bedEnds(d):undefined,goods)){
     const center=buildOffset(p,d.turn||0,x,-z,y),size=dx?[l,h,w]:[w,h,l];
     if(!item||!solid(item)){g.cuboid(...center,...size,c);continue;}

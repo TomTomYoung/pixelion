@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','leisure','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('456 items in 26 groups, with 299 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('457 items in 26 groups, with 300 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,26);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,456);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,299);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,457);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,300);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,388);
+  assert.equal(recipes.length,389);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -3262,4 +3262,37 @@ testGame('Leisure: mirror separates preview from wear, saves two wardrobes and n
   free=false;assert.deepEqual(fashionSlots.map(wearing),a);assert.deepEqual(favorites[0][1],b);
   assert(!wearLook(c));assert(!inventory[c[0]]);assert(wearLook([0,a[1],0]));assert(!wearing('feet'));
   loadFavorites([[[-1,a[1],a[2]]]]);assert.equal(favorites[0][0],null);
+});
+
+testGame('Leisure: 12 by 12 artwork supports continuous strokes, bounded flood fill and horizontal runs',()=>{
+  assert.equal(artColors.length,16);assert(artSamples.every(validArt));
+  assert(!validArt('a'.repeat(145)));assert(!validArt('x'.repeat(144)));
+  const stripe=artLine(blankArt,5,137,'8');
+  const s=artFill(stripe,0,'c');
+  for(let y=0;y<12;y++)assert.equal(s.slice(y*12,y*12+12),'ccccc8000000');
+  assert.equal(artFill(s,0,'c'),s);
+  assert.equal(artLine(blankArt,143,0,'9').split('9').length,13);
+  for(const picture of [s,...artSamples,blankArt]){
+    const rebuilt=blankArt.split('');
+    artworkRuns(picture,(x,y,w,c)=>{
+      assert(x+w<=12);rebuilt.fill(artColors.indexOf(c).toString(16),y*12+x,y*12+x+w);
+    });
+    assert.equal(rebuilt.join(''),picture);
+  }
+});
+testGame('Leisure: distinct framed works and gallery survive overlapping hull moves, reload and disassembly',()=>{
+  const [a,b,c]=artSamples,h=buildHistory();
+  free=true;
+  const at=x=>devices.get(index(x,55,42));
+  for(const x of [42,43])assert(h.place({kind:'furniture',piece:ART_FRAME,turn:x%4},[x,55,42]).ok);
+  artBook[0]=a;assert(exhibit(at(42),artBook[0]));assert(exhibit(at(43),b));artBook[0]=c;
+  assert(!exhibit(at(43),'invalid'));
+  assert.equal(shiftHull([42,55,42],[43,55,42],0,1),'');
+  storeGame();restoreGame();
+  assert(!at(42));assert.equal(at(43).paint,a);assert.equal(at(44).paint,b);
+  assert.equal(at(44).turn,3);assert.equal(at(43).turn,2);assert.equal(artBook[0],c);
+  const old=at(43);setBlock(43,55,42,AIR);setBlock(43,55,42,ART_FRAME);
+  assert(!exhibit(old,b));assert(!at(43).paint);assert.equal(artBook[0],c);
+  loadArt({book:['???'],frames:[[at(43).key,'bad'],null]});
+  assert(!at(43).paint);assert.equal(artBook[0],null);
 });

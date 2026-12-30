@@ -603,7 +603,8 @@ kit('feet','tabi','白足袋の草履','ffefcf','編組・織布','tabi',{jump:6
 kit('top','pilotJacket','星間飛行ジャケット','26415b','星晶工学','pilot',{resist:13,jump:5},[[RESIN,1],[CLOTH,2],[ORE,1]],[NEEDLE_CU]);
 kit('bottom','pilotLeg','星間飛行パンツ','223550','化学工業','cargo',{resist:10,walk:4},[[RESIN,1],[CLOTH,2],[THREAD,1]],[NEEDLE_CU]);
 kit('feet','orbit','星間飛行ブーツ','39405e','星晶工学','orbit',{jump:14,resist:8},[[SYNTH_RUBBER,1],[LEATHER,1],[ORE,1]],[NEEDLE_CU]);
-const hobbyStations=[TEA_TRAY,PLAY_BOARD,DRESS_MIRROR];
+const ART_FRAME=product('artFrame','絵画額','c27739','artFrame',1,[[WOOD,2],[PAPER,1],[COAL,1]],'R で12×12の絵を描く。作品帳に6枚まで保存し、別の額にも飾れる');
+const hobbyStations=[TEA_TRAY,PLAY_BOARD,DRESS_MIRROR,ART_FRAME];
 const furnishings=[...furnitureGroup,...hobbyStations],isFurniture=id=>furnishings.includes(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
