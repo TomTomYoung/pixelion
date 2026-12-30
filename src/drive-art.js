@@ -411,6 +411,18 @@ function freightArt(g,d){
     box(0,.095,0,.94,.19,.94,'#32485b');
     box(0,.187,0,.94,.054,.94,trim);
     box(0,.13,.473,.48,.05,.024,status,1);
+    if(d.id===CHEM_PLANT){
+      for(const u of [-1,1])for(const v of [-1,1])box(u*.334,.49,v*.334,.087,.592,.087,'#a5c2d3');
+      box(0,.79,0,.85,.118,.85,trim);
+      box(0,.91,0,.28,.18,.28,'#abc0c9');
+      box(0,.54,0,.095,.49,.095,'#a3afbd');
+      box(0,.278,0,.68,.115,.68,job?materials[job.target][1]:'#45617b');
+      for(let i=0;i<4;i++){
+        const t=phase*4*Math.PI+i*Math.PI/2;
+        box(Math.cos(t)*.18,.4+.043*Math.sin(t*2),Math.sin(t)*.18,.18,.117,.18,'#ffda75');
+      }
+      return;
+    }
     for(const [u,h] of [[-.21,.96],[.22,.69]]){
       box(u,.1+h/2,0,.316,h-.2,.46,'#8196a7');
       box(u-.063,.1+h/2,.233,.041,h-.22,.018,'#c6dfeb');

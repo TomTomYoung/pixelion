@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('431 items in 25 groups, with 292 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('436 items in 25 groups, with 295 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,25);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,431);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,292);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,436);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,295);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,368);
+  assert.equal(recipes.length,369);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -271,7 +271,7 @@ testGame('431 items in 25 groups, with 292 blocks, 39 tools, 14 arrows and 25 pa
   }
   for(const {id,station,inputs} of processes.values()){
     assert(reachable.has(station));for(const [m] of inputs)assert(reachable.has(m));
-    assert(!recipes.some(r=>r[0]===id));assert(!workOrders.has(id));assert(!solid(id));reachable.add(id);
+    assert(!recipes.some(r=>r[0]===id));assert(!workOrders.has(id));assert.equal(solid(id),[ACRYLIC,BRAKE_MAT].includes(id));reachable.add(id);
   }
   for(const id of itemIds)assert(reachable.has(id),materials[id][0]);
   for(let id=WATER;id<=BELL;id++)assert(!solid(id));
@@ -1003,7 +1003,7 @@ testGame('All thirteen crops plant, grow, reload, harvest once and respect occup
 
 testGame('All 50 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
   const ids=Object.keys(equipment).map(Number);
-  assert.equal(ids.length,431);
+  assert.equal(ids.length,436);
   for(const id of ids){
     const {slot}=equipment[id];inventory[id]=1;equip(id);assert.equal(wearing(slot),id);
     assert.equal(inventory[id],1);
@@ -3042,4 +3042,38 @@ testGame('Industry: naphtha is tower-only, stops without power, honors the eight
   turnDrive(17);assert.equal(chests.get(index(55,46,60))[NAPHTHA],27);assert(!freightMass(t));assert(!a.parcel);
   const p=production.plan(production.rows,NAPHTHA,5);
   assert.equal(p.steps[CRUDE],4);assert.equal(p.steps[REFINERY],1);assert.equal(p.stock[NAPHTHA],1);
+});
+testGame('Industry: refining through a powered arm into polymer production, then export to a reserve box',()=>{
+  const at=(x,z,id)=>{setBlock(x,46,z,id);return devices.get(index(x,46,z));};
+  const src=index(59,46,60),dst=index(65,46,60);
+  at(59,60,CHEST);at(60,60,HANDLER);at(60,59,WIND);
+  const tower=at(61,60,REFINERY);at(62,60,HANDLER);
+  const c=at(63,60,CHEM_PLANT);at(64,60,HANDLER);at(65,60,CHEST);
+  assert(setOrder(tower,NAPHTHA));assert(setOrder(c,RESIN));
+  inventory[CRUDE]=4;transferStack(src,CRUDE,true,true);
+  setStockRule(dst,RESIN,2,8);turnDrive(30);
+  assert.equal(boxTotal(src),0);assert.equal(chests.get(dst)[RESIN],8);
+  assert.equal(freightMass(c),1);assert.equal(stockOut(chests.get(dst),RESIN),6);
+  assert(!setOrder(c,ACRYLIC));assert(!dig(c));assert(storeGame());restoreGame();
+  assert.equal(devices.get(c.key).job.ready,1);assert.equal(transferStack(dst,RESIN,false,true),8);
+  turnDrive(2);assert.equal(boxTotal(dst),1);assert(!freightMass(devices.get(c.key)));
+});
+testGame('Industry: both chemical lines make functional glazing and braking floors; no ingredient shortcuts',()=>{
+  setBlock(62,47,85,CHEM_PLANT);setBlock(62,47,84,WIND);
+  const c=devices.get(index(62,47,85));
+  assert(!setOrder(c,REFINED));assert(!setOrder(c,WOOD));
+  inventory[NAPHTHA]=3;inventory[COAL]=1;inventory[IRON]=1;inventory[WOOD]=1;
+  for(const id of [RESIN,SYNTH_RUBBER,ACRYLIC,BRAKE_MAT]){
+    const spec=processes.get(id);assert(setOrder(c,id));assert(!receivePart(c,ROCK));
+    assert(supplyOrder(c,1));turnDrive(spec.seconds-.5);assert(!c.job.ready);assert(!setOrder(c,id));
+    turnDrive(.5);assert.equal(c.job.ready,spec.output);collectOrder(c);
+  }
+  assert.equal(inventory[NAPHTHA]+inventory[COAL]+inventory[IRON]+inventory[WOOD],0);
+  assert.equal(inventory[RESIN],1);assert.equal(inventory[SYNTH_RUBBER],1);
+  const pos=[58,46,60];
+  for(const axis of axes)for(const sign of [-1,1])setBlock(...shiftCell(pos,axis,sign),ACRYLIC);
+  assert(!opaque(ACRYLIC));assert(checkCabin(pos).sealed);
+  setBlock(60,44,60,BRAKE_MAT);Object.assign(player,{x:60.5,y:45,z:60.5,grounded:true});
+  dashTime=1.9;move(.02,0,0,0);assert.equal(dashTime,0);
+  assert(storeGame());restoreGame();assert.equal(get(60,44,60),BRAKE_MAT);assert(checkCabin(pos).sealed);
 });

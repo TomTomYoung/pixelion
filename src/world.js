@@ -565,9 +565,9 @@ const LOGGER=product('logger','自動伐採機','bc5941','logger',1,[[BRONZE_AXE
 const FARM=product('farm','自動農耕機','60ac65','farm',1,[[HOE,1],[HANDLER,1],[HOPPER,1],[GEARS,1]],'搬出口の反対側の3×3マスに種まき。収穫時に1個を植え直し、余りを搬出。R で作物を選択',[METAL_VISE]);
 family='石油・化学';
 const processes=new Map();
-function industrial(key,name,color,station,seconds,output,inputs,help){
+function industrial(key,name,color,station,seconds,output,inputs,help,form='canister'){
   // These are physical parcels, not recipes available at the workbench.
-  const id=register(key,name,color,'canister',null,0,null,help);
+  const id=register(key,name,color,form,null,0,null,help);
   byCategory[family].push(id);
   processes.set(id,{id,station,seconds,output,inputs});
   return id;
@@ -577,7 +577,12 @@ const CRUDE=industrial('crude','原油','554660',OIL_RIG,4,1,[],'油田に設置
 const REFINERY=product('refinery','石油精製塔','d0a552','refinery',1,[[STEEL,3],[PIPE,4],[IRON,2],[CHIMNEY,1]],'動力を接続し、Rで精製油かナフサを選択。原油を入れ、搬送アームで取り出します',[METAL_VISE]);
 const REFINED=industrial('refined','精製油','b87126',REFINERY,6,2,[[CRUDE,2]],'石油精製塔で原油2個から2個。燃料専用の搬送口から送ると1個で240秒。');
 const NAPHTHA=industrial('naphtha','ナフサ','55baba',REFINERY,6,3,[[CRUDE,2]],'石油精製塔で原油2個から3個。化学工業の原料。');
-const isPlant=id=>id===REFINERY;
+const CHEM_PLANT=product('chemPlant','化学反応槽','40baa6','chemPlant',1,[[MOTOR,1],[PIPE,3],[STEEL,2],[PANE,2]],'動力でナフサから合成樹脂や合成ゴムを作ります。R で加工品を選び、材料を入れます',[METAL_VISE]);
+const RESIN=industrial('resin','合成樹脂','46b0db',CHEM_PLANT,5,3,[[NAPHTHA,2]],'化学反応槽で生産。樹脂窓の材料。');
+const SYNTH_RUBBER=industrial('synthRubber','合成ゴム','544877',CHEM_PLANT,5,2,[[NAPHTHA,1],[COAL,1]],'化学反応槽で生産。制動マットの材料。');
+const ACRYLIC=industrial('acrylic','樹脂窓','64c9d7',CHEM_PLANT,3,4,[[RESIN,2],[IRON,1]],'金属枠付きの透明な窓。船室の壁として気密を保つ。','acrylic');
+const BRAKE_MAT=industrial('brakeMat','制動マット','405472',CHEM_PLANT,3,4,[[SYNTH_RUBBER,1],[WOOD,1]],'加速床やレールによる加速を止めます。足場の端や乗降口に。','brakeMat');
+const isPlant=id=>id===REFINERY||id===CHEM_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
 const isFreight=id=>id>=CONVEYOR&&id<=ASSEMBLER||isGatherer(id)||isPlant(id);
@@ -599,12 +604,13 @@ const isGear=id=>forms[id]?.startsWith('tool:')||false;
 const resourceIds=Object.keys(sources).map(Number);
 // Groups added after the legacy categories. Preserve numerical IDs across saves.
 
-const solid = id => !processes.has(id)&&((id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&!gunRound(id)&&!shellRound(id)&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id)));
+const packedGoods=id=>forms[id]==='canister';
+const solid = id => !packedGoods(id)&&((id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&!gunRound(id)&&!shellRound(id)&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id)));
 const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
 const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
 const collectible = id => processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
-const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==STAINED && id!==LATTICE && id!==LENS;
+const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
 const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
