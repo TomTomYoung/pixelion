@@ -40,7 +40,7 @@
     <div><strong id="mission"></strong><div id="hint"></div></div>
   </div>
   <div id="nav">
-    <div id="watch" class="glass"><span id="weather"></span><span id="time"></span></div>
+    <button id="watch" class="glass" aria-label="空と自然"><span id="weather"></span><span id="time"></span><span id="skyKind"></span></button>
     <button id="pilotShortcut">船室<kbd>H</kbd></button>
     <button id="viewToggle" title="視点を切り替え"><span id="viewName">FPS</span><kbd>V</kbd></button>
     <button id="toolShortcut" aria-label="道具を開く">道具</button>
@@ -111,12 +111,14 @@
         <button id="setCourse" class="primary">コンパスで案内</button>
       </div>
       <div id="geo" class="page" hidden></div>
+      <div id="sky" class="page" hidden></div>
       <div id="ship" class="page" hidden></div>
       <div id="pause" class="page">
         <div id="progress"></div><div id="mapInfo"></div>
         <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
         <button id="shipButton">船室の点検　H</button>
+        <button id="skyButton">空と自然 ・ 天気予報　L</button>
         <button id="mapButton">群島図 ・ 島の資源を探す</button>
         <div class="pair"><button id="buildPause">建築　N</button><button id="editPause">細部編集</button></div>
         <button id="return"><span data-icon="home"></span>最初の場所に戻る</button>
@@ -166,7 +168,7 @@
         <label>三人称視点（TPS）<input id="thirdPerson" type="checkbox"></label>
         <label>視点の速さ <input id="speed" type="range" min=".3" max="2" step=".1"></label>
         <label>画質 <select id="quality"><option value="0.7">軽量</option><option value="1.25">標準</option><option value="2">高精細</option></select></label>
-        <label>昼夜の変化 <input type="checkbox" id="cycle"></label>
+        <label>昼夜・季節・天気の進行 <input type="checkbox" id="cycle"></label>
         <label>自由建築 <input type="checkbox" id="free"></label>
         <p class="note">自由建築では全素材が無制限になり、すぐに飛べます。建築したものは残ります。採掘・設置では持ち物の数は変わりません。</p>
       </div>
@@ -293,6 +295,7 @@
 <script src="src/render.js"></script>
 <script src="src/actors.js"></script>
 <script src="src/boundaries.js"></script>
+<script src="src/climate.js"></script>
 <script src="src/play.js"></script>
 <script src="src/warehouse.js"></script>
 <script src="src/equipment.js"></script>
@@ -340,6 +343,7 @@
 <script src="src/ship-ui.js"></script>
 <script src="src/build-art.js"></script>
 <script src="src/build-ui.js"></script>
+<script src="src/sky-ui.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

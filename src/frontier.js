@@ -28,15 +28,25 @@ function sow(h,id){
   crops.set(k,{x,y,z,id,age:0,paid:!free});
   return materials[id][0]+'を植えました　'+cropLabel(h);
 }
-function cropRate(c){return (get(c.x,c.y,c.z)===SOIL_RICH?2:1)*((adjacentWater(c)||irrigated(c))?1.5:1);}
+function cropRate(c,sky=farmClimate(c)){
+  const watered=sky.wet||c.moisture>0||adjacentWater(c)||irrigated(c);
+  return (get(c.x,c.y,c.z)===SOIL_RICH?2:1)*(watered?1.5:1)*sky.factor;
+}
 function cropLabel(h){
   const c=cropUnderAim(h);if(!c)return '';
   const left=plant[c.id].seconds-c.age;
-  return materials[c.id][0]+(left<=0?'　収穫できます':'　あと'+Math.ceil(left/cropRate(c))+'秒');
+  const s=farmClimate(c);
+  return materials[c.id][0]+(left<=0?'　収穫できます':'　あと約'+Math.ceil(left/cropRate(c,s))+'秒'+
+    (s.wet||c.moisture>0?' ・ 湿潤':'')+(!s.lit?' ・ 夜間':'')+(s.chill?' ・ 低温':''));
 }
 function tickCrops(dt){
   growStumps(dt);
-  for(const c of crops.values())c.age=Math.min(plant[c.id].seconds,c.age+dt*cropRate(c));
+  for(const c of crops.values()){
+    const s=farmClimate(c),wet=s.wet?dt:Math.min(dt,c.moisture||0);
+    const growth=wet*cropRate(c,s);
+    c.moisture=s.wet?35:Math.max(0,(c.moisture||0)-dt);
+    c.age=Math.min(plant[c.id].seconds,c.age+growth+(dt-wet)*cropRate(c,s));
+  }
 }
 const cropYield=c=>get(c.x,c.y,c.z)===SOIL_RICH?4:3;
 function harvest(h){
@@ -54,7 +64,7 @@ function restoreCrops(data){
     if(!c||![c.id,c.x,c.y,c.z].every(Number.isInteger)||!plant[c.id]||
        !inside(c.x,c.y+1,c.z)||![SOIL,SOIL_RICH].includes(get(c.x,c.y,c.z))||
        get(c.x,c.y+1,c.z)!==AIR||!Number.isFinite(c.age))continue;
-    crops.set(heatKey(c),{x:c.x,y:c.y,z:c.z,id:c.id,age:clamp(c.age,0,plant[c.id].seconds),paid:c.paid===true});
+    crops.set(heatKey(c),{x:c.x,y:c.y,z:c.z,id:c.id,age:clamp(c.age,0,plant[c.id].seconds),moisture:Number.isFinite(c.moisture)?clamp(c.moisture,0,35):0,paid:c.paid===true});
   }
 }
 const burning=new Map();
@@ -71,7 +81,7 @@ function putOut(h){
 function kindle(h,life=12){
   const {x,y,z}=h,k=heatKey(h),id=get(x,y,z);
   if(!settings.spread||!flammable.has(id)||burning.has(k)||burning.size>=96||
-    carriesDetail([x,y,z])||adjacentWater(h))return false;
+    carriesDetail([x,y,z])||adjacentWater(h)||rainedOn(h))return false;
   burning.set(k,{x,y,z,life,id});
   litBlocks.set(k,[x+.5,y+.7,z+.5]);return true;
 }
@@ -88,7 +98,7 @@ function tickSpread(dt){
   // Iterate over the previous front only. New ignitions do not recurse in this tick.
   for(const h of [...burning.values()]){
     const {x,y,z,life}=h;
-    if(get(x,y,z)!==h.id||adjacentWater(h)||carriesDetail([x,y,z])){putOut(h);continue;}
+    if(get(x,y,z)!==h.id||adjacentWater(h)||rainedOn(h)||carriesDetail([x,y,z])){putOut(h);continue;}
     h.life-=dt;
     if(life>8&&h.life<=8){
       for(const off of facesAround){
@@ -254,7 +264,7 @@ function useDevice(h){
     const n=signalSushi([h.x+.5,h.y+1,h.z+.5]);
     return '鐘のそばへ寿司を'+n+'匹呼びました';
   }
-  if(h.id===WEATHER)return '気温 '+Math.round(18+7*Math.sin(TAU*day)-(h.y-23)*.6)+' ℃';
+  if(h.id===WEATHER)return climateText(climateAt(h.x,h.y,h.z));
   if(h.id===TRANSFER){
     const list=[...devices.values()].filter(d=>d.id===TRANSFER&&(!planet||planet.zone(d.x)===planet.zone(h.x))).sort((a,b)=>a.key-b.key);
     if(list.length<2)return '転送台をもう1台置いてください';

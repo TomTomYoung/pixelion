@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['geology','world','boundaries','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -3458,4 +3458,34 @@ testGame('Geology: first specimen is separate per planet and the mesh sees edits
   }
   assert(storeGame());restoreGame();assert.deepEqual([...planet.samples.values()],keys);
   for(const k of keys)assert.equal(blockAt(k),AIR);
+});
+
+testGame('Nature: midnight, seasons, clocks, nonadvancing construction time and local forecasts',()=>{
+  for(let i=0;i<24;i++){setHour(i);assert.equal(skyHour(),i);}
+  setHour(23);advanceSky(50);assert.equal(calendar.date,1);assert.equal(civilTime(skyHour()),'01:00');
+  settings.cycle=false;advanceSky(900);assert.equal(calendar.date,1);settings.cycle=true;
+  setHour(22);assert.equal(nextSkyTime(),7);assert.equal(calendar.date,2);
+  restUntilMorning();assert.equal(calendar.date,3);assert(daylight(5));assert.equal(sunRise(9),7);
+  const forecast=climateAt(74,27,88,4,3);assert(storeGame());restoreGame();
+  assert.equal(calendar.date,3);assert.deepEqual(climateAt(74,27,88,4,3),forecast);
+  restoreGame({version:11,seed:80});
+  const types=new Set();
+  for(let i=0;i<96;i++)types.add(climateAt(64,24,88,Math.floor(i/8),i%8*3).kind);
+  assert(types.has('clear')&&types.has('rain')&&types.has('cloud')&&types.has('snow'));
+  for(const b of planet.bodies.slice(1))for(let h=0;h<24;h+=3)assert(!climateAt(b.x,10,b.z,3,h).rain);
+  assert.equal(climateAt(64,80,88).temp,null);
+});
+testGame('Nature: rain and light respect roofs, permeable sheets, cold and residual moisture',()=>{
+  const h={x:56,y:45,z:77,adj:[56,46,77]},f={...h,x:60};
+  setBlock(56,45,77,SOIL);setBlock(60,45,77,WOOD);inventory[WHEAT]=1;sow(h,WHEAT);
+  assert(kindle(f));free=true;calendar.override='rain';setHour(12);tickSpread(1);assert(!isBurning(f));
+  const c=cropUnderAim(h);tickCrops(4);assert.equal(c.age,6);assert.equal(c.moisture,35);
+  setBlock(56,49,77,PANE);setBlock(60,49,77,WOOD);assert(kindle(f));
+  tickCrops(36);assert.equal(c.moisture,0);assert.equal(cropRate(c),1);assert(storeGame());restoreGame();
+  assert.equal(calendar.override,'rain');assert(isBurning(f));assert(!rainedOn(h));
+  setBlock(56,49,77,AIR);const side=gridKey(1,[56,48,77]);
+  details.attach(side,panelKit('board'),loose);assert(!rainedOn(h));
+  details.panels.get(side).pass.water=true;details.rev++;assert(rainedOn(h));
+  calendar.override='snow';setHour(22);assert.equal(cropRate(c),.25);
+  setBlock(57,46,77,LANTERN);assert.equal(cropRate(c),.5);
 });
