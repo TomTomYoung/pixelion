@@ -92,6 +92,7 @@
     <div class="scroll">
       <div id="worlds" class="page" hidden>
         <strong>ランダム生成</strong>
+        <label>生成方式　<select id="worldMode"><option value="planet">惑星・大陸</option><option value="2">従来の群島</option><option value="1">旧群島</option></select></label>
         <label for="seedBox">シード値（0〜4294967295）</label>
         <div class="seedLine"><input id="seedBox" inputmode="numeric" autocomplete="off" maxlength="10"><button id="rollSeed">おまかせ</button></div>
         <button id="openSeed" class="primary">この世界を選ぶ</button>
@@ -102,12 +103,14 @@
       </div>
       <div id="atlas" class="page" hidden>
         <div class="atlasTop"><span id="here"></span><span id="atlasSeed"></span><button id="seaGuide">海と地底</button></div>
+        <button id="geoOpen" hidden>大陸地図と地質年表</button>
         <canvas id="atlasMap" width="720" height="720" aria-label="群島図。北が上、白い矢印が自分の位置です"></canvas>
         <div class="atlasSelect"><button id="prevIsle" aria-label="前の島">◀</button><strong id="isleName"></strong><button id="nextIsle" aria-label="次の島">▶</button></div>
         <div id="supplies"></div>
         <div id="isleNote" class="note"></div>
         <button id="setCourse" class="primary">コンパスで案内</button>
       </div>
+      <div id="geo" class="page" hidden></div>
       <div id="ship" class="page" hidden></div>
       <div id="pause" class="page">
         <div id="progress"></div><div id="mapInfo"></div>
@@ -284,6 +287,7 @@
   </div>
 </section>
 <div id="fatal" hidden>3D表示を開始できませんでした。WebGL 2 が使える Chrome または Edge で、グラフィック アクセラレーションを有効にして開いてください。</div>
+<script src="src/geology.js"></script>
 <script src="src/world.js"></script>
 <script src="src/art.js"></script>
 <script src="src/render.js"></script>

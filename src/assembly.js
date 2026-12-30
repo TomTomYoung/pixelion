@@ -9,7 +9,7 @@ function inspectHull(a,b){
   const within=(p,extra=()=>0)=>axes.every(i=>p[i]>=lo[i]&&p[i]<=hi[i]+extra(i));
   const cells=new Map(),panels=new Map(),edges=new Map(),points=new Map();
   for(let x=lo[0];x<=hi[0];x++)for(let z=lo[2];z<=hi[2];z++)for(let y=lo[1];y<=hi[1];y++){
-    const key=index(x,y,z),id=blocks[key];
+    const key=index(x,y,z),id=blockAt(key);
     if(id===AIR)continue;
     if(!solid(id)||changes.get(key)!==id)return {error:'地形・水・草を範囲から外してください　'+[x,y,z]};
     if(burning.has(key)||hauling?.key===key)return {error:'消火・荷車の切り離しが必要です'};
@@ -78,7 +78,7 @@ function shiftHull(a,b,axis,step,underPower=false){
   const [low,high]=bodyBounds(...(ride?move(pos):pos));
   const hits=p=>axes.every(i=>high[i]>p[i]+1e-5&&low[i]<p[i]+1-1e-5);
   if(ride){
-    if(low.some((v,i)=>v<(i===1?BOTTOM:0))||high.some((v,i)=>v>=(i===1?H:N)))return '乗員が島の外に出ます';
+    if(!inside(...low)||!inside(...high))return '乗員が島の外に出ます';
     for(let x=Math.floor(low[0]+1e-5);x<high[0]-1e-5;x++)
       for(let y=Math.floor(low[1]+1e-5);y<high[1]-1e-5;y++)
         for(let z=Math.floor(low[2]+1e-5);z<high[2]-1e-5;z++)

@@ -28,7 +28,7 @@ function hitch(key,team=-1){
 }
 function restoreCart(saved){
   hauling=null;
-  if(blocks[saved?.key]===CART&&Number.isInteger(saved.team)&&(saved.team===-1||haulable(herd[saved.team])))
+  if(blockAt(saved?.key)===CART&&Number.isInteger(saved.team)&&(saved.team===-1||haulable(herd[saved.team])))
     hauling={key:saved.key,team:saved.team,delay:0};
 }
 function rollCart(dt){

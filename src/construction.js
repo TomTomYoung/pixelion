@@ -235,8 +235,8 @@ function buildHistory(){
   function flush(p){
     if(typeof invalidate==='function'){
       const columns=new Set();
-      for(const {pos:[x,,z],same} of p.cells)if(!same&&!columns.has(z*N+x)){
-        columns.add(z*N+x);invalidate(x,z);
+      for(const {pos:[x,,z],same} of p.cells)if(!same&&!columns.has(z*mapWidth()+x)){
+        columns.add(z*mapWidth()+x);invalidate(x,z);
       }
     }
     stamp=revision();storeGame();

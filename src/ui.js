@@ -187,9 +187,9 @@ function activateTarget(){
   storeGame();
 }
 function refreshBox(message=''){
-  const box=chests.get(openBox)||[],cart=blocks[openBox]===CART;
-  if(isFurniture(blocks[openBox]))$('heading').textContent=materials[blocks[openBox]][0]+' ・ '+boxTotal(openBox)+'個';
-  if(blocks[openBox]===STORAGE_JAR)$('heading').textContent='絵付けの保存壺 ・ '+boxTotal(openBox)+'個';
+  const box=chests.get(openBox)||[],cart=blockAt(openBox)===CART;
+  if(isFurniture(blockAt(openBox)))$('heading').textContent=materials[blockAt(openBox)][0]+' ・ '+boxTotal(openBox)+'個';
+  if(blockAt(openBox)===STORAGE_JAR)$('heading').textContent='絵付けの保存壺 ・ '+boxTotal(openBox)+'個';
   const controls=$('haul');controls.replaceChildren();controls.hidden=!cart;
   if(cart){
     const d=devices.get(openBox),team=cartTeam(d)[0],active=hauling?.key===openBox;
@@ -256,7 +256,7 @@ function showStock(message=''){
     const [x,y,z]=cellAt(row.key),line=document.createElement('div');
     const name=document.createElement('strong'),place=document.createElement('small');
     const here=row.key===openBox;
-    name.textContent=(here?'ここ ・ ':'')+materials[blocks[row.key]][0]+'　'+row.count+'個';
+    name.textContent=(here?'ここ ・ ':'')+materials[blockAt(row.key)][0]+'　'+row.count+'個';
     place.textContent='X '+x+'　Y '+geologicalY(y)+'　Z '+z+'　搬出可 '+row.out;
     line.append(name,place);
     if(row.rule){
@@ -493,7 +493,7 @@ function showPage(next,filterItem=0){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={ship:'船室の点検',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
@@ -535,6 +535,7 @@ function title(){
 }
 function back(){
   if(mode==='hobby')storeGame();
+  if(mode==='geo')return openAtlas();
   if(mode==='worlds')return title();
   if((mode==='ship'||mode==='atlas')&&previous==='pause')return showPage('pause');
   if(mode==='editor'){closeEditor();return;}

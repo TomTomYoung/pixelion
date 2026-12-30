@@ -629,3 +629,11 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
   #artInks{grid-template-columns:repeat(8,1fr);gap:5px}
   #hobby #artSlot{font-size:12px}
 }
+#geo{font-size:14px;gap:10px}
+.geoBar,#geo label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.geoBar strong,#chronicle strong{color:#ffd583}
+#relief{display:block;width:min(100%,43vh);align-self:center;image-rendering:pixelated;cursor:crosshair;border-radius:8px}
+#geoSite{flex:1;min-width:0}
+#geoInfo,#chronicle p{line-height:1.65;margin:0}
+#chronicle p{border-top:1px solid #496778;margin-top:6px;padding-top:6px}
+#geoOpen,#geoGo,#worldMode{min-height:41px;height:auto;font-size:14px}

@@ -4,7 +4,7 @@
 const stockRules=new WeakMap();
 const validCount=n=>Number.isInteger(n)&&n>=0&&n<=999999;
 function setStockRule(key,id,min,max){
-  if(!Number.isInteger(key)||!isBox(blocks[key])||!itemIds.includes(id)||
+  if(!Number.isInteger(key)||!isBox(blockAt(key))||!itemIds.includes(id)||
     !validCount(min)||max!==null&&(!validCount(max)||max<min))return false;
   let box=chests.get(key);
   if(!min&&max===null){

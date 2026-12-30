@@ -14,7 +14,7 @@ function protectedCell(pos){
 function drillTarget(d){
   const {x,z}=d,limit=drillLimit(d),bottom=limit?Math.max(BOTTOM+1,d.y-limit):BOTTOM+1;
   for(let y=d.y-1;y>=bottom;y--){
-    const key=index(x,y,z),id=blocks[key];
+    const key=index(x,y,z),id=blockAt(key);
     if(id===WATER)return {reason:'水に到達'};
     if(details.panels.has(gridSide([x,y,z],1,true)))return {reason:'仕切りあり'};
     if(id===AIR||grassOrFlower(id))continue;
@@ -136,7 +136,7 @@ function stumpSpace(s){
   return true;
 }
 function validStump(s){
-  if(!s||!Number.isInteger(s.key)||s.key<0||s.key>=blocks.length||
+  if(!s||!validKey(s.key)||
      !Number.isInteger(s.height)||s.height<2||s.height>8||
      !Number.isInteger(s.cut)||s.cut<1||s.cut>=s.height||!Number.isFinite(s.age))return false;
   const [x,y,z]=cellAt(s.key);
