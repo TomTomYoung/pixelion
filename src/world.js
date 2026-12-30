@@ -775,10 +775,15 @@ function put(x,y,z,id){
   if(!inside(x,y,z))return;
   if(outer(x,z))planet.write(x,y,z,id);else blocks[index(x,y,z)]=id;
 }
+const surfaceSolid=Uint8Array.from(materials,(_,id)=>+solid(id));
 // Map, spawn and terrestrial weather see the islands, not the asteroid above.
 function surface(x,z,withWater=false,ceiling=BAND) {
   let y=ceiling;
-  while(y && !solid(get(x,y-1,z)) && !(withWater && get(x,y-1,z)===WATER)) --y;
+  while(y){
+    const id=get(x,y-1,z);
+    if(surfaceSolid[id]||withWater&&id===WATER)break;
+    --y;
+  }
   return y;
 }
 function box(x,y,z,w,h,d,id) {

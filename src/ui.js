@@ -506,7 +506,7 @@ function showPage(next,filterItem=0){
   if(next==='pause'){
     $('buildPause').disabled=!!vessel?.flying;
     $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島 ・ '+localRegion();
-    $('mapButton').textContent='群島図 ・ 海と地底';
+    $('mapButton').textContent=planet?'地図 ・ 地質年表':'群島図 ・ 海と地底';
     $('progress').textContent=free?'自由建築':earned?'飛行を習得しました':'星灯りを置く　'+lights.size+' / 3';
     $('saveState').textContent=storeGame()?'このブラウザに保存しました':'保存できません。ブラウザの保存設定をご確認ください。';
     $('quit').disabled=!saveOK;
@@ -535,7 +535,7 @@ function title(){
 }
 function back(){
   if(mode==='hobby')storeGame();
-  if(mode==='geo')return openAtlas();
+  if(mode==='geo')return planet?.zone(player.x)?(previous==='pause'?showPage('pause'):start()):openAtlas();
   if(mode==='worlds')return title();
   if((mode==='ship'||mode==='atlas')&&previous==='pause')return showPage('pause');
   if(mode==='editor'){closeEditor();return;}
@@ -556,7 +556,7 @@ for(const [button,page] of Object.entries({guideButton:'guide',configButton:'pre
   $(button).onclick=()=>{sfx('tap');showPage(page);};
 }
 $('resume').onclick=$('done').onclick=$('close').onclick=back;
-$('return').onclick=()=>{if(vessel?.flying)endPilot();goHome();start();toast('最初の場所に戻りました');};
+$('return').onclick=()=>{if(vessel?.flying)endPilot(!!planet?.zone(player.x));goHome();start();toast('最初の場所に戻りました');};
 $('quit').onclick=()=>{if(storeGame())title();else showPage('pause');};
 $('speed').oninput=e=>settings.sensitivity=+e.target.value;
 $('spread').onchange=e=>{settings.spread=e.target.checked;if(!settings.spread)stopSpread();if(loaded)storeGame();};

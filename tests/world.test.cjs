@@ -3410,3 +3410,52 @@ testGame('Geology: five seeded off-world regions have distinct history, orbital 
   for(const [x,z,k] of saved){assert.equal(planet.profile(x,z).kind,k);assert.equal(get(x,64,z),SALT_LAMP);}
   generate({version:11,seed:73});assert.notEqual(planet.bodies[1].x,saved[0][0]);
 });
+
+testGame('Geology: interplanetary jump preserves cargo, hull, wiring and a saved return from each landing',()=>{
+  for(let i=1;i<=5;i++){
+    restoreGame({version:11,seed:200+i});free=true;
+    assert.equal(buildSkiff(),'');const floor=vessel.lo.slice(),start=cabinCell();
+    setBlock(...floor,CHEST);const box=materials.map(()=>0);box[MUD]=7;chests.set(index(...floor),box);
+    tickVessel(20);assert.equal(beginAscent(),'');assert.match(jumpWorld(i),/宇宙/);
+    for(let k=0;k<100&&vessel.ascending;k++)steerVessel(.3,0,0,0);
+    assert.equal(player.y,SPACE_Y);
+    const energy=()=>storedEnergy(shipDevices(SHIP_CELL)),e=energy(),lo=vessel.lo.slice(),pad=landingPoint(i);
+    assert.match(jumpWorld(i),/燃料/);assert.match(jumpWorld(0),/別の/);
+    const tank=shipDevices(THRUSTER)[0];addPropellant(tank,6);vessel.boost=false;
+    const obstruction=pad.map(n=>n+1);
+    setBlock(...obstruction,WOOD);assert.match(jumpWorld(i),/塞が/);
+    assert.deepEqual(vessel.lo,lo);assert.equal(energy(),e);assert.equal(tank.propellant,6);
+    setBlock(...obstruction,AIR);
+    assert.equal(jumpWorld(i),'');assert.equal(planet.zone(player.x),i);assert.equal(energy(),e-12);
+    assert.equal(shipDevices(THRUSTER)[0].propellant,2);assert.equal(get(...lo),AIR);
+    assert.deepEqual(vessel.lo,pad);assert(checkCabin().sealed);assert.equal(flightPlan().error,'');
+    assert.equal(compassReading().name,'宇宙船');
+    assert.equal(pilotStep(1,1),'');assert(validRoute(vessel.route));assert(!validRoute([{jump:lo,land:pad}]));
+    assert.equal(pilotStep(1,-1),'');
+    endPilot(true);assert(storeGame());restoreGame();
+    assert(vessel.moored);assert(checkCabin().sealed);assert.deepEqual(vessel.lo,pad);
+    goHome();assert.equal(planet.zone(player.x),0);assert.equal(boardMooredShip(),'');
+    assert.equal(planet.zone(player.x),i);
+    assert.equal(chests.get(index(...vessel.lo))[MUD],7);chests.get(index(...vessel.lo))[GRANITE]=3;
+    assert.equal(resumeReturn(),'');
+    setBlock(...lo,WOOD);assert.match(steerVessel(.6,0,0,0),/塞が/);assert(!vessel.returning);
+    assert.deepEqual(vessel.lo,pad);setBlock(...lo,AIR);vessel.returning=true;
+    for(let k=0;k<100&&vessel.returning;k++)steerVessel(.6,0,0,0);
+    assert.deepEqual(cabinCell(),start);assert.deepEqual(vessel.lo,floor);assert(!vessel.flying);
+    assert.equal(chests.get(index(...floor))[GRANITE],3);assert.equal(chests.size,1);
+    assert.equal(shipDevices(THRUSTER)[0].propellant,2);assert(checkCabin().sealed);
+  }
+});
+
+testGame('Geology: first specimen is separate per planet and the mesh sees edits after reloading',()=>{
+  restoreGame({version:11,seed:912});const keys=[];
+  for(const i of [1,4]){
+    const {x,z}=planet.bodies[i],y=-70;
+    assert.equal(get(x,y,z),BASALT);
+    assert.equal(planet.columnView(x,z)[y-BOTTOM],BASALT);
+    assert(dig({x,y,z}));assert.equal(planet.columnView(x,z)[y-BOTTOM],AIR);
+    keys.push(index(x,y,z));
+  }
+  assert(storeGame());restoreGame();assert.deepEqual([...planet.samples.values()],keys);
+  for(const k of keys)assert.equal(blockAt(k),AIR);
+});

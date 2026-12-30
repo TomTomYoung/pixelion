@@ -74,7 +74,7 @@ function useHandTool(hit){
   }
   if(advanceTool(id)){
     sfx('tap');swingTime=elapsed;
-    if(id===COMPASS)toast(destinations[destination].name+' に切り替えました',1050);
+    if(id===COMPASS)toast(compassReading().name+' に切り替えました',1050);
     return;
   }
   const {changed,hint}=applyTool(hit);

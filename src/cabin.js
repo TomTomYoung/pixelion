@@ -47,6 +47,22 @@ function saveVessel(){
   for(const d of devices.values())if(d.id===THRUSTER&&d.propellant)tanks.push([d.key,d.propellant]);
   return {bounds:vessel,charges,tanks};
 }
+// Replay in reverse to validate both ends and continuity of saved jumps.
+function validRoute(route){
+  if(!Array.isArray(route)||route.length>512)return false;
+  let pos=vessel.lo;
+  for(let i=route.length-1;i>=0;i--){
+    const k=route[i];
+    if(Number.isInteger(k)&&Math.abs(k)>=1&&Math.abs(k)<=3)pos=shiftCell(pos,Math.abs(k)-1,-Math.sign(k));
+    else{
+      if(!planet||![k?.jump,k?.land].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isSafeInteger))||
+        k.land.some((n,j)=>n!==pos[j])||planet.zone(pos[0])===planet.zone(k.jump[0]))return false;
+      pos=k.jump;
+    }
+    if(!inside(...pos)||!inside(...pos.map((v,j)=>v+vessel.hi[j]-vessel.lo[j])))return false;
+  }
+  return true;
+}
 function loadVessel(data){
   if(Array.isArray(data?.charges))for(const pair of data.charges){
     if(!Array.isArray(pair))continue;
@@ -63,11 +79,12 @@ function loadVessel(data){
     &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi,isolated:v.isolated===true,
       oxygen:Number.isFinite(v.oxygen)?clamp(v.oxygen,0,100):0,pump:v.pump!==false,boost:v.boost!==false};
   const flying=v?.flying===true&&v?.isolated&&inVessel(cabinCell());
-  if(vessel&&(flying||v.moored===true)&&Array.isArray(v.route)&&
-    v.route.length<=512&&v.route.every(k=>Number.isInteger(k)&&Math.abs(k)>=1&&Math.abs(k)<=3)){
+  if(vessel&&(flying||v.moored===true)&&validRoute(v.route)){
     const returning=!!(flying&&v.returning&&v.route.length);
     Object.assign(vessel,{flying,moored:!flying,route:v.route,external:v.external!==false,returning,
       ascending:!!(flying&&!returning&&v.ascending&&!inSpace(cabinCell()[1]))});
+    if(!flying&&Array.isArray(v.berth)&&v.berth.length===3&&v.berth.every(Number.isInteger)&&inVessel(v.berth))
+      vessel.berth=v.berth;
     if(flying)player.fly=false;
   }
 }

@@ -351,6 +351,11 @@ function makeGeology(seed,version,ids){
     }
     cache.set(k,a);recent=k;data=a;return a;
   }
+  // Mesh builders can scan a contiguous column without probing the LRU per voxel.
+  function columnView(x,z){
+    const i=offset(x,BOTTOM,z);
+    return fetchChunk(x,z).subarray(i,i+height);
+  }
   function read(x,y,z){return fetchChunk(x,z)[offset(x,y,z)];}
   function write(x,y,z,id){
     const i=offset(x,y,z),k=keyOf(x,z);
@@ -367,6 +372,6 @@ function makeGeology(seed,version,ids){
   }
   if(version>=5){locate('造山帯',p=>p.kind==='褶曲山脈'&&p.h>=26);locate('断層の露頭',p=>p.fault&&p.h>4);}
   history.sort((a,b)=>b.time-a.time);
-  return {bodies,wells,samples:new Map(),read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
+  return {bodies,wells,samples:new Map(),columnView,read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
 }
 if(typeof module!=='undefined')module.exports=makeGeology;

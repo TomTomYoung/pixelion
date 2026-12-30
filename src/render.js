@@ -272,9 +272,19 @@ function drawWildflower(g,x,y,z,id) {
 function chunkGeometry(cx,cz,low=-1,highY=H){
   const g=new Geometry();
   for(let x=cx;x<cx+CHUNK;x++)for(let z=cz;z<cz+CHUNK;z++) {
-    const roof=low<-1?0:surface(x,z),top=low<-1?0:surface(x,z,false,H);
-    for(let y=low;y<highY;y++){
-      const id=get(x,y,z);
+    const col=planet&&outer(x,z)?planet.columnView(x,z):null;
+    let roof=0,top=0,limit=highY;
+    if(col){
+      while(limit>low&&col[limit-1-BOTTOM]===AIR)--limit;
+      if(low>=-1){
+        top=limit;while(top>0&&!surfaceSolid[col[top-1-BOTTOM]])--top;
+        roof=Math.min(BAND,top);while(roof>0&&!surfaceSolid[col[roof-1-BOTTOM]])--roof;
+      }
+    }else if(low>=-1){
+      roof=surface(x,z);top=surface(x,z,false,H);
+    }
+    for(let y=low;y<limit;y++){
+      const id=col?col[y-BOTTOM]:get(x,y,z);
       if(!id||modelOnly[id]||(movingTimber.size&&movingTimber.has(index(x,y,z))))continue;
       if(y<0||planet&&outer(x,z)){
         // Most of the seabed is solid and most water has no air boundary.
@@ -374,14 +384,19 @@ function streamLandscape(eye){
   for(const [k,m] of chunks)if(!keep.has(k)){discardMesh(m);chunks.delete(k);}
   for(const k of pending)if(!keep.has(k))pending.delete(k);
 }
-function rebuild() {
+function rebuild(eye) {
+  // Keep the player and live edits synchronous. Amortize distant mesh uploads
+  // after a new landing, even when the camera remains on the same chunk.
+  const stream=planet&&eye,deadline=stream?performance.now()+6:0;
+  const a=stream?Math.floor(eye[0]/CHUNK):0,b=stream?Math.floor(eye[2]/CHUNK):0;
+  let made=0;
   for(const k of pending){
-    const x=Math.floor(k/mapWidth())*CHUNK,z=k%mapWidth()*CHUNK;
+    const i=Math.floor(k/mapWidth()),j=k%mapWidth();
+    if(stream&&made&&!chunks.has(k)&&Math.max(Math.abs(i-a),Math.abs(j-b))>1&&performance.now()>deadline)continue;
     const m=chunks.get(k)||new Mesh();
-    m.update(chunkGeometry(x,z));
-    chunks.set(k,m);
+    m.update(chunkGeometry(i*CHUNK,j*CHUNK));
+    chunks.set(k,m);pending.delete(k);made++;
   }
-  pending.clear();
 }
 const cloudMesh=new Mesh(), actors=new Mesh();
 function setupLandscape(){
@@ -390,7 +405,7 @@ function setupLandscape(){
   deepChunks.clear();chunks.clear();pending.clear();meshWindow='';
   if(planet)streamLandscape([player.x,player.y,player.z]);
   else for(let x=0;x<N;x+=CHUNK)for(let z=0;z<N;z+=CHUNK)pending.add(x/CHUNK*N+z/CHUNK);
-  rebuild();
+  rebuild([player.x,player.y,player.z]);
   const g=new Geometry();
   for(let i=0;i<58;i++){
     const x=hash(i,31)*310-80,z=hash(i,32)*310-90,y=49+hash(i,33)*12;
@@ -406,7 +421,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
   const ratio=Math.min(devicePixelRatio,quality,1900/innerWidth);
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
   if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
-  streamLandscape(eye);rebuild();
+  streamLandscape(eye);rebuild(eye);
   const forward=look(yaw,pitch), right=[Math.cos(yaw),0,Math.sin(yaw)], up=look(yaw,pitch+Math.PI/2);
   const sun=[-.05,Math.sin(day*TAU),-Math.cos(day*TAU)];
   const light=clamp(.54+sun[1]*1.6,0,1);
