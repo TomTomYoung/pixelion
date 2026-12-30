@@ -66,7 +66,7 @@ function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
       world:currentWorld,vessel:saveVessel(),
-      player,inventory,belt,chosen,outfits,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests]
+      player,inventory,belt,chosen,outfits,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests],limits:saveLimits()
     }));
     loaded=true;saveOK=true;
     localStorage.setItem(LAST_WORLD,worldKey());
@@ -102,6 +102,7 @@ function restoreGame(world=currentWorld){
     if(!Number.isInteger(key)||!isBox(blocks[key])||!Array.isArray(items))continue;
     chests.set(key,materials.map((_,id)=>collectible(id)?Math.max(0,items[id]|0):0));
   }
+  loadLimits(save.limits);
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
   belt.forEach((_,i)=>belt[i]=collectible(save.belt[i]|0)?save.belt[i]|0:GRASS);
   loadOutfits(save.outfits);
