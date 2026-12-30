@@ -140,3 +140,33 @@ boatPlans[2].draw=(g,t,moving,a)=>{
   }
   for(let j=0;j<10;j++)g.cuboid(x+wx*j*.097,y+1.32+.057*Math.sin(t*6-.7*j),z+wz*j*.097,.14,.34-.024*j,.14,'#fe6434');
 };
+
+boatPlans[3].service=(b,refresh)=>{
+  const d=paddleEngine(b);
+  shipAction('service3',fires.has(d.key)?'蒸気機関を消火':'火打ち具で点火',()=>refresh(stokeBoat(b)));
+  shipAction('fuelSteam','燃料を追加',()=>refresh(feedFire(d)));
+};
+boatPlans[3].draw=(g,t,moving,a)=>{
+  const {axis,engine}=a.rig,d=mountedAt(a,engine);
+  if(!d)return;
+  const x=d.x+.5,y=d.y+.5,z=d.z+.5;
+  const turn=moving?t*4.6:0;
+  for(const side of [-1,1]){
+    const add=(s,u,v,w,h,b,c)=>g.cuboid(x+(axis?v:s*side),y+u,z+(axis?s*side:v),axis?b:w,h,axis?w:b,c);
+    add(1.54,-.61,0,.68,.31,.31,'#624031');
+    for(let i=0;i<16;i++){
+      const angle=turn+i*Math.PI/8,cos=Math.cos(angle),sin=Math.sin(angle);
+      add(1.72,cos*.92-.61,sin*.92,.27,.36,.36,'#682d23');
+      if(i%2)continue;
+      add(1.72,cos*1.04-.61,sin*1.04,.47,.23,.24,'#df973b');
+      for(let j=1;j<6;j++)add(1.74,cos*j*.15-.61,sin*j*.15,.16,.151,.151,'#ba5834');
+    }
+    add(1.96,-.61,0,.14,.3,.3,'#ffe097');
+  }
+  g.cuboid(x,y+1.45,z,.73,.62,.73,'#483940');
+  g.cuboid(x,y+1.69,z,.84,.18,.84,'#be5530');
+  if(fires.has(d.key))for(let i=0;i<6;i++){
+    const p=(t*.7+i/6)%1,r=.29+.3*p;
+    g.cuboid(x+.48*p,y+1.86+p*1.9,z+.35*p,r,r*.77,r,i%2?'#c6d3d3':'#eef6ef',p);
+  }
+};

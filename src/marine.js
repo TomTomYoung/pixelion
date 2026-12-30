@@ -261,3 +261,49 @@ boatPlans.push({
   status:sailReport,
   drive:(b,axis,sign,course)=>sailDrive(sailingWeather(),...(course||(axis===0?[sign,0]:[0,sign])))
 });
+
+// Use the actual hearth, including its ordinary burn clock and fuel ports.
+function paddleRig(b){
+  for(const c of b.cells.values())if(c.id===STEAM){
+    const [x,y,z]=c.pos;
+    if(b.cells.get(index(x,y+1,z))?.id!==CHIMNEY)continue;
+    for(const axis of [0,2])if([-1,1].every(sign=>{
+      const pos=shiftCell(c.pos,axis,sign);
+      return b.cells.get(index(...pos))?.id===WHEEL&&!blockedJoint(c.device,axis,sign);
+    }))return {axis,engine:localBoatPoint(b,c.pos)};
+  }
+}
+const mountedAt=(a,offset)=>devices.get(index(...offset.map((n,i)=>a.lo[i]+n)));
+function paddleEngine(b){
+  const rig=paddleRig(b);return rig&&mountedAt(b,rig.engine);
+}
+function steamCheck(b){
+  const d=paddleEngine(b);
+  if(!d||!fires.has(d.key))return '蒸気機関に点火してください';
+  return fuelSeconds.get(d.key)>=.5?'':'燃料を追加してください';
+}
+function stokeBoat(b){
+  const d=paddleEngine(b);
+  if(fires.has(d.key)){fireState(d,false);solveDrive();return '消火しました';}
+  if(!free&&!inventory[IGNITER])return '火打ち具を用意してください';
+  if(!fireState(d,true))return '薪、木炭、精製油のいずれかを用意してください';
+  solveDrive();return heatLabel(d);
+}
+boatPlans.push({
+  name:'蒸気船',width:3,length:5,speed:3.8,
+  fit:[[1,1,2,STEAM],[0,1,2,WHEEL],[2,1,2,WHEEL],[1,2,2,CHIMNEY]],
+  hint:'蒸気機関の両側に車輪、真上に煙突を置く。燃料と火打ち具が必要',
+  ready:b=>!!paddleRig(b),rig:paddleRig,check:steamCheck,
+  note:b=>'蒸気機関　'+heatLabel(paddleEngine(b))+'。燃焼時間に加え1マスで0.5秒分を消費。',
+  status:a=>heatLabel(mountedAt(a,a.rig.engine)),
+  drive(b){
+    const error=steamCheck(b);if(error)return {error};
+    const engine=paddleEngine(b);
+    // shiftHull updates the device in place. Charge the translated key only.
+    return {pay(){
+      const left=fuelSeconds.get(engine.key)-.5;
+      if(left>0)fuelSeconds.set(engine.key,left);
+      else{fuelSeconds.delete(engine.key);fireState(engine,false);solveDrive();}
+    }};
+  }
+});
