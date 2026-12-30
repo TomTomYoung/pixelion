@@ -1,11 +1,11 @@
 // Original 16 × 16 tile atlas. The same tiles also form the isometric inventory icons.
 'use strict';
 const turfSide=54,logEnd=55,flat=56,shelfCap=57,boxLid=58,clockCap=59,
-  padSide=60,grate=61,flue=62,flowerTop=511;
-const lampTint=id=>id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
+  padSide=60,grate=61,flue=62,flowerTop=1023;
+const lampTint=id=>id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
   id===STAR_LAMP?[.58,.41,1.3]:id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
 const atlas=document.createElement('canvas');
-atlas.width=128; atlas.height=1024;
+atlas.width=128; atlas.height=2048;
 const paint=atlas.getContext('2d');
 function rgb(c) {return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);}
 function tint(c,f) {return 'rgb('+rgb(c).map(x=>Math.round(clamp(x*f*255,0,255))).join(',')+')';}
@@ -144,6 +144,27 @@ function materialArt(id,rect,edge){
       if(s==='oilPress'){r(12,2,2,11);r(7,4,2,3,pale);r(4,7,8,2,h);r(5,11,6,2,'#e89c32');}
       if(s==='lathe'){r(11,6,3,7);r(4,7,7,2,pale);r(7,9,2,4,'#ffa64e');}
       if(s==='milling'||s==='drillPress'){r(8,4,2,5,pale);if(s==='milling')r(6,6,6,3,'#ffa942');r(4,10,10,2,h);}
+    }
+    return;
+  }
+  if(wildSources[id]||byCategory['自然の恵み'].includes(id)&&!isDish(id)){
+    r(0,0,16,16,c);edge(0,0,16,16,d);
+    const leaf='#54963e',shadow='#235042';
+    if(s==='basin'||s==='glowJar'||s==='jar'){
+      edge(1,1,14,14,h);edge(2,2,12,12,ink);r(3,3,10,10,d);r(4,5,8,7,c);
+      r(5,6,2,3,pale);r(8,10,3,1,h);if(s==='glowJar'){r(6,6,5,5,'#dcff75');r(7,7,3,3,pale);}
+    }else if(s==='beeBox'||s==='grainBoard'||s==='thatch'||s==='weave'){
+      for(let i=0;i<16;i+=4){r(0,i,16,1,d);r(i,i+1,7,1,h);}
+      if(s==='beeBox'){r(3,8,10,4,ink);r(1,12,14,2,h);r(7,4,2,2,pale);}
+      if(s==='thatch'||s==='weave')for(let i=0;i<16;i+=3)r(i,0,1,16,i%2?d:h);
+    }else if(s==='crop'){
+      r(1,1,14,14,shadow);
+      for(let i=0;i<3;i++){const a=3+i*4,b=5-i%2*2;r(a+1,b,1,15-b,leaf);r(a-1,b+5,3,2,'#94cb53');
+        r(a,b,3,4,c);r(a+1,b,1,1,h);}
+    }else{
+      for(let i=0;i<25;i++)r(Math.floor(hash(i,id)*15),Math.floor(hash(i,id,2)*15),i%3+1,1,i%2?h:d);
+      if(s==='ice')for(let i=0;i<12;i++)r(i+2,i,1,2,pale);
+      if(s==='petalBed'){r(0,0,16,4,leaf);for(let i=2;i<15;i+=4)r(i,1,2,2,'#fcc558');}
     }
     return;
   }

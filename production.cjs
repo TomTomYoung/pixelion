@@ -1,6 +1,6 @@
 // Single source of truth for the production tree, the Page tables and tests.
 'use strict';
-const {processes,materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate,age}=require('./src/world.js');
+const {wildSources,processes,materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate,age}=require('./src/world.js');
 generate();
 const names=Object.fromEntries(itemIds.map(id=>[id,materials[id][0]]));
 const natural=itemGroups[0][1];
@@ -14,6 +14,8 @@ const sites={
   26:['西の洞窟の床',48,22,65]
 };
 for(const id of natural)rows[id].site=sites[id]||sources[id];
+const forage=Object.keys(wildSources).map(Number);
+for(const id of forage)rows[id].site=[wildSources[id]];
 for(const [id,output,cost] of recipes){
   if(!rows[id]||rows[id].cost||natural.includes(id)||!Number.isInteger(output)||output<1||!cost.length)
     throw Error('Invalid recipe for '+id);
@@ -36,7 +38,7 @@ for(const {id,station,seconds,output,inputs} of processes.values()){
   for(const [m] of inputs)rows[m].uses.push(id);
 }
 function depth(id,path=[]){
-  if(natural.includes(id))return 0;
+  if(natural.includes(id)||forage.includes(id))return 0;
   if(path.includes(id)||!rows[id].cost)throw Error('Broken dependency at '+id);
   return rows[id].depth|| (rows[id].depth=1+Math.max(...[...rows[id].cost.map(x=>x[0]),...rows[id].gear].map(m=>depth(m,[...path,id]))));
 }
@@ -87,11 +89,14 @@ function tables(){
   const header='| 完成品 | 1回に使う材料 | 完成数 |\n| --- | --- | ---: |\n';
   return {master:header+master.join('\n'),tiers:groups.map(g=>header+g.join('\n'))};
 }
-module.exports={rows,plan,tables,natural,itemGroups};
+module.exports={rows,plan,tables,natural,forage,itemGroups};
 if(require.main===module){
   const fs=require('node:fs'),path=require('node:path');
   const icons=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):{};
   const template=fs.readFileSync(path.join(__dirname,'production.html'),'utf8');
-  const json=JSON.stringify({rows,groups:itemGroups,icons}).replace(/</g,'\\u003c');
+  const pngPrefix='data:image/png;base64,';
+  const prefix=Object.values(icons).every(icon=>icon.startsWith(pngPrefix))?pngPrefix:'';
+  if(prefix)for(const id of Object.keys(icons))icons[id]=icons[id].slice(prefix.length);
+  const json=JSON.stringify({rows,groups:itemGroups,icons,prefix}).replace(/</g,'\\u003c');
   process.stdout.write(template.replace('/*PLANNER*/',()=>plan.toString()).replace('/*DATA*/',()=>json));
 }

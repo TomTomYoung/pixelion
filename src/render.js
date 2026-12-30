@@ -151,6 +151,7 @@ const sceneProgram=program(`
   uniform float lightness, clockTime, orbit, submerged, buried;
   uniform vec4 weather;
   uniform int lamps;
+  uniform float foliage;
   uniform vec3 bulb[12], lampColor[12];
   out vec4 pixel;
   void main(){
@@ -160,10 +161,15 @@ const sceneProgram=program(`
     // Keep reflections on distant lenses, clear the pilot's sight line.
     if(mat==8.&&length(world-eye)<2.25&&albedo.r>.75)discard;
     if(mat==5.){
-      float radius=length(fract(tex*vec2(8.,64.))*2.-1.);
+      float radius=length(fract(tex*vec2(8.,128.))*2.-1.);
       pixel=vec4(.105,.065,.06,.42*(1.-smoothstep(.42,.96,radius)));return;
     }
     vec3 base=albedo.rgb*tint;
+    if(mat==9.||mat==10.){
+      vec3 target=foliage<.5?vec3(.63,.9,.34):foliage<1.5?vec3(.16,.65,.34):
+        foliage<2.5?(mat==9.?vec3(.98,.38,.09):vec3(.77,.61,.25)):vec3(.66,.79,.85);
+      base=mix(base,target*tint,foliage<1.5?.22:.64);
+    }
     if(mat==2.){
       vec3 p=floor(world*7.);
       float wave=sin(p.x*.31+p.z*1.7+clockTime*2.+p.y*.21)*sin(p.z*.25+clockTime+p.y*.55);
@@ -228,7 +234,7 @@ class Geometry {
     for(let k=0;k<4;k++){
       const [s,t]=corners[k], [x,y,z]=points[k], a=shades[k];
       this.v.push(x,y,z,tone[0]*a,tone[1]*a,tone[2]*a,
-        (tile%8+.5+s*.49)/8,((tile>>3)+.5-t*.49)/64,kind);
+        (tile%8+.5+s*.49)/8,((tile>>3)+.5-t*.49)/128,kind);
     }
     if(shades[0]+shades[2]>shades[1]+shades[3])this.idx.push(i,i+1,i+3,i+1,i+2,i+3);
     else this.idx.push(i,i+1,i+2,i,i+2,i+3);
@@ -337,7 +343,7 @@ function chunkGeometry(cx,cz,low=-1,highY=H){
         }
         const tone=y===BOTTOM?[.28,.29,.38]:id!==ROCK?white:
           y<-85?[.58,.53,.85]:y<-42?[.78,.77,.9]:y<-10?[1.09,.9,.77]:white;
-        g.quad(pts,tileFor(id,f),tone,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:0,ao);
+        g.quad(pts,tileFor(id,f),tone,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:id===LEAF?9:id===GRASS?10:0,ao);
       }
     }
   }
@@ -454,6 +460,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
     gl.useProgram(p);
     for(const [name,val] of Object.entries({eye,forward,rightDir:right,upDir:up,sun,haze})) gl.uniform3fv(loc(p,name),val);
     gl.uniform2f(loc(p,'halfSize'),angle*w/h,angle);
+    gl.uniform1f(loc(p,'foliage'),dateSeason(calendar.date));
     gl.uniform4f(loc(p,'weather'),clouds,fog,(calendar.date%8)*TAU/8,s.rain?1:0);
     gl.uniform1f(loc(p,'orbit'),orbit);
     gl.uniform1f(loc(p,'submerged'),get(...eye.map(Math.floor))===WATER?1:0);

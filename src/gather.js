@@ -92,7 +92,7 @@ function restoreGatherer(d,r){
   const valid=d.id===OIL_RIG?r.parcel===CRUDE:d.id===FARM?r.parcel===seedType(d)||r.parcel===HEMP:
     d.id===LOGGER?r.parcel===LOG:drillingStone.has(r.parcel);
   if(valid){
-    if(d.id===FARM&&r.parcel!==HEMP&&Number.isInteger(state.extra))d.extra=clamp(state.extra,0,2);
+    if(d.id===FARM&&r.parcel!==HEMP&&Number.isInteger(state.extra))d.extra=clamp(state.extra,0,3);
     d.parcel=r.parcel;
     d.travel=Number.isFinite(r.travel)?clamp(r.travel,0,parcelSeconds):0;
   }else if(Number.isFinite(state.workTime))d.workTime=clamp(state.workTime,0,gatherPeriod(d));
@@ -223,7 +223,7 @@ function scanField(d){
       if(id===GRASS){
         if(protectedCell([x,y,z])||protectedCell(pos))continue;
         if(!d.till){state.grass++;continue;}
-      }else if((id!==SOIL&&id!==SOIL_RICH)||get(...pos)!==AIR)continue;
+      }else if(!sowable(id)||get(...pos)!==AIR)continue;
       if(c){
         if(!c.paid||c.id!==seedType(d)){state.other++;continue;}
         const left=plant[c.id].seconds-c.age;
@@ -246,7 +246,7 @@ function tendField(d){
   const f=scanField(d),c=f.ready[0];
   if(c){
     // Replant one in the same cell before exposing the remainder to freight.
-    c.age=0;d.parcel=c.id;d.extra=cropYield(c)-2;d.travel=0;d.blocked=false;
+    c.age=0;d.parcel=c.id;d.extra=cropYield(c)-2;c.pollinated=false;d.travel=0;d.blocked=false;
     return;
   }
   if(!d.seeds||!f.open.length)return;

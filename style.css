@@ -657,3 +657,5 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #skyLab select{min-width:65%;height:38px}
 #sky p.note{margin:0}
 @media(max-width:1050px){#skyKind{display:none}}
+#sky details{border-top:1px solid #486073;padding-top:10px;line-height:1.6}
+#sky summary{cursor:pointer;color:#ffe5a1}

@@ -90,11 +90,11 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化','地質・加工'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化','地質・加工','採集素材','自然の恵み'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
-  if(id>=511||age[key]||materials.some(([n])=>n===label))throw Error('Duplicate or full: '+label);
+  if(id>=1023||age[key]||materials.some(([n])=>n===label))throw Error('Duplicate or full: '+label);
   age[key]=id;materials.push([label,'#'+color]);forms[id]=form;
   if(category){
     byCategory[category].push(id);
@@ -642,6 +642,49 @@ const REGOLITH=stone('regolith','月砂','9998a7','speckle',[[SAND,1],[METEOR,1]
 product('moonWall','月砂の焼結材','a1a6bb','ashlar',6,[[REGOLITH,2]],'灰月の地表材で造る船の外壁',[KILN]);
 const SALT_LAMP=stone('saltLight','岩塩ランプ','ff986f','polish',[[HALITE,1],[GLOWSTONE,1]],'桃色の岩塩と発光石の照明');
 product('goldenGlaze','黄釉タイル','e5ac35','polish',4,[[SULPHUR,1],[GLAZE,1],[CLAY,1]],'硫黄色の内装タイル');
+// Gathered materials have environmental sources. They never enter the
+// buried-vein list or shift the layout of existing islands.
+const wildSources={};
+function forageItem(k,n,color,where,shape='wild'){
+  const id=register(k,n,color,shape,null,0,null,where);
+  wildSources[id]=where;byCategory['採集素材'].push(id);return id;
+}
+const RAIN_JAR=forageItem('rainJar','雨水','49a9da','露天の集水鉢で雨や嵐を受ける','jar'),
+  FRESH_SNOW=forageItem('freshSnow','新雪','ddf5ff','降雪時に露天の集水鉢を調べる','ice'),
+  DEW=forageItem('dew','朝露','8bedd8','晴れか霧の朝5時〜9時に集水鉢で集める','jar'),
+  REED=forageItem('reed','ヨシ','cbac54','水辺の草地や砂浜の株。土に植えられる','crop'),
+  BERRY=forageItem('berry','野いちご','e64452','夏・秋の赤い実。土に植えられる','crop'),
+  INDIGO=forageItem('indigo','藍の葉','448aba','春〜秋の青い草。土に植えられる','crop'),
+  EVENING=forageItem('evening','月見草','ffdd74','夜に開く黄色の花。土に植えられる','crop'),
+  TREE_SAP=forageItem('treeSap','樹液','bb7941','天然の原木の幹を調べる','jar'),
+  LITTER=forageItem('litter','落ち葉','c07836','秋の天然の樹冠や冬の草むらで拾う'),
+  POLLEN=forageItem('pollen','花粉','f9b82a','春の野いちごの花か養蜂箱から採取'),
+  GLOW_DUST=forageItem('glowDust','蛍光粉','b4fc66','夜のヨシ原に集まる蛍から採取'),
+  DROPPINGS=forageItem('droppings','草食獣のふん','856142','草食獣が食べた後の草地で拾う');
+for(const [id,shape,seconds] of [[REED,'cane',34],[BERRY,'bush',46],[INDIGO,'bush',39],[EVENING,'pod',48]]){
+  plant[id]={shape,seconds,history:wildSources[id]};
+  ageHelp[id]+=' ・ '+seconds+'秒';
+}
+family='自然の恵み';
+const CATCHER=product('catcher','集水鉢','619bb2','basin',1,[[MUD,2],[ROCK,1]],'屋外に置き、雨水・朝露・新雪を R で回収'),
+  APIARY=product('apiary','養蜂箱','cd8733','beeBox',1,[[WOOD,3],[HIVE,1],[LEAF,2]],'晴天か曇天の昼に花を訪れる。R で採蜜'),
+  HUMUS=product('humus','堆肥','654930','soil',3,[[LITTER,2],[DROPPINGS,1]],'手に持ち R で土を培養土に改良'),
+  VARNISH=product('varnish','樹脂塗料','955022','jar',3,[[TREE_SAP,2],[WAX,1]],'持って R で木板を防水板に改修'),
+  SEAL_BOARD=product('sealBoard','防水板','984c31','grainBoard',4,[[WOOD,4],[VARNISH,2]],'樹脂で仕上げた赤褐色の板'),
+  REED_ROOF=product('reedRoof','茅葺き屋根','d7a551','thatch',4,[[REED,3],[ROPE,1]],'作物を雪や寒さから守る屋根'),
+  BLUE_MAT=product('blueMat','藍染めの敷物','2d638c','weave',3,[[INDIGO,1],[REED,2]],'風合いを残した藍染めの床'),
+  FIREFLY_LAMP=product('fireflyLamp','蛍の吊り灯','9dd961','glowJar',2,[[GLOW_DUST,1],[PANE,1],[STICK,1]],'緑の灯りで夜の作物を照らす'),
+  ICE_GLASS=product('iceGlass','雪明かりのガラス','92c9df','ice',3,[[FRESH_SNOW,2],[PANE,1]],'冷たい色の飾りガラス'),
+  HERBAL_SOIL=product('herbalSoil','花の培養床','70482e','petalBed',3,[[SOIL,2],[POLLEN,1],[DEW,1]],'土の2倍の速さ。水分が長持ちする'),
+  BERRY_JAM=dish('berryJam','野いちごジャム','ac324e','dessert',2,[[BERRY,2],[SUGAR,1]],POT,'speed',70),
+  NIGHT_TEA=dish('nightTea','月見草のお茶','f8d14c','cup',2,[[EVENING,1],[DEW,1]],POT,'glow',105),
+  BERRY_ICE=dish('berryIce','野いちごのかき氷','fc6170','dessert',2,[[FRESH_SNOW,2],[BERRY,1]],BOWL,'jump',65,0),
+  FIELD_STEW=dish('fieldStew','野山のスープ','cf7846','stew',2,[[MUSHROOM,1],[RAIN_JAR,1],[POTATO,1]],IRON_POT,'guard',85),
+  POLLEN_CAKE=dish('pollenCake','花粉と蜂蜜の焼き菓子','ffc64e','sponge',3,[[POLLEN,1],[FLOUR,1],[HONEY,1]],PAN,'speed',95),
+  RAIN_CLAY=product('rainClay','練り土','ad7254','soil',4,[[RAIN_JAR,1],[MUD,2]],'雨水で練った土壁用の素材'),
+  MUD_WALL=product('mudWall','葦入り土壁','ce9668','plaster',5,[[RAIN_CLAY,2],[REED,1]],'ヨシの繊維を混ぜた土壁');
+const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
+const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
@@ -670,8 +713,8 @@ const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||i
 const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
 const collectible = id => processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
-const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
-const lightSource = id => id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
+const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ICE_GLASS && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
+const lightSource = id => id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
@@ -800,7 +843,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=11;
+const newestWorld=12;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;
@@ -1344,7 +1387,7 @@ function generate(world=null) {
     buildOcean();surveyFields();
     if(world?.version>=3){
       const create=typeof makeGeology==='function'?makeGeology:require('./geology.js');
-      planet=create(world.seed,world.version,{ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,COPPER_ORE,IRON_ORE,GOLD_ORE});
+      planet=create(world.seed,world.version,{ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,LOG,LEAF,GOLD,BLOOM,COPPER_ORE,IRON_ORE,GOLD_ORE});
       for(const {x,z,capacity} of planet.wells){
         const key=fieldKey(x,z),y=planet.profile(x,z).h+1;
         oilFields.set(key,{key,x,y,z,capacity,left:capacity});
@@ -1359,4 +1402,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={get planet(){return planet;},processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

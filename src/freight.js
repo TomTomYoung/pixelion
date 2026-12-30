@@ -10,6 +10,7 @@ const parcelExit=d=>d.id===SORTER&&d.filterId&&d.parcel===d.filterId?sortExit(d)
 const beltPort=(d,i)=>isGatherer(d.id)||isWorkshop(d.id)||mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
 const beltDrive=d=>isGatherer(d.id)||d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||isWorkshop(d.id);
 function freightMass(d){
+  if(d?.binCount)return d.binCount;
   if(d?.id===THRUSTER)return d.propellant||0;
   if(isWorkshop(d?.id))return workMass(d);
   if(d?.heat)return furnaceCargo(d.heat);

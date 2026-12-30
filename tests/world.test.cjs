@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','ecology','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,14 +238,15 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('489 items in 27 groups, with 332 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,27);
+testGame('518 items in 29 groups, with 356 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,29);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,489);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,332);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,518);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,356);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,421);
+  assert.equal(recipes.length,438);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
+  for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
   const enable=id=>{
     if(!hearths.includes(id)){inventory[id]++;return;}
     const x=61+hearths.indexOf(id);
@@ -807,7 +808,7 @@ testGame('Execute every production plan in game, including shared ingredients an
     for(let x=61;x<61+hearths.length;x++)setBlock(x,27,88,AIR);
     inventory.fill(0);
     for(const [id,qty] of Object.entries(raw)){
-      assert(itemGroups[0][1].includes(+id));
+      assert(itemGroups[0][1].includes(+id)||production.forage.includes(+id));
       inventory[id]=qty;
     }
     for(const id of order){
@@ -1014,7 +1015,7 @@ testGame('Cooking consumes ingredients, requires a nearby fire and the correct p
 
 testGame('All thirteen crops plant, grow, reload, harvest once and respect occupied soil and creative mode',()=>{
   const h={x:60,y:45,z:84,id:SOIL,adj:[60,46,84]};
-  setBlock(60,45,84,SOIL);assert.equal(Object.keys(plant).length,13);
+  setBlock(60,45,84,SOIL);assert.equal(Object.keys(plant).length,17);
   for(const id of Object.keys(plant).map(Number)){
     inventory[id]=1;sow(h,id);assert.equal(inventory[id],0);
     assert(cropUnderAim(h));tickCrops(2);harvest(h);assert.equal(inventory[id],0);
@@ -2707,7 +2708,7 @@ testGame('Gather: every crop grows on real soil, keeps one seed and exports only
   const d=at(40,40,FARM),dest=index(42,57,40),key=index(39,56,40);
   at(40,39,WIND);at(41,40,CONVEYOR);at(42,40,CHEST);
   d.paused=false;free=true;
-  assert.equal(Object.keys(plant).length,13);
+  assert.equal(Object.keys(plant).length,17);
   for(const id of Object.keys(plant).map(Number))for(const soil of [SOIL,SOIL_RICH]){
     setBlock(39,56,40,soil);
     put(39,56,41,soil===SOIL_RICH?WATER:AIR);
@@ -3488,4 +3489,125 @@ testGame('Nature: rain and light respect roofs, permeable sheets, cold and resid
   details.panels.get(side).pass.water=true;details.rev++;assert(rainedOn(h));
   calendar.override='snow';setHour(22);assert.equal(cropRate(c),.25);
   setBlock(57,46,77,LANTERN);assert.equal(cropRate(c),.5);
+});
+
+testGame('Nature: wild growth is local, renewable, seasonal, saved and cannot be farmed by placing blocks',()=>{
+  const all=nearbyFlora(64,88).concat(nearbyFlora(55,80),nearbyFlora(81,89));
+  const find=kind=>{const p=all.find(p=>p.kind===kind);assert(p,kind);return p;};
+  const collect=(h,id)=>{
+    assert.equal(foraging(h)?.id,id,materials[id][0]);
+    const before=inventory[id];gatherNature(h);gatherNature(h);
+    assert.equal(inventory[id],before+1);
+  };
+  const p=find('berry');
+  collect(p,POLLEN);tickNature(24);
+  assert(storeGame());restoreGame();
+  assert.equal(regrowth.get(p.key),51);tickNature(51);
+  calendar.date=3;collect(p,BERRY);collect(find('indigo'),INDIGO);
+  const reed=find('reed');collect(reed,REED);
+  const moon=find('moon');assert(!foraging(moon).id);
+  setHour(22);collect(moon,EVENING);
+  tickNature(75);
+  for(let i=0;i<9&&climateAt(reed.x,reed.y+1,reed.z).rain;i++)calendar.date=i;
+  collect(reed,GLOW_DUST);
+  const trunk={x:55,y:27,z:84};collect(trunk,TREE_SAP);
+  calendar.date=6;collect({x:55,y:31,z:84},LITTER);
+  calendar.date=9;assert.equal(wildProduce('berry',climateAt(64,26,88)),LITTER);
+  assert.equal(wildProduce('grass',{rain:true,season:1}),MUSHROOM);
+  setBlock(55,27,84,LOG);tickNature(111);assert.equal(foraging(trunk),null);
+  for(const [i,id] of [BERRY,REED,INDIGO,EVENING].entries()){
+    const h={x:60+i,y:45,z:80,adj:[60+i,46,80]};setBlock(h.x,45,80,SOIL);
+    sow(h,id);assert.equal(cropUnderAim(h).id,id);assert.equal(inventory[id],0);
+    tickCrops(300);harvest(h);assert.equal(inventory[id],3);
+  }
+});
+testGame('Nature: collector cover, dew window, separate batches, storm, snow, capacity and save',()=>{
+  const h={x:60,y:45,z:80},k=heatKey(h);
+  setBlock(60,45,80,CATCHER);setBlock(60,48,80,ROCK);
+  free=true;calendar.override='storm';tickNature(12);assert(!devices.get(k).binCount);
+  setBlock(60,48,80,AIR);tickNature(5);assert(!devices.get(k).binCount);
+  assert(storeGame());restoreGame();tickNature(1);
+  const d=devices.get(k);assert.equal(d.binCount,1);assert.equal(d.binId,RAIN_JAR);
+  calendar.override='snow';tickNature(60);assert.equal(d.binCount,1);assert(!dig(h));
+  free=false;gatherNature(h);assert.equal(inventory[RAIN_JAR],1);
+  free=true;tickNature(140);assert.equal(d.binCount,8);
+  free=false;gatherNature(h);assert.equal(inventory[FRESH_SNOW],8);
+  free=true;calendar.override='clear';setHour(9);tickNature(12);assert(!d.binCount);
+  calendar.override='mist';setHour(5);tickNature(12);
+  free=false;gatherNature(h);assert.equal(inventory[DEW],1);assert(dig(h));
+});
+testGame('Nature: bees need daylight, warmth and flowers, alternate honey and pollen, yield once per crop',()=>{
+  const h={x:60,y:45,z:80},k=heatKey(h),field={x:62,y:45,z:80,adj:[62,46,80]};
+  setBlock(60,45,80,APIARY);setBlock(62,45,80,HERBAL_SOIL);
+  inventory[BERRY]=1;sow(field,BERRY);setHour(12);free=true;calendar.override='clear';
+  tickNature(20);assert(!devices.get(k).binCount);tickCrops(7);assert.equal(cropUnderAim(field).age,14);
+  setHour(23);tickNature(24);assert(!cropUnderAim(field).pollinated);
+  setHour(12);calendar.override='rain';tickNature(30);assert(!devices.get(k).binCount);
+  tickCrops(1);assert.equal(cropUnderAim(field).moisture,90);
+  calendar.override='clear';setBlock(61,46,80,WOOD);
+  tickNature(20);assert(!cropUnderAim(field).pollinated);assert(!devices.get(k).binCount);
+  setBlock(61,46,80,AIR);tickNature(1);assert(cropUnderAim(field).pollinated);
+  for(let i=0;i<19;i++)tickNature(1);
+  assert.equal(devices.get(k).binId,HIVE);
+  assert(storeGame());restoreGame();
+  assert.equal(cropYield(cropUnderAim(field)),5);
+  free=false;gatherNature(h);assert.equal(inventory[HIVE],1);
+  free=true;tickNature(20);free=false;gatherNature(h);assert.equal(inventory[POLLEN],1);
+  tickCrops(60);harvest(field);assert.equal(inventory[BERRY],5);
+});
+testGame('Nature: improve placed blocks in place and consume exactly one material',()=>{
+  const h={x:60,y:45,z:80};
+  for(const [base,id,out] of [[SOIL,HUMUS,SOIL_RICH],[WOOD,VARNISH,SEAL_BOARD],[LANTERN,GLOW_DUST,FIREFLY_LAMP]]){
+    setBlock(60,45,80,base);belt[chosen]=id;inventory[id]=0;
+    assert(!improvement(h));inventory[id]=2;
+    gatherNature(h);gatherNature(h);assert.equal(get(60,45,80),out);assert.equal(inventory[id],1);
+  }
+  assert(litBlocks.has(heatKey(h)));assert(storeGame());restoreGame();
+  assert.equal(get(60,45,80),FIREFLY_LAMP);assert(litBlocks.has(heatKey(h)));
+});
+testGame('Nature: grazers share wild patches, droppings expire, fences and ownership protect prey',()=>{
+  const p=nearbyFlora(64,88).find(p=>p.kind==='grass');
+  const a=stockAnimal(2,[p.x,p.y+1,p.z],{bond:1,order:'stay'});herd.splice(0,herd.length,a);
+  tickNature(1);assert(!regrowth.has(p.key));orderStock(a,'graze');tickNature(1);
+  assert.equal(regrowth.get(p.key),75);assert.equal(grazeDrops.get(p.key),120);
+  assert.equal(foraging(p).id,DROPPINGS);gatherNature(p);assert.equal(inventory[DROPPINGS],1);
+  assert(!grazeDrops.has(p.key));tickNature(76);assert(grazeDrops.has(p.key));
+  for(let x=62;x<=65;x++)setBlock(x,44,88,GRASS);
+  const wolf=stockAnimal(6,[63,45,88]),boar=stockAnimal(1,[64,45,88]);
+  herd.splice(0,1,wolf,boar);setHour(12);tickNature(120);assert(!grazeDrops.has(p.key));assert(wolf.sleeping);
+  setHour(22);const wall=gridSide(wolf.node,0,true);assert.equal(details.attach(wall,panelKit('fence')),'');
+  tickNature(1);assert(!boar.gone);details.take(wall);
+  boar.bond=1;tickNature(1);assert(!boar.gone);assert.equal(boar.species,1);
+  boar.bond=0;wolf.bond=1;tickNature(1);assert(!boar.gone);assert.equal(wolf.species,6);
+  wolf.bond=0;tickNature(1);assert.equal(boar.gone,55);assert.equal(wolf.satiety,45);
+  assert(!inventory[HIDE]);tickHerd(55);assert.equal(boar.gone,0);
+});
+testGame('Nature: v12 woods across chunk edges, roaming population survives reload, older worlds remain bare',()=>{
+  const w={version:12,seed:42};restoreGame(w);
+  let root;
+  for(let x=206;x<740&&!root;x+=16)for(let z=207;z<690&&!root;z++){
+    const h=planet.profile(x,z).h;
+    if(get(x,h+1,z)===LOG)root=[x,h+1,z];
+  }
+  assert(root);const [x,y,z]=root;
+  assert([1,2,3,4,5].some(j=>naturalCrown(get(x+2,y+j,z))));
+  Object.assign(player,{x,y,z});for(let i=0;i<12;i++)tickNature(1);
+  const wild=()=>herd.filter(a=>a.roaming);
+  assert(wild().length>0&&wild().length<=6);
+  const nodes=wild().map(a=>a.node);
+  assert(storeGame());restoreGame(w);assert.deepEqual(wild().map(a=>a.node),nodes);
+  assert.equal(get(...root),LOG);
+  restoreGame({...w,version:11});assert.notEqual(get(...root),LOG);assert(!wild().length);
+});
+testGame('Nature: pollinated auto farm replants one, saves the full surplus and moves all four along a belt',()=>{
+  const at=(x,z,id)=>{setBlock(x,57,z,id);return devices.get(index(x,57,z));};
+  const d=at(40,40,FARM),dest=index(42,57,40),key=index(39,56,40);
+  at(40,39,WIND);at(41,40,CONVEYOR);at(42,40,CHEST);at(37,40,APIARY);
+  setBlock(39,56,40,HERBAL_SOIL);
+  d.paused=false;free=true;calendar.override='clear';calendar.date=3;setHour(12);
+  assert(selectSeed(d,BERRY));inventory[BERRY]=1;assert.equal(supplySeeds(d),1);
+  turnDrive(1,true);turnDrive(7,true);tickNature(1);assert(crops.get(key).pollinated);
+  turnDrive(16,true);assert.equal(freightMass(d),4);assert(!crops.get(key).pollinated);
+  assert(storeGame());restoreGame();assert.equal(freightMass(devices.get(d.key)),4);
+  turnDrive(6,true);assert.equal(chests.get(dest)[BERRY],4);
 });
