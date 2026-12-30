@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('474 items in 27 groups, with 317 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('479 items in 27 groups, with 322 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,27);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,474);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,317);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,479);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,322);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,406);
+  assert.equal(recipes.length,411);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -3370,4 +3370,17 @@ testGame('Geology: caldera lake, island and natural vent powering a shaft cannot
   assert.equal(get(x,y,z),VENT);setBlock(x,y+1,z,GEO_GEN);
   const d=devices.get(index(x,y+1,z));assert(activePower(d));assert(sourceRPM(d)>0);
   assert(dig({x,y,z}));setBlock(x,y,z,VENT);assert(!activePower(d));
+});
+
+testGame('Geology: continental wells share reserves with the pump, and belts follow rock type',()=>{
+  restoreGame({version:9,seed:814});
+  const {x,z}=planet.wells[0],y=planet.profile(x,z).h+1;
+  assert(Array.from({length:20},(_,i)=>get(x,-8-i,z)).includes(OIL_SAND));
+  setBlock(x,y,z,OIL_RIG);const d=devices.get(index(x,y,z));
+  const cap=oilSite(d).field.left;assert(!oilSite(d).reason);runGatherer(d,4);
+  assert.equal(d.parcel,CRUDE);storeGame();restoreGame();assert.equal(oilSite(d).field.left,cap-1);
+  let found=false;
+  const s=planet.sites.find(s=>s.name==='断層の露頭');
+  for(let i=-8;i<=8;i++)for(let y=-30;y<52;y++)if([COPPER_ORE,SILVER_ORE].includes(get(s.x+i,y,s.z)))found=true;
+  assert(found);
 });

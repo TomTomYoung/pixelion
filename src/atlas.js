@@ -177,6 +177,15 @@ function openGeology(){
     g.beginPath();g.arc((x-base)/2,z/2,10,0,TAU);g.stroke();
     g.fillStyle='white';g.beginPath();g.arc((player.x-base)/2,player.z/2,5,0,TAU);g.fill();
     $('geoInfo').textContent=(outer(x,z)?p.kind+' ・ 地表 Y '+geologicalY(p.h):'出発群島')+'　X '+x+'　Z '+z+'　距離 '+Math.round(Math.hypot(x-player.x,z-player.z));
+    if(outer(x,z)&&(inventory[SURVEYOR]||free)){
+      const core=[];let prev=-1;
+      for(let y=60;y>BOTTOM;y--){
+        const id=get(x,y,z);
+        if(id!==prev&&solid(id))core.push(materials[id][0]+' '+geologicalY(y));
+        prev=id;
+      }
+      $('geoInfo').textContent+='　地層の上端 Y　'+core.join('、');
+    }
     const go=$('geoGo');go.disabled=!free&&!inventory[COMPASS];
     go.textContent=go.disabled?'案内にはコンパスが必要':'コンパスで案内';
     go.onclick=()=>{
