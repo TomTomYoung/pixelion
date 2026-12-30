@@ -1,0 +1,81 @@
+'use strict';
+function marinePanel(message=''){
+  if(mode!=='ship')showPage('ship');
+  const root=$('ship');root.replaceChildren();
+  document.querySelector('.scroll').scrollTop=0;
+  $('heading').textContent='造船と航行';
+  const b=surveyBoat(),w=waterAim();
+  if(message)shipLine('div',message,'shipMsg').setAttribute('role','status');
+  const refresh=msg=>{updateHud();marinePanel(storeGame()?msg:msg+' ・ 保存できません');};
+  if(b.cells){
+    shipLine('strong','船体 '+hullSize(b.lo,b.hi).join(' × ')+'　'+b.cells.size+'ブロック');
+    shipLine('p','船荷 '+b.cargo+' / '+b.cap+'個　必要水深 '+b.draft+'　船底下 '+b.minDepth+(b.minDepth===16?'以上':'')+'　箱 '+b.boxes.length,'note');
+    if(b.error)shipLine('div',b.error,'bad');
+    for(const [i,s] of [...boatPlans.entries()].reverse()){
+      if(!s.ready(b))continue;
+      const error=s.check?.(b);
+      if(s.note)shipLine('p',s.note(b),'note');
+      if(error)shipLine('div',error,'bad');
+      if(s.service)s.service(b,refresh);
+      shipAction('sail'+i,s.name+'で出航',()=>{
+        const msg=launchBoat(i);if(msg)return marinePanel(msg);
+        hullSelection=null;zoomed=false;player.pitch=clamp(player.pitch,-.54,-.28);
+        start();toast(touch?'スティックで航行 ・ 下のボタンで停泊':'WASD 航行 ・ 視点で方角変更 ・ H 停泊');
+      },!!(b.error||error)).className='primary';
+    }
+    if(b.boxes.length){
+      shipAction('seaNet','漁網で獲って船倉へ',()=>refresh(boatCatch(b)));
+      for(const load of [true,false])shipAction(load?'dockLoad':'dockUnload',load?'岸の箱から積み込む':'岸の箱へ荷下ろし',()=>refresh(dockTrade(b,load)));
+    }
+    shipLine('p','定置網を船底の木材の横に置くと操船中も漁ができます。岸の箱は船の箱と同じ高さで横に接するように置きます。','note');
+  }else shipLine('div',b.error,'shipMsg');
+  shipLine('strong','水面に組む');
+  shipLine('p','水面を狙い H。見本は照準の位置から前方に組みます。自分で木板を水面に置いても構いません。浮上しながら前進して甲板に立ち、もう一度 H。','note');
+  for(const [i,s] of boatPlans.entries()){
+    const list=[...boatShape(s).cost].map(([id,n])=>materials[id][0]+'×'+n).join('、');
+    shipAction('lay'+i,s.name+'を組む　'+s.width+' × '+s.length,()=>{
+      const issue=layBoat(s,w);if(issue)return marinePanel(issue);
+      start();toast(storeGame()?'甲板で H またはメニューの「船・船室」':'組み立てましたが保存できません');
+    },!w);
+    shipLine('p',list+'。'+s.hint,'note');
+  }
+  shipLine('p','面でつながった設置ブロックを各辺16マスまで判定。隣の船がつながる場合はねじジャッキで対角を指定し「船体に登録」。','note');
+  shipAction('spacePanel','宇宙船・気密点検',()=>shipPanel());
+  shipAction('returnDeck','ゲームに戻る',start);
+}
+function dropAnchor(panel=true){
+  sailing=null;resetInput();updateHud();storeGame();
+  if(panel)marinePanel('停泊しました');else toast('停泊しました');
+}
+$('anchorBoat').onclick=()=>dropAnchor(false);
+function boatCamera(){
+  const a=sailing,{yaw}=player,pitch=clamp(player.pitch,-1.17,-.22);
+  const center=a.lo.map((n,i)=>(n+a.hi[i]+1)/2);
+  center[1]=Math.max(center[1],a.lo[1]+1.15);
+  const dist=3.6+Math.hypot(...hullSize(a.lo,a.hi))*(innerWidth<innerHeight?1.36:.86);
+  const dir=look(yaw,pitch);
+  let eye;
+  for(let r=.2;r<dist;r+=.13){
+    const p=center.map((v,i)=>v-r*dir[i]);
+    if(axes.every(i=>p[i]>=a.lo[i]&&p[i]<=a.hi[i]+1))continue;
+    if(cameraBlocked(p))break;
+    eye=p;
+  }
+  return eye?{eye,yaw,pitch,showAvatar:true}:{eye:eyePos(),yaw,pitch,showAvatar:false};
+}
+function drawBoat(g,t){
+  const a=sailing,s=boatPlans[a.type],moving=a.clock>0&&a.pace>0;
+  const [dx,dz]=a.heading;
+  const x=(a.lo[0]+a.hi[0]+1)/2,z=(a.lo[2]+a.hi[2]+1)/2,y=a.lo[1];
+  const r=(dx?a.hi[0]-a.lo[0]:a.hi[2]-a.lo[2])*.5+.5;
+  const beam=(dz?a.hi[0]-a.lo[0]:a.hi[2]-a.lo[2])*.5+.5;
+  const part=(u,h,v,w,b,d,c,angle=0)=>g.cuboid(x-dz*u+dx*v,y+h,z+dx*u+dz*v,dx?d:w,b,dx?w:d,c,angle);
+  if(moving)for(const sign of [-1,1])for(let i=0;i<10;i++){
+    const j=(t*1.3+i*.31)%3;
+    part(sign*(beam*.7+j*.38),-.04,-r-j,.22,.045,.24,i%3?'#acf2ef':'#ffffff');
+  }
+  if(s.draw)s.draw(part,t,moving,a);
+  const status=s.status?.(a)||'荷重 '+a.load+'/'+a.lift;
+  const label=s.name+'　'+status+'　│　停泊'+(touch?'':' H');
+  if($('anchorBoat').textContent!==label)$('anchorBoat').textContent=label;
+}

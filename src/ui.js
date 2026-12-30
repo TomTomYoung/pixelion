@@ -149,6 +149,7 @@ function resumeRear(){
   action=null;setCameraMode('back');syncOptions();storeGame();toast('背面視点に戻りました');return true;
 }
 function activateTarget(){
+  if(sailing)return dropAnchor();
   if(mode==='playing'&&resumeRear())return;
   if(vessel?.flying)return openShip();
   if(mode!=='playing')return;
@@ -502,6 +503,7 @@ function syncOptions(){
   $('quality').value=settings.quality;$('free').checked=free;
 }
 function showPage(next,filterItem=0){
+  if(sailing)sailing=null;
   previous=mode;mode=next;mixScore();
   resetInput();
   if(document.pointerLockElement)document.exitPointerLock();

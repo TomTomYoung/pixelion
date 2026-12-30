@@ -660,3 +660,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 @media(max-width:1050px){#skyKind{display:none}}
 #sky details{border-top:1px solid #486073;padding-top:10px;line-height:1.6}
 #sky summary{cursor:pointer;color:#ffe5a1}
+#hud:not(.sailing) #anchorBoat,#hud.sailing :is(#beltArea,#mine,#build,#mount,#editHud,#useSwitch,#reticle,#scopeMask,#heldSprite,#wornShield,#foodPanel,#tip,#target,#up,#down,#fly,#task,#hudTop,#viewToggle,#toolShortcut,#partShortcut,#buildShortcut,#pilotShortcut){display:none!important}
+#anchorBoat{pointer-events:auto;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:9px 14px;color:#b1f6e6;background:#12334bee;border:1px solid #8bcabe;font-size:14px;z-index:4}
+#hud.sailing #toasts{top:18%}
+@media(max-width:520px){#anchorBoat{font-size:12px;padding:9px}}

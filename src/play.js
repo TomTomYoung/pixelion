@@ -77,7 +77,7 @@ function restoreGame(world=currentWorld){
   seated=null;
   if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
   if(typeof movingTimber!=='undefined')movingTimber.clear();
-  resetVessel();lastBoom=null;currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
+  sailing=null;resetVessel();lastBoom=null;currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
@@ -164,6 +164,7 @@ function collides(x,y,z) {
   return false;
 }
 function goHome() {
+  sailing=null;
   seated=null;
   knockX=knockZ=0;
   dashTime=0;
@@ -187,6 +188,16 @@ function moveSide(axis,step,careful){
   // An upright fence is a wall, not a block to auto-step onto.
   if(details.panels.size && details.blocked(...bodyBounds(p.x,p.y,p.z),'person',axis==='x'?0:2)){
     p[axis]=old;return;
+  }
+  // At the waterline lift onto a ledge only with a clear vertical sweep.
+  const prevX=axis==='x'?old:p.x,prevZ=axis==='z'?old:p.z;
+  const waterAt=y=>get(Math.floor(prevX),Math.floor(y),Math.floor(prevZ))===WATER;
+  if(!p.fly&&(waterAt(p.y+.15)||waterAt(p.y-.55))){
+    const top=Math.floor(p.y)+1+(p.vy>0&&p.y%1!==0&&Math.ceil(p.y)-p.y<.45?1:0);
+    if(top-p.y<=1.45&&!collides(p.x,top,p.z)&&!collides(prevX,top,prevZ)
+      &&!collides(prevX,(top+p.y)/2,prevZ)&&collides(p.x,top-.01,p.z)){
+      p.y=top;p.vy=0;p.grounded=true;return;
+    }
   }
   if((p.grounded||swimming()) && !p.fly && !collides(p.x,p.y+1,p.z) && !collides(axis==='x'?old:p.x,p.y+1,axis==='z'?old:p.z)){
     p.y+=1;
@@ -220,7 +231,15 @@ function move(dt,forward,right,up,fast,careful=false){
     if(!free&&p.y<BAND&&up>0)p.vy=Math.min(p.vy,Math.max(0,(BAND-2-p.y)/Math.max(dt,.0001)));
   }
   else if(up>0&&facesAround.some(([dx,dy,dz])=>!dy&&get(Math.floor(p.x+dx*.7),Math.floor(p.y+.2),Math.floor(p.z+dz*.7))===LADDER))p.vy=4;
-  else if(wet) p.vy=up>0?5:up<0?-6:0;
+  else if(wet){
+    // Float with the head above water. At diving depth, hold position so
+    // the player can examine the seabed. A held ascent lets us board a deck.
+    const top=Math.floor(p.y+.15)+1;
+    const open=get(Math.floor(p.x),top,Math.floor(p.z))===AIR;
+    const water=get(Math.floor(p.x),top-1,Math.floor(p.z))===WATER;
+    const drift=open&&water?top-.85-p.y:0;
+    p.vy=up>0?5:up<0?-6:Math.abs(drift)<.001?0:clamp(drift/dt,-2.5,2.5);
+  }
   else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
   else if(up>0 && p.grounded) p.vy=(floor===MAT?14:mealActive('jump')?11.5:8.4)*kitMultiplier('jump');
   else p.vy=Math.max(-30,p.vy-23*dt);

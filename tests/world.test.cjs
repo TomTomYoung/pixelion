@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -3779,4 +3779,46 @@ testGame('Music: independent level, saved mute, silent migration and range check
   assert.equal(settings.music,true);assert.equal(settings.musicVolume,100);
   settings.music=false;settings.musicVolume=0;assert.ok(storeGame());restoreGame();
   assert.equal(settings.music,false);assert.equal(settings.musicVolume,0);
+});
+
+testGame('Marine: floating surface, dive, suspended dive, climb to a placed deck and jump ashore',()=>{
+  Object.assign(player,{x:4.5,y:2,z:4.5,yaw:0,fly:false,grounded:false,vy:0});
+  const go=(n,f,u)=>{for(let i=0;i<n;i++)move(1/120,f,0,u,false);};
+  go(155,0,0);assert(Math.abs(player.y+.85)<.01);assert(swimming());
+  go(60,0,-1);const y=player.y;go(50,0,0);assert.equal(player.y,y);
+  setBlock(4,0,3,WOOD);go(78,0,1);go(31,1,1);assert.ok(player.y>=1);
+  go(140,0,0);assert.equal(player.y,1);assert(player.grounded);
+  go(1,0,1);assert(player.vy>8);
+});
+testGame('Marine: six planks launch, a hand-built deck carries a fishing net, a full box and crew; dock and reload',()=>{
+  Object.assign(player,{x:8.5,y:1,z:10.5,yaw:0,fly:false,grounded:true});
+  const w=wetColumn(8,-1,8);
+  inventory[WOOD]=5;assert.match(layBoat(boatPlans[0],w),/あと/);assert.equal(inventory[WOOD],5);
+  inventory[WOOD]++;assert.equal(layBoat(boatPlans[0],w),'');assert.equal(inventory[WOOD],0);
+  player.z=8.5;setBlock(7,1,8,CHEST);setBlock(6,0,8,TRAP_NET);
+  inventory[NET]=1;
+  let b=surveyBoat();assert.equal(b.error,'');assert.equal(b.cells.size,8);
+  const id=catchIds[waterLife(w).fish];
+  assert(setStockRule(index(7,1,8),id,1,2));assert.match(boatCatch(b),/×2/);
+  assert.equal(waterCount(w),6);tickFishery(21);
+  const net=devices.get(index(6,0,8));assert.equal(net.binCount,1);
+  assert.equal(launchBoat(0),'');assert.equal(helmTick(.1,1,0),'');assert.equal(player.z,7.5);
+  assert.equal(devices.get(index(6,0,7)),net);assert.equal(net.binCount,1);
+  assert.equal(get(8,0,8),AIR);assert.equal(get(8,-1,8),WATER);
+  sailing=null;setBlock(7,0,8,ROCK);setBlock(7,-1,8,ROCK);setBlock(7,1,8,CHEST);
+  b=surveyBoat();assert.match(dockTrade(b,false),/1個/);assert.equal(boxTotal(index(7,1,8)),1);
+  assert.match(dockTrade(b,true),/1個/);assert.equal(boxTotal(index(7,1,7)),2);
+  assert.ok(storeGame());restoreGame();assert.equal(sailing,null);
+  assert.equal(boxTotal(index(7,1,7)),2);assert.equal(get(7,0,7),WOOD);
+});
+testGame('Marine: loaded draft, dry shore and collision abort without moving a single block',()=>{
+  Object.assign(player,{x:4.5,y:1,z:4.5,fly:false,grounded:true});
+  setBlock(4,0,4,LOG);setBlock(3,0,4,WOOD);setBlock(3,1,4,CHEST);
+  const cargo=Array(materials.length).fill(0);chests.set(index(3,1,4),cargo);
+  cargo[WOOD]=110;assert.match(launchBoat(0),/積み過ぎ/);
+  cargo[WOOD]=50;assert.equal(launchBoat(0),'');
+  setBlock(4,-2,3,ROCK);assert.match(seaStep(2,-1),/水深/);
+  setBlock(4,-1,3,ROCK);assert.match(seaStep(2,-1),/浅瀬/);
+  setBlock(4,1,5,ROCK);assert.match(seaStep(2,1),/塞が/);
+  assert.equal(get(4,0,4),LOG);assert.equal(player.z,4.5);assert.equal(sailing.steps,0);
 });
