@@ -117,13 +117,13 @@ $('setCourse').onclick=()=>{
 
 function depthName(){
   if(planet?.zone(player.x))return planet.bodies[planet.zone(player.x)].name+(swimming()?' ・ 氷下海':' ・ 地表と地下');
-  if(swimming())return player.y<-41?'地下湖':'海';
+  if(swimming())return player.y<-41?'地下湖':'遊泳中';
   if(player.y>=-1)return Math.hypot(player.x-mineMouth.x,player.z-mineMouth.z)<12?'潮見坑':'海上';
   if(player.y<=BOTTOM+1)return '岩盤';
   return player.y<-85?'星晶洞':player.y<-42?'深層':'浅層';
 }
 function depthHud(){
-  const hud=$('hud'),active=player.y<4&&!vessel?.flying&&!hud.classList.contains('aboard');
+  const hud=$('hud'),active=(player.y<4||swimming())&&!vessel?.flying&&!hud.classList.contains('aboard');
   if(hud.classList.contains('diving')!==active){
     hud.classList.toggle('diving',active);
     if(!active){updateHud();return;}
@@ -137,7 +137,10 @@ function depthHud(){
   const feet=geologicalY(player.y+.001);
   const label=feet===ROCK_Y+1?'足元の岩盤　Y −64':depthName()+'　Y '+feet;
   let note='海面下 '+Math.max(0,SEA_SURFACE-feet)+' マス';
-  if(planet&&outer(player.x,player.z)){
+  if(wet){
+    const w=wetColumn(Math.floor(player.x),Math.floor(player.y+.15),Math.floor(player.z));
+    note=(w?waterNames[w.zone]+' ・ 水深 '+w.depth+'　':'')+(touch?'浮上・潜水':'Space 浮上　C 潜水');
+  }else if(planet&&outer(player.x,player.z)){
     note=planet.profile(Math.floor(player.x),Math.floor(player.z)).kind+'　地質年表は地図から';
   }else if(player.y>=-1.5||wet&&player.y>-41){
     const x=mineMouth.x-player.x,z=mineMouth.z-player.z,d=Math.hypot(x,z);

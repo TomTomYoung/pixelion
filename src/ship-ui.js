@@ -7,15 +7,19 @@ function shipAction(id,label,fn,off=false){
 }
 let inspectedThruster=null;
 function openShip(device){
+  if(sailing)return dropAnchor();
+  if(!vessel?.flying&&!device?.id&&!vessel?.moored&&(waterAim()||swimming()||!deckBounds().error))return marinePanel();
   inspectedThruster=device?.id===THRUSTER?device:null;
   if(mode!=='ship')showPage('ship');
   leakTrace=null;shipPanel();
 }
 function shipPanel(message=''){
+  $('heading').textContent='船室の点検';
   $('ship').replaceChildren();
   document.querySelector('.scroll').scrollTop=0;
   if(message)shipLine('div',message,'shipMsg').setAttribute('role','status');
   if(vessel?.flying){pilotPanel();return;}
+  shipAction('openMarine','水上の船 ・ 造船と航行',()=>marinePanel());
   const aboard=inVessel(cabinCell());
   if(inspectedThruster&&!aboard)propellantPanel([inspectedThruster],false);
   if(!aboard&&vessel?.moored&&vessel.berth&&planet?.zone(vessel.berth[0])){

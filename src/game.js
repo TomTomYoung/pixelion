@@ -91,17 +91,18 @@ function useHandTool(hit){
   swingTime=elapsed;sfx(placing?'place':'dig');updateHud();
 }
 function interact(which){
+  if(sailing)return;
   if(resumeRear())return;
   if(vessel?.flying)return;
   const hit=aim();
-  if(which==='place'&&fishWorks(belt[chosen])){
+  if(which==='place'&&(fishWorks(belt[chosen])||floats(belt[chosen]))){
     const h=raycast(eyePos(),look(player.yaw,player.pitch),reach,'fishing');
     if(h?.id===WATER&&h.adj[1]===h.y+1){
       action=null;
       const error=installBlock(h.adj,belt[chosen]);
       if(error)return toast(error);
       invalidate(h.x,h.z);sfx('place');updateHud();storeGame();
-      toast(farmStatus(devices.get(index(...h.adj))));return;
+      toast(floats(belt[chosen])?'甲板に乗って H で出航':farmStatus(devices.get(index(...h.adj))));return;
     }
   }
   if(which==='place'&&shellRound(belt[chosen])){toast('設置した砲を狙い、R か「照準」で弾を選びます');return;}
@@ -164,6 +165,7 @@ function interact(which){
   swingTime=elapsed;updateHud();
 }
 function hold(which){
+  if(sailing)return;
   if(resumeRear())return;
   if(vessel?.flying)return;
   if(which==='place'&&heldTool()===REPEATER){
@@ -197,6 +199,10 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     if(mode==='playing')showPage('pause');else back();
     return;
+  }
+  if(sailing&&mode==='playing'){
+    if(k==='KeyH'||k==='KeyR'||k==='Space'){e.preventDefault();return dropAnchor(k!=='Space');}
+    keys.add(k);return;
   }
   if(k==='KeyL'&&mode==='sky')return back();
   if(k==='KeyL'&&mode==='playing')return openSky();
@@ -322,7 +328,10 @@ function tick(dt,now) {
   // Limit a collision step to a small fraction of one block even at low frame rates.
   const wasX=player.x,wasZ=player.z;
   const steps=Math.max(1,Math.ceil(dt*120));
-  if(vessel?.flying){
+  if(sailing){
+    const error=helmTick(dt,forward,right);
+    if(error)toast(error,1200);
+  }else if(vessel?.flying){
     const msg=steerVessel(dt,forward,right,held('Space')-held('KeyC'));
     if(msg){
       toast(msg,1900);
@@ -335,7 +344,7 @@ function tick(dt,now) {
   }
   const travel=Math.hypot(player.x-wasX,player.z-wasZ);
   stride=(stride+Math.min(travel,1)*3.9)%TAU;
-  walking=mix(walking,travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
+  walking=mix(walking,!sailing&&travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   const target=foodTarget();
   const event=tickFrontier(dt);
   if(vessel)pilotHud();
@@ -374,7 +383,7 @@ function draw(t){
   const focus=onTitle?null:foodTarget(hit);
   const sight=focus?{distance:Math.hypot(...foodCentre(focus).map((v,i)=>v-eyePos()[i]))}:hit;
   const cam=onTitle?{eye:[67.1,31.5+.12*Math.sin(t*.43),91.5],
-    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:vessel?.flying?pilotCamera():trackingCamera(sight,innerWidth/innerHeight,t);
+    yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:sailing?boatCamera():vessel?.flying?pilotCamera():trackingCamera(sight,innerWidth/innerHeight,t);
   const {eye,yaw,pitch}=cam;
   $('hud').classList.toggle('faceView',!!cam.front);
   const g=new Geometry();
@@ -386,7 +395,9 @@ function draw(t){
     const a=.14*(1-time/.46);
     g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
   }
-  if(mode==='playing'&&vessel?.flying){
+  $('hud').classList.toggle('sailing',!!sailing);
+  if(sailing)drawBoat(g,t);
+  else if(mode==='playing'&&vessel?.flying){
     engineGlow(g,t);
     $('useSwitch').hidden=!touch;
     $('useSwitch').textContent='船室';

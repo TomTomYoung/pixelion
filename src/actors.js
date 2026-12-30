@@ -411,7 +411,7 @@ function dressedTorso(box,top,armor){
 function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
   const start=g.v.length,box=(...args)=>g.cuboid(...args);
   const pose=portrait?{x:0,y:0,z:0,fly:false,grounded:true,yaw:0,pitch:0}:player;
-  const sitting=!portrait&&inChair();
+  const sitting=!portrait&&inChair(),swim=!portrait&&!player.fly&&!sitting&&swimming();
   const {fly,grounded,pitch}=pose,yaw=sitting?(seated.turn+2)*Math.PI/2:pose.yaw;
   const top=look('top'),armor=look('armor'),shield=look('shield'),hand=look('hand');
   const guard=portrait?0:Math.sin(guardFlash/.32*Math.PI);
@@ -435,7 +435,7 @@ function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
       box(x,.145,-.4,.235,.054,.342,'#352638');
     }else{
       kitLeg(box,x,look('bottom'),look('feet'));
-      bend(first,.65,0,fly?-.64+side*.13:air?side*.42:side*swing*.66);
+      bend(first,.65,0,swim?side*.36*Math.sin(t*7):fly?-.64+side*.13:air?side*.42:side*swing*.66);
     }
   }
   const bodyStart=g.v.length;
@@ -460,7 +460,7 @@ function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
         g.quad(points,tileFor(id,f),[shade,shade,shade],lightSource(id)?1:0);
       });
     }
-    bend(arm,1.19,0,(fly?.58:air?.39:-s*swing*.52)+(s>0?(hand?(equipment[hand].style==='spear'?.36+1.18*use:.18+.71*use):.22+use*1.25):shield?.12+guard*.25:0));
+    bend(arm,1.19,0,(swim?1.3+s*1.16*Math.sin(t*4.4):fly?.58:air?.39:-s*swing*.52)+(s>0?(hand?(equipment[hand].style==='spear'?.36+1.18*use:.18+.71*use):.22+use*1.25):shield?.12+guard*.25:0));
     if(fly){
       const flap=.29+.12*Math.sin(t*4.5);
       for(let i=0;i<4;i++){
@@ -504,7 +504,8 @@ function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
     box(i*.107,1.7-h*.5,.278,.103,h,.045,i%2?'#1e488d':'#24519e');
     box(i*.107,1.652,.306,.098,.042,.015,i%2?'#377dc8':'#4189d4');
   }
-  bend(head,1.45,0,pitch*.38);
+  bend(head,1.45,0,pitch*.38+(swim?.53:0));
+  if(swim)bend(start,1.14,0,-.7);
   const c=Math.cos(yaw),s=Math.sin(yaw);
   for(let i=start;i<g.v.length;i+=9){
     const x=g.v[i],z=g.v[i+2];

@@ -36,6 +36,7 @@
     <span id="dial"><i id="needle"></i></span>
     <div><strong id="destination"></strong><div id="distance"></div></div>
   </div>
+  <button id="anchorBoat">停泊</button>
   <div id="task" class="glass">
     <img id="taskIcon" alt="">
     <div><strong id="mission"></strong><div id="hint"></div></div>
@@ -118,7 +119,7 @@
         <div id="progress"></div><div id="mapInfo"></div>
         <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
-        <button id="shipButton">船室の点検　H</button>
+        <button id="shipButton">船・船室　H</button>
         <button id="skyButton">空と自然 ・ 天気予報　L</button>
         <button id="mapButton">群島図 ・ 島の資源を探す</button>
         <div class="pair"><button id="buildPause">建築　N</button><button id="editPause">細部編集</button></div>
@@ -150,6 +151,7 @@
         <p class="note"><b>転炉</b>　石槌で鉄板を鉄くずに。銑鉄・鉄くず・石灰を転炉で吹錬すると転炉鋼塊になります。製錬炉の「鋼塊 → 鋼」で仕上げます。</p>
         <p class="note"><b>高炉</b>　貝殻を焼成窯で石灰に加工し、鉄鉱石・木炭と合わせて銑鉄を作ります。連続加工で「送風待ち」と出たらふいごを踏みます。</p>
         <p class="note"><b>製錬炉</b>　耐火レンガ4・ふいご・煙突・鉧で製錬炉を作ります。鉄鉱石と木炭から鉄塊へ。石槌で鉄板、木炭を加えて鋼に加工します。R で鉧から鉄塊を作ることもできます。</p>
+        <p class="note"><b>船を浮かべる</b>　水面を狙い H または「船・船室」。自由に組んだ木の甲板に立ち、H で出航。WASD かスティックで進み、H か「停泊」で降ります。収納箱と漁網で船上の漁もできます。</p>
         <p class="note"><b>海と地底</b>　出発地点の南の崖から海へ。Space で浮上、C で潜水。群島図の「海と地底」で潮見坑の位置を確認できます。海面は Y 63、岩盤は Y −64。メニューから島へ戻れます。</p>
         <p class="note"><b>宇宙へ飛ぶ</b>　高度80から宇宙。試験艇を建造して充電したら、H または船室の「宇宙へ自動上昇」。移動操作で手動に戻ります。H から元の島へ自動帰航できます。</p>
         <p class="note"><b>手動操縦</b>　H で一人乗りの試験艇を建造。充電して空気を20%以上にし、船室で地上電源を切り離して操縦開始。Space / C で上下、WASD で前後左右、V で船内外の視点を切り替えます。帰航は H。自作船は操縦盤・空気循環器・星晶推進器・船内電源を同じ銅配線へつなぎます。</p>
@@ -352,6 +354,8 @@
 <script src="src/nature-art.js"></script>
 <script src="src/sky-ui.js"></script>
 <script src="src/music.js"></script>
+<script src="src/marine.js"></script>
+<script src="src/marine-ui.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>
