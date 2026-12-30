@@ -2,7 +2,7 @@
 'use strict';
 const turfSide=54,logEnd=55,flat=56,shelfCap=57,boxLid=58,clockCap=59,
   padSide=60,grate=61,flue=62,flowerTop=1023;
-const lampTint=id=>id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
+const lampTint=id=>id===NACRE_LAMP?[.44,1.18,1.12]:id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
   id===STAR_LAMP?[.58,.41,1.3]:id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
 const atlas=document.createElement('canvas');
 atlas.width=128; atlas.height=2048;
@@ -147,10 +147,16 @@ function materialArt(id,rect,edge){
     }
     return;
   }
-  if(wildSources[id]||byCategory['漁業・養殖'].includes(id)||byCategory['自然の恵み'].includes(id)&&!isDish(id)){
+  if(wildSources[id]||byCategory['水産加工'].includes(id)||byCategory['漁業・養殖'].includes(id)||byCategory['自然の恵み'].includes(id)&&!isDish(id)){
     r(0,0,16,16,c);edge(0,0,16,16,d);
     const leaf='#54963e',shadow='#235042';
-    if(s==='shoal'||s==='seabed'||s==='algae'){
+    if(s==='inlay'){
+      r(0,0,16,16,'#25405a');
+      for(let i=0;i<16;i++)for(let j=0;j<16;j++){
+        const n=Math.abs(i-7.5)+Math.abs(j-7.5);
+        if(n===6||n===8||n===2)r(i,j,1,1,[c,h,'#ffcfa1','#fffdd7'][(i+j*2)%4]);
+      }
+    }else if(s==='shoal'||s==='seabed'||s==='algae'){
       r(1,1,14,14,'#234a5e');r(1,2,14,1,'#427b91');
       if(s==='shoal'){
         const kind=catchKinds[id],long=kind==='eel';
@@ -446,7 +452,7 @@ function materialArt(id,rect,edge){
     return;
   }
   if(isDish(id)){
-    const plate=s==='fried';
+    const plate=['fried','grill','roll'].includes(s);
     r(0,0,16,16,'#233846');
     for(let y=4;y<=13;y++){
       const w=plate?(y<6||y>11?5:7):y<10?7:15-y;
@@ -461,6 +467,15 @@ function materialArt(id,rect,edge){
     else if(s==='ball'){r(5,3,6,9,c);r(3,6,10,6,c);r(6,9,4,4,'#264238');}
     else if(s==='yam'){r(3,6,10,5,c);r(5,5,6,7,c);r(4,7,3,3,'#ffcf65');}
     else if(s==='bread'){r(3,5,10,6,c);for(let x=4;x<=10;x+=3)r(x,6,1,3,d);}
+    else if(s==='grill'){
+      r(2,6,12,5,'#efe7ba');r(3,6,9,4,c);r(11,7,2,2,c);r(13,6,1,4,c);r(4,7,1,1,ink);
+      for(const x of [6,8,10])r(x,6,1,3,d);r(12,10,2,1,'#6fa232');
+    }else if(s==='riceSea'){
+      r(2,4,12,5,'#fff3cf');for(const x of [2,6,10]){r(x,4,4,4,c);r(x,4,4,1,h);r(x,7,4,1,d);}
+      for(const x of [3,7,11])r(x,5,1,2,'#365845');
+    }else if(s==='roll'){
+      for(const x of [1,6,11]){r(x,5,5,6,'#143442');r(x+1,5,3,4,'#fff2dd');r(x+2,6,2,2,c);}
+    }
     else if(id===FRIED_EGG)bandEgg();
     else if(s==='dessert'){r(5,3,6,7,c);r(5,3,6,2,'#9d4c24');}
     else for(let k=0;k<5;k++)r(3+(k*7+id)%10,6+(k+id)%3,2,2,['#fff7bd','#4c9850','#ad4b22'][k%3]);

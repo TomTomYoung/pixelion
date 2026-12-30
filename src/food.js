@@ -20,7 +20,7 @@ function beginMeal(effect,seconds,second=null){
 function mealActive(effect){return mealTime>0&&!!effect&&(mealEffect===effect||secondEffect===effect);}
 function servingWare(id){
   if(forms[id]==='cup')return TEACUP;
-  return id===SOUP||forms[id]==='stew'||id===age.riceBall||id===age.friedRice?BOWL:PLATE;
+  return id===SOUP||forms[id]==='riceSea'||forms[id]==='stew'||id===age.riceBall||id===age.friedRice?BOWL:PLATE;
 }
 function servedNearby(id){
   const ware=servingWare(id);

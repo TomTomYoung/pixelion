@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('542 items in 31 groups, with 380 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,31);
+testGame('570 items in 33 groups, with 392 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,33);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,542);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,380);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,570);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,392);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,443);
+  assert.equal(recipes.length,471);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -3707,4 +3707,25 @@ testGame('Fishery: conveyor feeds a pen and a handler exports one real harvest a
     fetchParcel(arm);assert.equal(arm.parcel,catchIds.tuna);assert(sendParcel(arm));clearParcel(arm);
   }
   assert.equal(freightMass(pen),0);assert.equal(boxTotal(index(x+2,0,z)),3);
+});
+
+testGame('Seafood: every species has a use, catches feed legacy recipes, board consumes once, new meals and lights',()=>{
+  const h={x:60,y:45,z:80};setBlock(60,45,80,FISH_BOARD);
+  for(const [kind,id] of Object.entries(catchIds)){
+    assert(production.rows[id].uses.length,kind);
+    const out=schoolFish.includes(kind)?FISH:['clam','oyster'].includes(kind)?SHELL:0;
+    belt[chosen]=id;inventory[id]=1;const n=inventory[out];gatherNature(h);gatherNature(h);
+    assert.equal(inventory[id],out?0:1);if(out)assert.equal(inventory[out],n+1);
+    assert.equal(get(60,45,80),FISH_BOARD);
+  }
+  assert.equal(aquaticMeals.length,16);assert.equal(Object.keys(dishes).length,47);
+  for(const id of aquaticMeals){
+    inventory[id]=1;assert(eatDish(id));assert.equal(inventory[id],0);
+    assert.equal(mealTime,dishes[id].seconds);assert.equal(mealEffect,dishes[id].effect);
+    assert.equal(servingWare(id),['stew','riceSea'].includes(forms[id])?BOWL:PLATE);
+  }
+  setBlock(60,45,80,SOIL);inventory[FISH_MANURE]=1;belt[chosen]=FISH_MANURE;gatherNature(h);
+  assert.equal(get(60,45,80),SOIL_RICH);assert.equal(inventory[FISH_MANURE],0);
+  setBlock(60,46,80,NACRE_LAMP);assert(litBlocks.has(index(60,46,80)));
+  assert(storeGame());restoreGame();assert.equal(mealEffect,'speed');assert.equal(mealTime,100);
 });

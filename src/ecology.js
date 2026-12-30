@@ -52,7 +52,11 @@ function nearbyFlora(x,z){
 function improvement(h,id=belt[chosen]){
   if(!h||h.panel||cropUnderAim(h)||isBurning(h)||!free&&!inventory[id])return null;
   const t=get(h.x,h.y,h.z);
-  if(id===HUMUS&&t===SOIL)return {to:SOIL_RICH,id,label:'土を培養土に改良'};
+  if(t===FISH_BOARD){
+    const kind=catchKinds[id],out=schoolFish.includes(kind)?FISH:['clam','oyster'].includes(kind)?SHELL:0;
+    if(out)return {id,out,label:materials[id][0]+'を下処理'};
+  }
+  if((id===HUMUS||id===FISH_MANURE)&&t===SOIL)return {to:SOIL_RICH,id,label:'土を培養土に改良'};
   if(id===VARNISH&&t===WOOD)return {to:SEAL_BOARD,id,label:'木板を防水板に改修'};
   if(id===GLOW_DUST&&t===LANTERN)return {to:FIREFLY_LAMP,id,label:'角ランタンを蛍の吊り灯に改修'};
   return null;
@@ -61,6 +65,7 @@ function foraging(h){
   if(!h||h.panel)return null;
   const {x,y,z}=h,k=heatKey(h),id=get(x,y,z),upgrade=improvement(h);
   if(upgrade)return upgrade;
+  if(id===FISH_BOARD)return {label:'魚・イカかアサリ・カキを持って下処理'};
   if(naturalStation(id))return {label:id===APIARY?'養蜂箱を調べる':'集水鉢を調べる',station:true};
   if(grazeDrops.has(k))return {label:'ふんを拾う',drop:true,id:DROPPINGS};
   const kind=patchAt(x,y,z);
@@ -75,6 +80,10 @@ function foraging(h){
 function gatherNature(h){
   const a=foraging(h);if(!a)return '';
   const k=heatKey(h);
+  if(a.out){
+    if(!free){inventory[a.id]--;inventory[a.out]++;}
+    return materials[a.id][0]+' → '+materials[a.out][0]+(free?'':' ＋1');
+  }
   if(a.to){
     if(!free)inventory[a.id]--;
     setBlock(h.x,h.y,h.z,a.to);

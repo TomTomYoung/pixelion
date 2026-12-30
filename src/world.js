@@ -90,7 +90,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化','地質・加工','採集素材','自然の恵み','魚介・海藻','漁業・養殖'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化','地質・加工','採集素材','自然の恵み','魚介・海藻','漁業・養殖','水産加工','川と海の料理'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -713,6 +713,40 @@ const TRAP_NET=product('trapNet','定置網','38769a','netPen',1,[[NET,2],[BAMBO
   ALGA_LINE=product('algaLine','海藻の養殖縄','579057','rack',2,[[ROPE,2],[BAMBOO,2]],'自然の水面に置き、藻を1個付けて日中に育てる'),
   FISH_FEED=product('fishFeed','養魚飼料','bd8d44','grainFeed',6,[[WHEAT,2],[FISH,1]],'魚の生け簀の1回分。魚を入れてから補給');
 const fishWorks=id=>[TRAP_NET,FISH_PEN,SHELL_BED,ALGA_LINE].includes(id);
+family='水産加工';
+const FISH_BOARD=product('fishBoard','魚の下処理台','b67d4b','grainBoard',1,[[WOOD,2],[SHELL_KNIFE,1]],'魚・イカか貝を手に持って R で魚や貝殻に戻す'),
+  SEA_SALT=product('seaSalt','調理塩','f8f2e4','soil',6,[[HALITE,1]],'川魚の塩焼きや干物に使う',[MALLET]),
+  BROTH_BASE=product('seaStock','昆布だし','d2b96d','jar',4,[[catchIds.kelp,1],[RAIN_JAR,1]],'汁物や炊き込みご飯に使う',[POT,CAMP]),
+  MISO_PASTE=product('misoPaste','みそ','b07141','jar',4,[[SOY,2],[SEA_SALT,1]],'みそ汁とみそ煮に使う',[POT]),
+  NORI_SHEET=product('noriSheet','焼き海苔','273e3a','weave',4,[[catchIds.laver,1]],'巻き物や丼に使う',[PAN,CAMP]),
+  SQUID_INK=product('squidInk','イカ墨','2f3153','jar',3,[[catchIds.squid,1]],'料理と染め物に使う',[SHELL_KNIFE]),
+  BLACK_SAIL=product('blackSail','墨染めの帆布','35475a','weave',4,[[SQUID_INK,1],[CLOTH,2]],'白い縫い目が入った濃紺の布'),
+  NACRE=product('nacre','螺鈿片','9fe3de','ice',4,[[catchIds.oyster,1],[SHELL,1]],'カキと貝殻から作る装飾材',[SHELL_KNIFE]),
+  NACRE_TILE=product('nacreTile','螺鈿の壁板','69bfc5','inlay',4,[[NACRE,2],[DARK,2]],'貝の光沢を生かした壁板'),
+  NACRE_LAMP=product('nacreLamp','潮騒の灯り','6cded7','glowJar',2,[[NACRE,2],[GLOW_DUST,1],[PANE,1]],'淡い青緑の光で夜の畑を照らす'),
+  FISH_MANURE=product('fishManure','魚かす肥料','766749','soil',4,[[catchIds.sardine,1],[LITTER,1]],'持って R で土を培養土へ改良',[MALLET]),
+  FISH_FLAKE=product('fishFlake','サバ節','9e533d','grainBoard',3,[[catchIds.mackerel,1],[SEA_SALT,1]],'汁物に使う燻製の魚',[CAMP]);
+family='川と海の料理';
+const aquaticMeals=[];
+function catchDish(key,name,tone,shape,cost,ware,effect,time,output=2){
+  aquaticMeals.push(dish(key,name,tone,shape,output,cost,ware,effect,time));
+}
+catchDish('saltAyu','アユの塩焼き','ddb454','grill',[[catchIds.ayu,1],[SEA_SALT,1]],PAN,'speed',80);
+catchDish('smokeTrout','ヤマメの燻製','ae6641','grill',[[catchIds.trout,1],[SEA_SALT,1],[FUEL,1]],PAN,'guard',100);
+catchDish('carpSoup','鯉こく','ba7041','stew',[[catchIds.carp,1],[MISO_PASTE,1]],IRON_POT,'swim',110);
+catchDish('eelRice','うな丼','97442c','riceSea',[[catchIds.eel,1],[RICE,1],[SUGAR,1]],PAN,'jump',125);
+catchDish('bassRoast','スズキの香草焼き','e6ba79','grill',[[catchIds.bass,1],[SPICE,1]],PAN,'speed',95);
+catchDish('sardineSoup','イワシのつみれ汁','ceb58c','stew',[[catchIds.sardine,1],[BROTH_BASE,1],[FLOUR,1]],POT,'guard',115,3);
+catchDish('riceBream','鯛めし','f49773','riceSea',[[catchIds.bream,1],[RICE,2],[BROTH_BASE,1]],POT,'glow',130,3);
+catchDish('misoSaba','サバのみそ煮','a26336','grill',[[catchIds.mackerel,1],[MISO_PASTE,1]],IRON_POT,'swim',135);
+catchDish('tunaRoll','鉄火巻き','c8444c','roll',[[catchIds.tuna,1],[RICE,1],[NORI_SHEET,1]],POT,'speed',115,3);
+catchDish('inkRice','イカ墨ご飯','434465','riceSea',[[SQUID_INK,1],[RICE,1],[catchIds.squid,1]],POT,'glow',145);
+catchDish('crabFry','サワガニの唐揚げ','e3723d','fried',[[catchIds.crab,1],[SOY_OIL,1]],PAN,'jump',90);
+catchDish('clamMiso','アサリのみそ汁','a87b42','stew',[[catchIds.clam,1],[MISO_PASTE,1],[catchIds.wakame,1]],POT,'swim',120,3);
+catchDish('oysterFry','カキフライ','d49833','fried',[[catchIds.oyster,1],[FLOUR,1],[SOY_OIL,1]],PAN,'guard',105);
+catchDish('prawnRice','エビ天丼','ef9d47','riceSea',[[catchIds.shrimp,1],[RICE,1],[FLOUR,1],[SOY_OIL,1]],PAN,'jump',135);
+catchDish('urchinRice','ウニ丼','ffa529','riceSea',[[catchIds.urchin,1],[RICE,1],[NORI_SHEET,1]],POT,'glow',120);
+catchDish('greenSoup','カワノリのお吸い物','689447','stew',[[catchIds.green,1],[FISH_FLAKE,1],[RAIN_JAR,1]],IRON_POT,'speed',100,3);
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -744,7 +778,7 @@ const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FA
 const collectible = id => processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ICE_GLASS && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
-const lightSource = id => id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
+const lightSource = id => id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
@@ -1432,4 +1466,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
