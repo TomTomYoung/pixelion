@@ -397,7 +397,7 @@ function controlArt(g,d){
 
 // Local X points to the exit. Draw the actual item's atlas tile on each parcel.
 function freightArt(g,d){
-  const [a,,b]=facesAround[parcelExit(d)],x=d.x+.5,z=d.z+.5;
+  const [a,,b]=facesAround[mainExit(d)],x=d.x+.5,z=d.z+.5;
   const box=(u,y,v,w,h,l,color,lit=0)=>g.cuboid(x+a*u-b*v,d.y+y,z+b*u+a*v,a?w:l,h,a?l:w,color,0,lit);
   const lamp=d.blocked?'#ff7043':lineEnabled(d)?'#7af4b4':'#778399';
   const trim=materials[d.id][1];
@@ -423,8 +423,15 @@ function freightArt(g,d){
     box(u,.469,0,.131,.079,.72,'#64768a');
   }
   for(let i=-2;i<=2;i++)box(.234-.075*Math.abs(i),.523,.079*i,.095,.025,.078,'#ffe091',1);
+  if(d.id===SORTER){
+    const side=d.left?-1:1;
+    box(0,.542,.412*side,.58,.055,.169,trim);
+    for(let i=-2;i<=2;i++)box(i*.065,.58,(.42-.064*Math.abs(i))*side,.071,.031,.062,'#92ffe6',1);
+    box(0,.62,-.396*side,.19,.23,.15,d.filterId?materials[d.filterId][1]:'#364657');
+  }
   if(d.parcel){
-    const u=.72*(d.travel/parcelSeconds-.5),center=[x+a*u,d.y+.724,z+b*u];
+    const u=.72*(d.travel/parcelSeconds-.5),[dx,,dz]=u>0?facesAround[parcelExit(d)]:[a,0,b];
+    const center=[x+dx*u,d.y+.776,z+dz*u];
     faces.forEach(([n,e,f,tone],i)=>{
       const pts=corners.map(([s,t])=>center.map((v,k)=>v+.19*(n[k]+s*e[k]+t*f[k])));
       g.quad(pts,tileFor(d.parcel,i),[tone,tone,tone]);
