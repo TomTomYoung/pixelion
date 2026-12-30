@@ -108,6 +108,7 @@ class BoundaryGrid {
     if(error)return error;
     const face={kind:kit.kind,pass:{...kit.pass},button:kit.button?.slice()||null,parent};
     if(kit.paidButton&&face.button)face.paidButton=true;
+    if(kit.hinge&&validHinge(kit.hinge)&&parent===loose)face.hinge={...kit.hinge};
     this.panels.set(key,face);
     for(const claim of claims)this.claim(...claim);
     this.rev++;
@@ -117,6 +118,7 @@ class BoundaryGrid {
   take(key) {
     const face=this.panels.get(key);
     if(!face)return null;
+    if(face.hinge)unpinLeaf(key,this);
     const kit=panelKit(face.kind),slots=squareSlots(key);
     kit.pass={...face.pass};kit.button=face.button?.slice()||null;
     if(face.paidButton)kit.paidButton=true;
@@ -196,7 +198,7 @@ class BoundaryGrid {
     const rows=r=>Array.isArray(r)?r.filter(Array.isArray):[];
     for(const [k,f] of rows(data.panels)){
       if(!validSlot(k)||!f||typeof f.parent!=='string')continue;
-      const kit={...panelKit(f.kind),pass:airDefaults(f).pass,button:f.button,paidButton:f.paidButton};
+      const kit={...panelKit(f.kind),pass:airDefaults(f).pass,hinge:f.hinge,button:f.button,paidButton:f.paidButton};
       if(validKit(kit))this.attach(k,kit,f.parent);
     }
     for(const group of ['edges','points'])for(const [key,type,owners,paid] of rows(data[group])){
@@ -206,6 +208,7 @@ class BoundaryGrid {
         (owner===loose || owner.startsWith('B:') || (owner.startsWith('F:') && this.panels.has(owner.slice(2)))))
         this.claim(this[group],key,type,owner,Array.isArray(paid)&&paid.includes(owner));
     }
+    for(const [k,f] of this.panels)if(f.hinge&&!leafMembers(k,this).length)delete f.hinge;
     if(Array.isArray(data.rack))this.rack=data.rack.map(airDefaults).filter(validKit);
   }
 }

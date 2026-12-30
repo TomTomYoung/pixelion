@@ -7,7 +7,8 @@ const buildFaces=[FENCE,BOARD,WINDOW,BARS,OAK_WINDOW,STEEL_WINDOW];
 const buildShapes={
   house:['小屋',5,4,3], floor:['床',5,4,1], wall:['壁',5,1,3],
   post:['柱',1,1,4],frame:['骨組み',5,4,4],stairs:['階段',2,5,1],
-  roof:['切妻屋根',5,4,1],bridge:['橋',3,6,1],panel:['柵・窓',5,1,1]
+  roof:['切妻屋根',5,4,1],bridge:['橋',3,6,1],panel:['柵・窓',5,1,1],
+  door:['開き戸',1,1,2],lift:['跳ね橋',2,3,1],sluice:['水門',2,1,2]
 };
 const buildThemes=[
   ['赤瓦',BRICK,WOOD,WHITE,PANE,TILE],['桜の家',PARQUET,SAKURA,WHITE,LATTICE,DARK],
@@ -15,6 +16,9 @@ const buildThemes=[
 ];
 const buildDirections=[[0,-1],[1,0],[0,1],[-1,0]];
 function buildLimits(kind){
+  if(kind==='door')return [[1,1],[1,1],[1,4]];
+  if(kind==='lift')return [[1,6],[1,6],[1,1]];
+  if(kind==='sluice')return [[1,6],[1,1],[1,5]];
   if(kind==='house')return [[5,13],[4,12],[3,8]];
   if(kind==='frame')return [[3,16],[3,16],[2,16]];
   if(kind==='roof')return [[3,16],[1,16],[1,1]];
@@ -31,6 +35,7 @@ function blueprint(data={}){
     material:buildMaterials.includes(data?.material)?data.material:kind==='roof'?TILE:kind==='wall'?WHITE:WOOD,
     face:buildFaces.includes(data?.face)?data.face:FENCE,
     theme:buildThemes[data?.theme]&&Number.isInteger(data.theme)?data.theme:0,
+    door:data?.door===true,flip:data?.flip===true,metal:data?.metal===true,
     rail:data?.rail!==false,opening:data?.opening===true};
 }
 function buildBearing(){
@@ -84,8 +89,26 @@ function planBuild(spec,origin){
     clearance.push(pos);
     if(!valid(pos)||solid(get(...pos)))block(pos,'通り道が塞がっています');
   }
+  function leaf(style,anchor,width,length){
+    const metal=plan.metal&&kind!=='house';
+    for(const item of hingedPanels(style,anchor,turn,width,length,plan.flip,metal)){
+      const {pos,key,kit}=item;
+      const issue=details.checkPanel(key,kit);
+      if(!valid(pos)||!validSlot(key))block(pos,'建築範囲の外です');
+      else if(solid(get(...pos)))block(pos,'地形・建物と重なります');
+      else if(blocksBody(key))block(pos,'自分と重なります');
+      else if(occupied(pos))block(pos,'生き物がいます');
+      else if(issue)block(pos,issue);
+      panels.push(item);charge(WOOD);
+      if(metal&&!kit.hinge.j)charge(IRON);
+    }
+  }
   const [,base,beam,wall,glass,roof]=buildThemes[theme];
-  for(let i=0;i<w;i++)for(let j=0;j<d;j++){
+  if(kind==='house'&&plan.door)leaf('door',at(center,0,1),1,2);
+  if(['door','lift','sluice'].includes(kind)){
+    const [x,z]=buildDirections[turn];
+    leaf(kind,at((x||-z)>0?0:w-1,0,0),w,kind==='lift'?d:h);
+  }else for(let i=0;i<w;i++)for(let j=0;j<d;j++){
     const pos=y=>at(i,j,y),side=i===0||i===w-1,end=j===0||j===d-1;
     const ridge=Math.min(i,w-1-i);
     if(kind==='house'){

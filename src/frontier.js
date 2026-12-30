@@ -422,8 +422,8 @@ function hitArrow(a,h){
   }else if(h.panel){
     const f=details.panels.get(h.panel),[axis,...base]=gridParts(h.panel);
     if(effect==='switch'&&f?.button&&panelAxes[axis].every((k,i)=>Math.abs(a.p[k]-base[k]-f.button[i])<=.14)){
-      const error=changePass(h.panel,'person');
-      message=error||('スイッチ　'+(f.pass.person?'人を通す':'人を止める'));
+      const error=f.hinge?swingLeaf(h.panel):changePass(h.panel,'person');
+      message=error||(f.hinge?'蝶番を動かしました':'スイッチ　'+(f.pass.person?'人を通す':'人を止める'));
     }else message=panelKinds[f.kind]+'で止まりました';
   }else if((effect==='fire'||effect==='ice')&&hearths.includes(h.id)){
     message=!fireState(h,effect==='fire')?'燃料切れ　薪か木炭が必要です':materials[h.id][0]+(effect==='fire'?'に点火しました':'を消火しました');

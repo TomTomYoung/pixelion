@@ -22,6 +22,8 @@ function inspectHull(a,b){
     const [axis,...v]=gridParts(k);
     if(face.parent===loose?within(v,i=>+(i===axis)):owns(face.parent))panels.set(k,face);
   }
+  for(const [key,f] of panels)if(f.hinge&&leafMembers(key).some(m=>!panels.has(m.key)))
+    return {error:'蝶番でつながる面をすべて選んでください'};
   for(const [group,map] of [['edges',edges],['points',points]])for(const [k,part] of details[group]){
     const [axis,...v]=gridParts(k);
     const selected=[...part.parents].filter(p=>p===loose?within(v,i=>+(i!==axis)):owns(p));
