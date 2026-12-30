@@ -10,6 +10,7 @@ const parcelExit=d=>d.id===SORTER&&d.filterId&&d.parcel===d.filterId?sortExit(d)
 const beltPort=(d,i)=>isGatherer(d.id)||isWorkshop(d.id)||mainExit(d)===i||d.id===SORTER&&sortExit(d)===i;
 const beltDrive=d=>isGatherer(d.id)||d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||isWorkshop(d.id);
 function freightMass(d){
+  if(fishWorks(d?.id))return (d.binCount||0)+(d.spawnId?1:0)+(d.fed?1:0);
   if(d?.binCount)return d.binCount;
   if(d?.id===THRUSTER)return d.propellant||0;
   if(isWorkshop(d?.id))return workMass(d);
@@ -114,6 +115,7 @@ function handlerAccepts(d,id){
   if(d.fuelMode)return fuelTime.has(id)&&needsFuel(next);
   if(next.id===THRUSTER)return id===PROPELLANT&&propellantRoom(next.device)>0;
   if(isFurnace(next.id))return heatAccepts(next.device,id);
+  if(fishWorks(next.id))return farmAccepts(next.device,id);
   if(next.id===FARM)return acceptsSeed(next.device,id);
   if(isGatherer(next.id))return false;
   if(isWorkshop(next.id))return acceptsPart(next.device,id);
@@ -127,6 +129,10 @@ function fetchParcel(d){
   const src=freightNext(d,mainExit(d)^1);
   if(!src)return;
   if(isBox(src.id))return pullStorage(d,src,id=>handlerAccepts(d,id));
+  if(fishWorks(src.id)&&src.device?.binCount){
+    const tank=src.device;
+    if(handlerAccepts(d,tank.binId)&&putParcel(d,tank.binId)&&!--tank.binCount)tank.binId=0;
+  }
   if(isFurnace(src.id)){
     const h=src.device.heat;
     if(h?.auto&&h.ready){
@@ -150,6 +156,7 @@ function sendParcel(d){
   if(d.fuelMode)return takeFuel(next,d.parcel);
   if(id===THRUSTER)return d.parcel===PROPELLANT&&addPropellant(device,1)===1;
   if(isFurnace(id))return receiveHeat(device,d.parcel);
+  if(fishWorks(id))return addFarmInput(device,d.parcel);
   if(id===FARM)return receiveSeed(device,d.parcel);
   if(isWorkshop(id))return receivePart(device,d.parcel);
   if(d.id===HANDLER&&processing[id]){

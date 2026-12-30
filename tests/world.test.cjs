@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('518 items in 29 groups, with 356 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,29);
+testGame('542 items in 31 groups, with 380 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,31);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,518);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,356);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,542);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,380);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,438);
+  assert.equal(recipes.length,443);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -3646,4 +3646,65 @@ testGame('Water: harvesting one school leaves distant schools intact, persists a
   assert.equal(waterCount(w),1);tickWaters(120);assert.equal(waterCount(w),8);
   setBlock(65,45,88,WATER);assert.equal(wetColumn(65,45,88).zone,'canal');
   assert(!waterLife(wetColumn(65,45,88)).fish);
+});
+
+testGame('Fishery: species, rod, carried net, spear stock, ebb-tide doubles shellfish and hand harvest saves',()=>{
+  let w;
+  for(let x=1;x<140&&!w;x++)for(let z=1;z<140&&!w;z++){
+    const h=wetColumn(x,-1,z);
+    if(h&&h.depth<=4&&get(x,0,z)===AIR&&waterLife(h).floor==='clam')w=h;
+  }
+  setHour(6);Object.assign(player,{x:w.x+.5,y:0,z:w.z+.5,yaw:0,pitch:-1.57});
+  const a=bottomCatch();assert.equal(a.id,catchIds.clam);harvestBed(a);
+  assert.equal(inventory[catchIds.clam],2);assert(!bottomCatch());
+  const id=catchIds[waterLife(w).fish];inventory[NET]=1;
+  useNewTool(ROD);assert.equal(inventory[id],3);assert.equal(waterCount(w),5);
+  assert(storeGame());restoreGame();assert.equal(fishDelay,4);assert.equal(waterCount(w),5);assert(!bottomCatch());
+  fishDelay=0;catchFish(SPEAR,w);assert.equal(inventory[id],4);assert.equal(waterCount(w),4);
+  tickNature(101);assert.equal(bottomCatch().id,catchIds.clam);
+});
+testGame('Fishery: net stops on a species change, respects a floor panel and a full inventory, farm saves and refunds',()=>{
+  let w;
+  for(let x=1;x<140&&!w;x++)for(let z=1;z<140&&!w;z++){
+    const h=wetColumn(x,-1,z);
+    if(h&&h.zone==='reef'&&h.depth>=3&&get(x,0,z)===AIR)w=h;
+  }
+  const {x,z}=w,k=index(x,0,z);
+  setBlock(x,0,z,TRAP_NET);setHour(12);tickNature(20);
+  let d=devices.get(k);assert.equal(d.binCount,1);assert(!dig(d));setHour(22);
+  tickNature(20);assert.equal(d.binCount,1);
+  useFishery(d);const key=gridSide([x,0,z],1,false);
+  assert.equal(details.attach(key,panelKit('board')),'');tickNature(60);assert(!d.binCount);
+  details.take(key);tickNature(120);assert.equal(d.binCount,6);assert.equal(d.binId,catchIds.squid);
+  useFishery(d);assert.equal(inventory[catchIds.squid],6);
+  setBlock(x,0,z,FISH_PEN);d=devices.get(k);
+  assert(!farmAccepts(d,catchIds.trout));assert(!farmAccepts(d,catchIds.wakame));
+  belt[chosen]=catchIds.squid;useFishery(d);tickNature(60);assert(!d.grow);
+  inventory[FISH_FEED]=1;belt[chosen]=FISH_FEED;useFishery(d);assert(!inventory[FISH_FEED]);
+  tickNature(37);assert(storeGame());restoreGame();d=devices.get(k);assert.equal(d.grow,37);
+  tickNature(23);assert.equal(d.binCount,3);useFishery(d);assert.equal(inventory[catchIds.squid],8);
+  belt[chosen]=catchIds.squid;useFishery(d);belt[chosen]=NET;useFishery(d);
+  assert.equal(inventory[catchIds.squid],8);assert.equal(freightMass(d),0);
+  for(const [gear,seed,n] of [[SHELL_BED,catchIds.oyster,3],[ALGA_LINE,catchIds.kelp,4]]){
+    setBlock(x,0,z,gear);d=devices.get(k);assert(addFarmInput(d,seed));tickNature(75);
+    if(gear===ALGA_LINE){assert(!d.binCount);setHour(10);tickNature(40);}
+    assert.equal(d.binCount,n);assert.equal(d.binId,seed);
+  }
+});
+testGame('Fishery: conveyor feeds a pen and a handler exports one real harvest at a time',()=>{
+  let x=4,z=4;
+  for(;x<137;x++){
+    const w=wetColumn(x,-1,z);
+    if(w&&w.zone==='sea')break;
+  }
+  const at=(i,id)=>{setBlock(x+i,0,z,id);return devices.get(index(x+i,0,z));};
+  const src=at(-1,CONVEYOR),pen=at(0,FISH_PEN),arm=at(1,HANDLER);at(2,CHEST);
+  for(const id of [catchIds.tuna,FISH_FEED]){
+    assert(putParcel(src,id));assert(sendParcel(src));clearParcel(src);
+  }
+  tickNature(60);assert.equal(pen.binCount,3);
+  for(let i=0;i<3;i++){
+    fetchParcel(arm);assert.equal(arm.parcel,catchIds.tuna);assert(sendParcel(arm));clearParcel(arm);
+  }
+  assert.equal(freightMass(pen),0);assert.equal(boxTotal(index(x+2,0,z)),3);
 });

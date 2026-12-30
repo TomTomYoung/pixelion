@@ -1,19 +1,7 @@
 'use strict';
 // Water is sampled from the actual vertical run, including a dive from below
 // the surface. The river flag, not the elevation alone, identifies an estuary.
-const waterNames={sea:'沖合',reef:'沿岸',mouth:'河口',run:'川',pool:'池・湖',canal:'人工水路'};
-const fauna={
-  trout:['ヤマメ','#82b7cb','run'],ayu:['アユ','#8cb385','run pool'],
-  carp:['コイ','#e38a42','pool run'],eel:['ウナギ','#525678','pool mouth run'],
-  bass:['スズキ','#74c8d4','mouth reef'],sardine:['イワシ','#4999dd','reef mouth sea'],
-  bream:['マダイ','#f97569','reef'],mackerel:['サバ','#3eb2ad','sea reef'],
-  tuna:['マグロ','#30558d','sea'],squid:['イカ','#de9ac0','sea reef'],
-  crab:['サワガニ','#eb7133','run pool'],clam:['アサリ','#d5aa82','reef mouth'],
-  oyster:['カキ','#8a94a2','reef mouth'],shrimp:['エビ','#ff967f','reef mouth'],
-  urchin:['ウニ','#6a407a','reef'],green:['カワノリ','#579f38','run pool'],
-  laver:['海苔','#604064','mouth reef'],wakame:['ワカメ','#349867','reef'],
-  kelp:['昆布','#789332','reef sea']
-};
+const waterNames={...habitatNames,canal:'人工水路'};
 const waterWell=(x,y,z)=>get(x,y,z)===WATER;
 function wetColumn(x,y,z){
   if(!waterWell(x,y,z)||planet?.zone(x))return null;
@@ -115,4 +103,126 @@ function nearbyWater(eye){
     if(w&&w.zone!=='canal')cells.push(w);
   }
   wetCache={stamp,cells};return cells;
+}
+
+// bottom harvest is a separate action from rod/spear. Never reach through
+// a grate or the floor of a second pool when diving below a jetty.
+function bottomCatch(){
+  const w=waterAim();if(!w)return null;
+  const kind=waterHarvest(w);if(!kind)return null;
+  const from=eyePos(),to=[w.x+.5,w.bed+.17,w.z+.5];
+  const dist=Math.hypot(...to.map((v,i)=>v-from[i]));
+  if(dist>reach||!clearSight(from,to,'edit'))return null;
+  const id=catchIds[kind];
+  return {w,id,label:materials[id][0]+'を採る'};
+}
+function harvestBed(a){
+  const life=waterLife(a.w),extra=['clam','oyster'].includes(life.floor)&&life.tide==='干潮';
+  if(!free)inventory[a.id]+=extra?2:1;
+  regrowth.set(waterBase(a.w),seaGreens.includes(catchKinds[a.id])?75:100);
+  return materials[a.id][0]+(free?'を採集しました':' ＋'+(extra?2:1));
+}
+function farmWater(d){
+  if(!canFlow([d.x,d.y,d.z],0))return null;
+  const w=wetColumn(d.x,d.y-1,d.z);
+  return w&&w.zone!=='canal'&&w.top===d.y-1?w:null;
+}
+function farmSpecies(kind){
+  return schoolFish.includes(kind)?FISH_PEN:seaGreens.includes(kind)?ALGA_LINE:SHELL_BED;
+}
+function farmHabitat(d,id){
+  const w=farmWater(d),kind=catchKinds[id];
+  return !!(w&&kind&&fauna[kind][2].split(' ').includes(w.zone)&&
+    farmSpecies(kind)===d.id&&(d.id!==FISH_PEN||w.depth>=2));
+}
+function farmAccepts(d,id){
+  if(!d||d.binCount||d.id===TRAP_NET)return false;
+  if(d.spawnId)return d.id===FISH_PEN&&id===FISH_FEED&&!d.fed;
+  return farmHabitat(d,id);
+}
+function addFarmInput(d,id){
+  if(!farmAccepts(d,id))return false;
+  if(id===FISH_FEED)d.fed=true;else d.spawnId=id;
+  return true;
+}
+function farmPeriod(id){
+  return id===TRAP_NET?20:id===ALGA_LINE?40:id===FISH_PEN?60:75;
+}
+function farmPause(d){
+  const w=farmWater(d);
+  if(!w)return '底面が自然の水面に接するように設置';
+  if(d.id===TRAP_NET){
+    if(d.binCount>=6)return '網がいっぱい';
+    if(!waterCount(w))return '魚群の回復待ち';
+    if(d.binCount&&d.binId!==catchIds[waterLife(w).fish])return '前の魚を回収してください';
+    return '';
+  }
+  if(d.binCount)return '収穫できます';
+  if(!d.spawnId)return waterNames[w.zone]+' ・ '+(d.id===FISH_PEN&&w.depth<2?'水深2以上が必要':'この水域の種苗を1個入れる');
+  if(!farmHabitat(d,d.spawnId))return '育つ水域に移設してください';
+  if(d.id===FISH_PEN&&!d.fed)return '養魚飼料を1個入れる';
+  if(d.id===ALGA_LINE&&(!daylight()||!exposed(d)))return '日光待ち';
+  return '';
+}
+function farmStatus(d){
+  if(d.binCount)return materials[d.binId][0]+' ×'+d.binCount+'　回収';
+  const pause=farmPause(d);
+  const label=d.spawnId?materials[d.spawnId][0]+'　':'';
+  return label+(pause||'あと'+Math.ceil(farmPeriod(d.id)-(d.grow||0))+'秒');
+}
+function useFishery(d){
+  if(!d)return '';
+  const id=belt[chosen];
+  if(d.binCount){
+    const n=d.binCount,item=d.binId;inventory[item]+=n;d.binCount=d.binId=0;
+    return materials[item][0]+' ＋'+n;
+  }
+  if(id===NET&&d.spawnId){
+    inventory[d.spawnId]++;if(d.fed)inventory[FISH_FEED]++;
+    d.spawnId=d.grow=0;d.fed=false;
+    return '種苗と投入済みの飼料を戻しました';
+  }
+  if(farmAccepts(d,id)){
+    if(!inventory[id])return '育てるには実物が必要です';
+    if(addFarmInput(d,id))inventory[id]--;
+  }else if(catchKinds[id]&&!d.spawnId&&d.id!==TRAP_NET){
+    return '種類・水域・水深を確認　'+wildSources[id];
+  }
+  return farmStatus(d);
+}
+function tickFishery(dt){
+  for(const d of devices.values()){
+    if(!fishWorks(d.id)||farmPause(d))continue;
+    d.grow=(d.grow||0)+dt;
+    const period=farmPeriod(d.id);
+    if(d.id===TRAP_NET){
+      const w=farmWater(d);
+      while(d.grow>=period&&(d.binCount||0)<6&&waterCount(w)){
+        d.grow-=period;d.binId=catchIds[waterLife(w).fish];
+        d.binCount=(d.binCount||0)+1;changeShoal(w,1);
+      }
+      if(d.binCount>=6||!waterCount(w))d.grow=0;
+    }else if(d.grow>=period){
+      d.binId=d.spawnId;d.binCount=d.id===ALGA_LINE?4:3;
+      d.grow=d.spawnId=0;d.fed=false;
+    }
+  }
+}
+function saveFishery(){
+  const rows=[];
+  for(const d of devices.values())if(fishWorks(d.id))rows.push([d.key,d.id,d.spawnId,d.fed,d.grow,d.binId,d.binCount]);
+  return rows;
+}
+function loadFishery(rows){
+  if(!Array.isArray(rows))return;
+  for(const row of rows){
+    if(!Array.isArray(row))continue;
+    const [k,id,spawn,fed,grow,bin,n]=row,d=devices.get(k);
+    if(!d||!fishWorks(id)||d.id!==id)continue;
+    const valid=(m,type)=>Number.isInteger(m)&&catchKinds[m]&&farmSpecies(catchKinds[m])===type;
+    if(valid(bin,id===TRAP_NET?FISH_PEN:id)&&Number.isSafeInteger(n)&&n>0){
+      d.binCount=Math.min(n,id===TRAP_NET?6:id===ALGA_LINE?4:3);d.binId=bin;
+    }else if(valid(spawn,id)){d.spawnId=spawn;d.fed=fed===true&&id===FISH_PEN;}
+    if((d.spawnId||id===TRAP_NET)&&Number.isFinite(grow))d.grow=clamp(grow,0,farmPeriod(id)-.001);
+  }
 }

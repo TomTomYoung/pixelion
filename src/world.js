@@ -90,7 +90,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化','地質・加工','採集素材','自然の恵み'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化','地質・加工','採集素材','自然の恵み','魚介・海藻','漁業・養殖'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -170,7 +170,7 @@ const ROPE=product('rope','ロープ','deae62','rope',2,[[CORD,3]]),
   CLOTH=product('cloth','綿布','eae8d6','cloth',2,[[COTTON_YARN,3]]),
   SILK=product('silk','絹糸','ffdfed','rope',3,[[COCOON,1]]),
   NET=product('net','漁網','699bab','net',1,[[HEMP_YARN,2],[WEB,1]]),
-  ROD=implement('rod','釣り竿','76d6e0','rod',[[BAMBOO,1],[HOOK,1],[HEMP_YARN,1]],'水面を狙って魚を釣る'),
+  ROD=implement('rod','釣り竿','76d6e0','rod',[[BAMBOO,1],[HOOK,1],[HEMP_YARN,1]],'釣りで2尾。漁網を携帯すると3尾。Lで水域を調査'),
   BASKET=product('basket','竹籠','dfac6a','net',2,[[BAMBOO,1],[CORD,1]]),
   FISH_OIL=product('fishOil','魚油','daaa34','jar',2,[[FISH,1]],'', [SHELL_KNIFE]),
   HONEY=product('honey','蜂蜜','f8b730','jar',3,[[HIVE,1]]),
@@ -683,6 +683,36 @@ const CATCHER=product('catcher','集水鉢','619bb2','basin',1,[[MUD,2],[ROCK,1]
   POLLEN_CAKE=dish('pollenCake','花粉と蜂蜜の焼き菓子','ffc64e','sponge',3,[[POLLEN,1],[FLOUR,1],[HONEY,1]],PAN,'speed',95),
   RAIN_CLAY=product('rainClay','練り土','ad7254','soil',4,[[RAIN_JAR,1],[MUD,2]],'雨水で練った土壁用の素材'),
   MUD_WALL=product('mudWall','葦入り土壁','ce9668','plaster',5,[[RAIN_CLAY,2],[REED,1]],'ヨシの繊維を混ぜた土壁');
+const fauna={
+  trout:['ヤマメ','#82b7cb','run'],ayu:['アユ','#8cb385','run pool'],
+  carp:['コイ','#e38a42','pool run'],eel:['ウナギ','#525678','pool mouth run'],
+  bass:['スズキ','#74c8d4','mouth reef'],sardine:['イワシ','#4999dd','reef mouth sea'],
+  bream:['マダイ','#f97569','reef'],mackerel:['サバ','#3eb2ad','sea reef'],
+  tuna:['マグロ','#30558d','sea'],squid:['イカ','#de9ac0','sea reef'],
+  crab:['サワガニ','#eb7133','run pool'],clam:['アサリ','#d5aa82','reef mouth'],
+  oyster:['カキ','#8a94a2','reef mouth'],shrimp:['エビ','#ff967f','reef mouth'],
+  urchin:['ウニ','#6a407a','reef'],green:['カワノリ','#579f38','run pool'],
+  laver:['海苔','#604064','mouth reef'],wakame:['ワカメ','#349867','reef'],
+  kelp:['昆布','#789332','reef sea']
+};
+
+const catchIds={},catchKinds={};
+const schoolFish=['trout','ayu','carp','eel','bass','sardine','bream','mackerel','tuna','squid'];
+const seaGreens=['green','laver','wakame','kelp'];
+const habitatNames={sea:'沖合',reef:'沿岸',mouth:'河口',run:'川',pool:'池・湖'};
+for(const [kind,[name,tone,zones]] of Object.entries(fauna)){
+  const shape=schoolFish.includes(kind)?'shoal':seaGreens.includes(kind)?'algae':'seabed';
+  const source=zones.split(' ').map(v=>habitatNames[v]).join('・')+(shape==='shoal'?'で釣るか槍で突く':'の水底で採集');
+  const id=register('water_'+kind,name,tone.slice(1),shape,null,0,null,source);
+  byCategory['魚介・海藻'].push(id);wildSources[id]=source;catchIds[kind]=id;catchKinds[id]=kind;
+}
+family='漁業・養殖';
+const TRAP_NET=product('trapNet','定置網','38769a','netPen',1,[[NET,2],[BAMBOO,3],[ROPE,1]],'自然の水面に置く。20秒ごとに1尾、最大6尾'),
+  FISH_PEN=product('fishPen','魚の生け簀','3eaaa5','netPen',1,[[WOOD,4],[NET,2],[ROPE,1]],'魚と養魚飼料を入れる。水深2以上の適した水域で育つ'),
+  SHELL_BED=product('shellBed','貝と甲殻類の養殖棚','d59a65','rack',1,[[BAMBOO,4],[ROPE,2],[SHELL,1]],'アサリ・カキ・ウニ・エビ・サワガニを養殖'),
+  ALGA_LINE=product('algaLine','海藻の養殖縄','579057','rack',2,[[ROPE,2],[BAMBOO,2]],'自然の水面に置き、藻を1個付けて日中に育てる'),
+  FISH_FEED=product('fishFeed','養魚飼料','bd8d44','grainFeed',6,[[WHEAT,2],[FISH,1]],'魚の生け簀の1回分。魚を入れてから補給');
+const fishWorks=id=>[TRAP_NET,FISH_PEN,SHELL_BED,ALGA_LINE].includes(id);
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -1402,4 +1432,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
