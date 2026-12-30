@@ -88,6 +88,38 @@ function makeGeology(seed,version,ids){
       if(p.shore)p.h=Math.max(level+1,p.h);
     }
   }
+  const kx=206+Math.floor(rand(8,8,12)*65),kz=555+Math.floor(rand(9,8,12)*72);
+  const course=t=>kz+Math.round(9*Math.sin(t/18+phase)+5*Math.sin(t/11));
+  if(version>=7){
+    event(94+Math.floor(rand(8,7)*36),'地下水の侵食','石灰岩の台地に地下河川と鍾乳洞が広がった。');
+    for(const [name,t] of [['吸い込み口',0],['地下湖の上',90],['湧水口',180]])sites.push({x:kx+t,z:course(t),name});
+  }
+  function karst(p){
+    const t=p.x-kx,r=Math.abs(p.z-course(t)),end=Math.max(0,-t,t-180);
+    const w=smooth(bound((55-r-end)/24));
+    if(!w)return;
+    p.h=mix(p.h,27+3*Math.sin(t/17),w);
+    if(w<1)return;
+    p.fault=false;p.kind='石灰岩台地';
+    const width=5+13*Math.exp(-(((t-90)/19)**2))+3*Math.sin(t/13)**2;
+    p.cave={t,r,width,water:7-Math.floor(Math.max(0,Math.min(t,180))/31)};
+    if(Math.min(Math.abs(t),Math.abs(t-180))<=7&&r<6){
+      p.kind=t<90?'吸い込み口':'湧水口';p.color='#2acdcf';p.cave.open=true;
+    }
+  }
+  function grotto(p,a,i){
+    const {t,r,width,water,open}=p.cave;
+    a.fill(age.limestone,i-4,i+p.h-1);
+    if(t< -7||t>187||r>width)return;
+    const roof=open?p.h+1:water+5+Math.floor((width-r)*.63);
+    const wet=r<=Math.max(2,width-5),bottom=water-(wet?3:0);
+    a.fill(AIR,i+bottom+1,i+roof);
+    if(wet)a.fill(WATER,i+bottom+1,i+water+1);
+    if(!open&&rand(p.x,p.z,73)>.82){
+      const length=1+Math.floor((roof-water-4)*rand(p.x,p.z,74));
+      a.fill(age.calcite,i+roof-length,i+roof);
+    }
+  }
   const zone=x=>Math.floor(x/stride);
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
@@ -97,6 +129,7 @@ function makeGeology(seed,version,ids){
     if(version>=4)p.offset=Math.round((noise(x,z,84,223)-.5)*18);
     if(version>=5)deform(p);
     if(version>=6)erode(p);
+    if(version>=7)karst(p);
     // Relief passes operate on a continuous height, before voxel rounding.
     p.h=Math.max(-90,Math.min(60,Math.floor(mix(-10,p.h,coast))));
     if(p.h<=-1&&!p.river)p.kind='海底';
@@ -123,6 +156,7 @@ function makeGeology(seed,version,ids){
     }
     if(p.river||p.shore)a[i+h]=rand(x,z,55)>.28?age.cobbles:SAND;
     if(p.cliff)a.fill(a[i+h-3],i+h-2,i+h+1);
+    if(p.cave)grotto(p,a,i);
     // Subsurface and surface detail passes.
   }
   function fetchChunk(x,z){
