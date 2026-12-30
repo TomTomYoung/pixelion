@@ -2783,3 +2783,73 @@ testGame('Gather: relay freezes an in-flight harvest, moving a loaded farm never
   assert.equal(chests.get(index(48,57,43))[WHEAT],3);
   assert.equal(freightMass(moved),2);assert.equal(crops.size,1);
 });
+
+testGame('Factory: 17 thermal processes across six stations take real materials and retain installed tools',()=>{
+  assert.equal(programs.size,17);
+  for(const p of programs.values()){
+    setBlock(52,45,61,p.station);const d=devices.get(index(52,45,61));
+    assert(!heatAccepts(d,p.input[0][0]));assert(startHeatLine(d,p.key));
+    assert(!startHeatLine(d,p.key));assert(!receiveHeat(d,LOG));
+    const h=d.heat;free=true;
+    for(const [m,n] of p.input)for(let i=0;i<n;i++)assert(receiveHeat(d,m));
+    if(p.tools.length)assert.equal(h.left,0);
+    for(const t of p.tools){assert(receiveHeat(d,t));assert(!receiveHeat(d,t));}
+    assert.equal(h.left,1);
+    tickHeat(50);assert.equal(h.ready,0);assert.equal(h.progress,0);
+    if(d.id!==EAF)assert(fireState(d,true));
+    else{
+      setBlock(49,45,61,WIND);
+      for(const x of [50,51])details.claim(details.edges,gridKey(0,[x,46,61]),'copper',loose);
+      for(const x of [50,52])details.claim(details.points,gridKey(3,[x,46,61]),'copper',loose);
+    }
+    h.temperature=100;
+    if(needsAir(d)){tickHeat(60);assert.equal(h.ready,0);h.air=15;}
+    tickHeat(p.seconds);
+    assert.equal(h.ready,p.output,p.key);assert.equal(emptyHeat(d),p.output);
+    assert.equal(h.key,p.key);assert(h.auto);
+    for(const t of p.tools)assert.equal(h.tray[t],1);
+    stopHeatLine(d);assert(!h.auto);assert.equal(h.key,'');assert(!furnaceBusy(d.key));
+    setBlock(49,45,61,AIR);details.restore(null);
+  }
+});
+testGame('Factory: mixed ore chest to smelter and arm discharge, save between individual ingots',()=>{
+  const putAt=(x,z,id)=>{setBlock(x,46,z,id);return devices.get(index(x,46,z));};
+  const src=index(59,46,60),dest=index(63,46,60);
+  putAt(59,60,CHEST);putAt(60,60,HANDLER);putAt(60,59,WIND);
+  const d=putAt(61,60,FORGE);putAt(62,60,HANDLER);putAt(62,59,WIND);putAt(63,60,CHEST);
+  for(const [m,n] of [[IRON_ORE,4],[COAL,2],[WOOD,3]]){inventory[m]=n;transferStack(src,m,true,true);}
+  assert(startHeatLine(d,'iron'));inventory[FUEL]=1;fireState(d,true);
+  tickFrontier(22.5);assert(d.heat.ready>0&&d.heat.ready<5);assert.equal(d.heat.left,1);
+  assert.equal(boxTotal(src),3);assert(storeGame());restoreGame();
+  const f=devices.get(d.key);assert(f.heat.auto);tickFrontier(15.5);
+  assert.equal(chests.get(dest)[FE],10);assert.equal(f.heat.key,'iron');assert.equal(inventory[FE],0);
+  assert.equal(fuelSeconds.get(f.key),22);assert.equal(chests.get(src)[WOOD],3);
+});
+testGame('Factory: partial furnace tray, full output limit, cancellation and saved tool ownership',()=>{
+  setBlock(64,46,62,FORGE);const k=index(64,46,62),d=devices.get(k);
+  assert(startHeatLine(d,'plates'));assert(receiveHeat(d,MALLET));assert(receiveHeat(d,FE));assert(!dig(d));
+  assert.equal(freightMass(d),2);assert(storeGame());restoreGame();
+  const f=devices.get(k),h=f.heat;
+  for(let i=1;i<32;i++)assert(receiveHeat(f,FE));
+  assert(!receiveHeat(f,FE));assert.equal(h.left,16);
+  inventory[FUEL]=3;fireState(f,true);tickFrontier(17);
+  assert.equal(h.ready,5);assert.equal(h.left,15);
+  h.ready--;assert(!receiveHeat(f,FE));assert.equal(emptyHeat(f),4);
+  assert(receiveHeat(f,FE));stopHeatLine(f);
+  assert.equal(inventory[FE],31);assert.equal(inventory[MALLET],1);assert.equal(inventory[IRON],4);
+  stopHeatLine(f);assert.equal(inventory[FE],31);assert.equal(freightMass(f),0);
+});
+testGame('Factory: miner and hopper feed different ingredients through separate ports for automatic iron',()=>{
+  const part=(x,y,z,id)=>{setBlock(x,y,z,id);return devices.get(index(x,y,z));};
+  const m=part(50,49,55,MINER);m.paused=false;part(50,49,54,WIND);
+  put(50,48,55,IRON_ORE);put(50,47,55,IRON_ORE);put(50,46,55,ROCK);
+  part(51,49,55,CONVEYOR);const f=part(52,49,55,FORGE);
+  part(52,50,55,HOPPER);part(52,51,55,CHEST);
+  part(53,49,55,HANDLER);part(53,49,54,WIND);part(54,49,55,CHEST);
+  inventory[COAL]=1;transferStack(index(52,51,55),COAL,true,true);
+  inventory[FUEL]=1;fireState(f,true);startHeatLine(f,'iron');
+  tickFrontier(30);
+  assert.equal(chests.get(index(54,49,55))[FE],5);
+  assert.equal(boxTotal(index(52,51,55)),0);assert.equal(fuelSeconds.get(f.key),30);
+  assert.equal(devices.get(index(51,49,55)).parcel,ROCK);
+});

@@ -123,7 +123,7 @@ function interact(which){
   const hadFlight=earned;
   if(which==='dig'&&hit.y===BOTTOM){toast('岩盤　ここが最下層です');return;}
   if(which==='dig'&&furnaceBusy(index(hit.x,hit.y,hit.z))){
-    toast('炉から材料と完成品を取り出してください');return;
+    toast('炉から材料・工具・完成品を取り出してください');return;
   }
   if(which==='dig'&&freightMass(devices.get(index(hit.x,hit.y,hit.z)))){
     toast('物流を開き、中身を取り出してください');return;

@@ -28,15 +28,54 @@ function needsAir(d){return d.id===BLAST||d.id===CONVERTER;}
 function furnaceState(d){
   return d.heat??={temperature:0,air:0,key:'',left:0,progress:0,ready:0};
 }
+// One partially filled tray per process. A complete set moves into the
+// same 16-batch queue as a hand-loaded charge. Tooling remains in the tray.
+const heatRoom=(h,p)=>16-h.left-Math.ceil(h.ready/p.output);
+function startHeatLine(d,key){
+  const p=programs.get(key),h=furnaceState(d);
+  if(!p||p.station!==d.id||h.auto||h.left||h.ready&&h.key!==key)return false;
+  h.key=key;h.auto=true;h.tray={};return true;
+}
+function heatLimit(p,id){
+  return p.tools.includes(id)?1:p.input.find(([m])=>m===id)?.[1]||0;
+}
+function heatAccepts(d,id){
+  const h=d.heat;
+  if(!h?.auto)return false;
+  const p=programs.get(h.key);
+  return heatRoom(h,p)>0&&(h.tray[id]||0)<heatLimit(p,id);
+}
+function receiveHeat(d,id){
+  if(!heatAccepts(d,id))return false;
+  const h=d.heat,p=programs.get(h.key);
+  h.tray[id]=(h.tray[id]||0)+1;
+  if(p.tools.every(t=>h.tray[t])&&p.input.every(([m,n])=>h.tray[m]===n)){
+    for(const [m] of p.input)delete h.tray[m];
+    h.left++;
+  }
+  return true;
+}
+function stopHeatLine(d){
+  const h=furnaceState(d);
+  if(!h.auto)return;
+  for(const [id,n] of Object.entries(h.tray))inventory[id]+=n;
+  h.tray={};h.auto=false;emptyHeat(d,true);
+}
+function furnaceCargo(h){
+  if(!h)return 0;
+  const p=programs.get(h.key);
+  return p?h.ready+h.left*p.input.reduce((a,[,n])=>a+n,0)+
+    Object.values(h.tray||{}).reduce((a,b)=>a+b,0):0;
+}
 function furnaceBusy(key){
   const h=devices.get(key)?.heat;
-  return !!(h?.left||h?.ready);
+  return !!furnaceCargo(h);
 }
 function heatAvailable(d,p){
   if(!p||p.station!==d.id||!p.tools.every(id=>free||inventory[id]))return 0;
   const h=furnaceState(d);
-  if(h.key&&h.key!==p.key)return 0;
-  return Math.min(16-h.left-Math.floor(h.ready/p.output),...p.input.map(([id,n])=>Math.floor(inventory[id]/n)));
+  if(h.auto||h.key&&h.key!==p.key)return 0;
+  return Math.min(heatRoom(h,p),...p.input.map(([id,n])=>Math.floor(inventory[id]/n)));
 }
 function loadHeat(d,key,all=false){
   const p=programs.get(key),count=Math.min(heatAvailable(d,p),all?16:1);
@@ -56,7 +95,7 @@ function emptyHeat(d,cancel=false){
   }else{
     inventory[p.item]+=qty;h.ready=0;
   }
-  if(!h.left&&!h.ready)h.key='';
+  if(!h.auto&&!h.left&&!h.ready)h.key='';
   return qty;
 }
 function saveHeat(){
@@ -72,7 +111,15 @@ function restoreHeat(records){
     if(Number.isFinite(h.temperature))state.temperature=clamp(h.temperature,0,100);
     if(Number.isFinite(h.air))state.air=clamp(h.air,0,15);
     if(!p||p.station!==id||!Number.isInteger(h.left)||!Number.isInteger(h.ready)||
-       h.left<0||h.ready<0||h.ready%p.output||h.left+h.ready/p.output>16||!(h.ready||h.left))continue;
+       h.left<0||h.ready<0||h.left+Math.ceil(h.ready/p.output)>16||!(h.ready||h.left||h.auto===true))continue;
+    if(h.auto===true){
+      state.auto=true;state.tray={};
+      for(const id of [...p.tools,...p.input.map(([m])=>m)]){
+        const n=h.tray?.[id];
+        if(Number.isInteger(n)&&n>0&&n<=heatLimit(p,id))state.tray[id]=n;
+      }
+      if(h.left&&p.tools.some(t=>!state.tray[t])){state.auto=false;state.tray={};continue;}
+    }
     Object.assign(state,{key:h.key,left:h.left,ready:h.ready,
       progress:h.left&&Number.isFinite(h.progress)?clamp(h.progress,0,p.seconds):0});
   }
@@ -98,7 +145,12 @@ function heatStatus(d){
   if(h.left&&h.temperature<p.threshold)return '予熱中';
   if(h.left&&needsAir(d)&&!h.air&&!airSource(d))return '送風待ち';
   if(h.left)return '加工 '+Math.floor(100*h.progress/p.seconds)+'%';
-  return h.ready?'完成 '+h.ready+'個':'投入待ち';
+  if(h.ready)return '完成 '+h.ready+'個';
+  if(h.auto){
+    const missing=p.tools.find(m=>!h.tray[m])||p.input.find(([m,n])=>!(h.tray[m]>=n))?.[0];
+    if(missing)return materials[missing][0]+'待ち';
+  }
+  return '投入待ち';
 }
 function tickHeat(dt){
   updateGrid();
