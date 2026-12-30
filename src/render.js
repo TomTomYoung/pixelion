@@ -212,7 +212,8 @@ const sceneProgram=program(`
       fogColor=vec3(.022,.17,.28);
       fog=1.-exp(-.071*dist);
     }
-    pixel=vec4(mix(col,fogColor,fog),mat==4.?1.-orbit:1.);
+    float surfaceAlpha=mix(.42,.99,smoothstep(3.,14.,dist));
+    pixel=vec4(mix(col,fogColor,fog),mat==4.?1.-orbit:mat==2.&&submerged<.5?surfaceAlpha:1.);
   }`);
 const texture=gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -271,6 +272,9 @@ class Mesh {
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g.v),usage);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(g.idx),usage);
     this.count=g.idx.length;
+    if(g.water){
+      this.water??=new Mesh();this.water.update(g.water);
+    }else if(this.water){discardMesh(this.water);this.water=null;}
   }
   draw(){
     if(!this.count) return;
@@ -343,7 +347,8 @@ function chunkGeometry(cx,cz,low=-1,highY=H){
         }
         const tone=y===BOTTOM?[.28,.29,.38]:id!==ROCK?white:
           y<-85?[.58,.53,.85]:y<-42?[.78,.77,.9]:y<-10?[1.09,.9,.77]:white;
-        g.quad(pts,tileFor(id,f),tone,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:id===LEAF?9:id===GRASS?10:0,ao);
+        const batch=water?(g.water??=new Geometry()):g;
+        batch.quad(pts,tileFor(id,f),tone,orbital?(bright?7:6):id===LENS?8:bright?1:water?2:id===LEAF?9:id===GRASS?10:0,ao);
       }
     }
   }
@@ -352,7 +357,7 @@ function chunkGeometry(cx,cz,low=-1,highY=H){
 const chunks=new Map(), pending=new Set(),deepChunks=new Map();
 // Below the waterline, mesh only nearby 16³ sections. Reuse buffers and
 // invalidate neighbouring sections as edits change their exposed faces.
-function drawDepths(eye){
+function drawDepths(eye,waterPass){
   if(eye[1]>13)return;
   const [a,b,c]=eye.map(v=>Math.floor(v/CHUNK)),side=mapWidth()/CHUNK;
   const needed=new Set();
@@ -371,10 +376,10 @@ function drawDepths(eye){
           section.mesh.update(chunkGeometry(i*CHUNK,k*CHUNK,Math.max(BOTTOM,j*CHUNK),Math.min(-1,(j+1)*CHUNK)));
           section.dirty=false;
         }
-        section.mesh.draw();
+        section.mesh.draw();if(section.mesh.water)waterPass.push(section.mesh.water);
       }
   for(const [key,{mesh}] of deepChunks)if(!needed.has(key)){
-    gl.deleteBuffer(mesh.i);gl.deleteBuffer(mesh.v);gl.deleteVertexArray(mesh.vao);
+    discardMesh(mesh);
     deepChunks.delete(key);
   }
 }
@@ -388,6 +393,7 @@ function invalidate(x,z) {
   }
 }
 function discardMesh(m){
+  if(m.water)discardMesh(m.water);
   gl.deleteBuffer(m.i);gl.deleteBuffer(m.v);gl.deleteVertexArray(m.vao);
 }
 let meshWindow='';
@@ -477,20 +483,22 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1) {
         gl.uniform3fv(loc(p,'bulb[0]'),lamps.flat());
         gl.uniform3fv(loc(p,'lampColor[0]'),lamps.flatMap(lamp=>lampTint(get(...lamp.map(Math.floor)))));
       }
+      const waterPass=[];
       for(const [k,m] of chunks) {
         const dx=Math.floor(k/mapWidth())*CHUNK+8-eye[0],dz=k%mapWidth()*CHUNK+8-eye[2];
         // Test a sphere around the populated height range against the view cone.
         const depth=dx*forward[0]+dz*forward[2]+(H*.5-eye[1])*forward[1];
         const extent=12+H*.5*Math.abs(forward[1]);
         if(depth < -extent || Math.abs(dx*right[0]+dz*right[2])>12+(depth+extent)*angle*w/h) continue;
-        m.draw();
+        m.draw();if(m.water)waterPass.push(m.water);
       }
-      drawDepths(eye);
+      drawDepths(eye,waterPass);
       drawBoundaries();
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       // Fade local clouds into the distant atmosphere after opaque terrain.
       if(orbit<.998&&k!=='vacuum')cloudMesh.draw();
       actors.update(models,true);actors.draw();
+      for(const mesh of waterPass)mesh.draw();
       gl.disable(gl.BLEND);
     }
   }
