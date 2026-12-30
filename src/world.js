@@ -617,6 +617,8 @@ const SANDSTONE=stone('sandstone','砂岩','c38e59','strata',[[SAND,2],[MUD,1]])
 product('ashlar','砂岩の切石','e0b684','ashlar',3,[[SANDSTONE,2]],'砂岩を切り出した外壁材',[CHOPPER]);
 product('counter','磨き花崗岩','ad807a','polish',2,[[GRANITE,1]],'カウンターや床に使う磨き石',[MALLET]);
 product('slateRoof','頁岩の屋根瓦','414766','ashlar',3,[[SHALE,1]],'薄く割った屋根の仕上げ材',[CHOPPER]);
+const BRECCIA=stone('breccia','角礫岩','867773','speckle',[[ROCK,2],[SHALE,1]]);
+product('rubbleWall','野面石積み','968877','ashlar',4,[[BRECCIA,2],[MUD,1]],'角礫岩で積む擁壁');
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
@@ -770,7 +772,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=4;
+const newestWorld=5;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;
