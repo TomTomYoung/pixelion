@@ -623,6 +623,10 @@ const COBBLES=stone('cobbles','玉石','8c9599','speckle',[[ROCK,1],[SAND,1]]);
 product('riverPath','川原の石畳','9c9890','ashlar',4,[[COBBLES,2],[SAND,1]],'川原の丸石を敷いた舗装');
 const CALCITE=stone('calcite','鍾乳石','eadfc7','speckle',[[LIMESTONE,2]]);
 product('calcitePillar','鍾乳石の柱','f1e4c3','polish',2,[[CALCITE,1],[LIMESTONE,1]],'洞窟の方解石で磨いた柱');
+const BASALT=stone('basalt','玄武岩','383647','speckle',[[ROCK,2],[OBSIDIAN,1]]),
+  VENT=stone('thermalVent','熱水噴出口','cf5324','vent',[[BASALT,1],[GLOWSTONE,1]],'天然の噴出口だけが熱源になる。採取後は装飾用'),
+  GEO_GEN=stone('geoGen','地熱発電機','b97940','turbine',[[BASALT,2],[PIPE,2],[REEL,1],[GEARBOX,1]],'天然の熱水噴出口の真上に設置。銅配線と回転軸で出力');
+product('basaltBrick','玄武岩レンガ','474557','ashlar',4,[[BASALT,2]],'火山の黒い外壁材',[MALLET]);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
@@ -776,7 +780,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=7;
+const newestWorld=8;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;

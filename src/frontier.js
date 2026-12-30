@@ -6,7 +6,7 @@ function trackDevice(x,y,z,id){
   const k=index(x,y,z);
   if(hauling?.key===k)unhitch();
   burning.delete(k);fires.delete(k);devices.delete(k);fuelSeconds.delete(k);
-  if(isShipDevice(id)||mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER].includes(id))
+  if(isShipDevice(id)||mobileModel(id)||hearths.includes(id)||[WATERWHEEL,WIND,SENSOR,TRANSFER,GEO_GEN].includes(id))
     devices.set(k,rotary(id)?{id,x,y,z,key:k,axis:0,angle:0,rpm:0}:{id,x,y,z,key:k});
   if(isGatherer(id))devices.get(k).paused=true;
 }
@@ -153,6 +153,7 @@ function nearbyFire(id){
 }
 function gearReady(id){return hearths.includes(id)?nearbyFire(id):inventory[id]>0;}
 function activePower(d){
+  if(d.id===GEO_GEN)return get(d.x,d.y-1,d.z)===VENT&&!changes.has(index(d.x,d.y-1,d.z));
   if(d.id===STEAM)return fires.has(d.key);
   if(d.id===WIND)return d.y<BAND&&surface(d.x,d.z)===d.y+1;
   if(d.id!==WATERWHEEL)return false;
@@ -261,7 +262,7 @@ function useDevice(h){
     if(collides(d.x+.5,d.y+1,d.z+.5))return '次の転送台の上を空けてください';
     Object.assign(player,{x:d.x+.5,y:d.y+1,z:d.z+.5,vy:0});return '次の転送台へ移動しました';
   }
-  if([WIND,WATERWHEEL,SENSOR].includes(h.id))return gridLabel(h)+'　'+itemHelp[h.id];
+  if([GEO_GEN,WIND,WATERWHEEL,SENSOR].includes(h.id))return gridLabel(h)+'　'+itemHelp[h.id];
   return '';
 }
 const gameSpecies=[
