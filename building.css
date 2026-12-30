@@ -161,3 +161,11 @@
 #buildStudio [data-kind=furniture]{margin-left:auto;min-height:32px;font-size:13px}
 #buildStudio [data-kind=furniture] svg{color:var(--gold)}
 @media(max-width:380px){#buildStudio #bPlace{font-size:14px}}
+
+#buildStudio [data-kind=rig]{min-height:32px;font-size:13px}
+#buildStudio [data-kind=rig] svg{color:#ecb864}
+@media(max-width:420px){
+  #buildStudio .bHeading:has(#bRotate){gap:4px}
+  #buildStudio .bHeading:has(#bRotate) button{padding-inline:6px}
+  #buildStudio .bHeading:has(#bRotate) svg{display:none}
+}

@@ -51,6 +51,7 @@ let loaded=false, saveOK=true;
 function setBlock(x,y,z,t){
   if(!inside(x,y,z)||y===BOTTOM)return;
   const key=index(x,y,z);
+  if(typeof movingTimber!=='undefined')movingTimber.delete(key);
   streams.delete(key);crops.delete(key);
   hullRevision++;trackDevice(x,y,z,t);
   if(lightSource(t))litBlocks.set(key,[x+.5,y+.5,z+.5]);
@@ -75,6 +76,7 @@ function storeGame(){
 function restoreGame(world=currentWorld){
   seated=null;
   if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
+  if(typeof movingTimber!=='undefined')movingTimber.clear();
   resetVessel();currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);

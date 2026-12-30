@@ -28,10 +28,35 @@ function wagonArt(g,d){
     if(h)plank(-.55,.32,0,.55,.082,.09,'#fade8e');
   });
 }
+// Collision changes cell at the stroke boundary. Draw the same block once,
+// travelling with its platen, until the static chunk can take it back.
+const movingTimber=new Map();
+function drawPistonLoads(g){
+  for(const [key,m] of movingTimber){
+    const u=clamp((elapsed-m.start)/m.duration,0,1);
+    if(u>=1||blocks[key]!==m.id||devices.get(m.p.key)!==m.p){
+      movingTimber.delete(key);invalidate(m.to[0],m.to[2]);continue;
+    }
+    const center=m.from.map((v,i)=>mix(v,m.to[i],u*u*(3-2*u))+.5);
+    m.p.extension=Math.abs(center[m.axis]-pointOf(m.p)[m.axis]-.5)-1;
+    faces.forEach(([n,a,b,shade],f)=>{
+      const pts=corners.map(([s,t])=>center.map((q,i)=>q+.5*(n[i]+a[i]*s+b[i]*t)));
+      g.quad(pts,tileFor(m.id,f),[shade,shade,shade]);
+    });
+  }
+}
 function driveArt(g,eye){
+  for(const d of devices.values())if(d.id===PISTON)d.extension=d.load?1:0;
+  drawPistonLoads(g);
   for(const d of devices.values()){
     if(Math.hypot(d.x-eye[0],d.y-eye[1],d.z-eye[2])>44)continue;
     if(d.id===PIPE)pipeArt(g,d);
+    if(d.id===DRIVE_BELT&&!d.span)looseBelt(g,d);
+    if(d.id===PISTON&&!d.rod){
+      g.cuboid(d.x+.5,d.y+.39,d.z+.5,.69,.63,.69,'#397484');
+      g.cuboid(d.x+.5,d.y+.73,d.z+.5,.24,.44,.24,'#b8c7d4');
+      g.cuboid(d.x+.5,d.y+.92,d.z+.5,.79,.12,.79,'#eda749');
+    }
     if(isFurniture(d.id))furnitureArt(g,d);
     if(d.id===CART)wagonArt(g,d);
     if(pottery(d.id))vesselArt(g,d.x+.5,d.y,d.z+.5,d.id);
@@ -41,13 +66,16 @@ function driveArt(g,eye){
 // Build along local +Z, then map the right-handed frame onto the chosen world axis.
 function rotaryArt(g,d){
   const begin=g.v.length,t=d.angle;
-  g.cuboid(0,0,0,.178,.178,1,'#ab693a',t);
-  g.cuboid(.089*Math.cos(t),.089*Math.sin(t),0,.031,.06,.98,'#f4c863',t);
+  if(!d.disengaged){
+    g.cuboid(0,0,0,.178,.178,1,'#ab693a',t);
+    g.cuboid(.089*Math.cos(t),.089*Math.sin(t),0,.031,.06,.98,'#f4c863',t);
+  }
   for(const s of [-1,1]){
     g.cuboid(0,0,s*.402,.256,.256,.12,'#455b70',t);
     g.cuboid(.133*Math.cos(t),.133*Math.sin(t),s*.402,.05,.071,.14,d.jam?'#ff5745':d.rpm?'#56ffd3':'#b5c1c4',t,1);
   }
   if(gearTeeth(d.id))gearArt(g,d);
+  if(isMotion(d.id))motionArt(g,d);
   if(screwMotion(d.id)||d.id===SCREW_PUMP||d.id===WORM){
     const radius=d.id===SCREW_PUMP?.28:d.id===WORM?.24:.14;
     for(let j=0;j<32;j++){
@@ -242,5 +270,78 @@ function pipeArt(g,d){
     branch(.36,.282,.328,'#d37853');
     branch(.456,.084,.421,open?'#ffbc49':canFlow(p,i)?'#f5ae76':'#873830');
     if(open)branch(.503,.021,.28,wet?'#44cde4':'#432930');
+  }
+}
+function looseBelt(g,d){
+  for(let j=0;j<3;j++)for(let i=0;i<10;i++){
+    const a=i*TAU/10;
+    g.cuboid(d.x+.5+.27*Math.cos(a),d.y+.5+.27*Math.sin(a),d.z+.3+j*.2,.066,.185,.192,d.crossing?'#ff7554':j===1?'#cc9458':'#684335',a);
+  }
+}
+function motionArt(g,d){
+  const t=d.angle,c=Math.cos(t),s=Math.sin(t);
+  const box=(...args)=>g.cuboid(...args);
+  const brass='#efaf48',iron='#354859',silver='#bbd5d5',blue='#427d90';
+  if(d.id===PULLEY){
+    const radius=sheaveRadius(d);
+    for(const z of [-.13,.13]){
+      for(let i=0;i<16;i++){
+        const a=t+i*TAU/16;
+        box(radius*Math.cos(a),radius*Math.sin(a),z,.074,radius*.44,.065,
+          i===0?'#fff0ab':i%2?'#c57827':brass,a);
+      }
+      for(let i=0;i<3;i++)box(0,0,z,2*radius,.053,.063,'#bc783e',t+i*Math.PI/3);
+    }
+    if(d.span?.a===d)beltArt(g,d.span);
+  }else if(d.id===CLUTCH){
+    for(const sign of [-1,1]){
+      const z=sign*(d.disengaged?.219:.088);
+      box(0,0,sign*.325,.185,.185,.35,iron,t);
+      box(0,0,z,.58,.58,.149,blue,t);
+      box(0,0,z-sign*.074,.5,.5,.034,'#9f5533',t);
+      for(let j=0;j<4;j++){
+        const a=t+j*TAU/4;
+        box(.28*Math.cos(a),.28*Math.sin(a),z,.075,.119,.155,d.disengaged?'#ff7956':'#54f3ae',a,1);
+      }
+    }
+  }else if(d.id===MAINSPRING){
+    // A tighter spiral and a row of indicators show the stored turns.
+    const level=(d.charge||0)/springLimit;
+    for(let i=0;i<44;i++){
+      const a=t+i*(.385+.13*level),r=.15+i*(.006-.002*level);
+      box(r*Math.cos(a),r*Math.sin(a),0,.037,r*(.418+.14*level),.34,i%4?silver:blue,a);
+    }
+    for(let i=0;i<6;i++)box((i-2.5)*.119,.411,0,.102,.087,.45,i<level*6?'#73ffcb':iron,0,1);
+    for(const sign of [-1,1])box(sign*.428,0,0,.044,.902,.51,iron);
+  }else if(d.id===CRANK){
+    const x=throwRadius*c,y=throwRadius*s;
+    for(const z of [-.192,.192])box(x*.33,y*.33,z,.554,.189,.099,'#c15f35',t);
+    box(x,y,0,.114,.114,.56,brass,t);
+    for(const {p,phase} of d.rods||[]){
+      const u=Math.cos(phase),v=Math.sin(phase),a=rodReach(t-phase);
+      const along=(r,o,w,h,l,color)=>box(u*r-v*o,v*r+u*o,0,w,h,l,color,phase);
+      box((x+u*a)/2,(y+v*a)/2,0,rodLength,.098,.12,silver,Math.atan2(v*a-y,u*a-x));
+      along(a,0,.158,.173,.33,brass);
+      for(const sign of [-1,1])along(1,sign*.33,.813,.092,.59,blue);
+      along(1.264,0,.184,.758,.729,iron);
+      const top=1.43+p.extension;
+      along((a+top)/2,0,top-a,.198,.211,silver);
+      along(top,0,.113,.786,.766,p.obstacle?'#e56145':brass);
+    }
+  }
+}
+function beltArt(g,{a,b,axis,parts}){
+  // Open belt. Both straight runs are external tangents, including when the
+  // selected diameters differ. Markers travel at the pulley surface speed.
+  const [ux,uy]=inShaftPlane(a.axis,shiftCell([0,0,0],axis));
+  const r=sheaveRadius(a),s=sheaveRadius(b),dist=parts.length-1;
+  const k=(r-s)/dist,h=Math.sqrt(1-k*k),length=dist*h,pitch=TAU*.2/4;
+  for(const side of [-1,1]){
+    const nx=k*ux-side*h*uy,ny=k*uy+side*h*ux,dx=side*ny,dy=-side*nx;
+    const angle=Math.atan2(dy,dx);
+    const strip=(l,w,height,color)=>g.cuboid(r*nx+l*dx,r*ny+l*dy,0,w,height,.187,color,angle);
+    strip(length/2,length,.057,a.jam?'#a5412b':'#553124');
+    const offset=(-side*a.angle*r%pitch+pitch)%pitch;
+    for(let pos=offset;pos<length;pos+=pitch)strip(pos,.046,.065,'#ffce7e');
   }
 }

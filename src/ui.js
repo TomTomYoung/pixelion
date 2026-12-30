@@ -133,7 +133,7 @@ function actionName(id){
   if(isShipDevice(id))return '船室';
   if(isCannon(id))return '照準';
   if(isFurnace(id))return '炉を開く';
-  if(rotary(id))return '機構';
+  if(rotary(id)||isMotion(id))return '機構';
   if(hearths.includes(id))return '燃料追加';
   if(id===TRANSFER)return '転送';
   if(id===BRONZE_BELL)return '鳴らす';
@@ -164,7 +164,7 @@ function activateTarget(){
   if(isShipDevice(hit?.id))return openShip();
   if(isCannon(hit?.id))return openPiece(devices.get(heatKey(hit)));
   if(isFurnace(hit?.id))return openFurnace(devices.get(heatKey(hit)));
-  if(rotary(hit?.id))return openDrive(devices.get(heatKey(hit)));
+  if(rotary(hit?.id)||isMotion(hit?.id))return openDrive(devices.get(heatKey(hit)));
   if(hit?.panel)return useButton();
   if(cropUnderAim(hit)){toast(harvest(hit));updateHud();storeGame();return;}
   if(isBurning(hit)){putOut(hit);toast('消火しました');storeGame();return;}

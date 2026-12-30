@@ -535,6 +535,15 @@ const CHAIR=product('chair','木の椅子','b76e39','chair',1,[[WOOD,2]],'隣か
   DRESSER=product('dresser','箪笥','884336','dresser',1,[[WOOD,4]],'R で収納を開く。引き出しに品物を保管'),
   SHELF=product('shelf','飾り棚','bf7943','shelf',1,[[WOOD,3]],'R で品物を出し入れ。保管した品のうち3種類を棚に表示');
 const furnishings=byCategory[family],isFurniture=id=>furnishings.includes(id);
+// New parts are appended so every saved item and terrain key keeps its ID.
+family='牧畜・動力';
+const PULLEY=product('pulley','滑車','de9c3e','pulley',1,[[WHEEL,1],[AXLE,1],[IRON,1]],'平行な滑車の間に伝動ベルトを並べる。R で径を大小切替',[MALLET]),
+  DRIVE_BELT=product('driveBelt','伝動ベルト','977250','driveBelt',4,[[LEATHER,2],[CORD,1]],'軸と直角に1〜8個を直線に並べ、両端を同じ向きの滑車で挟む'),
+  CRANK=product('crank','クランク','dd764a','crank',1,[[AXLE,1],[IRON_ROD,1],[BOLT,2]],'回転軸の横にピストンを置くと1回転で1往復',[METAL_VISE]),
+  PISTON=product('piston','ピストン','599caa','piston',1,[[PIPE,1],[IRON_ROD,1],[IRON,1]],'クランクから離れる方向に、自分で置いた木板や石を1マス押して戻す',[MALLET]),
+  CLUTCH=product('clutch','クラッチ','59b9a0','clutch',1,[[AXLE,1],[IRON,2],[LEATHER,1]],'軸の間に設置。R で動力をつなぐ・切る',[MALLET]),
+  MAINSPRING=product('mainspring','動力ばね','7597c6','mainspring',1,[[SPRING_STEEL,2],[AXLE,1],[COIL,1]],'軸で最大12回転分を蓄え、R で30 rpmの動力を取り出す',[METAL_VISE]);
+const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;
 const isCannon=id=>id===FIELD_GUN||id===MORTAR;
 const shellRound=id=>id===CANNON_BALL||id===QUARRY_BALL;
@@ -542,8 +551,8 @@ const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;
 const isGun=id=>id===MATCH_GUN||id===REPEATER;
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
-const rotary=id=>screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
+const rotary=id=>id===PULLEY||id===CRANK||id===CLUTCH||id===MAINSPRING||screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
+const mobileModel=id=>id===PISTON||id===DRIVE_BELT||id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
 const isBox=id=>id===DRESSER||id===SHELF||id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
@@ -572,7 +581,7 @@ for(const label of categories)itemGroups.push([label,byCategory[label]]);
 const itemIds=materials.map((m,id)=>id).filter(collectible);
 const itemHelp={...ageHelp,
   [REEL]:'星見灯と豆腐冷却器の配線に使う', [GEARS]:'寿司の呼び鈴の歯車',
-  [COIL]:'寿司の呼び鈴のばね', [LENS]:'星見灯のレンズ。窓にも使える',
+  [COIL]:'寿司の呼び鈴や動力ばねの部品', [LENS]:'星見灯のレンズ。窓にも使える',
   [GOLD_PAPER]:'行灯の金色の紙。壁にも使える', [GLOWSTONE]:'緑色に光る。星見灯や豆腐冷却器の材料',
   [MOSS_ROAD]:'石の間に苔がのぞく道', [FLOWER_BOX]:'桜を植えた木の花壇',
   [PAPER_LAMP]:'木枠と金葉紙の暖かな照明', [STAR_LAMP]:'周囲を青紫に照らす星形の照明',

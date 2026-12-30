@@ -239,6 +239,30 @@ function materialArt(id,rect,edge){
     r(4,9,8,6,ink);r(6,7,4,2,ink);r(5,12,6,2,'#f8802d');r(7,10,2,4,'#ffcd5e');
     if(id===FORGE)r(11,1,3,9,h);
     return;
+  }else if(isMotion(id)){
+    const brass='#ffc96d',steel='#bad7de';
+    if(id===PULLEY||id===MAINSPRING){
+      for(let i=0;i<16;i++)for(let j=0;j<16;j++){
+        const l=Math.hypot(i-7.5,j-7.5);
+        if(l<=7)dot(i,j,l>5.6?h:l>4.6?d:id===PULLEY&&(Math.abs(i-j)<2||Math.abs(i+j-15)<2)?brass:ink);
+      }
+      if(id===MAINSPRING){r(4,4,8,2,steel);r(10,5,2,7,steel);r(4,10,8,2,steel);r(4,7,2,4,steel);}
+      r(6,6,4,4,c);r(7,7,2,2,pale);
+    }else if(id===CLUTCH){
+      r(1,6,14,4,steel);
+      for(const i of [4,9]){r(i,2,3,12,c);r(i,3,1,10,h);r(i,10,3,3,d);}
+      r(7,6,2,4,brass);
+    }else if(id===CRANK){
+      r(1,8,14,3,steel);r(3,4,4,9,c);r(9,4,4,9,c);r(4,3,8,3,brass);
+      r(5,4,2,1,pale);r(9,4,2,1,pale);
+    }else if(id===PISTON){
+      r(6,4,4,7,steel);r(2,2,12,3,brass);r(3,8,10,7,c);
+      r(4,9,2,5,h);r(9,9,3,5,d);r(1,8,14,1,steel);
+    }else{
+      r(2,3,12,10,c);r(1,5,14,6,h);r(3,5,10,6,ink);
+      for(const i of [4,8,11])r(i,3,1,2,brass);
+    }
+    return;
   }else if(id===WHEEL){
     for(let y=1;y<15;y++)for(let x=1;x<15;x++){
       const radius=Math.hypot(x-7.5,y-7.5);

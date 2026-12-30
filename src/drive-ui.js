@@ -12,8 +12,11 @@ function openDrive(d){
   function refresh(message=''){
     solveDrive();root.replaceChildren();
     label(materials[d.id][0]+'　'+driveLabel(d),'h3');
-    label('軸の向き ・ 両端を同じ向きの部品や動力源に接続します。');
-    for(const axis of axes)action('axis'+axis,axisNames[axis],()=>{d.axis=axis;},d.axis===axis);
+    if(isMotion(d.id))motionControls(d,label,action);
+    if(rotary(d.id)){
+      label('軸の向き ・ 両端を同じ向きの部品や動力源に接続します。');
+      for(const axis of axes)action('axis'+axis,axisNames[axis],()=>{d.axis=axis;},d.axis===axis);
+    }
     if(gearTeeth(d.id)){
       const meshed=driveLinks(d).filter(([b,k])=>b!==d&&k<0).length;
       label(gearTeeth(d.id)+'歯 ・ かみ合い '+meshed+'個。同軸は等速、横は大小を交互に。');
@@ -21,10 +24,24 @@ function openDrive(d){
     screwControls(d,label,action);
     if(processing[d.id])machinePanel(d,label,action);
     if(d.id===WHEEL)action('handCrank',d.hand?'手回しを止める （残り'+Math.ceil(d.hand)+'秒）':'手で回す ・ 20秒',()=>{d.hand=d.hand?0:20;});
-    label(message||(d.jam?'大歯車同士の干渉、動力の競合、360 rpm 超過を確認してください。':itemHelp[d.id])).setAttribute('role','status');
+    const help=d.jam?(d.id===MAINSPRING?'動力が競合しています。クラッチで別の動力源を切り離してください。':'大歯車同士の干渉、動力の競合、360 rpm 超過を確認してください。'):itemHelp[d.id];
+    label(message||help).setAttribute('role','status');
     const done=label('ゲームに戻る','button');done.className='primary';done.id='finishWorks';done.onclick=back;
   }
   refresh();
+}
+function motionControls(d,label,action){
+  if(d.id===PULLEY){
+    action('resizePulley',d.large?'小径に変更':'大径に変更',()=>{d.large=!d.large;});
+    label('小から大は半速、大から小は倍速。同じ径なら等速です。');
+  }
+  if(d.id===DRIVE_BELT)label(d.span?'ベルトを1本外すと伝動が止まります。':'両端の滑車の軸をそろえ、交差や途中の面を取り除いてください。');
+  if(d.id===CLUTCH)action('switchClutch',d.disengaged?'動力をつなぐ':'動力を切る',()=>{d.disengaged=!d.disengaged;});
+  if(d.id===MAINSPRING){
+    action('unwind',d.release?'放出を止める':'蓄えた動力を使う',()=>{d.release=!d.release;},!d.charge);
+    label('車輪などで自動巻き。放出は残り約'+Math.ceil((d.charge||0)*2)+'秒。別の動力源を切ってから放出します。');
+  }
+  if(d.id===PISTON||d.id===CRANK)label('例　X軸のクランクの上にピストン、その上に木板。さらに上を1マス空けます。');
 }
 function machinePanel(d,label,action){
   const p=millRecipe(d),b=bins(d),raw=materials[p.raw][0],out=materials[p.out][0];
