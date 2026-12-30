@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('445 items in 26 groups, with 297 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('446 items in 26 groups, with 298 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,26);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,445);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,297);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,446);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,298);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,377);
+  assert.equal(recipes.length,378);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -3194,4 +3194,30 @@ testGame('Leisure: hobby furniture uses one voxel, survives saves with rotation 
     storeGame();restoreGame();assert.equal(devices.get(key).turn,2);
     setBlock(61,46,60,AIR);assert(!devices.has(key));
   }
+});
+
+testGame('Leisure: all 13 star puzzles have shortest hints, undo, bounded history and a resumable score',()=>{
+  assert.equal(starMoves[0],19);assert.equal(starMoves[3],140);
+  assert.equal(new Set(starLevels).size,13);
+  starLevels.forEach((mask,level)=>{
+    games.level=level;games.moves=[];
+    assert(pressStar(0));games.moves.pop();assert.equal(unlit(),mask);
+    while(unlit())assert(pressStar(starHint(unlit())));
+    assert(!pressStar(0));assert.equal(games.best[level],1+Math.ceil(level/2));
+  });
+  games.moves.pop();const old=unlit();storeGame();loadGames(null);restoreGame();
+  assert.equal(unlit(),old);assert.equal(games.best.filter(Boolean).length,13);
+  loadGames({moves:[-1,NaN],level:88,best:[-1]});assert.equal(unlit(),starLevels[0]);assert.equal(games.best[0],0);
+});
+testGame('Leisure: stone taking enforces turn size, solo win and loss, local turns and restoration',()=>{
+  assert(!playStones(4));assert(!playStones(0));assert.equal(stonesLeft(),17);
+  assert(playStones(1));assert.equal(stonesLeft(),15);
+  while(stonesLeft())assert(playStones(3));
+  assert.equal(games.takes.length%2,1);assert(!playStones(1));
+  loadGames(null);while(stonesLeft())assert(playStones(2));
+  assert.equal(games.takes.length%2,0);
+  games.takes=[];games.duo=games.stones=true;
+  for(let i=0;i<5;i++)assert(playStones(3));
+  storeGame();restoreGame();assert(games.duo&&games.stones);assert.equal(stonesLeft(),2);
+  assert(!playStones(3));assert(playStones(2));assert(!playStones(1));
 });

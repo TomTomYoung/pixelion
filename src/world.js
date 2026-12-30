@@ -592,7 +592,8 @@ const ROAST_TEA=dish('roastTea','ほうじ茶','ac562a','cup',2,[[TEA,2]],PAN,'j
   CASTELLA=dish('castella','蜂蜜カステラ','ffc451','sponge',3,[[FLOUR,1],[EGG,1],[HONEY,1]],PAN,'jump',85),
   COOKIE=dish('cookie','チョコクッキー','dc8e49','cookie',3,[[FLOUR,1],[age.chocolate,1]],PAN,'speed',80),
   DANGO=dish('dango','黒蜜団子','fff0d1','dango',2,[[RICE,1],[SUGAR,1]],POT,'guard',75);
-const hobbyStations=[TEA_TRAY];
+const PLAY_BOARD=product('playBoard','星遊び盤','34467e','playBoard',1,[[WOOD,2],[ROCK,2],[SAND,1]],'R で星灯りパズルか石取り。1人で遊ぶか、石取りで2人対戦');
+const hobbyStations=[TEA_TRAY,PLAY_BOARD];
 const furnishings=[...furnitureGroup,...hobbyStations],isFurniture=id=>furnishings.includes(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);

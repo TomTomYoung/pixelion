@@ -17,12 +17,62 @@ function serveTea(drink,treat){
   return true;
 }
 function saveLeisure(){
-  return {tasted:[...tasted]};
+  return {tasted:[...tasted],games};
 }
 function loadLeisure(data){
+  loadGames(data?.games);
   tasted.clear();
   if(Array.isArray(data?.tasted))for(const drink of cafeDrinks)for(const treat of cafeTreats){
     const key=cafeMenu(drink,treat).key;
     if(data.tasted.includes(key))tasted.add(key);
   }
+}
+
+// Bits mark unlit squares. Each press is its own inverse, so a breadth-first
+// search from all-lit provides one shortest next move for every reachable board.
+const starLevels=[2248,4641,19108,17230,31737,64725,54166,50918,1651,21378,24273,53816,18783];
+const starMoves=Array.from({length:16},(_,i)=>{
+  const b=1<<i;
+  return (b|(b<<4)|(b>>4)|(i%4?b>>1:0)|(i%4===3?0:b<<1))&65535;
+});
+const starHints=new Map([[0,-1]]);
+function starHint(mask){
+  if(starHints.size===1){
+    for(const state of starHints.keys())starMoves.forEach((move,i)=>{
+      const next=state^move;
+      if(!starHints.has(next))starHints.set(next,i);
+    });
+  }
+  return starHints.get(mask);
+}
+let games;
+function loadGames(data){
+  const level=Number.isInteger(data?.level)&&starLevels[data.level]?data.level:0;
+  const validMoves=Array.isArray(data?.moves)&&data.moves.length<=128&&data.moves.every(i=>Number.isInteger(i)&&i>=0&&i<16);
+  games={level,moves:validMoves?data.moves.slice():[],best:starLevels.map((_,i)=>{
+    const n=data?.best?.[i];return Number.isInteger(n)&&n>=1&&n<=128?n:0;
+  }),stones:data?.stones===true,duo:data?.duo===true,takes:[]};
+  if(Array.isArray(data?.takes))for(const n of data.takes.slice(0,17)){
+    if(!takeStones(n))break;
+  }
+  if(!games.duo&&games.takes.length%2&&stonesLeft())games.takes.pop();
+}
+const unlit=()=>games.moves.reduce((v,i)=>v^starMoves[i],starLevels[games.level]);
+function pressStar(i){
+  const mask=unlit();
+  if(!mask||games.moves.length>=128||!Number.isInteger(i)||!starMoves[i])return false;
+  games.moves.push(i);
+  if(!unlit())games.best[games.level]=Math.min(games.moves.length,games.best[games.level]||Infinity);
+  return true;
+}
+const stonesLeft=()=>17-games.takes.reduce((sum,n)=>sum+n,0);
+function takeStones(n){
+  if(![1,2,3].includes(n)||n>stonesLeft())return false;
+  games.takes.push(n);
+  return true;
+}
+function playStones(n){
+  if(!takeStones(n))return false;
+  if(!games.duo&&stonesLeft())takeStones(stonesLeft()%4||1);
+  return true;
 }

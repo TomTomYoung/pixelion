@@ -149,7 +149,10 @@ function materialArt(id,rect,edge){
   }
   if(isFurniture(id)){
     const wood='#ab6538',light='#f2b766';
-    if(id===TEA_TRAY){
+    if(id===PLAY_BOARD){
+      r(1,1,14,14,light);r(2,2,12,12,c);
+      for(let i=0;i<16;i++)r(2+3*(i%4),2+3*(i>>2),2,2,i%3?'#ffe785':'#7686ad');
+    }else if(id===TEA_TRAY){
       r(0,9,16,3,c);r(1,9,14,1,'#ffb63b');r(2,12,2,3,wood);r(12,12,2,3,wood);
       r(2,4,5,5,pale);r(2,4,5,1,'#7db939');r(2,7,5,1,'#60a69d');r(4,1,1,2,pale);
       r(8,8,7,1,'#9bd7b6');r(9,5,5,3,'#ffcc70');r(9,5,5,1,wood);
