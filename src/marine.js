@@ -105,7 +105,7 @@ function launchBoat(type){
   if(sailing||vessel?.flying||!spec||b.error)return b.error||'操縦を終了してください';
   if(!spec.ready(b))return spec.hint;
   const issue=spec.check?.(b);if(issue)return issue;
-  sailing={lo:b.lo,hi:b.hi,type,clock:0,pace:0,heading:[0,-1],steps:0,load:b.load,lift:b.lift};
+  sailing={rig:spec.rig?.(b),lo:b.lo,hi:b.hi,type,clock:0,pace:0,heading:[0,-1],steps:0,load:b.load,lift:b.lift};
   player.vy=0;player.grounded=true;
   return '';
 }
@@ -172,3 +172,23 @@ function dockTrade(b,load){
   }
   return total?(load?'積み込み ':'荷下ろし ')+total+'個':'船上と岸の箱を横に隣接させ、在庫設定を確認してください';
 }
+
+// A pair of opposite stick blocks marks the rowlocks. Save their local
+// coordinates only during steering, so docks and rebuilds are always rescanned.
+const localBoatPoint=(b,p)=>p.map((n,i)=>n-b.lo[i]);
+function rowlocks(b){
+  for(const {id,pos:p} of b.cells.values())if(id===STICK){
+    for(const axis of [0,2]){
+      if(p[axis]!==b.lo[axis]||p[axis]===b.hi[axis])continue;
+      const q=p.slice();q[axis]=b.hi[axis];
+      if(b.cells.get(index(...q))?.id===STICK)return {axis,pins:[p,q].map(v=>localBoatPoint(b,v))};
+    }
+  }
+}
+boatPlans.push({
+  name:'手漕ぎ舟',speed:2.4,width:3,length:4,
+  fit:[[0,0,2,STICK],[2,0,2,STICK]],
+  hint:'左右の外縁に木の棒を同じ高さで向かい合わせに置く',
+  ready:b=>!!rowlocks(b),rig:rowlocks,
+  status:a=>'漕ぎ '+a.steps+'回　荷重 '+a.load+'/'+a.lift
+});

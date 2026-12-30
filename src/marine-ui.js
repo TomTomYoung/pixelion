@@ -74,8 +74,32 @@ function drawBoat(g,t){
     const j=(t*1.3+i*.31)%3;
     part(sign*(beam*.7+j*.38),-.04,-r-j,.22,.045,.24,i%3?'#acf2ef':'#ffffff');
   }
-  if(s.draw)s.draw(part,t,moving,a);
+  if(s.draw)s.draw(g,t,moving,a);
   const status=s.status?.(a)||'荷重 '+a.load+'/'+a.lift;
   const label=s.name+'　'+status+'　│　停泊'+(touch?'':' H');
   if($('anchorBoat').textContent!==label)$('anchorBoat').textContent=label;
 }
+
+// Rotate the oar about its physical pin. The blade enters on the power
+// stroke and lifts for the return. Both oars share one stroke per grid step.
+boatPlans[1].draw=(g,t,moving,a)=>{
+  const {axis,pins}=a.rig,phase=moving?(1-a.clock*a.pace)*TAU:0;
+  const dip=moving?.54+.34*Math.sin(phase):.25,sweep=.52*Math.cos(phase);
+  for(const [j,p] of pins.entries()){
+    const pivot=p.map((n,i)=>n+a.lo[i]+(i===1?1.08:.5));
+    g.cuboid(...pivot,.22,.21,.22,'#cf8634');
+    const start=g.v.length;
+    g.cuboid(.74,0,0,2.72,.092,.098,'#713923');
+    g.cuboid(.74,.04,0,2.7,.04,.086,'#d28b4e');
+    g.cuboid(-.52,0,0,.32,.135,.13,'#3c2926');
+    g.cuboid(1.9,0,0,.72,.135,.337,'#d68336');
+    g.cuboid(2.11,.01,0,.08,.143,.345,'#fae3a2');
+    for(let i=start;i<g.v.length;i+=9){
+      const x=g.v[i],y=g.v[i+1],z=g.v[i+2];
+      const u=x*Math.cos(dip)+y*Math.sin(dip);
+      g.v[i+axis]=pivot[axis]+(j?1:-1)*(u*Math.cos(sweep)-z*Math.sin(sweep));
+      g.v[i+1]=pivot[1]+y*Math.cos(dip)-x*Math.sin(dip);
+      g.v[i+2-axis]=pivot[2-axis]+u*Math.sin(sweep)+z*Math.cos(sweep);
+    }
+  }
+};
