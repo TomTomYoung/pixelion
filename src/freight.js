@@ -11,6 +11,7 @@ const beltPort=(d,i)=>isGatherer(d.id)||d.id===ASSEMBLER||mainExit(d)===i||d.id=
 const beltDrive=d=>isGatherer(d.id)||d.id===CONVEYOR||d.id===SORTER||d.id===HANDLER||d.id===ASSEMBLER;
 function freightMass(d){
   if(d?.id===ASSEMBLER)return workMass(d);
+  if(d?.heat)return furnaceCargo(d.heat);
   return (d?.parcel?1:0)+(d?.extra||0)+(d?.seeds||0);
 }
 function freightNext(d,face){
@@ -80,6 +81,7 @@ function handlerAccepts(d,id){
   if(d.filterId&&id!==d.filterId)return false;
   const next=freightNext(d,mainExit(d));
   if(!next||!next.id)return false;
+  if(isFurnace(next.id))return heatAccepts(next.device,id);
   if(next.id===FARM)return acceptsSeed(next.device,id);
   if(isGatherer(next.id))return false;
   if(next.id===ASSEMBLER)return acceptsPart(next.device,id);
@@ -93,6 +95,13 @@ function fetchParcel(d){
   const src=freightNext(d,mainExit(d)^1);
   if(!src)return;
   if(isBox(src.id))return pullStorage(d,src,id=>handlerAccepts(d,id));
+  if(isFurnace(src.id)){
+    const h=src.device.heat;
+    if(h?.auto&&h.ready){
+      const id=programs.get(h.key).item;
+      if(handlerAccepts(d,id)&&putParcel(d,id))h.ready--;
+    }
+  }
   if(src.id===ASSEMBLER){
     const job=src.device.job;
     if(job?.ready&&handlerAccepts(d,job.target)&&putParcel(d,job.target))job.ready--;
@@ -106,6 +115,7 @@ function sendParcel(d){
   const next=freightNext(d,parcelExit(d));
   if(!next)return false;
   const {key,id,device}=next;
+  if(isFurnace(id))return receiveHeat(device,d.parcel);
   if(id===FARM)return receiveSeed(device,d.parcel);
   if(id===ASSEMBLER)return receivePart(device,d.parcel);
   if(d.id===HANDLER&&processing[id]){

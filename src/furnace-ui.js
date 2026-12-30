@@ -40,14 +40,27 @@ function openFurnace(d){
     }
     select.value=selected;select.disabled=!!h.key;
     select.onchange=()=>{selected=select.value;refresh();};
-    el('p',p.input.map(([id,n])=>materials[id][0]+' '+inventory[id]+'/'+n).concat(p.tools.map(id=>materials[id][0]+(inventory[id]||free?' ✓':' 必要'))).join('　'));
-    const row=el('div',''),can=heatAvailable(d,p);
-    button(row,'heatOne','1回分を投入',()=>loadHeat(d,selected)+'回分を入れました',!can);
-    button(row,'heatAll','まとめて投入',()=>loadHeat(d,selected,true)+'回分を入れました',can<2);
+    const mode=el('div','');
+    button(mode,'heatAuto',h.auto?'自動停止・材料と工具を戻す':'自動製錬・焼成を開始',()=>{
+      if(h.auto){stopHeatLine(d);return '未加工分を返却しました。完成品は炉に残ります。';}
+      startHeatLine(d,selected);return '材料を搬入してください。';
+    },!h.auto&&!!h.left);
+    if(h.auto){
+      el('p','搬入中 ・ '+p.input.map(([id,n])=>materials[id][0]+' '+(h.tray[id]||0)+'/'+n).join('　'));
+      for(const tool of p.tools)button(mode,'heatTool',materials[tool][0]+(h.tray[tool]?' 装着済み':'を装着'),()=>{
+        if(inventory[tool]&&receiveHeat(d,tool))inventory[tool]--;
+      },!inventory[tool]||!heatAccepts(d,tool));
+    }else{
+      el('p',p.input.map(([id,n])=>materials[id][0]+' '+inventory[id]+'/'+n).concat(p.tools.map(id=>materials[id][0]+(inventory[id]||free?' ✓':' 必要'))).join('　'));
+      const row=el('div',''),can=heatAvailable(d,p);
+      button(row,'heatOne','1回分を投入',()=>loadHeat(d,selected)+'回分を入れました',!can);
+      button(row,'heatAll','まとめて投入',()=>loadHeat(d,selected,true)+'回分を入れました',can<2);
+    }
     el('p','残り '+h.left+'回　進行 '+Math.floor(h.progress/p.seconds*100)+'%　完成 '+h.ready+'個');
     const out=el('div','');
     button(out,'takeHeat','完成品を受け取る',()=>emptyHeat(d)+'個受け取りました',!h.ready);
-    button(out,'returnHeat','材料を戻す',()=>emptyHeat(d,true)+'回分の材料を戻しました',!h.left);
+    if(!h.auto)button(out,'returnHeat','材料を戻す',()=>emptyHeat(d,true)+'回分の材料を戻しました',!h.left);
+    if(h.auto&&!message)message=needsAir(d)&&!airSource(d)?'動力ふいごをつなぐと連続送風できます。':'材料はアーム・コンベア・ホッパーから。完成品は搬送アームで取り出します。';
     el('p',message||(needsAir(d)&&!airSource(d)?'連続加工には送風が必要です。送風を始めてゲームに戻ります。':'ゲームに戻ると炉の時間が進みます。')).setAttribute('role','status');
     const done=el('button','ゲームに戻る');done.id='finishHeat';done.className='primary';done.onclick=back;
   }
