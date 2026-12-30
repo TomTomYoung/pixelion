@@ -20,12 +20,24 @@ function makeGeology(seed,version,ids){
   const history=[],sites=[];
   function event(time,label,note){history.push({time,label,note});}
   event(4200+Math.floor(rand(3,4)*300),'地殻の形成','海盆と大陸の基盤が固まった。');
+  const beds=[];
+  if(version>=4){
+    let floor=-88+Math.floor(rand(13,1)*16);
+    event(3000+Math.floor(rand(10,4)*440),'基盤岩の冷却','地下深くに花崗岩の層ができた。');
+    for(let j=0;j<9;j++){
+      const rock=[age.limestone,age.shale,age.sandstone][j%3],thickness=12+Math.floor(rand(100,j)*9);
+      beds.push({floor,rock});floor+=thickness;
+      event(2450-225*j+Math.floor(rand(200,j)*115),['浅海','泥の海','砂州'][j%3]+'の堆積',
+        ['石灰岩','頁岩','砂岩'][j%3]+'の層が約'+thickness+'マス重なった。');
+    }
+  }
   const zone=x=>Math.floor(x/stride);
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
     const coast=smooth(bound((Math.max(x,z)-144)/42));
     const upland=10+(noise(x,z,130,1)-.5)*40+(noise(x,z,39,2)-.5)*15+(noise(x,z,10,3)-.5)*5;
     const p={x,z,u,body,coast,h:upland,water:-1,kind:'丘陵'};
+    if(version>=4)p.offset=Math.round((noise(x,z,84,223)-.5)*18);
     // Relief passes operate on a continuous height, before voxel rounding.
     p.h=Math.max(-90,Math.min(60,Math.floor(mix(-10,p.h,coast))));
     if(p.h<=-1)p.kind='海底';
@@ -39,6 +51,14 @@ function makeGeology(seed,version,ids){
     a.fill(h<=1?SAND:SOIL,i+h-2,i+h+1);
     if(h>1)a[i+h]=GRASS;
     if(h<p.water)a.fill(WATER,i+h+1,i+p.water+1);
+    if(version>=4){
+      a.fill(age.granite,i+BOTTOM+1,i+h-2);
+      for(const layer of beds){
+        const y=Math.max(BOTTOM+1,layer.floor+p.offset);
+        if(y>=h-2)break;
+        a.fill(layer.rock,i+y,i+h-2);
+      }
+    }
     // Subsurface and surface detail passes.
   }
   function fetchChunk(x,z){
@@ -64,6 +84,6 @@ function makeGeology(seed,version,ids){
   }
   const contains=(x,z)=>x>=0&&x<span&&x%stride<size&&z>=0&&z<size;
   history.sort((a,b)=>b.time-a.time);
-  return {read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
+  return {samples:new Map(),read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
 }
 if(typeof module!=='undefined')module.exports=makeGeology;

@@ -90,7 +90,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化','石油・化学','趣味・文化','地質・加工'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -606,6 +606,17 @@ kit('feet','orbit','星間飛行ブーツ','39405e','星晶工学','orbit',{jump
 const ART_FRAME=product('artFrame','絵画額','c27739','artFrame',1,[[WOOD,2],[PAPER,1],[COAL,1]],'R で12×12の絵を描く。作品帳に6枚まで保存し、別の額にも飾れる');
 const hobbyStations=[TEA_TRAY,PLAY_BOARD,DRESS_MIRROR,ART_FRAME];
 const furnishings=[...furnitureGroup,...hobbyStations],isFurniture=id=>furnishings.includes(id);
+family='地質・加工';
+function stone(k,n,c,style,cost,help='大陸で採掘できる。工作でも再現可能'){
+  return product(k,n,c,style,1,cost,help);
+}
+const SANDSTONE=stone('sandstone','砂岩','c38e59','strata',[[SAND,2],[MUD,1]]),
+  SHALE=stone('shale','頁岩','665e72','strata',[[MUD,2],[ROCK,1]]),
+  LIMESTONE=stone('limestone','石灰岩','d4cbb1','strata',[[SHELL,2],[ROCK,1]]),
+  GRANITE=stone('granite','花崗岩','a17872','speckle',[[ROCK,2],[FLINT,1]]);
+product('ashlar','砂岩の切石','e0b684','ashlar',3,[[SANDSTONE,2]],'砂岩を切り出した外壁材',[CHOPPER]);
+product('counter','磨き花崗岩','ad807a','polish',2,[[GRANITE,1]],'カウンターや床に使う磨き石',[MALLET]);
+product('slateRoof','頁岩の屋根瓦','414766','ashlar',3,[[SHALE,1]],'薄く割った屋根の仕上げ材',[CHOPPER]);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
@@ -759,7 +770,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=3;
+const newestWorld=4;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;

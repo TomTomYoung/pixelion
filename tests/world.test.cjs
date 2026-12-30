@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('457 items in 26 groups, with 300 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,26);
+testGame('464 items in 27 groups, with 307 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,27);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,457);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,300);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,464);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,307);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,389);
+  assert.equal(recipes.length,396);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -3312,4 +3312,15 @@ testGame('Geology: distant chunks, old indices, deferred edits, inventory, cache
   restoreGame(start);assert.equal(get(...p),CHEST);assert.equal(boxTotal(k),1);
   assert.equal(shiftHull(p,p,0,1),'');assert.equal(boxTotal(index(320,44,320)),1);
   assert.deepEqual(planet.profile(320,320),h);assert(planet.history.length);
+});
+
+testGame('Geology: ordered strata, drill, field notes and synthetic samples',()=>{
+  restoreGame({version:4,seed:31});
+  const x=315,z=441,p=planet.profile(x,z),strata=new Set();
+  for(let y=BOTTOM+1;y<p.h-2;y++)strata.add(get(x,y,z));
+  for(const id of [SANDSTONE,LIMESTONE,SHALE,GRANITE])assert(strata.has(id)&&drillingStone.has(id));
+  assert.equal(get(x,BOTTOM,z),ROCK);assert(planet.history.every((e,i,a)=>!i||e.time<a[i-1].time));
+  assert(dig({x,y:-114,z}));storeGame();restoreGame();
+  assert.equal(planet.samples.get(GRANITE),index(x,-114,z));
+  setBlock(x,58,z,SHALE);assert(dig({x,y:58,z}));assert(!planet.samples.has(SHALE));
 });

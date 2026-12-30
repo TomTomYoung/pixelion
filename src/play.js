@@ -66,7 +66,7 @@ function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
       world:currentWorld,vessel:saveVessel(),
-      player,inventory,belt,chosen,outfits,day,free,earned,settings,changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests],limits:saveLimits()
+      player,inventory,belt,chosen,outfits,day,free,earned,settings,samples:planet?[...planet.samples]:[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests],limits:saveLimits()
     }));
     loaded=true;saveOK=true;
     localStorage.setItem(LAST_WORLD,worldKey());
@@ -93,6 +93,10 @@ function restoreGame(world=currentWorld){
   for(const [key,t] of save.changes){
     if(!validKey(key) || !Number.isInteger(t) || (t!==AIR&&!solid(t)))continue;
     setBlock(...cellAt(key),t);
+  }
+  if(planet&&Array.isArray(save.samples))for(const r of save.samples){
+    if(!Array.isArray(r)||!validKey(r[1])||!byCategory['地質・加工'].includes(r[0]))continue;
+    planet.samples.set(r[0],r[1]);
   }
   settings={...settings,...save.settings};
   details.restore(save.details);loadFood(save.food);loadFrontier(save.frontier);
@@ -257,7 +261,9 @@ function dig(hit) {
   if(furnaceBusy(index(x,y,z))||machineBusy(index(x,y,z)))return false;
   const crop=crops.get(index(x,y,z));
   if(crop?.paid&&!free)inventory[crop.id]++;
-  if(!free)inventory[get(x,y,z)]++;
+  const rock=get(x,y,z),key=index(x,y,z);
+  if(planet&&!changes.has(key)&&byCategory['地質・加工'].includes(rock)&&!planet.samples.has(rock))planet.samples.set(rock,key);
+  if(!free)inventory[rock]++;
   details.removeCell([x,y,z]);
   setBlock(x,y,z,AIR);
   if(grassOrFlower(get(x,y+1,z)))setBlock(x,y+1,z,AIR);

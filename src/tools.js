@@ -32,7 +32,7 @@ function advanceTool(id){
   return true;
 }
 const miningMaterials={
-  [PICK]:[ROCK,MOSS,ORE,IRON_ORE,COPPER_ORE,AZURE,...resourceIds.filter(i=>['ore','flint'].includes(forms[i]))],
+  [PICK]:[...byCategory['地質・加工'],ROCK,MOSS,ORE,IRON_ORE,COPPER_ORE,AZURE,...resourceIds.filter(i=>['ore','flint'].includes(forms[i]))],
   [CHOPPER]:[LEAF,BLOOM,GOLD,HIDE,BONE,ANTLER,SINEW,FEATHER],
   [STONE_AXE]:[LOG], [POLISHED]:[LOG], [BRONZE_AXE]:[LOG],
   [HORN_PICK]:[GRASS,SOIL,SAND,MUD], [MALLET]:[ROCK,MOSS],

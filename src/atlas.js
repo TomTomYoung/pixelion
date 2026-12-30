@@ -191,6 +191,11 @@ function openGeology(){
     select.selectedIndex=-1;pin(x,z);
   };
   select.onchange();
+  for(const [id,k] of planet.samples){
+    const [x,y,z]=cellAt(k),row=document.createElement('p');
+    row.textContent='標本　'+materials[id][0]+'　X '+x+'　Y '+geologicalY(y)+'　Z '+z;
+    $('chronicle').append(row);
+  }
   for(const e of planet.history){
     const row=document.createElement('p');row.textContent=(e.time/100)+'億年前　'+e.label+'　'+e.note;$('chronicle').append(row);
   }

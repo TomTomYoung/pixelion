@@ -147,6 +147,14 @@ function materialArt(id,rect,edge){
     }
     return;
   }
+  if(byCategory['地質・加工'].includes(id)){
+    r(0,0,16,16,c);
+    for(let i=0;i<44;i++)r(Math.floor(hash(i,id)*16),Math.floor(hash(i,id,1)*16),i%3+1,1,i%3?d:h);
+    if(s==='strata')for(const y of [3,8,12]){r(0,y,16,1,d);r(0,y-1,12,1,h);}
+    if(s==='ashlar')for(let y=0;y<16;y+=8){r(0,y,16,1,d);r(y,y,1,8,d);r(0,y+1,16,1,h);}
+    if(s==='polish'){r(0,0,16,16,c);edge(0,0,16,16,d);edge(1,1,14,14,h);r(4,3,7,1,h);}
+    return;
+  }
   if(isFurniture(id)){
     const wood='#ab6538',light='#f2b766';
     if(id===ART_FRAME){
