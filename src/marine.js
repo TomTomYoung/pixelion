@@ -68,6 +68,7 @@ function layBoat(spec,w){
   }
   for(const [x,y,z,id] of cells){
     setBlock(x,y,z,id);if(!free)inventory[id]--;
+    if(id===AXLE)devices.get(index(x,y,z)).axis=dx?0:2;
     if(typeof invalidate==='function')invalidate(x,z);
   }
   if(spec.rig){
@@ -174,7 +175,7 @@ function helmTick(dt,forward,right){
   // A diagonal leg always checks both grid axes, one step at a time.
   const course=diagonal?[Math.sign(x)*Math.SQRT1_2,Math.sign(z)*Math.SQRT1_2]:null;
   const issue=seaStep(axis,Math.sign(axis===0?x:z),course);
-  a.clock=issue?.5:1/a.pace;
+  a.clock=issue ? .5 : 1/a.pace;
   if(issue)a.pace=0;
   return issue;
 }
@@ -192,6 +193,21 @@ function boatCatch(b){
   const n=Math.min(3,waterCount(w),stockRoom(chests.get(box.key),id),b.cap-b.cargo);
   chests.get(box.key)[id]+=n;changeShoal(w,n);
   return materials[id][0]+' ×'+n+' を船倉へ';
+}
+function landCatch(b){
+  let total=0;
+  for(const {device:d} of b.cells.values()){
+    if(!fishWorks(d?.id)||!d.binCount)continue;
+    const id=d.binId;
+    for(const box of b.boxes){
+      const n=Math.min(d.binCount,stockRoom(chests.get(box.key),id));
+      if(!n)continue;
+      if(!chests.has(box.key))chests.set(box.key,Array(materials.length).fill(0));
+      chests.get(box.key)[id]+=n;total+=n;d.binCount-=n;
+      if(!d.binCount){d.binId=0;break;}
+    }
+  }
+  return total?'網・養殖設備から船倉へ '+total+'個':'収穫待ち、または収納上限です';
 }
 function dockTrade(b,load){
   if(!b.boxes?.length)return '船上に収納箱が必要です';
@@ -295,7 +311,7 @@ boatPlans.push({
   hint:'蒸気機関の両側に車輪、真上に煙突を置く。燃料と火打ち具が必要',
   ready:b=>!!paddleRig(b),rig:paddleRig,check:steamCheck,
   note:b=>'蒸気機関　'+heatLabel(paddleEngine(b))+'。燃焼時間に加え1マスで0.5秒分を消費。',
-  status:a=>heatLabel(mountedAt(a,a.rig.engine)),
+  status:a=>{const d=mountedAt(a,a.rig.engine);return d?heatLabel(d):'機関を確認';},
   drive(b){
     const error=steamCheck(b);if(error)return {error};
     const engine=paddleEngine(b);
@@ -304,6 +320,80 @@ boatPlans.push({
       const left=fuelSeconds.get(engine.key)-.5;
       if(left>0)fuelSeconds.set(engine.key,left);
       else{fuelSeconds.delete(engine.key);fireState(engine,false);solveDrive();}
+    }};
+  }
+});
+
+// A motor drives a horizontal shaft at the rim. The cell is plugged
+// directly into the adjacent motor. An optional piston is its oil generator.
+function screwRig(b){
+  for(const {id,device:d,pos:p} of b.cells.values())if(id===MOTOR){
+    for(const axis of [0,2])for(const sign of [-1,1]){
+      const q=shiftCell(p,axis,sign),shaft=b.cells.get(index(...q))?.device;
+      if(shaft?.id!==AXLE||shaft.axis!==axis||shaft.disengaged||q[axis]!==b[sign>0?'hi':'lo'][axis]||
+        q[1]!==b.lo[1]||blockedJoint(d,axis,sign))continue;
+      for(const off of facesAround){
+        const f=off.findIndex(Boolean),r=shiftCell(p,f,off[f]);
+        const cell=b.cells.get(index(...r))?.device;
+        if(cell?.id!==SHIP_CELL||blockedJoint(d,f,off[f]))continue;
+        const generator=b.cells.get(index(...shiftCell(r,1)))?.id===PISTON&&!blockedJoint(cell,1,1);
+        return {cell:localBoatPoint(b,r),shaft:localBoatPoint(b,q),axis,sign,generator};
+      }
+    }
+  }
+}
+function chargeHarbor(dt){
+  // Registered ships are already handled by tickVessel. Loose watercraft
+  // can charge their own packs at a wired berth without a space registration.
+  for(const key of poweredLoads){
+    const d=devices.get(key);
+    if(d?.id!==SHIP_CELL||inVessel(pointOf(d))||get(d.x,d.y-1,d.z)!==WATER)continue;
+    d.charge=Math.min(CELL_MAX,(d.charge||0)+30*dt);
+  }
+}
+function motorSupply(b){
+  const rig=screwRig(b),cell=mountedAt(b,rig.cell);
+  const cost=2+Math.floor(b.cargo/64);
+  const energy=cell.charge||0;
+  const needed=Math.max(0,Math.ceil((cost-energy)/120));
+  const supplies=[];
+  let remaining=needed;
+  if(rig.generator)for(const c of b.boxes){
+    if(!remaining)break;
+    const box=chests.get(c.key),n=Math.min(remaining,stockOut(box,REFINED));
+    if(n){supplies.push([box,n]);remaining-=n;}
+  }
+  return {cell,supplies,cost,energy,error:!remaining?'':'電力不足です。銅線で充電するか、船内電源の上にピストンを載せて船の箱に精製油を入れてください'};
+}
+function loadMarineOil(b){
+  if(!inventory[REFINED]&&!free)return '精製油を用意してください';
+  const box=b.boxes.find(c=>stockRoom(chests.get(c.key),REFINED)>0);
+  if(!box||b.cargo>=b.cap)return '船上に空きのある収納箱が必要です';
+  if(!chests.has(box.key))chests.set(box.key,Array(materials.length).fill(0));
+  chests.get(box.key)[REFINED]++;if(!free)inventory[REFINED]--;
+  return '船倉に精製油を1個積み込みました';
+}
+boatPlans.push({
+  name:'動力船',width:3,length:6,speed:5.4,
+  fit:[[0,0,5,AXLE],[0,0,4,MOTOR],[0,0,3,SHIP_CELL],[0,1,3,PISTON],[2,1,3,CHEST]],
+  hint:'船底の端に外向きの回転軸。電動機と船内電源を順に隣接させる。発電用ピストンは電源の上',
+  ready:b=>!!screwRig(b),rig:screwRig,
+  check:b=>motorSupply(b).error,
+  note(b){
+    const {energy,cost}=motorSupply(b);
+    const n=b.boxes.reduce((n,c)=>n+stockOut(chests.get(c.key),REFINED),0);
+    return '電力 '+Math.floor(energy)+' / '+CELL_MAX+'　1マス '+cost+'　精製油 '+n+'個'+(screwRig(b).generator?' ・ 不足時に自動発電':' ・ 発電用ピストンなし');
+  },
+  status:a=>'電力 '+Math.floor(mountedAt(a,a.rig.cell)?.charge||0)+' / '+CELL_MAX,
+  drive(b){
+    const {cell,energy,cost,supplies,error}=motorSupply(b);
+    if(error)return {error};
+    return {pay(){
+      // The stock array and battery travel with their blocks. No energy
+      // is withdrawn before a successful move, even on the first step.
+      let charge=energy;
+      for(const [box,n] of supplies){box[REFINED]-=n;charge+=120*n;}
+      cell.charge=charge-cost;
     }};
   }
 });
