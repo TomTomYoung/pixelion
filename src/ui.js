@@ -493,13 +493,16 @@ function syncOptions(){
   $('thirdPerson').value=cameraMode();
   $('viewName').textContent=cameraLabel();
   $('viewToggle').setAttribute('aria-label',nextCameraLabel());
+  $('music').checked=settings.music;
+  $('musicVolume').value=settings.musicVolume;$('musicLevel').value=settings.musicVolume+'%';
+  $('musicVolume').disabled=!settings.music;
   $('sound').checked=settings.audio;$('audio').innerHTML=icon(settings.audio?'sound':'mute');
   $('audio').setAttribute('aria-label',settings.audio?'効果音を切る':'効果音を入れる');
   $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;$('spread').checked=settings.spread;
   $('quality').value=settings.quality;$('free').checked=free;
 }
 function showPage(next,filterItem=0){
-  previous=mode;mode=next;
+  previous=mode;mode=next;mixScore();
   resetInput();
   if(document.pointerLockElement)document.exitPointerLock();
   $('overlay').hidden=false;$('corner').hidden=true;$('hud').hidden=true;
@@ -531,7 +534,7 @@ function start(){
   const fromTitle=mode==='title';
   mode='playing';$('home').hidden=$('shade').hidden=$('corner').hidden=$('overlay').hidden=true;
   $('hud').hidden=false;
-  updateHud();resetInput();lockMouse();
+  updateHud();resetInput();lockMouse();playScore();
   if(fromTitle){
     sfx('craft');
     if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 置く　 E かばん　 K 装備　 T 道具　 Y 弓矢　 J 料理　 G 部品　 V 視点　 R 仕掛け　 N 建築　 B 細部　 Esc メニュー',11000);
@@ -540,7 +543,7 @@ function start(){
   }
 }
 function title(){
-  mode='title';
+  mode='title';stopScore();
   $('home').hidden=$('shade').hidden=$('corner').hidden=false;
   $('overlay').hidden=$('hud').hidden=true;
   $('worldName').textContent=worldName(currentWorld);
@@ -576,6 +579,14 @@ $('speed').oninput=e=>settings.sensitivity=+e.target.value;
 $('spread').onchange=e=>{settings.spread=e.target.checked;if(!settings.spread)stopSpread();if(loaded)storeGame();};
 $('cycle').onchange=e=>settings.cycle=e.target.checked;
 $('quality').onchange=e=>settings.quality=+e.target.value;
+$('music').onchange=e=>{
+  settings.music=e.target.checked;syncOptions();playScore();if(loaded)storeGame();
+};
+$('musicVolume').oninput=e=>{
+  settings.musicVolume=+e.target.value;$('musicLevel').value=settings.musicVolume+'%';
+  playScore();
+};
+$('musicVolume').onchange=()=>{if(loaded)storeGame();};
 $('sound').onchange=e=>{settings.audio=e.target.checked;syncOptions();sfx('tap');};
 $('free').onchange=e=>{
   free=e.target.checked;if(!free)calendar.override='';

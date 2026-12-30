@@ -24,7 +24,7 @@ const player={...spawn,vy:0,grounded:true,fly:false};
 const inventory=Array(materials.length).fill(0);
 const belt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT];
 let chosen=0,day=.051,free=false,earned=false;
-let settings={audio:true,spread:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false,frontView:false};
+let settings={audio:true,music:true,musicVolume:35,spread:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false,frontView:false};
 const changes=new Map(),lights=new Map(),litBlocks=new Map(),chests=new Map();
 let dashTime=0;
 function boxTotal(key){
@@ -99,6 +99,8 @@ function restoreGame(world=currentWorld){
     planet.samples.set(planet.zone(cellAt(r[1])[0])*materials.length+r[0],r[1]);
   }
   settings={...settings,...save.settings};
+  settings.music=typeof save.settings?.music==='boolean'?save.settings.music:settings.audio!==false;
+  settings.musicVolume=Number.isFinite(save.settings?.musicVolume)?clamp(Math.round(save.settings.musicVolume),0,100):35;
   settings.frontView=!!(settings.thirdPerson&&save.settings?.frontView===true);
   free=!!save.free;day=Number.isFinite(save.day)&&save.day>=0&&save.day<1?save.day:.051;
   loadClimate(save.calendar);

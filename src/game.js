@@ -432,7 +432,7 @@ function frame(now) {
   const playing=mode==='playing';
   if(playing||(mode==='title' && now>=drawAt) || wasPlaying!==playing || drawAt===0) {
     if(playing||mode==='title')elapsed+=dt;
-    if(playing)tick(dt,now);
+    if(playing){tick(dt,now);mixScore();}
     if(playing)announceRegion();
     draw(elapsed);drawAt=now+(mode==='title'?33:220);
     prev=now;wasPlaying=playing;
@@ -440,7 +440,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 canvas.addEventListener('webglcontextlost',e=>{
-  e.preventDefault();
+  e.preventDefault();stopScore();
   if(loaded)storeGame();
   $('fatal').hidden=false;$('fatal').textContent='3D表示が中断されました。ページを再読み込みしてください。';
 });
