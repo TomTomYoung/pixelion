@@ -61,6 +61,7 @@ function driveArt(g,eye){
     if(d.id===CART)wagonArt(g,d);
     if(pottery(d.id))vesselArt(g,d.x+.5,d.y,d.z+.5,d.id);
     if(rotary(d.id))rotaryArt(g,d);
+    if(isFreight(d.id))freightArt(g,d);
     if(isControl(d.id))controlArt(g,d);
   }
 }
@@ -392,4 +393,30 @@ function controlArt(g,d){
     part(0,.337,0,.348,.074,.348,metal);
     for(const s of [-1,1])for(let j=-1;j<=1;j++)part(.212*s,.343,j*.127,.135,.033,.052,gold);
   }else for(const s of [-1,1])part(.164*s,.366,0,.095,.147,.146,id===VOLT_PROBE?gold:'#c6e6fa');
+}
+
+// Local X points to the exit. Draw the actual item's atlas tile on each parcel.
+function freightArt(g,d){
+  const [a,,b]=facesAround[parcelExit(d)],x=d.x+.5,z=d.z+.5;
+  const box=(u,y,v,w,h,l,color,lit=0)=>g.cuboid(x+a*u-b*v,d.y+y,z+b*u+a*v,a?w:l,h,a?l:w,color,0,lit);
+  const lamp=d.blocked?'#ff7043':lineEnabled(d)?'#7af4b4':'#778399';
+  const trim=materials[d.id][1];
+  box(0,.265,0,.96,.33,.71,'#344b63');
+  for(const s of [-1,1]){
+    box(0,.32,.396*s,.98,.17,.085,trim);
+    box(.32,.32,.446*s,.17,.07,.02,lamp,1);
+    for(const t of [-1,1])box(.32*t,.104,.312*s,.14,.2,.115,'#647d8e');
+  }
+  for(let j=0;j<6;j++){
+    const u=((j/6+(lineEnabled(d)?freightClock/parcelSeconds:0))%1)-.5;
+    box(u,.469,0,.131,.079,.72,'#64768a');
+  }
+  for(let i=-2;i<=2;i++)box(.234-.075*Math.abs(i),.523,.079*i,.095,.025,.078,'#ffe091',1);
+  if(d.parcel){
+    const u=.72*(d.travel/parcelSeconds-.5),center=[x+a*u,d.y+.724,z+b*u];
+    faces.forEach(([n,e,f,tone],i)=>{
+      const pts=corners.map(([s,t])=>center.map((v,k)=>v+.19*(n[k]+s*e[k]+t*f[k])));
+      g.quad(pts,tileFor(d.parcel,i),[tone,tone,tone]);
+    });
+  }
 }

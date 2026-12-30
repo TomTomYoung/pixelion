@@ -239,6 +239,11 @@ function materialArt(id,rect,edge){
     r(4,9,8,6,ink);r(6,7,4,2,ink);r(5,12,6,2,'#f8802d');r(7,10,2,4,'#ffcd5e');
     if(id===FORGE)r(11,1,3,9,h);
     return;
+  }else if(isFreight(id)){
+    r(1,5,14,7);r(1,6,14,5,ink);
+    for(const x of [2,6,10]){r(x,7,3,3,'#96b3bf');dot(x+1,8,pale);}
+    r(3,2,8,1,h);r(10,1,2,3,h);r(12,2,1,1,pale);
+    return;
   }else if(isControl(id)&&id!==MAG_CLUTCH){
     const lamp='#86ffcc',steel='#bad7de';
     edge(1,1,14,14,c);r(6,1,4,2,lamp);

@@ -22,7 +22,7 @@ function flightPlan(preview=false){
   if(!parts.length)return {error:'電源・循環器・操縦盤・推進器の4台を同じ船内配線に接続してください'};
   const bus=parts.sort((a,b)=>storedEnergy(b.cells)-storedEnergy(a.cells))[0];
   let cargo=0;
-  for(const c of s.plan.cells.values())if(c.box)cargo+=c.box.reduce((sum,n)=>sum+n,0);
+  for(const c of s.plan.cells.values())cargo+=(c.box?.reduce((sum,n)=>sum+n,0)||0)+freightMass(c.device);
   const mass=s.plan.cells.size+Math.ceil(cargo/8);
   const cost=1+Math.ceil(mass/32);
   const range=Math.floor(storedEnergy(bus.cells)/(2*cost));

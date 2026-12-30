@@ -191,6 +191,7 @@ function traceWires(){
 function updateGrid(){
   const supply=[],loads=[],controls=[];
   for(const d of devices.values()){
+    if(isFreight(d.id))d.inhibited=false;
     if(isControl(d.id))controls.push(d);
     if(d.id===VOLT_PROBE||d.id===SENSOR||d.id===MOTOR||d.id===EAF||d.id===SHIP_CELL)loads.push(d);
     else if(activePower(d))supply.push(d);
@@ -329,17 +330,17 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {water:saveWater(),interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {water:saveWater(),interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
-  resetWater();circuit=null;
+  resetWater();resetFreight();circuit=null;
   hauling=null;
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
   loadWater(saved?.water);loadInterior(saved?.interior);
   loadShots(saved?.shots);loadPieces(saved?.pieces);
-  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
+  stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);loadFreight(saved?.freight);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
       kindle(h,Math.min(12,h.life));

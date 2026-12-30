@@ -90,7 +90,7 @@ const recipes = [
 // Append-only registry. The original 77 numbers and the uncollectible IDs stay intact.
 // Each entry is a terrain resource, a placeable product, a hand tool or ammunition.
 const age={},forms={},requires={},sources={},arrows={},hearths=[];
-const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御'];
+const categories=['石・骨','暮らし','火・炉','金属','弓矢','料理','農産加工','剣・槍','楯・鎧','衣服・履物','牧畜・動力','製鉄','陶器','ねじ・工作機械','銃・砲','宇宙船','電気・制御','物流・自動化'];
 const byCategory=Object.fromEntries(categories.map(s=>[s,[]]));
 function register(key,label,color,form,category,output,cost,help='',gear=[]){
   const id=materials.length;
@@ -554,6 +554,9 @@ const LEVER=product('lever','信号レバー','ed9940','lever',1,[[SWITCH,1],[IR
   LOGIC=product('logic','論理回路','478c8b','logic',1,[[CIRCUIT,2],[CU_PIN,3]],'R で AND・OR・XOR・NOT を選択。水色の入力端子を確認'),
   TIMER=product('timer','タイマー','5282c7','timer',1,[[CIRCUIT,1],[GEARS,1],[CU_PIN,2]],'入力が続くと遅れてオン、または一定間隔でオン・オフを反復'),
   MAG_CLUTCH=product('magClutch','電磁クラッチ','ce7348','magClutch',1,[[CLUTCH,1],[RELAY,1],[COIL,1]],'信号がオンの間だけ回転を伝える。動力源が別に必要',[METAL_VISE]);
+family='物流・自動化';
+const CONVEYOR=product('conveyor','ベルトコンベア','e19436','conveyor',4,[[DRIVE_BELT,1],[AXLE,2],[IRON,1]],'出力方向に並べ、横に風力発電機か回転軸を接続。R で荷物を載せる',[MALLET]);
+const isFreight=id=>id>=CONVEYOR&&id<=CONVEYOR;
 const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;
@@ -564,7 +567,7 @@ const isGun=id=>id===MATCH_GUN||id===REPEATER;
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>id===MAG_CLUTCH||id===PULLEY||id===CRANK||id===CLUTCH||id===MAINSPRING||screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>isControl(id)||id===PISTON||id===DRIVE_BELT||id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
+const mobileModel=id=>isFreight(id)||isControl(id)||id===PISTON||id===DRIVE_BELT||id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
 const isBox=id=>id===DRESSER||id===SHELF||id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;

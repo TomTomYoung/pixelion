@@ -1,0 +1,115 @@
+'use strict';
+// One physical parcel per cell. Control relays can stop one station without
+// disconnecting the mechanical supply of the rest of the line.
+const horizontalPorts=[5,2,4,3],parcelSeconds=.5;
+let freightLine=[],freightClock=0,freightPriority=0;
+const linePorts=d=>horizontalPorts;
+const mainExit=d=>d.exitFace??2;
+const parcelExit=d=>mainExit(d);
+const beltDrive=d=>d.id===CONVEYOR;
+const freightMass=d=>d?.parcel?1:0;
+function freightNext(d,face){
+  const p=pointOf(d),q=waterNext(p,face);
+  if(!inside(...q)||blockedJoint(d,[1,0,2][face>>1],facesAround[face].reduce((a,b)=>a+b)))return null;
+  const key=index(...q);
+  return {id:blocks[key],key,device:devices.get(key)};
+}
+function linkFreight(){
+  freightLine=[];
+  for(const d of devices.values())if(isFreight(d.id)){
+    freightLine.push(d);d.driven=false;
+  }
+  if(!freightLine.length){freightClock=0;return;}
+  freightLine.sort((a,b)=>a.key-b.key);
+  const queue=[];
+  for(const d of freightLine){
+    if(!beltDrive(d)){d.driven=true;continue;}
+    for(let i=0;i<6;i++){
+      const b=contact(d,i);
+      if(!b)continue;
+      if(rotary(b.id)?b.axis===[1,0,2][i>>1]&&b.rpm:activePower(b)){
+        d.driven=true;queue.push(d);break;
+      }
+    }
+  }
+  for(const d of queue)for(const i of horizontalPorts){
+    const b=contact(d,i);
+    if(!b||!beltDrive(b)||b.driven)continue;
+    if(mainExit(d)!==i&&mainExit(b)!==(i^1))continue;
+    b.driven=true;queue.push(b);
+  }
+}
+const lineEnabled=d=>d.driven&&!d.paused&&!d.inhibited;
+function putParcel(d,id){
+  if(!isFreight(d.id)||d.parcel||!itemIds.includes(id))return false;
+  d.parcel=id;d.travel=0;d.blocked=false;return true;
+}
+function clearParcel(d){
+  d.parcel=0;d.travel=0;d.blocked=false;
+}
+function loadParcel(d,id){
+  if(!inventory[id]||!putParcel(d,id))return false;
+  if(!--inventory[id]&&wearable(id)&&outfits[0][equipment[id].slot]===id)delete outfits[0][equipment[id].slot];
+  return true;
+}
+function sendParcel(d){
+  const next=freightNext(d,parcelExit(d));
+  if(!next)return false;
+  const {key,id,device}=next;
+  if(isBox(id)){
+    if(!chests.has(key))chests.set(key,Array(materials.length).fill(0));
+    const box=chests.get(key);
+    box[d.parcel]=(box[d.parcel]||0)+1;
+    return true;
+  }
+  return isFreight(id)&&putParcel(device,d.parcel);
+}
+function advanceFreight(dt){
+  if(!freightLine.length)return;
+  freightClock+=dt;
+  for(const d of freightLine)if(lineEnabled(d)){
+    if(d.parcel)d.travel=Math.min(parcelSeconds,d.travel+dt);
+  }
+  if(freightClock+1e-9<parcelSeconds)return;
+  freightClock=0;
+  // Only parcels already present may leave. Rotate the first claimant at
+  // merges. One successful handover debits exactly one source.
+  const ready=freightLine.filter(d=>lineEnabled(d)&&d.parcel&&d.travel+1e-9>=parcelSeconds);
+  for(let i=0;i<ready.length;i++){
+    const d=ready[(i+freightPriority)%ready.length];
+    if(sendParcel(d))clearParcel(d);
+    else d.blocked=true;
+  }
+  freightPriority=(freightPriority+1)%2147483647;
+}
+function freightStatus(d){
+  if(d.paused)return '一時停止';
+  if(d.inhibited)return 'リレー停止';
+  if(!d.driven)return '動力待ち';
+  if(d.blocked)return '搬送先を確認';
+  return d.parcel?'搬送中':'荷待ち';
+}
+function freightLabel(d){
+  return pipeNames[parcelExit(d)]+'へ　'+(d.parcel?materials[d.parcel][0]+'　':'')+freightStatus(d);
+}
+function saveFreight(){
+  const parts=[];
+  for(const d of devices.values())if(isFreight(d.id)){
+    const {key,id,exitFace,paused,parcel,travel}=d;
+    parts.push({key,id,exitFace,paused,parcel,travel});
+  }
+  return {clock:freightClock,priority:freightPriority,parts};
+}
+function resetFreight(){freightLine=[];freightClock=freightPriority=0;}
+function loadFreight(data){
+  if(!Array.isArray(data?.parts))return;
+  if(Number.isFinite(data.clock)&&data.clock>=0&&data.clock<parcelSeconds)freightClock=data.clock;
+  if(Number.isSafeInteger(data.priority)&&data.priority>=0)freightPriority=data.priority;
+  for(const r of data.parts){
+    const d=devices.get(r?.key);
+    if(!d||d.id!==r.id||!isFreight(d.id))continue;
+    if(linePorts(d).includes(r.exitFace))d.exitFace=r.exitFace;
+    d.paused=r.paused===true;
+    if(putParcel(d,r.parcel)&&Number.isFinite(r.travel))d.travel=clamp(r.travel,0,parcelSeconds);
+  }
+}

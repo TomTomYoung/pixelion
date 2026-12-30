@@ -108,12 +108,13 @@ function solveDrive(){
       d.jam=jam;d.rpm=jam||!speed?0:d.factor*speed;
     }
   }
+  linkFreight();
 }
 function turnDrive(dt,withHeat=false){
   solveDrive();
   // Stop at the exact end of each winding, even on a long simulation step.
   while(dt>0){
-    let step=dt;
+    let step=freightLine.length?Math.min(dt,parcelSeconds-freightClock):dt;
     for(const d of devices.values()){
       if(d.id===TIMER)step=Math.min(step,nextSignal(d));
       if(d.hand>0)step=Math.min(step,d.hand);
@@ -121,6 +122,7 @@ function turnDrive(dt,withHeat=false){
     }
     if(withHeat){tickHeat(step);tickCrops(step);}
     const changed=stepDrive(step);
+    advanceFreight(step);
     if(advanceTimers(step)||changed)solveDrive();
     dt-=step;
   }
@@ -140,6 +142,7 @@ function stepDrive(dt){
 }
 function driveLabel(d){
   if(!d)return '';
+  if(isFreight(d.id))return freightLabel(d);
   if(isControl(d.id)&&d.id!==MAG_CLUTCH)return signalLabel(d);
   if(d.id===PISTON||d.id===DRIVE_BELT)return motionState(d);
   const state=d.id===MAG_CLUTCH?'　'+signalLabel(d):isMotion(d.id)?'　'+motionState(d):screwMotion(d.id)?'　'+screwStatus(d):d.id===SCREW_PUMP?(pumping(d)?'　揚水中':!pumpSource(d)?'　水源なし':'　20〜120 rpm 必要'):d.id===BLOWER?'　'+blowerLabel(d):processing[d.id]?'　'+machineState(d):d.id===MOTOR?(poweredLoads.has(d.key)?'　通電':suppliedLoads.has(d.key)?'　リレー切断':'　未通電'):'';
