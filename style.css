@@ -595,3 +595,14 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 .teaSet{display:flex;justify-content:center;align-items:center;gap:18px;background:linear-gradient(#233748 70%,#89382c 70% 76%,#ecad59 76% 79%,#522c27 79%)}
 .teaSet img{width:72px;image-rendering:pixelated}
 @media(max-width:380px),(max-height:540px){#hobby{gap:8px}.teaSet img{width:54px}#hobby select{padding-inline:4px}}
+.hobbyRow{display:flex;gap:7px}
+.hobbyRow button{flex:1}
+#hobby [aria-pressed=true]{background:#26726c;border-color:#7de7c9;color:#fff}
+#boardBody{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+#starField,#stoneField{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;background:#152c45;border:3px solid #bd8050;border-radius:11px;width:min(100%,268px);justify-self:center}
+#hobby #starField button{aspect-ratio:1;padding:0;font-size:24px;background:#273d59;color:#b6c4da;box-shadow:0 2px #081e33;border-radius:7px}
+#hobby #starField .litStar{background:#ffe391;border-color:#fff3c1;color:#a24d1e;text-shadow:0 1px #fff}
+#hobby #starField .hintStar{outline:3px solid #48f4ee}
+#stoneField{grid-template-columns:repeat(6,1fr);min-height:129px;align-content:start}
+#stoneField i{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7df,#caab85 66%,#9e7247 69%);box-shadow:1px 2px #081e33}
+@media(max-width:370px){#hobby .hobbyRow button{padding:5px 3px;font-size:13px}#boardBody{gap:7px}}

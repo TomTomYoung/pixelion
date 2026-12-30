@@ -534,6 +534,7 @@ function title(){
   syncOptions();
 }
 function back(){
+  if(mode==='hobby')storeGame();
   if(mode==='worlds')return title();
   if((mode==='ship'||mode==='atlas')&&previous==='pause')return showPage('pause');
   if(mode==='editor'){closeEditor();return;}
