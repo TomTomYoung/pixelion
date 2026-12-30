@@ -3764,3 +3764,19 @@ testGame('Camera: natural canopies pass, placed logs and panels stop the boom, e
   setCameraMode('front');setBlock(64,45,87,ROCK);assert(!followCamera(null).showAvatar);
   setBlock(64,45,87,AIR);assert(followCamera(null).front);
 });
+
+testGame('Music: independent level, saved mute, silent migration and range checks',()=>{
+  settings.audio=false;settings.music=true;settings.musicVolume=27;
+  assert.ok(storeGame());
+  settings.music=false;settings.musicVolume=90;restoreGame();
+  assert.equal(settings.music,true);assert.equal(settings.audio,false);assert.equal(settings.musicVolume,27);
+  const save=JSON.parse(localStorage.getItem(worldKey()));
+  delete save.settings.music;delete save.settings.musicVolume;
+  localStorage.setItem(worldKey(),JSON.stringify(save));restoreGame();
+  assert.equal(settings.music,false);assert.equal(settings.musicVolume,35);
+  save.settings.audio=true;save.settings.musicVolume=314;
+  localStorage.setItem(worldKey(),JSON.stringify(save));restoreGame();
+  assert.equal(settings.music,true);assert.equal(settings.musicVolume,100);
+  settings.music=false;settings.musicVolume=0;assert.ok(storeGame());restoreGame();
+  assert.equal(settings.music,false);assert.equal(settings.musicVolume,0);
+});
