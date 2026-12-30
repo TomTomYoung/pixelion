@@ -256,7 +256,7 @@ function useDevice(h){
   }
   if(h.id===WEATHER)return '気温 '+Math.round(18+7*Math.sin(TAU*day)-(h.y-23)*.6)+' ℃';
   if(h.id===TRANSFER){
-    const list=[...devices.values()].filter(d=>d.id===TRANSFER).sort((a,b)=>a.key-b.key);
+    const list=[...devices.values()].filter(d=>d.id===TRANSFER&&(!planet||planet.zone(d.x)===planet.zone(h.x))).sort((a,b)=>a.key-b.key);
     if(list.length<2)return '転送台をもう1台置いてください';
     const i=list.findIndex(d=>d.key===index(h.x,h.y,h.z)),d=list[(i+1)%list.length];
     if(collides(d.x+.5,d.y+1,d.z+.5))return '次の転送台の上を空けてください';

@@ -3,7 +3,7 @@
 // on absolute positions and a private seed, never on chunk visitation order.
 function makeGeology(seed,version,ids){
   const {ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age}=ids;
-  const size=1024,stride=1280,span=size,chunk=16,height=H-BOTTOM;
+  const size=1024,stride=1280,span=version>=11?stride*5+size:size,chunk=16,height=H-BOTTOM;
   const cache=new Map(),edits=new Map(),limit=160;
   let recent=-1,data;
   function rand(x,z,s=0){
@@ -208,9 +208,82 @@ function makeGeology(seed,version,ids){
       if(p.coastal){p.kind=p.arch?'海食アーチ':'海食崖';p.color='#d9b272';}
     }
   }
+  // Space between the six survey squares is not playable terrain.
+  const bodies=[{name:'母星',history,sky:[.73,.923,.98]}];
+  function satellite(name,sky,epoch,change,description){
+    const id=bodies.length,r=(n)=>rand(n,id,629);
+    const body={id,name,sky,relief:9+Math.floor(r(18)*14),heat:r(2),phase:r(3)*Math.PI*2,
+      x:stride*id+412+Math.floor(r(4)*200),z:412+Math.floor(r(5)*200)};
+    body.history=[{time:3900+Math.floor(r(6)*600),label:'天体の形成',note:name+'の地殻が固まる。'},
+      {time:epoch+Math.floor(r(7)*epoch*.3),label:change,note:description}];
+    bodies.push(body);sites.push({name:change+'の観測地',x:body.x,z:body.z});
+  }
+  if(version>=11){
+    satellite('灰月',[.18,.19,.28],2200,'隕石衝突','衝突盆地の中央丘と周囲の月砂に隕鉄が残った。');
+    satellite('赤土星',[.99,.59,.4],780,'河川の消失','水が引き、赤い高原に乾いた谷と扇状の堆積物が残った。');
+    satellite('氷殻星',[.64,.94,1],130,'氷殻の断裂','海を覆う氷が割れ、氷下海につながる裂け目ができた。');
+    satellite('硫黄星',[.98,.73,.32],8,'火口の形成','玄武岩の山に噴気地帯ができ、硫黄が沈着した。');
+    satellite('塩原星',[.91,.72,.85],355,'内海の蒸発','砂丘の間に白い塩原が広がり、岩塩の層が露出した。');
+  }
+  function alien(x,z,body){
+    const b=bodies[body],dx=x-b.x,dz=z-b.z,dist=Math.hypot(dx,dz);
+    const n=noise(x,z,65,51),grain=noise(x,z,12,53),range=b.relief;
+    let h=17+range*n+4*grain,kind,top,color,water=-100,thick=5,base=age.basalt;
+    if(body===1){
+      const radius=36+range;
+      let t=dist/radius;
+      // Jittered impact centres keep the rim continuous across chunk seams.
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        const a=i+Math.floor(x/96),c=j+Math.floor(z/96);
+        const cx=(a+rand(a,c,34))*96,cz=(c+rand(a,c,35))*96;
+        if(Math.hypot(cx-b.x,cz-b.z)>radius*1.7)t=Math.min(t,Math.hypot(x-cx,z-cz)/(8+rand(a,c,36)*27));
+      }
+      h+=8*Math.exp(-((t-1)**2)*40)-17*bound(1-t*t)+9*bound(1-t*4);
+      kind=t<.8?'衝突盆地':t<1.18?'クレーター縁':'月面高地';
+      color=t<.8?'#646582':t<1.18?'#ddd8dc':'#9999aa';
+      top=t<.85&&rand(x,z,47)<.04?age.meteor:age.regolith;
+    }else if(body===2){
+      const r=Math.abs(dz-38*Math.sin(dx/87)-12*Math.sin(dx/29)),fan=dx>95&&dx<218&&r<.73*(dx-90);
+      h+=13-smooth(bound(1-r/29))*27;
+      if(fan)h=12+grain*4;
+      kind=fan?'古い扇状地':r<13?'涸れ谷':'赤い台地';
+      top=fan?age.cobbles:r<13?age.shale:age.redSand;
+      color=fan?'#cbae85':r<13?'#863f35':'#e08b55';base=age.sandstone;
+    }else if(body===3){
+      const r=Math.abs(dx+Math.sin(dz/48)*17+7*Math.sin(dz/19));
+      const crack=r<3+grain*3||Math.abs(Math.sin((x+z*.51)/43))<.035;
+      h=crack?-7:9+grain*4+range*n*.4+bound(1-r/14)*9;water=0;
+      top=base=age.glacier;kind=crack?'氷海の裂け目':'氷の地殻';color=crack?'#1c567f':'#a2def8';
+    }else if(body===4){
+      const d=dist/(64+range);
+      h=7+grain*6+n*9+36*bound(1-d)-24*bound(1-d*5);
+      const vent=d<.35||grain>.82;
+      kind=vent?'硫黄噴気孔':'溶岩原';
+      top=vent?rand(x,z,80)>.78?age.thermalVent:age.sulphur:age.basalt;
+      color=vent?'#ffca36':'#643934';
+    }else{
+      const lake=n<.35+b.heat*.15||dist<68;
+      const dune=(Math.sin(x/5+z/11+b.phase+3*grain)+1)*4;
+      h=lake?5+grain:9+range*n*.5+dune;kind=lake?'塩原':'縦列砂丘';
+      top=lake?age.halite:age.redSand;color=lake?'#fff1db':'#b9826e';base=age.sandstone;
+    }
+    return {x,z,h:Math.floor(h),body,top,base,thick,water,kind,color};
+  }
+  function alienColumn(a,i,p){
+    a[i+BOTTOM]=ROCK;
+    a.fill(p.base,i+BOTTOM+1,i+p.h+1);
+    a.fill(p.top,i+p.h-p.thick+1,i+p.h+1);
+    if(p.body===3){
+      const floor=-43+Math.round(7*noise(p.x,p.z,37,8));
+      a.fill(age.basalt,i+BOTTOM+1,i+floor);
+      a.fill(WATER,i+floor,i+(p.h<0?1:-6));
+
+    }
+  }
   const zone=x=>Math.floor(x/stride);
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
+    if(body)return alien(x,z,body);
     const coast=smooth(bound((Math.max(x,z)-144)/42));
     const upland=10+(noise(x,z,130,1)-.5)*40+(noise(x,z,39,2)-.5)*15+(noise(x,z,10,3)-.5)*5;
     const p={x,z,u,body,coast,h:upland,water:-1,kind:'丘陵'};
@@ -230,6 +303,7 @@ function makeGeology(seed,version,ids){
   const keyOf=(x,z)=>(z>>4)*512+(x>>4);
   function column(a,x,z){
     const p=profile(x,z),i=offset(x,0,z),h=p.h;
+    if(p.body)return alienColumn(a,i,p);
     a.fill(ROCK,i+BOTTOM,i+h+1);
     a.fill(h<=1?SAND:SOIL,i+h-2,i+h+1);
     if(h>1)a[i+h]=GRASS;
@@ -293,6 +367,6 @@ function makeGeology(seed,version,ids){
   }
   if(version>=5){locate('造山帯',p=>p.kind==='褶曲山脈'&&p.h>=26);locate('断層の露頭',p=>p.fault&&p.h>4);}
   history.sort((a,b)=>b.time-a.time);
-  return {wells,samples:new Map(),read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
+  return {bodies,wells,samples:new Map(),read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
 }
 if(typeof module!=='undefined')module.exports=makeGeology;

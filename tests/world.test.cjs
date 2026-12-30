@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('483 items in 27 groups, with 326 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('489 items in 27 groups, with 332 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,27);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,483);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,326);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,489);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,332);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,415);
+  assert.equal(recipes.length,421);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -3393,4 +3393,20 @@ testGame('Geology: glacial trough, leeward dune and sea arch with a solid roof',
   assert.equal(top(a),GLACIER);assert.equal(top(b),RED_SAND);
   assert(planet.profile(a.x,a.z+38).h>planet.profile(a.x,a.z).h+15);
   for(let i=-15;i<=15;i++){assert.equal(get(c.x,-1,c.z+i),WATER);assert.equal(get(c.x,5,c.z+i),AIR);assert(solid(get(c.x,14,c.z+i)));}
+});
+
+testGame('Geology: five seeded off-world regions have distinct history, orbital separation and editable rock',()=>{
+  restoreGame({version:11,seed:72});const saved=[];
+  assert.equal(planet.bodies.length,6);
+  for(const b of planet.bodies.slice(1)){
+    const {x,z}=b,{h,kind}=planet.profile(x,z);
+    assert(inside(x,h,z)&&!inside(b.id*1280-15,h,z));
+    assert.deepEqual(cellAt(index(x,h,z)),[x,h,z]);assert(b.history.length>=2);
+    if(b.id===3){assert.equal(get(x,0,z),WATER);assert.equal(get(x,-20,z),WATER);}
+    else assert(solid(get(x,h,z)));
+    saved.push([x,z,kind]);setBlock(x,64,z,SALT_LAMP);
+  }
+  assert.equal(new Set(saved.map(t=>t[2])).size,5);storeGame();restoreGame();
+  for(const [x,z,k] of saved){assert.equal(planet.profile(x,z).kind,k);assert.equal(get(x,64,z),SALT_LAMP);}
+  generate({version:11,seed:73});assert.notEqual(planet.bodies[1].x,saved[0][0]);
 });

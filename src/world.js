@@ -636,6 +636,12 @@ const GLACIER=stone('glacier','氷河氷','97dcf4','ice',[[PANE,1],[AZURE,1]]),
   RED_SAND=stone('redSand','赤砂','cf7146','speckle',[[SAND,1],[IRON_SAND,1]]);
 product('iceTile','氷のタイル','75c9e7','polish',4,[[GLACIER,1],[PANE,1]],'白い縁のある青い床');
 product('rustBrick','赤砂レンガ','b35d35','ashlar',4,[[RED_SAND,2],[MUD,1]],'砂丘の赤砂を焼いたレンガ',[KILN]);
+const REGOLITH=stone('regolith','月砂','9998a7','speckle',[[SAND,1],[METEOR,1]]),
+  SULPHUR=stone('sulphur','硫黄結晶','eecb36','speckle',[[PYRITE,2]]),
+  HALITE=stone('halite','岩塩','f4d4d1','strata',[[SHELL,1],[SAND,1]]);
+product('moonWall','月砂の焼結材','a1a6bb','ashlar',6,[[REGOLITH,2]],'灰月の地表材で造る船の外壁',[KILN]);
+const SALT_LAMP=stone('saltLight','岩塩ランプ','ff986f','polish',[[HALITE,1],[GLOWSTONE,1]],'桃色の岩塩と発光石の照明');
+product('goldenGlaze','黄釉タイル','e5ac35','polish',4,[[SULPHUR,1],[GLAZE,1],[CLAY,1]],'硫黄色の内装タイル');
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);
 const isGatherer=id=>id===OIL_RIG||id===MINER||id===LOGGER||id===FARM;
@@ -665,7 +671,7 @@ const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FA
 const collectible = id => processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
-const lightSource = id => id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
+const lightSource = id => id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
@@ -789,7 +795,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=10;
+const newestWorld=11;
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;
