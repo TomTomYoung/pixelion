@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('446 items in 26 groups, with 298 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('456 items in 26 groups, with 299 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,26);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,446);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,298);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,456);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,299);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,378);
+  assert.equal(recipes.length,388);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -252,7 +252,15 @@ testGame('446 items in 26 groups, with 298 blocks, 39 tools, 14 arrows and 25 pa
     inventory[FUEL]++;setBlock(x,27,88,id);assert(fireState({x,y:27,z:88,id},true));
   };
   const {rows}=production;
-  for(const r of [...recipes].sort((a,b)=>rows[a[0]].depth-rows[b[0]].depth)){
+  // Clothing can consume plant outputs. Visit both kinds of production together.
+  const paths=[...recipes,...Array.from(processes.keys(),id=>[id])];
+  for(const r of paths.sort((a,b)=>rows[a[0]].depth-rows[b[0]].depth)){
+    if(processes.has(r[0])){
+      const {id,station,inputs}=processes.get(r[0]);
+      assert(reachable.has(station));for(const [m] of inputs)assert(reachable.has(m));
+      assert(!recipes.some(r=>r[0]===id));assert(!workOrders.has(id));assert.equal(solid(id),[ACRYLIC,BRAKE_MAT].includes(id));
+      reachable.add(id);continue;
+    }
     const [id,count,cost]=r;
     assert(collectible(id));
     for(const [material] of cost)assert(reachable.has(material));
@@ -268,10 +276,6 @@ testGame('446 items in 26 groups, with 298 blocks, 39 tools, 14 arrows and 25 pa
     else assert.equal(gunRound(id)?chosenRound:isArrow(id)?selectedArrow:wearable(id)?wearing(equipment[id].slot):belt[chosen],id);
     assert.equal(inventory[id],count);
     assert.equal(inventory.reduce((a,b)=>a+b),count+gear.filter(m=>!hearths.includes(m)).length);
-  }
-  for(const {id,station,inputs} of processes.values()){
-    assert(reachable.has(station));for(const [m] of inputs)assert(reachable.has(m));
-    assert(!recipes.some(r=>r[0]===id));assert(!workOrders.has(id));assert.equal(solid(id),[ACRYLIC,BRAKE_MAT].includes(id));reachable.add(id);
   }
   for(const id of itemIds)assert(reachable.has(id),materials[id][0]);
   for(let id=WATER;id<=BELL;id++)assert(!solid(id));
@@ -798,7 +802,7 @@ testGame('All natural sources in the tree exist on a new island and feed recipes
 });
 testGame('Execute every production plan in game, including shared ingredients and surplus',()=>{
   const {rows,plan}=production;
-  for(const [goal] of recipes)for(const n of [1,2,3,9,99]){
+  for(const goal of [...recipes.map(([id])=>id),...processes.keys()])for(const n of [1,2,3,9,99]){
     const {raw,steps,order,stock,tools}=plan(rows,goal,n);
     for(let x=61;x<61+hearths.length;x++)setBlock(x,27,88,AIR);
     inventory.fill(0);
@@ -807,6 +811,28 @@ testGame('Execute every production plan in game, including shared ingredients an
       inventory[id]=qty;
     }
     for(const id of order){
+      if(processes.has(id)){
+        const {station,seconds,output}=processes.get(id);
+        assert(inventory[station]>0,rows[station].name);
+        const d={id:station};
+        if(station===OIL_RIG){
+          // Start with fresh fields for every independent shopping list.
+          for(const field of oilFields.values())field.left=field.capacity;
+          for(let k=0;k<steps[id];k++){
+            const field=nearestOil(spawn);assert(field);
+            Object.assign(d,{x:field.x,y:field.y,z:field.z});
+            runGatherer(d,seconds);assert.equal(d.parcel,CRUDE);
+            inventory[d.parcel]++;d.parcel=0;
+          }
+        }else{
+          assert(setOrder(d,id));
+          for(let k=0;k<steps[id];k++){
+            assert(supplyOrder(d,1));runOrder(d,seconds);
+            assert.equal(d.job.ready,output);collectOrder(d);
+          }
+        }
+        continue;
+      }
       const recipe=recipes.find(([t])=>t===id);
       for(let k=0;k<steps[id];k++)assert(make(recipe),rows[id].name);
       if(tools.includes(id)&&hearths.includes(id)){
@@ -1001,9 +1027,9 @@ testGame('All thirteen crops plant, grow, reload, harvest once and respect occup
   setBlock(60,45,84,MAT);storeGame();restoreGame();assert.equal(get(60,45,84),MAT);assert(MAT>255);
 });
 
-testGame('All 50 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
+testGame('All 59 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
   const ids=Object.keys(equipment).map(Number);
-  assert.equal(ids.length,50);
+  assert.equal(ids.length,59);
   for(const id of ids){
     const {slot}=equipment[id];inventory[id]=1;equip(id);assert.equal(wearing(slot),id);
     assert.equal(inventory[id],1);
@@ -3220,4 +3246,20 @@ testGame('Leisure: stone taking enforces turn size, solo win and loss, local tur
   for(let i=0;i<5;i++)assert(playStones(3));
   storeGame();restoreGame();assert(games.duo&&games.stones);assert.equal(stonesLeft(),2);
   assert(!playStones(3));assert(playStones(2));assert(!playStones(1));
+});
+
+testGame('Leisure: mirror separates preview from wear, saves two wardrobes and never copies or drops items',()=>{
+  const a=fashionSets['水兵服'],b=fashionSets['祭り装束'],c=fashionSets['星間飛行服'];
+  assert([a,b,c].every(validLook));assert(!wearLook([a[1],b[1],c[2]]));assert(!wearLook(['bad']));
+  for(const id of [...a,...b,LEATHER_COAT,age.bronzeShield])inventory[id]=1;
+  equip(LEATHER_COAT);equip(age.bronzeShield);assert(wearLook(a));
+  inventory[b[1]]=0;
+  assert(!wearLook(b));assert.deepEqual(fashionSlots.map(wearing),a);assert.equal(inventory[a[0]],1);
+  assert.equal(wearing('armor'),LEATHER_COAT);assert.equal(wearing('shield'),age.bronzeShield);
+  favorites[0][1]=b.slice();
+  free=true;assert(wearLook(c));favorites[1][1]=c.slice();storeGame();restoreGame();
+  assert.deepEqual(fashionSlots.map(wearing),c);assert.deepEqual(favorites[1][1],c);
+  free=false;assert.deepEqual(fashionSlots.map(wearing),a);assert.deepEqual(favorites[0][1],b);
+  assert(!wearLook(c));assert(!inventory[c[0]]);assert(wearLook([0,a[1],0]));assert(!wearing('feet'));
+  loadFavorites([[[-1,a[1],a[2]]]]);assert.equal(favorites[0][0],null);
 });

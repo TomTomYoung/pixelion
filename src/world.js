@@ -593,7 +593,17 @@ const ROAST_TEA=dish('roastTea','ほうじ茶','ac562a','cup',2,[[TEA,2]],PAN,'j
   COOKIE=dish('cookie','チョコクッキー','dc8e49','cookie',3,[[FLOUR,1],[age.chocolate,1]],PAN,'speed',80),
   DANGO=dish('dango','黒蜜団子','fff0d1','dango',2,[[RICE,1],[SUGAR,1]],POT,'guard',75);
 const PLAY_BOARD=product('playBoard','星遊び盤','34467e','playBoard',1,[[WOOD,2],[ROCK,2],[SAND,1]],'R で星灯りパズルか石取り。1人で遊ぶか、石取りで2人対戦');
-const hobbyStations=[TEA_TRAY,PLAY_BOARD];
+const DRESS_MIRROR=product('dressMirror','姿見','92daec','dressMirror',1,[[WOOD,3],[MIRROR,1]],'R で上衣・下衣・履物を試着。好きな組み合わせを3組まで登録');
+kit('top','sailor','白波の水兵服','f3f1db','織布','sailor',{swim:12,walk:3},[[CLOTH,2],[THREAD,1],[AZURE,1]],[NEEDLE]);
+kit('bottom','navy','紺のマリンパンツ','355b97','織布','navy',{swim:10},[[CLOTH,2],[AZURE,1]],[NEEDLE]);
+kit('feet','deck','帆布のデッキ靴','bb4335','製革・織布','deck',{walk:9,swim:5},[[LINEN,1],[LEATHER,1],[THREAD,1]],[NEEDLE]);
+kit('top','happi','朱の祭り半纏','ce3930','養蚕・染織','happi',{jump:7,walk:3},[[CLOTH,2],[SILK,1],[BLOOM,2]],[NEEDLE_CU]);
+kit('bottom','festival','縞の祭り股引','382f60','染織','festival',{walk:8},[[CLOTH,1],[THREAD,2],[AZURE,1]],[NEEDLE]);
+kit('feet','tabi','白足袋の草履','ffefcf','編組・織布','tabi',{jump:6,walk:5},[[CLOTH,1],[CORD,2],[SILK,1]],[NEEDLE]);
+kit('top','pilotJacket','星間飛行ジャケット','26415b','星晶工学','pilot',{resist:13,jump:5},[[RESIN,1],[CLOTH,2],[ORE,1]],[NEEDLE_CU]);
+kit('bottom','pilotLeg','星間飛行パンツ','223550','化学工業','cargo',{resist:10,walk:4},[[RESIN,1],[CLOTH,2],[THREAD,1]],[NEEDLE_CU]);
+kit('feet','orbit','星間飛行ブーツ','39405e','星晶工学','orbit',{jump:14,resist:8},[[SYNTH_RUBBER,1],[LEATHER,1],[ORE,1]],[NEEDLE_CU]);
+const hobbyStations=[TEA_TRAY,PLAY_BOARD,DRESS_MIRROR];
 const furnishings=[...furnitureGroup,...hobbyStations],isFurniture=id=>furnishings.includes(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
 const isWorkshop=id=>id===ASSEMBLER||isPlant(id);

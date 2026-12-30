@@ -1,9 +1,9 @@
 'use strict';
 // Project the explorer's colored quads from the front, independently of camera,
 // time of day, flight and whatever is behind the player in the world.
-function portrait(){
-  const c=$('portrait'),ctx=c.getContext('2d'),mesh=new Geometry();
-  explorer(mesh,0,0,0,1,true);
+function portrait(c=$('portrait'),look=wearing){
+  const ctx=c.getContext('2d'),mesh=new Geometry();
+  explorer(mesh,0,0,0,1,true,look);
   // Depth-test the actual faces: painter ordering by face center hides small
   // details such as the eyes when their larger parent is at an angle.
   const points=[],v=mesh.v,w=c.width,h=c.height;
