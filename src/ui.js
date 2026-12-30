@@ -140,7 +140,7 @@ function actionName(id){
   if(hearths.includes(id))return '燃料追加';
   if(id===TRANSFER)return '転送';
   if(id===BRONZE_BELL)return '鳴らす';
-  if([WIND,WEATHER,WATERWHEEL,SENSOR].includes(id))return '調べる';
+  if([GEO_GEN,WIND,WEATHER,WATERWHEEL,SENSOR].includes(id))return '調べる';
   return id===CART?'荷車':isBox(id)?'開ける':id===CLOCK?'時刻変更':id===GATE?'帰還':'';
 }
 function activateTarget(){

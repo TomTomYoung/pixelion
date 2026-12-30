@@ -150,6 +150,8 @@ function materialArt(id,rect,edge){
   if(byCategory['地質・加工'].includes(id)){
     r(0,0,16,16,c);
     for(let i=0;i<44;i++)r(Math.floor(hash(i,id)*16),Math.floor(hash(i,id,1)*16),i%3+1,1,i%3?d:h);
+    if(s==='vent'){edge(1,1,14,14,ink);edge(3,3,10,10,'#ff9834');r(5,5,6,6,'#ffe461');}
+    if(s==='turbine'){r(0,0,16,16,ink);for(const x of [2,7,12])r(x,1,2,14,c);for(const y of [3,11])r(0,y,16,2,'#6dcabc');r(6,6,4,4,pale);}
     if(s==='strata')for(const y of [3,8,12]){r(0,y,16,1,d);r(0,y-1,12,1,h);}
     if(s==='ashlar')for(let y=0;y<16;y+=8){r(0,y,16,1,d);r(y,y,1,8,d);r(0,y+1,16,1,h);}
     if(s==='polish'){r(0,0,16,16,c);edge(0,0,16,16,d);edge(1,1,14,14,h);r(4,3,7,1,h);}

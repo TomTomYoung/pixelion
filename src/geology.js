@@ -120,6 +120,27 @@ function makeGeology(seed,version,ids){
       a.fill(age.calcite,i+roof-length,i+roof);
     }
   }
+  const vx=682+Math.floor(rand(2,3,52)*120),vz=605+Math.floor(rand(3,2,34)*94);
+  const rim=50+Math.floor(rand(23,0,56)*23);
+  if(version>=8){
+    event(59+Math.floor(rand(32,87)*21),'火山の成長','玄武岩が積み重なり、山体が成長した。');
+    event(38+Math.floor(rand(67,5)*16),'山頂陥没','直径約'+(rim*2)+'マスのカルデラに湖ができた。');
+    event(26+Math.floor(rand(8,4)*9),'火山活動の再開','カルデラの中に火山島が生まれた。');
+    sites.push({name:'カルデラ湖',x:vx,z:vz},{name:'噴気地帯',x:vx+rim,z:vz});
+  }
+  function caldera(p){
+    const dx=p.x-vx,dz=p.z-vz,d=Math.hypot(dx,dz);
+    if(d>=rim+76)return;
+    const u=d/rim,w=smooth(bound((rim+76-d)/53)),rough=noise(p.x,p.z,11,114)*5;
+    const cone=Math.max(0,1-Math.hypot(dx-19,dz+10)/15);
+    const h=u<1?8+rough+18*cone+34*smooth(bound((u-.64)/.36)):42+rough-(d-rim)*.49;
+    p.h=mix(p.h,h,w);
+    if(w<1)return;
+    p.volcanic=true;p.fault=false;
+    p.vent=Math.hypot(dx-rim,dz)<3||u>.85&&u<1.12&&rand(p.x,p.z,494)>.989;
+    p.water=u<1?19:-1;p.kind=p.vent?'噴気地帯':h<19?'カルデラ湖':u<.64?'火山島':'外輪山';
+    p.color=p.vent?'#f57537':h<19?'#29acbb':u<.68?'#8e633d':'#58495b';
+  }
   const zone=x=>Math.floor(x/stride);
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
@@ -130,6 +151,7 @@ function makeGeology(seed,version,ids){
     if(version>=5)deform(p);
     if(version>=6)erode(p);
     if(version>=7)karst(p);
+    if(version>=8)caldera(p);
     // Relief passes operate on a continuous height, before voxel rounding.
     p.h=Math.max(-90,Math.min(60,Math.floor(mix(-10,p.h,coast))));
     if(p.h<=-1&&!p.river)p.kind='海底';
@@ -157,6 +179,11 @@ function makeGeology(seed,version,ids){
     if(p.river||p.shore)a[i+h]=rand(x,z,55)>.28?age.cobbles:SAND;
     if(p.cliff)a.fill(a[i+h-3],i+h-2,i+h+1);
     if(p.cave)grotto(p,a,i);
+    if(p.volcanic){
+      a.fill(age.basalt,i+h-17,i+h+1);
+      if(p.vent)a[i+h]=age.thermalVent;
+      else if(rand(x,z,934)>.96)a[i+h]=age.obsidian;
+    }
     // Subsurface and surface detail passes.
   }
   function fetchChunk(x,z){
