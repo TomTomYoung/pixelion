@@ -106,7 +106,7 @@ function interact(which){
   if(which==='place'&&isDish(belt[chosen])){
     const id=belt[chosen];
     if(!eatDish(id)){toast(materials[id][0]+'がありません');return;}
-    updateHud();sfx('eat');toast(materials[id][0]+'　'+dishEffects[mealEffect]+' '+mealTime+'秒'+(mealTime>dishes[id].seconds?' ・ '+materials[servingWare(id)][0]:''));storeGame();return;
+    updateHud();sfx('eat');toast(materials[id][0]+'　'+dishEffects[mealEffect]+' '+mealTime+'秒'+(servedNearby(id)?' ・ '+materials[servingWare(id)][0]:byTable()?' ・ 食卓':''));storeGame();return;
   }
   if(which==='place'&&isPart(belt[chosen])){
     const p=installPart(hit);
@@ -387,13 +387,13 @@ function draw(t){
     const ready=buttonUnderAim(hit);
     const panel=hit?.panel&&details.panels.get(hit.panel);
     const pet=stockTarget(hit);
-    const cmd=holdingJack()?hullCommand():pet?'世話':panel?.hinge?hingeCommand(panel.hinge):panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
+    const cmd=inChair()?'立つ':holdingJack()?hullCommand():pet?'世話':panel?.hinge?hingeCommand(panel.hinge):panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
       ready?'スイッチ':cropUnderAim(hit)?(cropUnderAim(hit).age>=plant[cropUnderAim(hit).id].seconds?'収穫':'生育状況'):isBurning(hit)?'消火':actionName(hit?.id);
     foodHud(focus);
     $('useSwitch').hidden=!!focus&&!holdingJack()||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
     const warning=cropUnderAim(hit)?'　'+cropLabel(hit):plant[belt[chosen]]&&soilReady(hit)?(touch?'　置く → 植える':'　右クリックで植える'):isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
-    const text=holdingJack()?hullPrompt(hit):focus?'':pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(rotary(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
+    const text=inChair()?(touch?'着席中':'着席中　R 立つ'):holdingJack()?hullPrompt(hit):focus?'':pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(rotary(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   if(holdingJack()&&!onTitle&&!vessel?.flying)drawHull(g,hit);

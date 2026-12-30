@@ -320,13 +320,14 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {interior:saveInterior(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),cart:hauling,crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   hauling=null;
   crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
+  loadInterior(saved?.interior);
   loadShots(saved?.shots);loadPieces(saved?.pieces);
   stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);restoreHeat(saved?.heat);restoreCrops(saved?.crops);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){

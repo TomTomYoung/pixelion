@@ -158,3 +158,6 @@
   #buildStudio #bPosition>div:first-child button{width:52px;min-height:36px}
   #buildStudio{grid-template-rows:auto minmax(180px,36fr) minmax(0,64fr)}
 }
+#buildStudio [data-kind=furniture]{margin-left:auto;min-height:32px;font-size:13px}
+#buildStudio [data-kind=furniture] svg{color:var(--gold)}
+@media(max-width:380px){#buildStudio #bPlace{font-size:14px}}

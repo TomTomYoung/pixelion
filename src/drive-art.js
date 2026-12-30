@@ -31,6 +31,7 @@ function wagonArt(g,d){
 function driveArt(g,eye){
   for(const d of devices.values()){
     if(Math.hypot(d.x-eye[0],d.y-eye[1],d.z-eye[2])>44)continue;
+    if(isFurniture(d.id))furnitureArt(g,d);
     if(d.id===CART)wagonArt(g,d);
     if(pottery(d.id))vesselArt(g,d.x+.5,d.y,d.z+.5,d.id);
     if(rotary(d.id))rotaryArt(g,d);

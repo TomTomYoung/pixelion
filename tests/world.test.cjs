@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['world','boundaries','play','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','drive','assembly','cabin','pilot','interior','hinges','construction'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,11 +238,11 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('397 items in 22 groups, with 261 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('402 items in 22 groups, with 266 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,397);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,261);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,402);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,266);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,337);
+  assert.equal(recipes.length,342);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   const enable=id=>{
@@ -2077,4 +2077,45 @@ testGame('Hinge: water gate stops water intake, retains orientation in transit, 
   assert.equal(details.panels.size,4);const k='2:51:54:51';
   assert(!details.allows(k,'water'));assert.equal(swingLeaf(k),'');
   assert(details.allows(k,'water'));assert(!details.allows('1:51:54:50','water'));
+});
+
+testGame('Interior: place from stock, craft shortfall and undo both costs; save facing',()=>{
+  const h=buildHistory(),o=[32,48,32],spec={kind:'furniture',piece:BED,turn:1};
+  inventory[BED]=1;const wood=inventory[WOOD];
+  assert(!h.place(spec,o).ok);assert.equal(get(...o),AIR);assert.equal(inventory[BED],1);
+  inventory[COTTON]=1;assert(h.place(spec,o).ok);
+  assert.equal(inventory[WOOD],wood-2);assert.equal(inventory[COTTON],0);assert.equal(inventory[BED],0);
+  const ends=()=>[32,33].map(x=>bedEnds(devices.get(index(x,48,32))));
+  assert.deepEqual(ends(),[[false,true],[true,false]]);
+  h.undo();assert.equal(inventory[WOOD],wood);assert.equal(inventory[COTTON],1);assert.equal(inventory[BED],1);
+  h.redo();restoreGame();assert.deepEqual(ends(),[[false,true],[true,false]]);
+  day=.66;restUntilMorning();assert.equal(Math.floor((day+.25)*24),7);
+});
+testGame('Interior: sitting respects walls, headroom and movement; table bonus never stacks with dishes',()=>{
+  const o=[42,48,42],p=[42,48,43];
+  setBlock(...o,CHAIR);setBlock(42,47,43,WOOD);
+  const d=devices.get(index(...o));
+  assert(sitDown(d));Object.assign(player,{x:42.5,y:48,z:43.5});
+  const wall=gridSide(p,2,false);details.attach(wall,panelKit('board'));
+  assert(sitDown(d));details.take(wall);setBlock(42,50,42,WOOD);assert(sitDown(d));
+  setBlock(42,50,42,AIR);assert.equal(sitDown(d),'');assert(inChair());
+  assert(eyePos()[1]<50);assert(!collides(player.x,player.y,player.z));
+  move(.01,0,0,0,false);assert(inChair());move(.01,1,0,0,false);assert(!inChair());
+  setBlock(42,48,44,TABLE);inventory[SOUP]=2;
+  assert(eatDish(SOUP));assert.equal(mealTime,dishes[SOUP].seconds*1.25);
+  setBlock(42,49,44,BOWL);assert(eatDish(SOUP));assert.equal(mealTime,dishes[SOUP].seconds*1.5);
+});
+testGame('Interior: filled shelves and drawers preserve stock and direction on transport',()=>{
+  const h=buildHistory();
+  for(const [j,id] of [SHELF,DRESSER].entries()){
+    const c=[42+j,55,42];assert(h.place({kind:'furniture',piece:id,turn:2},c).ok);
+    assert.equal(transferStack(index(...c),BRICK,true,false),1);
+    assert(!dig({x:c[0],y:c[1],z:c[2]}));
+  }
+  assert.equal(shiftHull([42,55,42],[43,55,42],0,1),'');
+  storeGame();restoreGame();
+  for(const x of [43,44]){
+    const k=index(x,55,42);assert.equal(boxTotal(k),1);assert.equal(devices.get(k).turn,2);
+    assert.equal(transferStack(k,BRICK,false,true),1);
+  }
 });

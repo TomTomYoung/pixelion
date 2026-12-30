@@ -526,6 +526,15 @@ const SHIP_CELL=product('shipCell','船内電源','25658b','shipCell',1,[[BATTER
 const AIR_UNIT=product('airUnit','空気循環器','278e8e','airUnit',1,[[MOTOR,1],[PIPE,1],[RUBBER,1],[BOTTLE,1]],'船室の内側に面して設置し、船内電源と銅配線でつなぐ');
 const HELM=product('helm','操縦盤','3b578a','helm',1,[[CIRCUIT,1],[SWITCH,1],[LENS,1]],'船室の隣に設置し、H で操縦開始。V で視点を切り替え'),
   THRUSTER=product('thruster','星晶推進器','49579c','thruster',1,[[LIFT,1],[STEEL,4],[FINE_GEAR,1]],'船内電源・空気循環器・操縦盤と同じ銅配線に接続');
+// Append to the original furniture group without renumbering prior items.
+byCategory['家具・仕掛け']=[];
+family='家具・仕掛け';
+const CHAIR=product('chair','木の椅子','b76e39','chair',1,[[WOOD,2]],'隣から R で腰掛ける。移動か R で立つ'),
+  TABLE=product('table','食卓','b25437','table',1,[[WOOD,3]],'料理を持って R で食べる。食卓の近くでは効果時間が1.25倍'),
+  BED=product('bed','寝台','298e93','bed',1,[[WOOD,2],[COTTON,1]],'R で朝7時まで休む。前後に2台並べると長いベッドになる'),
+  DRESSER=product('dresser','箪笥','884336','dresser',1,[[WOOD,4]],'R で収納を開く。引き出しに品物を保管'),
+  SHELF=product('shelf','飾り棚','bf7943','shelf',1,[[WOOD,3]],'R で品物を出し入れ。保管した品のうち3種類を棚に表示');
+const furnishings=byCategory[family],isFurniture=id=>furnishings.includes(id);
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;
 const isCannon=id=>id===FIELD_GUN||id===MORTAR;
 const shellRound=id=>id===CANNON_BALL||id===QUARRY_BALL;
@@ -534,8 +543,8 @@ const isGun=id=>id===MATCH_GUN||id===REPEATER;
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
-const mobileModel=id=>isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
-const isBox=id=>id===CHEST||id===CART||id===STORAGE_JAR;
+const mobileModel=id=>isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
+const isBox=id=>id===DRESSER||id===SHELF||id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
 const isGear=id=>forms[id]?.startsWith('tool:')||false;
@@ -556,7 +565,7 @@ const itemGroups=[
   ['加工品',[REEL,GEARS,COIL,LENS,GOLD_PAPER,GLOWSTONE]],
   ['道具',[HAMMER,SCOPE,SPADE,AXE,PICK,COMPASS,SUSHI_BELL,CHILLER]],
   ['部品',[FENCE,SLIDER,BOARD,WINDOW,BARS,OAK_RAIL,STEEL_RAIL,OAK_PIN,STEEL_PIN,OAK_WINDOW,STEEL_WINDOW,SWITCH,CANVAS_FACE,WEB_FACE,BONE_FACE,MIRROR_FACE,ROPE_EDGE,BONE_EDGE,CU_EDGE,ROPE_PIN,BONE_PIN,CU_PIN]],
-  ['家具・仕掛け',[LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP,PAPER_LAMP,STAR_LAMP]]
+  ['家具・仕掛け',[...furnishings,LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP,PAPER_LAMP,STAR_LAMP]]
 ];
 itemGroups[0][1].push(...resourceIds);
 for(const label of categories)itemGroups.push([label,byCategory[label]]);

@@ -415,7 +415,8 @@ function dressedTorso(box,top,armor){
 function explorer(g,t,stride,walking,swingAge,portrait=false){
   const start=g.v.length,box=(...args)=>g.cuboid(...args);
   const pose=portrait?{x:0,y:0,z:0,fly:false,grounded:true,yaw:0,pitch:0}:player;
-  const {fly,grounded,yaw,pitch}=pose;
+  const sitting=!portrait&&inChair();
+  const {fly,grounded,pitch}=pose,yaw=sitting?(seated.turn+2)*Math.PI/2:pose.yaw;
   const top=wearing('top'),armor=wearing('armor'),shield=wearing('shield'),hand=wearing('hand');
   const guard=portrait?0:Math.sin(guardFlash/.32*Math.PI);
   const swing=Math.sin(stride)*walking,air=!grounded&&!fly;
@@ -430,8 +431,16 @@ function explorer(g,t,stride,walking,swingAge,portrait=false){
   }
   for(const side of [-1,1]){
     const first=g.v.length,x=.123*side;
-    kitLeg(box,x,wearing('bottom'),wearing('feet'));
-    bend(first,.65,0,fly?-.64+side*.13:air?side*.42:side*swing*.66);
+    if(sitting){
+      const pants=kitColor(wearing('bottom'),'#304160'),boot=kitColor(wearing('feet'),'#85442b');
+      box(x,.61,-.17,.218,.215,.51,pants);
+      box(x,.435,-.345,.204,.346,.219,pants);
+      box(x,.208,-.395,.223,.17,.322,boot);
+      box(x,.145,-.4,.235,.054,.342,'#352638');
+    }else{
+      kitLeg(box,x,wearing('bottom'),wearing('feet'));
+      bend(first,.65,0,fly?-.64+side*.13:air?side*.42:side*swing*.66);
+    }
   }
   const bodyStart=g.v.length;
   dressedTorso(box,top,armor);
@@ -502,7 +511,7 @@ function explorer(g,t,stride,walking,swingAge,portrait=false){
   for(let i=start;i<g.v.length;i+=9){
     const x=g.v[i],z=g.v[i+2];
     g.v[i]=pose.x+c*x-s*z;
-    g.v[i+1]+=pose.y+(i>=bodyStart?bob:0);
+    g.v[i+1]+=pose.y+(sitting?-1.1:0)+(i>=bodyStart?bob:0);
     g.v[i+2]=pose.z+s*x+c*z;
   }
 }

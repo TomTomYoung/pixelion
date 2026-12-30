@@ -19,7 +19,8 @@ function drawBuildPreview(canvas,p,view,cut){
   }
   for(const c of p.cells){
     foot.push(local(c.pos));
-    if(!cut||c.layer==='body')add(c.pos,c.id,!!c.same);
+    if(isFurniture(c.id))fittings.push({a:local(c.pos),furniture:c,clash:p.conflicts.has(c.pos.join())});
+    else if(!cut||c.layer==='body')add(c.pos,c.id,!!c.same);
   }
   for(const f of p.panels){
     const a=local(f.pos),[axis,...base]=gridParts(f.key);
@@ -48,7 +49,7 @@ function drawBuildPreview(canvas,p,view,cut){
   const sx=.875,sy=.425,l=(left-front-1)*sx,r=(right-back+1)*sx;
   const t=Math.min(...objects.map(({a:[x,y,z]})=>(x+z)*sy-y-1),(back+left+1)*sy-maxY+1);
   const b=Math.max(...objects.map(({a:[x,y,z]})=>(x+z+2)*sy-y),(front+right+2)*sy-minY);
-  const scale=Math.max(1,Math.min((w-14)/(r-l),(h-12)/(b-t),77));
+  const scale=Math.max(1,Math.min((w-14)/(r-l),(h-12)/(b-t),p.plan.kind==='furniture'?125:77));
   const project=(x,y,z)=>[w/2+((x-z)*sx-(l+r)/2)*scale,h/2+((x+z)*sy-y-(b+t)/2)*scale];
   function path(points){
     g.beginPath();for(const v of points)g.lineTo(...project(...v));g.closePath();
@@ -94,9 +95,24 @@ function drawBuildPreview(canvas,p,view,cut){
       for(const a of [0,.46,.92]){rect(a,0,a+.08,1,edge);rect(0,a,1,a+.08,edge);}
     }
   }
+  function furnishing({a:[u,v,k],furniture:c,clash}){
+    const ends=[c!==p.cells[0],c===p.cells[0]],turn=(p.plan.turn-view+4)%4;
+    const boxes=furnitureBoxes(c.id,ends).map(([x,y,z,w,h,d,col])=>{
+      const center=buildOffset([u+.5,v,k+.5],turn,x,-z,y);
+      return {center,size:turn%2?[d,h,w]:[w,h,d],col,order:center[0]+center[1]+center[2]};
+    });
+    for(const {center:[x,y,z],size:[w,h,d],col} of boxes.sort((a,b)=>a.order-b.order)){
+      const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z0=z-d/2,z1=z+d/2;
+      const c=clash?'#ff5454':col;
+      quad([[x0,y0,z1],[x0,y1,z1],[x1,y1,z1],[x1,y0,z1]],tint(c,.9),'#11203344');
+      quad([[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]],tint(c,.66),'#11203344');
+      quad([[x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0]],tint(c,1.12),'#11203344');
+    }
+  }
   const order=({a:[x,y,z],normal:n})=>x+z+y+(n?(n[0]+n[2])*.5:0);
   objects.sort((a,b)=>order(a)-order(b));
   for(const o of objects){
+    if(o.furniture){furnishing(o);continue;}
     if(o.normal){fitting(o);continue;}
     const {a:[x,y,z],id,ground,clash}=o;
     const blocked=(a,b,c)=>voxels.has([a,b,c].join());
