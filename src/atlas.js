@@ -3,7 +3,10 @@
 let lastIsland=-1,atlasSelection=0;
 const regionTitle=i=>habitats[regions[i]]?.name||(i===0?'風車の島':'浮島 '+(i+1));
 function localRegion(){
-  if(planet&&outer(player.x,player.z))return planet.profile(player.x,player.z).kind;
+  if(planet&&outer(player.x,player.z)){
+    const b=planet.bodies[planet.zone(player.x)];
+    return b.name+' ・ '+(inSpace(player.y)?'宇宙空間':planet.profile(Math.floor(player.x),Math.floor(player.z)).kind);
+  }
   if(player.y<4)return depthName();
   if(inSpace(player.y))return '宇宙空間 ・ '+closestRock().name+' 周辺';
   const i=islandAt(player.x,player.z);
@@ -39,7 +42,7 @@ function drawAtlas(){
       if(slope){g.fillStyle=slope>0?'#0b20364a':'#fffee330';g.fillRect(p,q,unit,unit);}
     }
   }
-  g.textAlign='center';g.textBaseline='middle';g.font='bold 23px sans-serif';
+  g.textAlign='center';g.textBaseline='middle';g.font='23px "Noto Sans CJK JP", "Yu Gothic", sans-serif';
   for(const [i,[x,z]] of islands.entries()){
     const picked=i===atlasSelection;
     g.beginPath();g.arc((x+.5)*unit,(z+.5)*unit,picked?24:20,0,TAU);
@@ -79,6 +82,7 @@ function selectIsland(i){
   drawAtlas();
 }
 function openAtlas(){
+  if(planet?.zone(player.x))return openGeology();
   $('geoOpen').hidden=!planet;
   showPage('atlas');selectIsland(player.y<4?islands.length:Math.max(0,islandAt(player.x,player.z)));
 }
@@ -112,6 +116,7 @@ $('setCourse').onclick=()=>{
 };
 
 function depthName(){
+  if(planet?.zone(player.x))return planet.bodies[planet.zone(player.x)].name+(swimming()?' ・ 氷下海':' ・ 地表と地下');
   if(swimming())return player.y<-41?'地下湖':'海';
   if(player.y>=-1)return Math.hypot(player.x-mineMouth.x,player.z-mineMouth.z)<12?'潮見坑':'海上';
   if(player.y<=BOTTOM+1)return '岩盤';
@@ -132,7 +137,9 @@ function depthHud(){
   const feet=geologicalY(player.y+.001);
   const label=feet===ROCK_Y+1?'足元の岩盤　Y −64':depthName()+'　Y '+feet;
   let note='海面下 '+Math.max(0,SEA_SURFACE-feet)+' マス';
-  if(player.y>=-1.5||wet&&player.y>-41){
+  if(planet&&outer(player.x,player.z)){
+    note=planet.profile(Math.floor(player.x),Math.floor(player.z)).kind+'　地質年表は地図から';
+  }else if(player.y>=-1.5||wet&&player.y>-41){
     const x=mineMouth.x-player.x,z=mineMouth.z-player.z,d=Math.hypot(x,z);
     const angle=Math.atan2(x,-z)-player.yaw;
     const direction=['前','右前','右','右後','後','左後','左','左前'][(Math.round(angle*4/Math.PI)+8000)%8];
@@ -145,8 +152,10 @@ function depthHud(){
 // Sample the same elevation function as the chunk generator, without loading
 // 4,096 chunks into the cache. The corner inset belongs to the island atlas.
 function openGeology(selected){
+  if(!planet)return;
   const home=planet.zone(player.x);
-  showPage('geo');
+  if(mode!=='geo')showPage('geo');
+  document.querySelector('.scroll').scrollTop=0;
   const root=$('geo'),body=Number.isInteger(selected)?selected:home,base=body*planet.stride;
   root.innerHTML='<label>天体<select id="bodyChoice"></select></label><div class="geoBar"><strong id="geoName"></strong><span id="geoPos"></span></div>'+
     '<canvas width="512" height="512" id="relief" aria-label="地形図。北が上。押すと目的地を変更"></canvas>'+
@@ -168,7 +177,7 @@ function openGeology(selected){
     g.fillStyle=!outer(x+base,z)?'#305174':p.color||colors[v< -9?0:v< -4?1:v<0?2:v<2?3:v<7?4:v<14?5:v<21?6:v<30?7:v<40?8:9];
     g.fillRect(x/2,z/2,2,2);
   }
-  g.font='bold 17px sans-serif';g.fillStyle='white';
+  g.font='17px "Noto Sans CJK JP", "Yu Gothic", sans-serif';g.fillStyle='white';
   if(!body)g.fillText('群島',15,28);g.fillText('N',486,23);
   for(const s of sites.slice(body===home?1:0)){
     const x=(s.x-base)/2,z=s.z/2;
@@ -209,7 +218,7 @@ function openGeology(selected){
   for(const [id,k] of planet.samples){
     const [x,y,z]=cellAt(k),row=document.createElement('p');
     if(planet.zone(x)!==body)continue;
-    row.textContent='標本　'+materials[id][0]+'　X '+x+'　Y '+geologicalY(y)+'　Z '+z;
+    row.textContent='標本　'+materials[id%materials.length][0]+'　X '+x+'　Y '+geologicalY(y)+'　Z '+z;
     $('chronicle').append(row);
   }
   for(const e of planet.bodies[body].history){

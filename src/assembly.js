@@ -34,16 +34,20 @@ function inspectHull(a,b){
   return {lo,hi,cells,panels,edges,points};
 }
 // Plan first. Not even a chest, paid claim or motor cache changes on rejection.
-function shiftHull(a,b,axis,step,underPower=false){
+function shiftHull(a,b,axis,step,underPower=false,transfer=null){
   if(vessel?.flying&&!underPower)return '操縦を終えてから移動してください';
   const plan=inspectHull(a,b);
   if(plan.error)return plan.error;
   if(!axes.includes(axis)||Math.abs(step)!==1||!Number.isInteger(step))return '移動方向が不正です';
-  const {lo,hi,cells,panels}=plan,move=p=>shiftCell(p,axis,step);
+  const {lo,hi,cells,panels}=plan;
+  if(transfer&&(!underPower||!planet||!vessel?.flying||a!==vessel.lo||b!==vessel.hi||
+    !Array.isArray(transfer)||transfer.length!==3||!transfer.every(Number.isSafeInteger)||
+    planet.zone(lo[0])===planet.zone(lo[0]+transfer[0])))return '天体間の航路が不正です';
+  const move=p=>transfer?p.map((n,i)=>n+transfer[i]):shiftCell(p,axis,step);
   if(!inside(...move(lo))||!inside(...move(hi)))return '飛行・建築範囲の端です';
   const translate=k=>{
-    const v=k.split(':');v[v.length-3+axis]=String(Number(v[v.length-3+axis])+step);
-    return v.join(':');
+    const v=k.split(':');
+    return [...v.slice(0,-3),...move(v.slice(-3).map(Number))].join(':');
   };
   const owner=p=>p===loose?p:translate(p);
   const wall=k=>details.panels.has(k)&&!panels.has(k);
@@ -53,7 +57,14 @@ function shiftHull(a,b,axis,step,underPower=false){
   // Keep the new leading plane empty too. Otherwise a subsequent move
   // would silently pick up a different build inside an empty cabin.
   const [u,v]=panelAxes[axis],front=step>0?hi[axis]:lo[axis];
-  for(let i=lo[u];i<=hi[u];i++)for(let j=lo[v];j<=hi[v];j++){
+  if(transfer){
+    // A jump has no intervening cells. Check the entire landing volume,
+    // including the air in the cabin, before mutating either world.
+    for(let x=lo[0];x<=hi[0];x++)for(let y=lo[1];y<=hi[1];y++)for(let z=lo[2];z<=hi[2];z++){
+      const p=move([x,y,z]);
+      if(!clear(p))return '着陸地点が塞がっています　'+p;
+    }
+  }else for(let i=lo[u];i<=hi[u];i++)for(let j=lo[v];j<=hi[v];j++){
     const p=[];p[axis]=front;p[u]=i;p[v]=j;
     if(!clear(move(p))||wall(gridSide(p,axis,step>0)))return '範囲の行く先が塞がっています　'+move(p);
   }
@@ -68,9 +79,11 @@ function shiftHull(a,b,axis,step,underPower=false){
       riders.push(o);
     }else for(const n of nodes)standing.add(n.join());
   }
+  if(transfer)for(const p of standing)if(inVessel(p.split(',').map(Number),{lo:move(lo),hi:move(hi)}))
+    return '着陸地点に生き物がいます';
   for(const o of riders)for(const p of [o.node,o.to].filter(Boolean)){
     const k=gridSide(p,axis,step>0);
-    if(!clear(move(p))||standing.has(move(p).join())||wall(k)&&!details.allows(k,'person'))return '生き物の移動先が塞がっています';
+    if(!clear(move(p))||standing.has(move(p).join())||!transfer&&wall(k)&&!details.allows(k,'person'))return '生き物の移動先が塞がっています';
   }
   const pos=[player.x,player.y,player.z],feet=[Math.floor(player.x),Math.round(player.y),Math.floor(player.z)];
   const ride=!player.fly&&Math.abs(player.y-feet[1])<.025&&supported(feet);
@@ -83,12 +96,12 @@ function shiftHull(a,b,axis,step,underPower=false){
       for(let y=Math.floor(low[1]+1e-5);y<high[1]-1e-5;y++)
         for(let z=Math.floor(low[2]+1e-5);z<high[2]-1e-5;z++)
           if(solid(get(x,y,z))&&!vacated([x,y,z])||standing.has([x,y,z].join()))return '乗員の移動先が塞がっています';
-    const swept=bodyBounds();swept[step>0?1:0][axis]+=step;
+    const swept=transfer?[low,high]:bodyBounds();if(!transfer)swept[step>0?1:0][axis]+=step;
     for(const [k,face] of details.panels)if(!panels.has(k)&&!face.pass.person&&intersectsPlane(k,...swept))return '乗員の前に面があります';
   }
   for(const c of cells.values()){
     const q=move(c.pos);
-    if(!clear(q)||wall(gridSide(c.pos,axis,step>0))||hits(q)||standing.has(q.join()))return '移動先に障害物があります　'+q;
+    if(!clear(q)||!transfer&&wall(gridSide(c.pos,axis,step>0))||hits(q)||standing.has(q.join()))return '移動先に障害物があります　'+q;
     if(c.crop){
       const top=shiftCell(q,1);
       if(!clear(top)||wall(gridKey(1,top)))return '作物の上を空けてください';
@@ -98,7 +111,7 @@ function shiftHull(a,b,axis,step,underPower=false){
     // A loose part inside the next box would be silently carried on the next step.
     const min=move(lo),max=move(hi);
     for(const group of ['panels','edges','points'])for(const [key,part] of details[group]){
-      if(plan[group].has(key)||!(part.parent===loose||part.parents?.has(loose)))continue;
+      if(plan[group].has(key)||!transfer&&!(part.parent===loose||part.parents?.has(loose)))continue;
       const [a,...p]=gridParts(key);
       const extra=i=>group==='panels'?+(i===a):+(i!==a);
       if(axes.every(i=>p[i]>=min[i]&&p[i]<=max[i]+extra(i)))return '範囲の行く先に独立した部品があります　'+key;
@@ -153,7 +166,7 @@ function shiftHull(a,b,axis,step,underPower=false){
   for(const o of riders){
     if(o.species!==undefined&&o.home&&supported(o.home))o.home=move(o.home);
     o.node=move(o.node);if(o.to)o.to=move(o.to);
-    o['xyz'[axis]]+=step;
+    [o.x,o.y,o.z]=move([o.x,o.y,o.z]);
   }
   shiftRegistration(lo,hi,move);solveDrive();
   return '';

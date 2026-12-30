@@ -19,7 +19,14 @@ function heldTool(){
 }
 function magnified(){return zoomed && heldTool()===SCOPE;}
 function compassReading(){
-  const {name,x,z}=destinations[destination];
+  let {name,x,z}=destinations[destination];
+  if(planet&&planet.zone(x)!==planet.zone(player.x)){
+    const body=planet.bodies[planet.zone(player.x)];
+    if(!body.id)({name,x,z}=destinations[0]);
+    else if(vessel&&planet.zone(vessel.lo[0])===body.id){
+      name='宇宙船';x=(vessel.lo[0]+vessel.hi[0]+1)/2;z=(vessel.lo[2]+vessel.hi[2]+1)/2;
+    }else{name=body.name+'の観測地';x=body.x;z=body.z;}
+  }
   const dx=x-player.x,dz=z-player.z,distance=Math.hypot(dx,dz);
   return {name,distance:Math.round(distance),arrived:distance<1.5,
     angle:Math.atan2(dx,-dz)-player.yaw};

@@ -46,7 +46,19 @@ function beginPilot(){
 }
 function endPilot(keepRoute=false){
   const moored=keepRoute&&vessel.route.length>0;
+  if(moored)vessel.berth=cabinCell();else delete vessel.berth;
   Object.assign(vessel,{flying:false,returning:false,ascending:false,moored,route:moored?vessel.route:[],cooldown:0});
+}
+// The existing emergency home command takes only the player. Leave the
+// landing accessible even after that command or a fall out of the world.
+function boardMooredShip(){
+  const p=vessel?.berth;
+  if(!vessel?.moored||!p||!inVessel(p)||!planet?.zone(p[0]))return '停泊した船がありません';
+  const [x,y,z]=p;
+  if(collides(x+.5,y,z+.5)||get(...p)===WATER)return '停泊時の船室が塞がっています';
+  seated=null;knockX=knockZ=dashTime=0;
+  Object.assign(player,{x:x+.5,y,z:z+.5,vy:0,fly:false,grounded:true});
+  return '';
 }
 // The reserve pays for the original reverse steps even when ordinary
 // batteries are empty. Never resume from outside a sealed cabin.
@@ -78,6 +90,48 @@ function pilotStep(axis,sign){
   return '';
 }
 // Voluntary, interruptible climb. This only controls the normal pilot inputs.
+// Interplanetary legs include powered descent and reserve the inverse
+// manoeuvre. Only the terrain profile sets the pad, never a player's roof.
+const legFuel=4,legEnergy=12;
+function landingPoint(target){
+  const b=planet.bodies[target],size=hullSize(vessel.lo,vessel.hi);
+  const x=(target?b.x+(target===3?20:0):64)-Math.floor(size[0]/2);
+  const z=(target?b.z:98)-Math.floor(size[2]/2);
+  let ground=BOTTOM;
+  for(let i=x;i<x+size[0];i++)for(let j=z;j<z+size[2];j++){
+    if(!target)ground=Math.max(ground,surface(i,j,true)-1);
+    else{
+      const p=planet.profile(i,j);
+      ground=Math.max(ground,p.h,p.water);
+    }
+  }
+  return [x,ground+1,z];
+}
+function jumpWorld(target){
+  if(!vessel?.flying||vessel.returning||!inSpace(cabinCell()[1]))return '宇宙で操縦中に選択してください';
+  if(!planet||!Number.isInteger(target)||!planet.bodies[target]||target===planet.zone(player.x))return '別の天体を選択してください';
+  if(vessel.route.length>=512)return '航路上限です。帰航してください';
+  const plan=flightPlan();
+  if(plan.error)return plan.error;
+  if(plan.loaded<legFuel||storedEnergy(plan.bus.cells)<legEnergy)return '惑星航行にはロケット燃料4個と電力12が必要です';
+  const jump=vessel.lo.slice(),land=landingPoint(target);
+  const error=shiftHull(vessel.lo,vessel.hi,1,1,true,land.map((v,i)=>v-jump[i]));
+  if(error)return error;
+  drawEnergy(plan.bus.cells,legEnergy);
+  let left=legFuel;
+  for(const d of plan.tanks){
+    const n=Math.min(left,d.propellant||0);
+    if(n){d.propellant-=n;left-=n;}
+  }
+  vessel.route.push({jump,land});vessel.ascending=false;
+  return '';
+}
+function reverseLeg(k){
+  if(!k.land.every((n,i)=>n===vessel.lo[i]))return '記録された着陸地点に戻ってください';
+  const error=shiftHull(vessel.lo,vessel.hi,1,1,true,k.jump.map((n,i)=>n-k.land[i]));
+  if(!error)vessel.route.pop();
+  return error;
+}
 // Include a margin for life support through the longest frame-limited ascent.
 function ascentInfo(plan=flightPlan(true)){
   const steps=Math.max(0,SPACE_Y-cabinCell()[1]);
@@ -117,8 +171,9 @@ function steerVessel(dt,forward,right,vertical){
   if(vertical||Math.hypot(forward,right)>.25)v.ascending=false;
   v.cooldown=Math.max(0,(v.cooldown||0)-dt);
   if(v.cooldown>0)return '';
-  let axis,sign;
-  if(v.returning&&v.route.length){
+  let axis,sign,leg;
+  if(v.returning&&v.route.at(-1)?.jump)leg=v.route.at(-1);
+  else if(v.returning&&v.route.length){
     const code=v.route.at(-1);axis=Math.abs(code)-1;sign=-Math.sign(code);
   }else if(v.ascending){axis=1;sign=1;}
   else if(vertical){axis=1;sign=Math.sign(vertical);}
@@ -129,12 +184,13 @@ function steerVessel(dt,forward,right,vertical){
     axis=Math.abs(x)>Math.abs(z)?0:2;sign=Math.sign(axis===0?x:z);
   }
   const space=inSpace(cabinCell()[1]);
-  const error=pilotStep(axis,sign);
+  const error=leg?reverseLeg(leg):pilotStep(axis,sign);
   v.cooldown=error ? .5 : v.ascending||v.returning&&space ? .16 : .24;
   if(error){v.returning=v.ascending=false;return error;}
   if(v.returning&&!v.route.length){endPilot();return '出発地点に帰着しました';}
   if(!space&&inSpace(cabinCell()[1])){
     v.ascending=false;
+    if(planet?.zone(player.x))return planet.bodies[planet.zone(player.x)].name+'の上空　船室で航行先を選べます';
     const rock=closestRock();
     return '宇宙空間　'+rock.name+' まで '+Math.ceil(rock.distance)+'マス';
   }

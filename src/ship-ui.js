@@ -18,6 +18,12 @@ function shipPanel(message=''){
   if(vessel?.flying){pilotPanel();return;}
   const aboard=inVessel(cabinCell());
   if(inspectedThruster&&!aboard)propellantPanel([inspectedThruster],false);
+  if(!aboard&&vessel?.moored&&vessel.berth&&planet?.zone(vessel.berth[0])){
+    shipAction('boardRemote','停泊中の船室に戻る ・ '+planet.bodies[planet.zone(vessel.berth[0])].name,()=>{
+      const msg=boardMooredShip();if(msg)return shipPanel(msg);
+      storeGame();shipPanel('船室に戻りました');
+    }).className='primary';
+  }
   if(!vessel)blueprintPanel();
   const air=checkCabin();
   const loc=vessel?'船体 '+hullSize(vessel.lo,vessel.hi).join(' × ')+(inVessel(cabinCell())?'　搭乗中':'　船外'):'現在地を点検';
@@ -114,6 +120,7 @@ function ascentControl(){
   }).className='primary';
 }
 function spaceBearing(){
+  if(planet?.zone(player.x))return planet.bodies[planet.zone(player.x)].name+'上空　船室で航行先を選択';
   const r=closestRock(),[x,y,z]=r.delta;
   const angle=Math.atan2(x,-z)-player.yaw;
   const dir=Math.hypot(x,z)<1?'真上か真下':['前方','右前','右','右後ろ','後方','左後ろ','左','左前'][(Math.round(angle*4/Math.PI)+8000)%8];
@@ -123,6 +130,10 @@ function propellantPanel(tanks,aboard){
   if(!tanks.length)return;
   const total=tanks.reduce((n,d)=>n+(d.propellant||0),0),capacity=tanks.length*tankSize;
   shipLine('div','ロケット燃料　'+total+' / '+capacity+'　手元 '+inventory[PROPELLANT],'good');
+  if(free&&total<capacity)shipAction('testFuel','自由建築で推進器を満タンにする',()=>{
+    for(const d of tanks)addPropellant(d,tankSize);
+    storeGame();shipPanel('推進器に燃料を補給しました');
+  });
   shipAction('loadPropellant','燃料を装填',()=>{
     const n=transferPropellant(tanks);storeGame();shipPanel(n+'個を装填しました');
   },total>=capacity||!inventory[PROPELLANT]);
@@ -130,6 +141,7 @@ function propellantPanel(tanks,aboard){
     const n=transferPropellant(tanks,true);storeGame();shipPanel(n+'個を回収しました');
   },!total);
   if(aboard){
+    if(planet?.bodies.length>1)shipLine('p','高度80で船室から別の天体へ。燃料併用をオフにして上昇すれば航行用の4個を残せます。','note');
     const on=vessel.boost!==false;
     shipAction('useBoost',on?'燃料併用 ・ オン':'燃料併用 ・ オフ',()=>{
       vessel.boost=!on;storeGame();shipPanel();
@@ -142,7 +154,7 @@ function propellantPanel(tanks,aboard){
 function launchPanel(){
   if(!inVessel(cabinCell()))return;
   if(vessel.moored){
-    shipAction('resumeRoute','停泊を解いて自動帰航　'+vessel.route.length+'マス',()=>{
+    shipAction('resumeRoute','停泊を解いて自動帰航　'+vessel.route.length+'区間',()=>{
       const msg=resumeReturn();if(msg)return shipPanel(msg);
       storeGame();start();
     });
@@ -158,23 +170,37 @@ function launchPanel(){
     toast(touch?'上昇で離陸。船室で帰航':'Space で離陸　V で視点　H で帰航');
   }).className='primary';
 }
+function voyagePanel(plan){
+  const current=planet.zone(player.x);
+  shipLine('strong',planet.bodies[current].name+'から惑星航行');
+  const pick=shipLine('select','');pick.id='routeBody';pick.setAttribute('aria-label','航行先');
+  planet.bodies.forEach((b,i)=>{if(i!==current)pick.add(new Option(b.name+'　'+(i?b.history.at(-1).label:'出発群島'),i));});
+  shipLine('p','自動着陸と帰路の確保にロケット燃料4個と電力12を使います。燃料併用がオフでも消費します。','note');
+  shipAction('transit','選んだ天体へ移動して着陸',()=>{
+    const target=+pick.value,msg=jumpWorld(target);
+    if(msg){shipPanel(msg);if($('routeBody'))$('routeBody').value=target;return;}
+    storeGame();start();toast(planet.bodies[target].name+'に着陸　船室で停泊すると降りられます',3700);
+  },!!plan.error||plan.loaded<legFuel||storedEnergy(plan.bus.cells)<legEnergy).className='primary';
+}
 function pilotPanel(){
   const plan=flightPlan(),n=vessel.route.length;
   const space=inSpace(cabinCell()[1]);
   shipLine('strong',vessel.returning?'出発地点へ帰航中':(space?'宇宙空間':vessel.ascending?'自動上昇中':'操縦中')+'　高度 '+cabinCell()[1]);
-  if(space)shipLine('p','最寄りの小惑星　'+spaceBearing(),'note');
-  shipLine('div','電力 '+Math.floor(storedEnergy(shipDevices(SHIP_CELL)))+'　空気 '+Math.floor(vessel.oxygen)+'%　帰り '+n+'マス分確保','good');
+  if(space)shipLine('p',(planet?.zone(player.x)?'':'最寄りの小惑星　')+spaceBearing(),'note');
+  shipLine('div','電力 '+Math.floor(storedEnergy(shipDevices(SHIP_CELL)))+'　空気 '+Math.floor(vessel.oxygen)+'%　帰り '+n+'区間確保','good');
   if(plan.bus)shipLine('p','ロケット燃料 '+plan.loaded+'個　'+(plan.fuel?'燃料併用':'電力のみ'),'note');
   if(plan.error)shipLine('div',plan.error,'bad');
   else shipLine('p','積荷 '+plan.cargo+'個　最大片道 あと'+plan.range+'マス（循環の電力を除く）','note');
+  if(space&&!vessel.returning&&planet?.bodies.length>1)voyagePanel(plan);
   shipAction('retrace',vessel.returning?'帰航を中断':'来た道を自動で戻る',()=>{
     vessel.ascending=false;vessel.returning=!vessel.returning;storeGame();start();
   },!n);
   ascentControl();
-  shipAction('park',space?'帰路を残して停泊する':'ここで操縦を終える',()=>{
-    endPilot(space);storeGame();shipPanel(vessel.moored?'停泊しました。船室から帰航できます。':'停泊しました。帰りの経路を消去しました。');
+  const keep=space||vessel.route.some(k=>k.jump);
+  shipAction('park',keep?'帰路を残して停泊する':'ここで操縦を終える',()=>{
+    endPilot(keep);storeGame();shipPanel(vessel.moored?'停泊しました。船室から帰航できます。':'停泊しました。帰りの経路を消去しました。');
   });
-  shipLine('p',space?'停泊中も空気循環には電力を使います。帰航用の電力は確保済みです。障害物があれば手前で停止します。':'操縦を終えると船はその位置に留まり、確保した帰りの経路は消えます。障害物がある場合はその手前で帰航を止めます。','note');
+  shipLine('p',keep?'停泊中も空気循環には電力を使います。帰航用の電力は確保済みです。障害物があれば手前で停止します。':'操縦を終えると船はその位置に留まり、確保した帰りの経路は消えます。障害物がある場合はその手前で帰航を止めます。','note');
   shipAction('returnShip','操縦に戻る',start).className='primary';
 }
 function pilotHud(){
@@ -203,7 +229,7 @@ function pilotHud(){
   const launch=connected?ascentInfo():null;
   const source=space?'宇宙 ・ 停泊':vessel.isolated?'船内電源':!connected?'給電なし':
     launch.required&&!launch.error?'宇宙へ出発可':launch.required&&launch.energy<launch.required?'充電中 '+Math.floor(100*launch.energy/launch.required)+'%':'地上給電';
-  const auto=vessel.ascending?'宇宙まで '+(SPACE_Y-y)+'マス':vessel.returning?'帰航 あと'+vessel.route.length+'マス':'';
+  const auto=vessel.ascending?'宇宙まで '+(SPACE_Y-y)+'マス':vessel.returning?'帰航 あと'+vessel.route.length+'区間':'';
   const hint=flight?auto||(space?'宇宙 ':'高度 ')+y+'　帰路 '+vessel.route.length:source+(touch?'　船室へ':'　H 船室');
   const nav=$('orbitNav');
   nav.hidden=!flight||!space||vessel.returning;
