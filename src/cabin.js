@@ -20,10 +20,32 @@ function shiftRegistration(lo,hi,move){
   }
   leakTrace=null;
 }
+const tankSize=64;
+const propellantRoom=d=>tankSize-(d.propellant||0);
+function addPropellant(d,n){
+  if(d?.id!==THRUSTER||!Number.isSafeInteger(n)||n<1)return 0;
+  const amount=Math.min(n,propellantRoom(d));
+  d.propellant=(d.propellant||0)+amount;
+  return amount;
+}
+function transferPropellant(tanks,unload=false){
+  let moved=0;
+  for(const d of tanks){
+    if(d.id!==THRUSTER||devices.get(d.key)!==d)continue;
+    if(unload){
+      moved+=d.propellant||0;inventory[PROPELLANT]+=d.propellant||0;d.propellant=0;
+    }else{
+      const n=addPropellant(d,inventory[PROPELLANT]);inventory[PROPELLANT]-=n;moved+=n;
+    }
+  }
+  return moved;
+}
 function saveVessel(){
   const charges=[];
   for(const d of devices.values())if(d.id===SHIP_CELL&&d.charge>0)charges.push([d.key,d.charge]);
-  return {bounds:vessel,charges};
+  const tanks=[];
+  for(const d of devices.values())if(d.id===THRUSTER&&d.propellant)tanks.push([d.key,d.propellant]);
+  return {bounds:vessel,charges,tanks};
 }
 function loadVessel(data){
   if(Array.isArray(data?.charges))for(const pair of data.charges){
@@ -31,10 +53,15 @@ function loadVessel(data){
     const d=devices.get(pair[0]);
     if(d?.id===SHIP_CELL&&Number.isFinite(pair[1]))d.charge=clamp(pair[1],0,CELL_MAX);
   }
+  if(Array.isArray(data?.tanks))for(const pair of data.tanks){
+    if(!Array.isArray(pair))continue;
+    const d=devices.get(pair[0]);
+    if(d?.id===THRUSTER&&!d.propellant)addPropellant(d,pair[1]);
+  }
   const v=data?.bounds;
   if(v&&[v.lo,v.hi].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&inside(...p))
     &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi,isolated:v.isolated===true,
-      oxygen:Number.isFinite(v.oxygen)?clamp(v.oxygen,0,100):0,pump:v.pump!==false};
+      oxygen:Number.isFinite(v.oxygen)?clamp(v.oxygen,0,100):0,pump:v.pump!==false,boost:v.boost!==false};
   const flying=v?.flying===true&&v?.isolated&&inVessel(cabinCell());
   if(vessel&&(flying||v.moored===true)&&Array.isArray(v.route)&&
     v.route.length<=512&&v.route.every(k=>Number.isInteger(k)&&Math.abs(k)>=1&&Math.abs(k)<=3)){

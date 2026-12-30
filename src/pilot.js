@@ -24,10 +24,17 @@ function flightPlan(preview=false){
   let cargo=0;
   for(const c of s.plan.cells.values())cargo+=(c.box?.reduce((sum,n)=>sum+n,0)||0)+freightMass(c.device);
   const mass=s.plan.cells.size+Math.ceil(cargo/8);
-  const cost=1+Math.ceil(mass/32);
-  const range=Math.floor(storedEnergy(bus.cells)/(2*cost));
+  // Only fuel on the live propulsion circuit can assist. A canister pays
+  // the mechanical part of a round trip. Guidance still needs electricity.
+  const tanks=bus.parts.filter(d=>d.id===THRUSTER);
+  const loaded=tanks.reduce((n,d)=>n+(d.propellant||0),0);
+  const fuel=vessel.boost===false?0:loaded;
+  const dryMass=s.plan.cells.size+Math.ceil((cargo-fuel)/8);
+  const dryCost=1+Math.ceil(dryMass/32),cost=fuel?1:dryCost;
+  const energy=storedEnergy(bus.cells),assisted=Math.min(fuel,Math.floor(energy/2));
+  const range=assisted+Math.floor((energy-2*assisted)/(2*dryCost));
   const error=vessel.oxygen<20?'空気が20%以上になるまで循環させてください':!range?'往復できる電力がありません':'';
-  return {bus,cost,range,mass,cargo,error};
+  return {bus,cost,dryCost,range,mass,cargo,error,tanks,loaded,fuel};
 }
 function beginPilot(){
   if(vessel?.flying)return '操縦中です';
@@ -65,6 +72,7 @@ function pilotStep(axis,sign){
   if(reverse)r.pop();
   else{
     drawEnergy(plan.bus.cells,plan.cost*2);
+    if(plan.fuel)plan.tanks.find(d=>d.propellant>0).propellant--;
     r.push(code);
   }
   return '';
@@ -74,7 +82,8 @@ function pilotStep(axis,sign){
 function ascentInfo(plan=flightPlan(true)){
   const steps=Math.max(0,SPACE_Y-cabinCell()[1]);
   if(!steps||!plan.bus)return {steps,error:plan.error};
-  const required=Math.ceil(steps*(2*plan.cost+.35));
+  const assisted=Math.min(steps,plan.fuel);
+  const required=Math.ceil(2*assisted+2*plan.dryCost*(steps-assisted)+steps*.35);
   const energy=Math.floor(storedEnergy(plan.bus.cells));
   const error=plan.error||((vessel.route?.length||0)+steps>512?'航路の空きが足りません':
     energy<required?'宇宙まであと電力 '+(required-energy):'');

@@ -245,6 +245,10 @@ function materialArt(id,rect,edge){
     if(id===FORGE)r(11,1,3,9,h);
     return;
   }else if(isFreight(id)){
+    if(id===FUEL_PLANT){
+      r(1,2,14,3,c);r(2,5,2,8,pale);r(12,5,2,8,pale);r(7,4,2,5,h);
+      r(5,8,6,6,ink);r(6,9,4,4,'#ff663c');r(1,13,14,2,c);return;
+    }
     if(id===CHEM_PLANT){
       r(3,4,10,10,c);r(6,1,4,4,h);r(2,4,12,2,d);r(5,7,6,5,ink);
       r(7,6,2,4,pale);r(5,10,6,1,h);r(2,13,12,2,d);return;

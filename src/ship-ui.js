@@ -5,7 +5,9 @@ function shipLine(tag,text,cls=''){
 function shipAction(id,label,fn,off=false){
   const e=shipLine('button',label);e.id=id;e.disabled=off;e.onclick=fn;return e;
 }
-function openShip(){
+let inspectedThruster=null;
+function openShip(device){
+  inspectedThruster=device?.id===THRUSTER?device:null;
   if(mode!=='ship')showPage('ship');
   leakTrace=null;shipPanel();
 }
@@ -14,6 +16,8 @@ function shipPanel(message=''){
   document.querySelector('.scroll').scrollTop=0;
   if(message)shipLine('div',message,'shipMsg').setAttribute('role','status');
   if(vessel?.flying){pilotPanel();return;}
+  const aboard=inVessel(cabinCell());
+  if(inspectedThruster&&!aboard)propellantPanel([inspectedThruster],false);
   if(!vessel)blueprintPanel();
   const air=checkCabin();
   const loc=vessel?'船体 '+hullSize(vessel.lo,vessel.hi).join(' × ')+(inVessel(cabinCell())?'　搭乗中':'　船外'):'現在地を点検';
@@ -115,6 +119,26 @@ function spaceBearing(){
   const dir=Math.hypot(x,z)<1?'真上か真下':['前方','右前','右','右後ろ','後方','左後ろ','左','左前'][(Math.round(angle*4/Math.PI)+8000)%8];
   return r.name+'　'+dir+' '+Math.ceil(r.distance)+'マス　'+(y===0?'同じ高度':(y>0?'上':'下')+Math.abs(y));
 }
+function propellantPanel(tanks,aboard){
+  if(!tanks.length)return;
+  const total=tanks.reduce((n,d)=>n+(d.propellant||0),0),capacity=tanks.length*tankSize;
+  shipLine('div','ロケット燃料　'+total+' / '+capacity+'　手元 '+inventory[PROPELLANT],'good');
+  shipAction('loadPropellant','燃料を装填',()=>{
+    const n=transferPropellant(tanks);storeGame();shipPanel(n+'個を装填しました');
+  },total>=capacity||!inventory[PROPELLANT]);
+  shipAction('unloadPropellant','燃料を取り出す',()=>{
+    const n=transferPropellant(tanks,true);storeGame();shipPanel(n+'個を回収しました');
+  },!total);
+  if(aboard){
+    const on=vessel.boost!==false;
+    shipAction('useBoost',on?'燃料併用 ・ オン':'燃料併用 ・ オフ',()=>{
+      vessel.boost=!on;storeGame();shipPanel();
+    }).setAttribute('aria-pressed',String(on));
+    const plan=flightPlan(true);
+    if(plan.bus&&total>plan.loaded)shipLine('p','操縦系統に接続した推進器の燃料 '+plan.loaded+'個だけ使用できます。','note');
+  }
+  shipLine('p','往路1マスに燃料1個と往復分の電力2。燃料が切れると電力だけで飛びます。推進器に搬送アームでも補給できます。','note');
+}
 function launchPanel(){
   if(!inVessel(cabinCell()))return;
   if(vessel.moored){
@@ -124,6 +148,7 @@ function launchPanel(){
     });
   }
   ascentControl();
+  propellantPanel(shipDevices(THRUSTER),true);
   const plan=flightPlan();
   if(plan.bus)shipLine('div','積荷 '+plan.cargo+'個　1マス往復 '+plan.cost*2+'　最大片道 '+plan.range+'マス','note');
   if(plan.error)shipLine('p',!vessel.isolated?'手動で飛ぶ場合は地上電源を切り離します。':plan.error,'note');
@@ -139,6 +164,7 @@ function pilotPanel(){
   shipLine('strong',vessel.returning?'出発地点へ帰航中':(space?'宇宙空間':vessel.ascending?'自動上昇中':'操縦中')+'　高度 '+cabinCell()[1]);
   if(space)shipLine('p','最寄りの小惑星　'+spaceBearing(),'note');
   shipLine('div','電力 '+Math.floor(storedEnergy(shipDevices(SHIP_CELL)))+'　空気 '+Math.floor(vessel.oxygen)+'%　帰り '+n+'マス分確保','good');
+  if(plan.bus)shipLine('p','ロケット燃料 '+plan.loaded+'個　'+(plan.fuel?'燃料併用':'電力のみ'),'note');
   if(plan.error)shipLine('div',plan.error,'bad');
   else shipLine('p','積荷 '+plan.cargo+'個　最大片道 あと'+plan.range+'マス（循環の電力を除く）','note');
   shipAction('retrace',vessel.returning?'帰航を中断':'来た道を自動で戻る',()=>{
@@ -210,14 +236,16 @@ function pilotCamera(){
 function engineGlow(g,t){
   if(!vessel.returning&&!airSupply().cells)return;
   for(const d of shipDevices(THRUSTER)){
+    const assisted=!vessel.returning&&vessel.boost!==false&&d.propellant>0;
     if(d.y<1||get(d.x,d.y-1,d.z)!==AIR)continue;
     const x=d.x+.5,y=d.y,z=d.z+.5;
     const flame=.42+.08*Math.sin(t*30)+(vessel.cooldown>0 ? .40 : 0);
     g.cuboid(x,y-.09,z,.84,.18,.84,'#27374e',0);
     g.cuboid(x,y-.22,z,.70,.1,.70,'#8eeeff',0,1);
+    const colors=assisted?['#fffcd5','#ffed96','#ffaf49','#ff662f']:['#edfff4','#a9ffff','#36c9ff','#297cdb'];
     for(let i=0;i<4;i++){
       const w=.54-.11*i;
-      g.cuboid(x,y-.28-(i+.5)*flame*.19,z,w,flame*.19,w,['#edfff4','#a9ffff','#36c9ff','#297cdb'][i],0,1);
+      g.cuboid(x,y-.28-(i+.5)*flame*.19,z,w,flame*.19,w,colors[i],0,1);
     }
   }
 }
