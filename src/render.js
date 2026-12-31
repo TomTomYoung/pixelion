@@ -473,7 +473,7 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1,third=false) {
     gl.useProgram(p);
     for(const [name,val] of Object.entries({eye,forward,rightDir:right,upDir:up,sun,haze})) gl.uniform3fv(loc(p,name),val);
     gl.uniform2f(loc(p,'halfSize'),angle*w/h,angle);
-    gl.uniform4f(loc(p,'cameraPivot'),player.x,player.y+(inChair()?.63:1),player.z,third?1:0);
+    gl.uniform4f(loc(p,'cameraPivot'),player.x,stepHeight()+(inChair()?.63:1),player.z,third?1:0);
     gl.uniform1f(loc(p,'foliage'),dateSeason(calendar.date));
     gl.uniform4f(loc(p,'weather'),clouds,fog,(calendar.date%8)*TAU/8,s.rain?1:0);
     gl.uniform1f(loc(p,'orbit'),orbit);

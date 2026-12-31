@@ -87,6 +87,87 @@ testGame('Jump, step, low ceiling, braking at edges and falling into the sea',()
   Object.assign(player,{x:4,y:2,z:4});run(80);assert.equal(player.x,4);assert(swimming());assert(player.y<0);
   assert(!collides(player.x,player.y,player.z));
 });
+testGame('Step up: a supported body, eyes and picking stay in sync while the rise finishes at rest',()=>{
+  Object.assign(player,{x:64.5,y:45,z:88.31,yaw:0,pitch:0,grounded:true});
+  setBlock(64,44,88,ROCK);setBlock(64,45,87,WOOD);
+  setBlock(64,46,84,ROCK);setBlock(64,47,84,IRON);
+  move(1/120,1,0,0,false);
+  assert.equal(player.y,46);assert(player.grounded);
+  assert(!collides(player.x,player.y,player.z));
+  assert(stepHeight()>45&&stepHeight()<45.1);
+  assert.equal(aim().id,ROCK);
+  assert(storeGame());
+  const saved=JSON.parse(localStorage.getItem(worldKey()));
+  assert.equal(saved.player.y,46);
+  assert(!('stepUp' in saved.player));
+  let prev=45;
+  for(let i=0;i<16;i++){
+    const height=stepHeight();
+    assert(height>=prev&&height-prev<.13);
+    assert.equal(eyePos()[1],height+1.62);
+    assert.deepEqual(followCamera(aim()).eye,eyePos());
+    prev=height;
+    for(let j=0;j<2;j++)move(1/120,0,0,0,false);
+  }
+  assert.equal(stepHeight(),46);assert.equal(aim().id,IRON);
+  assert.equal(stepUp,null);
+});
+testGame('Step up: walls, low ceilings and jumps do not trigger a rise, and relocations clear it',()=>{
+  setBlock(64,44,88,ROCK);setBlock(64,45,87,WOOD);
+  const approach=()=>Object.assign(player,{x:64.5,y:45,z:88.31,yaw:0,pitch:0,vy:0,grounded:true});
+  for(const pos of [[64,46,87],[64,47,88]]){
+    approach();setBlock(...pos,ROCK);
+    move(1/120,1,0,0,false);
+    assert.equal(player.y,45);assert.equal(stepUp,null);
+    setBlock(...pos,AIR);
+  }
+  move(1/120,0,0,1,false);
+  assert(player.y>45);assert.equal(stepHeight(),player.y);
+  for(const relocate of [()=>{player.z+=8;},goHome,()=>{assert(storeGame());restoreGame();}]){
+    approach();move(1/120,1,0,0,false);
+    assert(stepHeight()<player.y);
+    relocate();assert.equal(stepHeight(),player.y);assert.equal(stepUp,null);
+  }
+});
+testGame('Step up: smooth FPS, rear and front views through six treads at walking and running speeds',()=>{
+  for(let i=-9;i<14;i++)for(let y=44;y<=44+clamp(i,0,6);y++)put(62,y,90-i,ROCK);
+  for(const [view,pitch] of [['first',0],['back',0],['back',-.5],['back',-.85],['back',-1.35],['front',0]]){
+    for(const fast of [false,true]){
+      setCameraMode(view);
+      Object.assign(player,{x:62.5,y:45,z:95.5,vy:0,grounded:true,yaw:0,pitch});
+      let previous=null,feet=45;
+      for(let i=0;player.z>82&&i<200;i++){
+        const hit=aim(),cam=trackingCamera(hit,1.6,i/60);
+        assert.equal(cam.showAvatar,view!=='first',view+' at '+i);
+        assert(!cameraBlocked(cam.eye));
+        if(previous){
+          const change=Math.hypot(...cam.eye.map((v,k)=>v-previous.eye[k]));
+          assert(change<(fast?.4:.26),view+' '+pitch+' at '+i+' moved '+change);
+          assert(Math.abs(cam.pitch-previous.pitch)<.09);
+        }
+        if(hit&&view==='back'){
+          const dir=look(cam.yaw,cam.pitch);
+          const point=eyePos().map((v,k)=>v+look(player.yaw,player.pitch)[k]*hit.distance);
+          const dist=Math.hypot(...point.map((v,k)=>v-cam.eye[k]));
+          assert(dir.every((v,k)=>Math.abs(cam.eye[k]+v*dist-point[k])<1e-8));
+        }
+        const height=stepHeight();
+        assert(height>=feet&&height-feet<(fast?.21:.13));
+        previous=cam;feet=height;
+        for(let j=0;j<2;j++)move(1/120,1,0,0,fast);
+      }
+      assert.equal(player.y,51);assert.equal(feet,51);
+    }
+  }
+});
+testGame('Step up: a waterline exit uses the actual fractional ledge height',()=>{
+  Object.assign(player,{x:4.5,y:-.32,z:4.31,yaw:0,vy:5,grounded:false});
+  setBlock(4,0,3,WOOD);
+  move(1/120,1,0,1,false);
+  assert(player.y>=1);assert(stepHeight()>-.32&&stepHeight()<0);
+  for(let i=0;i<60;i++)move(1/120,i<18?1:0,0,0,false);
+  assert.equal(stepHeight(),1);assert(player.grounded);
+});
 testGame('Free build preserves inventory and does not unlock adventure flight',()=>{
   free=true;equip(LIGHT);
   for(let x=62;x<66;x++)assert.equal(place({adj:[x,26,86]}),'');
