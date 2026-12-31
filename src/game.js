@@ -455,6 +455,7 @@ function tick(dt,now) {
     else if(!locks.get(heldTool()).delay)interact('place');
   }else if(action && now>=nextHit){nextHit=now+(action==='dig'?215:185);interact(action);}
   advanceSky(dt);
+  tickAmbience(dt);
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
   if(now>toastUntil)$('toasts').textContent='';
   if(now>tipUntil)$('tip').textContent='';

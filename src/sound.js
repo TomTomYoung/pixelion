@@ -95,10 +95,22 @@ function makeEffect(ctx,name,mat){
   for(let i=0;i<out.length;i++)out[i]/=peak;
   return buffer;
 }
+function effectContext(){
+  if(!audioContext)audioContext=new AudioContext();
+  const ctx=audioContext;
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  if(!effectsGain){
+    effectsGain=ctx.createGain();effectsGain.gain.value=settings.soundVolume/100;
+    effectsGain.connect(ctx.destination);
+  }
+  return ctx;
+}
 function syncEffects(){
+  if(!settings.audio||!settings.soundVolume)stopAmbience();
   if(effectsGain)effectsGain.gain.setTargetAtTime(settings.audio?settings.soundVolume/100:0,audioContext.currentTime,.008);
 }
 function quietWorld(){
+  stopAmbience();
   for(const source of worldVoices)source.stop();
   worldVoices.clear();
   soundTravel=0;shoreWait=0;strokeWait=0;
@@ -106,13 +118,7 @@ function quietWorld(){
 function sfx(name,id,level=1){
   if(!settings.audio||!settings.soundVolume||!window.AudioContext||document.hidden)return;
   try{
-    if(!audioContext)audioContext=new AudioContext();
-    const ctx=audioContext;
-    if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-    if(!effectsGain){
-      effectsGain=ctx.createGain();effectsGain.gain.value=settings.soundVolume/100;
-      effectsGain.connect(ctx.destination);
-    }
+    const ctx=effectContext();
     const gain=ctx.createGain(),now=ctx.currentTime;
     gain.connect(effectsGain);
     const volume=impactLevels[name]||waterLevels[name];
