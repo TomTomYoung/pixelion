@@ -29,6 +29,8 @@
 .xpTrack i{display:block;height:100%;background:#8bf0ba}
 .refill{font-size:12px;color:#c5e6fa}
 .refill kbd{color:#ffda76}
+#needLoss,#needReason{color:#ffac99;font-weight:700;font-size:12px;white-space:nowrap}
+#reserves h3{display:flex;align-items:center;justify-content:space-between;gap:4px}
 .touch .refill kbd{display:none}
 .meters>span{position:relative;gap:3px;flex:1;padding-bottom:9px}
 .meters b{font-size:12px;color:var(--tone)}
@@ -48,6 +50,10 @@
   #hud:is(.diving,.aboard) #vitals,#hud #bearing:not([hidden])~#vitals{top:71px}
 }
 @media(max-width:660px){
+  /* The four shortcuts occupy a second row to the right of meal effects. */
+  #boost{max-width:calc(100vw - 238px);padding:4px 6px;font-size:11px;line-height:1.3;text-wrap:balance}
+  #mount{top:106px}
+  #mount:not([hidden])+#boost{top:151px}
   #vitals{width:min(219px,100vw - 148px);padding-inline:7px;font-size:12px}
   .meters{gap:5px}.meters b{font-size:10px}
   #hud:is(.diving,.aboard) #vitals,#hud #bearing:not([hidden])~#vitals{top:107px;width:200px}
@@ -55,6 +61,8 @@
   #hud.survival:is(.diving,.aboard) #boost,#hud.survival #bearing:not([hidden])~#boost{margin-top:75px}
 }
 @media(max-width:368px){
+  #mount{top:121px}
+  #mount:not([hidden])+#boost{top:166px}
   #vitals{width:calc(100vw - 135px)}
   #hud:is(.diving,.aboard) #vitals,#hud #bearing:not([hidden])~#vitals{top:122px}
 }
@@ -82,7 +90,7 @@
 #mealResult:not(:empty){color:var(--teal);margin-top:6px}
 .handRow svg{width:36px;height:36px}
 #statusSummary meter{accent-color:var(--tone)}
-@media(max-height:675px){
+@media(max-height:735px){
   #status{gap:10px}
   #statusSummary,#actionStats{padding:10px}
   #statusSummary .xpTrack{margin-bottom:7px}

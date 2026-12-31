@@ -44,7 +44,7 @@
   </div>
   <button id="anchorBoat">停泊</button>
   <button id="vitals" class="glass" title="ステータスと補給（U）" hidden>
-    <span class="vHead"><strong id="levelTag"></strong><span class="xpTrack"><i id="xpBar"></i></span><span class="refill">補給 <kbd>U</kbd></span></span>
+    <span class="vHead"><strong id="levelTag"></strong><span class="xpTrack"><i id="xpBar"></i></span><span id="needLoss" hidden></span><span class="refill">補給 <kbd>U</kbd></span></span>
     <span class="meters">
       <span data-stat="hp"><b>HP</b><output></output><i></i></span>
       <span data-stat="water"><b>水分</b><output></output><i></i></span>
@@ -142,9 +142,9 @@
         <div id="statusSummary"></div>
         <div id="actionStats"></div>
         <div id="reserves">
-          <h3>水分と食料の補給</h3>
+          <h3>水分と食料の補給<small id="needReason"></small></h3>
           <div id="provisions"></div>
-          <p class="note">池や川の上流に照準を向けてこの画面を開くと、水が飲めます。雨水・朝露や料理を持ち歩くと遠出もできます。</p>
+          <p class="note">3マス以内の池や川の上流に照準を合わせて開くと、水が飲めます。</p>
           <div id="mealResult" role="status"></div>
         </div>
         <button class="primary" id="statusReturn">ゲームに戻る</button>
@@ -166,8 +166,8 @@
         <div class="guideGoal"><img id="sample" alt=""><div><b>食料と水を携えて、宇宙を目指そう</b>
           <p>灯りは星晶石と原木から作れます。自由飛行はクリエイト限定です。サバイバルでは自分で船を組んで宇宙へ向かいましょう。</p></div></div>
         <p class="note"><b>サバイバル</b>　HP・水分・食料は各100。水分は6秒、食料は9秒ごとに1減り、空になるとそれぞれ毎秒1 HP失います。両方70以上で4秒に1 HP回復。HPが尽きると持ち物とレベルを保って出発地点に戻ります。</p>
-        <p class="note"><b>補給と成長</b>　U か左上のゲージで持ち物から補給。自然のブロックの採取、工作、作物の収穫、釣り、戦闘で経験値を得て、最大Lv.9999まで成長します。生き物を狙い左クリックか「掘る」で攻撃。U で手元の攻撃力、破壊力と照準先の耐性が分かります。</p>
-        <p class="note"><b>クリエイト</b>　E の一覧からブロックを選び、右クリックか「置く」で自由に配置。F か「飛行」で飛び、Space で上昇、C で下降します。</p>
+        <p class="note"><b>補給と成長</b>　U か左上のゲージで持ち物から補給。自然のブロックの採取、工作、作物の収穫、釣り、戦闘で経験値を得て、最大Lv.9999まで成長します。近くの野生動物や魔物に照準を合わせ、左クリックか「攻撃」を押します。U で手元の攻撃力、破壊力と照準先の耐性が分かります。</p>
+        <p class="note"><b>クリエイト</b>　E →「ブロック」で素材を選び、右クリックか「置く」で自由に配置。F か「飛行」で飛び、Space で上昇、C で下降します。</p>
         <p class="note"><b>生態系 v14</b>　M → 大陸地図 → 表示で「樹種別の自生地」「岩塊の分布」「生息域の分布」。花・果実・蔦・低木・苔に向けて R で採集、動物は R で観察。虫取り網で虫を狙って右クリック。かばんで素材を選ぶと共通素材にも加工できます。</p>
         <p class="note"><b>作業道具</b>　T → 斧・つるはし・シャベル・鍬で木、石、銅、青銅、鉄、鋼の6素材を比較。最初は木板から木の棒を作れます。素材によって速度・耐久・作業範囲が変わります。</p>
         <p class="note"><b>修理</b>　K で上衣・下衣・履物を含む装備の性能と耐久を比較できます。移動で衣服が傷み、跳躍や衝撃軽減の効果を発揮した品はその都度耐久が1減ります。E → 修理で、傷んだ道具や装備を1点ずつ全回復。壊れても修理欄に残り、直すと持ち物に戻ります。</p>

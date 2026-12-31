@@ -8,7 +8,7 @@ function syncGameMode(){
 }
 function chooseGameMode(creative){
   if(free===creative)return;
-  setGameMode(creative);syncGameMode();sfx('tap');
+  setGameMode(creative);syncGameMode();toast('',0);sfx('tap');
   if(loaded&&!storeGame())$('modeHelp').textContent='このブラウザに保存できませんでした';
 }
 $('survivalMode').onclick=()=>chooseGameMode(false);
@@ -19,11 +19,23 @@ let lastShownLevel=1;
 const meterNames={hp:'HP',water:'水分',food:'食料'};
 const vitalRows=[...$('vitals').querySelectorAll('[data-stat]')];
 const xpPercent=()=>player.level===MAX_LEVEL?100:100*player.xp/nextLevel(player.level);
+// Both the meters and the supply buttons should agree on a full reserve.
+const shownStat=k=>Math.ceil(player[k]-1e-9);
+function emptyNeeds(){
+  return (player.water===0?1:0)+(player.food===0?1:0);
+}
 function updateVitals(){
   const hud=$('hud');
   hud.classList.toggle('survival',!free);
   if($('vitals').hidden!==free)$('vitals').hidden=free;
   if(free)return;
+  const loss=emptyNeeds(),warning=$('needLoss');
+  if(warning.dataset.rate!==String(loss)){
+    warning.dataset.rate=loss;
+    warning.hidden=!loss;
+    warning.textContent=loss?'HP −'+loss+'/秒':'';
+    $('xpBar').parentElement.hidden=!!loss;
+  }
   const stamp=player.level+'-'+player.xp;
   if($('levelTag').dataset.stamp!==stamp){
     if(mode==='playing'&&player.level>lastShownLevel)toast('レベルアップ！　Lv.'+player.level,2100);
@@ -33,7 +45,7 @@ function updateVitals(){
     $('xpBar').style.width=xpPercent()+'%';
   }
   for(const row of vitalRows){
-    const value=Math.ceil(player[row.dataset.stat]-1e-9);
+    const value=shownStat(row.dataset.stat);
     if(row.dataset.last===String(value))continue;
     row.dataset.last=value;
     row.querySelector('output').textContent=value;
@@ -58,7 +70,7 @@ function openStatus(){
 function renderStatus(message=''){
   const xp=player.level===MAX_LEVEL?'MAX':player.xp+' / '+nextLevel(player.level)+' XP';
   const bars=vitalRows.map(row=>{
-    const k=row.dataset.stat,n=Math.ceil(player[k]-1e-9);
+    const k=row.dataset.stat,n=shownStat(k);
     return '<div data-stat="'+k+'"><b>'+meterNames[k]+'</b><meter min="0" max="100" value="'+n+'"></meter><span>'+n+' / 100</span></div>';
   }).join('');
   $('statusSummary').innerHTML='<div class="rank"><strong>'+modeName()+'　Lv.'+player.level+'</strong><small>'+xp+'</small></div>'+
@@ -76,6 +88,8 @@ function renderStatus(message=''){
     (result?'<p>'+result+'</p>':'');
   $('reserves').hidden=free;
   if(free)return;
+  const loss=emptyNeeds();
+  $('needReason').textContent=loss?'再開後 HP −'+loss+'/秒':'';
   const root=$('provisions');root.replaceChildren();
   function offer(id){
     const b=document.createElement('button');
@@ -83,7 +97,7 @@ function renderStatus(message=''){
     b.innerHTML='<img alt="" src="'+cubeIcon(id||RAIN_JAR)+'"><span>'+label+
       '<small>'+(id?nutritionLabel(id).trim():'水分 +40')+'</small></span><b>'+(id?'×'+inventory[id]:'飲む')+'</b>';
     const n=id?nutrition(id):{water:40};
-    b.disabled=!(n.water&&player.water<MAX_NEED||n.food&&player.food<MAX_NEED);
+    b.disabled=!(n.water&&shownStat('water')<MAX_NEED||n.food&&shownStat('food')<MAX_NEED);
     b.dataset.item=id;
     b.onclick=()=>{
       if(!(id?consumeSupply(id):drinkFromWorld()))return;

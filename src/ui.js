@@ -612,7 +612,7 @@ function showPage(next,filterItem=0){
     $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島 ・ '+localRegion();
     $('mapButton').textContent=planet?'地図 ・ 地質年表':'群島図 ・ 海と地底';
     $('progress').textContent=modeName()+'　Lv.'+player.level;
-    $('statusButton').textContent=free?'ステータス　U':'ステータスと補給　U';
+    $('statusButton').textContent=(free?'ステータス':'ステータスと補給')+(touch?'':'　U');
     $('saveState').textContent=storeGame()?'このブラウザに保存しました':'保存できません。ブラウザの保存設定をご確認ください。';
     $('quit').disabled=!saveOK;
   }

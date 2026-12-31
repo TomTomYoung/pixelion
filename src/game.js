@@ -256,7 +256,7 @@ window.addEventListener('keydown',e=>{
     if(mode==='playing')showPage('pause');else back();
     return;
   }
-  if(k==='KeyU'&&(mode==='playing'||mode==='status')){
+  if(k==='KeyU'&&(mode==='playing'||mode==='pause'||mode==='status')){
     e.preventDefault();return mode==='status'?back():openStatus();
   }
   if(sailing&&mode==='playing'){
@@ -389,6 +389,11 @@ pad.onpointermove=e=>{
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{
   stickId=null;stick.fill(0);pad.firstElementChild.style.transform='';
 };
+const shortEffect={speed:'移動×1.4',jump:'跳躍強化',guard:'爆風半減',swim:'水泳×2',glow:'発光'};
+function activeEffectLabel(){
+  if(innerWidth>430)return mealLabel(mealEffect,secondEffect);
+  return shortEffect[mealEffect]+(secondEffect?'＋'+shortEffect[secondEffect]:'');
+}
 function tick(dt,now) {
   const held=k=>+keys.has(k);
   const forward=held('KeyW')-held('KeyS')+stick[1],right=held('KeyD')-held('KeyA')+stick[0];
@@ -451,7 +456,7 @@ function tick(dt,now) {
   for(const sound of foodSounds)sfx(sound);
   foodSounds.length=0;
   $('boost').hidden=!(Math.max(dashTime,mealTime)>0&&!player.fly);
-  const boost=dashTime>0?'加速中':mealLabel(mealEffect,secondEffect)+'　'+Math.ceil(mealTime)+'秒';
+  const boost=dashTime>0?'加速中':activeEffectLabel()+'　'+Math.ceil(mealTime)+'秒';
   if($('boost').textContent!==boost)$('boost').textContent=boost;
   if(action==='place'&&(!solid(belt[chosen])||isTool(belt[chosen])||!free&&!inventory[belt[chosen]]))action=null;
   if(handWork)advanceWork(now);
