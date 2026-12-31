@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -5733,4 +5733,133 @@ testGame('Workshop audio: loops are bounded and cached, hammer hits once per bot
     }
     assert.equal(count,Math.abs(rpm)/15);
   }
+});
+
+testGame('Vehicle audio: raft and oars follow actual strokes, including the silent retry clock at a wall',()=>{
+  free=true;Object.assign(player,{x:9.5,y:1,z:14.5,yaw:0,fly:false,grounded:true});
+  assert.equal(layBoat(boatPlans[1],wetColumn(9,-1,11)),'');player.z=11.5;
+  assert.equal(launchBoat(1),'');
+  assert.deepEqual(boatSounds(sailing),[]);
+  const before=soundContact(),events=[];
+  assert.equal(helmTick(.05,1,0),'');
+  travelSounds(.05,1,before,k=>events.push(k));assert(!events.includes('wade'));
+  const first=boatSounds(sailing);
+  assert.deepEqual(first.map(s=>s.name),['wake','oarLeft','oarRight']);
+  assert.equal(first[1].speed,sailing.pace);
+  assert.equal(first[2].stroke,1);
+  const pan=(s,yaw)=>spatialMix(eyePos(),yaw,s.point,s.range,false,true).pan;
+  assert(pan(first[1],0)<-.4&&pan(first[2],0)>.4);
+  assert(pan(first[1],Math.PI)>.4);
+  helmTick(.25/sailing.pace,1,0);
+  const [,left,right]=boatSounds(sailing);
+  assert(Math.abs(left.phase-.25)<1e-6&&left.point[1]<first[1].point[1]);
+  assert.equal(right.stroke,1);
+  assert.equal(helmTick(1,1,0),'');assert.equal(boatSounds(sailing)[1].stroke,2);
+  setBlock(9,0,5,ROCK);
+  assert(helmTick(1,1,0));assert(sailing.clock>0);assert.deepEqual(boatSounds(sailing),[]);
+  sailing=null;assert.equal(launchBoat(0),'');assert.equal(helmTick(.1,0,1),'');
+  assert.deepEqual(boatSounds(sailing).map(s=>s.name),['wake']);
+  helmTick(1,0,0);assert.deepEqual(boatSounds(sailing),[]);
+});
+
+testGame('Vehicle audio: wind relative to the sail, reefing, heading and load affect the sound',()=>{
+  const a={type:2,rig:[1,3,2],lo:[8,0,7],hi:[10,3,11],pace:3,clock:.2,heading:[0,1]};
+  const weather={wind:0,speed:5,kind:'clear'};
+  const [wake,following]=boatSounds(a,weather);
+  const [,cross]=boatSounds(a,{...weather,wind:2});
+  const [,storm]=boatSounds(a,{...weather,wind:2,kind:'storm'});
+  assert.equal(cross.name,'canvas');assert(cross.volume>following.volume&&cross.speed>following.speed);
+  assert(cross.point[0]<following.point[0]&&storm.volume<cross.volume);
+  a.pace=1.5;a.heading=[1,0];
+  const [slow]=boatSounds(a,weather);
+  assert(wake.speed>slow.speed&&wake.volume>slow.volume);
+  assert(wake.point[2]<a.lo[2]&&slow.point[0]<a.lo[0]);
+  a.pace=0;assert.deepEqual(boatSounds(a,weather),[]);
+});
+
+testGame('Vehicle audio: steam drive replaces idle, follows its chimney and paddles and goes quiet without fire',()=>{
+  Object.assign(player,{x:9.5,y:1,z:14.5,yaw:0,fly:false,grounded:true});
+  free=true;assert.equal(layBoat(boatPlans[3],wetColumn(9,-1,11)),'');player.z=11.5;
+  const b=surveyBoat(),d=paddleEngine(b);
+  stokeBoat(b);assert.equal(launchBoat(3),'');
+  assert.equal(workshopProfile(d).cycle,'steam');
+  assert.equal(helmTick(.05,1,0),'');assert.equal(boatEngine(sailing),d);
+  assert(!workshopProfile(d));
+  const [wake,stack,l,r]=boatSounds(sailing);
+  assert.equal(stack.name,'exhaust');assert.equal(stack.point[2],d.z+.5);
+  assert.equal(l.name,'paddles');assert(l.point[0]<stack.point[0]&&r.point[0]>stack.point[0]);
+  const start=boatTurns(sailing);
+  helmTick(.1,1,0);assert(Math.abs(boatTurns(sailing)-start-l.speed*.1)<1e-6);
+  const slow=boatSounds({...sailing,pace:sailing.pace*.8});
+  assert(slow[0].speed<wake.speed&&slow[1].speed<stack.speed&&slow[2].speed<l.speed);
+  helmTick(.5,0,0);assert(!boatSounds(sailing).length);assert.equal(workshopProfile(d).cycle,'steam');
+  fireState(d,false);assert(helmTick(.1,1,0));assert(!boatSounds(sailing).length&&!workshopProfile(d));
+});
+
+testGame('Vehicle audio: motor and screw use the mounted drive, including the last paid step and a flat battery',()=>{
+  Object.assign(player,{x:9.5,y:1,z:14.5,yaw:0,fly:false,grounded:true});
+  free=true;assert.equal(layBoat(boatPlans[4],wetColumn(9,-1,11)),'');player.z=11.5;
+  const {cell,cost}=motorSupply(surveyBoat());cell.charge=cost;
+  assert.equal(launchBoat(4),'');assert.equal(helmTick(.05,1,0),'');assert.equal(cell.charge,0);
+  const [,motor,screw]=boatSounds(sailing),d=boatEngine(sailing);
+  assert.equal(d.id,MOTOR);assert.equal(motor.name,'marineMotor');assert.equal(screw.name,'propeller');
+  assert.equal(motor.point[0],d.x+.5);assert.equal(motor.point[2],d.z+.5);
+  assert(screw.point[2]>sailing.hi[2]+1);
+  const slow=boatSounds({...sailing,pace:sailing.pace*.7});
+  assert(slow[1].speed<motor.speed&&slow[2].speed<screw.speed&&slow[1].volume<motor.volume);
+  assert.match(helmTick(.5,1,0),/電力不足/);assert.deepEqual(boatSounds(sailing),[]);
+});
+
+testGame('Vehicle audio: cart position, axle rotations, terrain, cargo, self-occlusion, walls and unhitching',()=>{
+  for(let x=57;x<69;x++)setBlock(x,44,90,x===58?GRASS:x===59?WOOD:ROCK);
+  Object.assign(player,{x:63.5,y:45,z:90.5,yaw:0});
+  setBlock(58,45,90,CART);assert(hitch(index(58,45,90)));
+  assert.deepEqual(cartSounds(hauling),[]);rollCart(.02);
+  const [axle,trail]=cartSounds(hauling);
+  assert.equal(trail.name,'trail');assert.equal(axle.point[0],58.5);
+  assert.equal(axle.phase,0);
+  const mix=s=>spatialMix(eyePos(),0,s.point,s.range,false,s.cell);
+  const open=mix(axle);assert(open.cutoff>5000&&open.pan<0);
+  setBlock(61,45,90,ROCK);setBlock(61,46,90,ROCK);
+  assert(mix(axle).level<open.level*.5);
+  setBlock(61,45,90,AIR);setBlock(61,46,90,AIR);
+  rollCart(.2);
+  const [rolling,boards]=cartSounds(hauling);
+  assert.equal(boards.name,'boards');assert(rolling.point[0]>axle.point[0]);
+  assert(Math.abs(rolling.phase-axle.speed*.2)<1e-6);
+  inventory[LOG]=8;transferStack(hauling.key,LOG,true,true);
+  assert(cartSounds(hauling)[0].volume>axle.volume);
+  rollCart(.4);rollCart(.18);assert.equal(cartSounds(hauling)[1].name,'road');
+  const a=stockAnimal(7,[61,45,90],{bond:1});herd.push(a);
+  assert(hitch(hauling.key,herd.length-1));positionFood(a,[66,45,90]);rollCart(.01);
+  assert(cartSounds(hauling)[0].speed>axle.speed);
+  unhitch();assert.deepEqual(cartSounds(hauling),[]);
+});
+
+testGame('Vehicle audio: cached mono samples, one blade pair per step, continuous wake, range and cleanup',()=>{
+  const param=()=>({setTargetAtTime(x){this.value=x;}});
+  const node=()=>({gain:param(),pan:param(),frequency:param(),Q:{},connect(){}});
+  let starts=0,stops=0;
+  const ctx=audioContext={currentTime:0,createGain:node,createBiquadFilter:node,createStereoPanner:node,
+    createBufferSource:()=>({...node(),playbackRate:param(),start(){starts++;},stop(){stops++;}}),
+    createBuffer:(c,n,r)=>{
+      assert.equal(c,1);const data=new Float32Array(n);
+      return {duration:n/r,getChannelData:()=>data};
+    }};
+  for(const name of ['wake','oarLeft','oarRight','canvas','paddles','exhaust','marineMotor','propeller','axle','trail','boards','road']){
+    const b=vehicleSample(ctx,name),w=b.getChannelData(0);
+    assert.equal(vehicleSample(ctx,name),b);
+    assert(w.every(x=>isFinite(x)&&Math.abs(x)<=1)&&w.some(x=>Math.abs(x)>.8),name);
+  }
+  Object.assign(player,{x:9.5,y:1,z:14.5,yaw:0,fly:false,grounded:true});
+  free=true;assert.equal(layBoat(boatPlans[1],wetColumn(9,-1,11)),'');player.z=11.5;
+  assert.equal(launchBoat(1),'');
+  const tick=dt=>{helmTick(dt,1,0);tickVehicles(0,eyePos(),false);};
+  tick(.1);const wake=vehicleVoices.get('wake');
+  assert(wake.source.loop&&!vehicleVoices.get('oarLeft').source.loop);
+  tick(.05);tick(.05);assert.equal(starts,3);
+  tick(.5);assert.equal(starts,5);assert.equal(stops,2);
+  assert.equal(wake,vehicleVoices.get('wake'));
+  tickVehicles(0,[50,1,50],false);assert.equal(stops,5);assert.equal(vehicleVoices.size,0);
+  tick(.01);quietWorld();assert.equal(starts,8);assert.equal(starts,stops);assert(!vehicleVoices.size);
 });

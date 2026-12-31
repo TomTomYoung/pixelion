@@ -7,7 +7,11 @@ function workshopSample(ctx,name){
   return effectBuffers.get(key);
 }
 function makeWorkshopSound(ctx,name){
-  const rate=24000,seconds=name==='embers'?5:name==='draft'?3:1;
+  return renderLoop(ctx,name,name==='embers'?5:name==='draft'?3:1,workshopTimbre);
+}
+// Shared by stationary machines and moving vehicles.
+function renderLoop(ctx,name,seconds,write){
+  const rate=24000;
   const n=seconds*rate,buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0);
   const noise=()=>Math.random()*2-1;
   // Filter the last section first so both filter states are continuous at the seam.
@@ -28,13 +32,13 @@ function makeWorkshopSound(ctx,name){
       out[i]+=level*Math.sin(hz*t+flutter*Math.sin(t*3));
     }
   }
-  function burst(at,seconds,level,hz,grain=false,rise=.0007){
+  function burst(at,seconds,level,hz,grain=false,rise=.0007,endHz=hz){
     const first=Math.round(at*rate),len=Math.ceil(seconds*rate),fall=Math.exp(-5/len);
     const alpha=1-Math.exp(-TAU*hz/rate),attack=Math.exp(-1/(rise*rate));
     let env=level,edge=1,filtered=0;
     for(let j=0;j<len;j++){
       filtered+=alpha*(noise()-filtered);
-      const sample=grain?filtered:Math.sin(TAU*hz*j/rate);
+      const sample=grain?filtered:Math.sin(TAU*(hz+(endHz-hz)*j/(2*len))*j/rate);
       out[(first+j)%n]+=env*(1-edge)*sample*Math.min(1,(len-j)/48);
       env*=fall;edge*=attack;
     }
@@ -44,6 +48,13 @@ function makeWorkshopSound(ctx,name){
     burst(at,.093,strength*.48,hz);
     burst(at+.002,.083,strength*.24,hz*2.31);
   }
+  write(name,{bed,hum,burst,knock,noise,seconds});
+  let peak=.001;
+  for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(out[i]));
+  for(let i=0;i<n;i++)out[i]/=peak;
+  return buffer;
+}
+function workshopTimbre(name,{bed,hum,burst,knock,noise,seconds}){
   switch(name){
     case 'embers':case 'draft':{
       const open=name==='embers';
@@ -99,8 +110,4 @@ function makeWorkshopSound(ctx,name){
       }
     }
   }
-  let peak=.001;
-  for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(out[i]));
-  for(let i=0;i<n;i++)out[i]/=peak;
-  return buffer;
 }

@@ -52,6 +52,8 @@ function freightSound(d){
 }
 function workshopProfile(d){
   const id=d.id;
+  // The propulsion voice replaces the stationary drive only during a paid step.
+  if((id===STEAM||id===MOTOR)&&boatMoving(sailing)&&boatEngine(sailing)===d)return null;
   if(id===CAMP)return fires.has(d.key)?{bed:'embers',volume:.188,range:15,speed:1}:null;
   if(isFurnace(id)){
     if(!heatSource(d))return null;
