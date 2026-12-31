@@ -28,6 +28,33 @@ function initialWorld(){
 }
 const radius=.305, bodyHeight=1.77, reach=6.5;
 const player={...spawn,vy:0,grounded:true,fly:false};
+// Collision and saves use supported feet. Only a successful automatic step
+// has a short rise, shared by the eyes, picking and the third-person body.
+let stepUp=null;
+function stepHeight(){
+  if(!stepUp)return player.y;
+  const {x,y,z,drop,progress}=stepUp;
+  if(player.x!==x||player.y!==y||player.z!==z||seated||sailing||vessel?.flying){
+    stepUp=null;
+    return player.y;
+  }
+  return y-drop*(1-progress)**2*(1+progress);
+}
+function advanceStep(dt,drop,speed){
+  const {x,y,z}=player;
+  if(drop>0){
+    // Carry any unfinished rise across consecutive steps. At a run, settle
+    // sooner so the player can still see over the next tread.
+    const duration=Math.min(.19,.95/Math.max(1,speed));
+    // Crossing two grid edges diagonally can start another rise before
+    // this one ends. Keep the eyes above the new support in that case.
+    stepUp={drop:Math.min(1.45,drop),progress:0,duration};
+  }
+  if(!stepUp)return;
+  stepUp.progress+=dt/stepUp.duration;
+  if(stepUp.progress>=1)stepUp=null;
+  else Object.assign(stepUp,{x,y,z});
+}
 const inventory=Array(materials.length).fill(0);
 // Items live in inventory only. Hotbar bindings point to those stacks.
 const defaultBelt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,AIR,AIR,AIR];
@@ -103,6 +130,7 @@ function storeGame(){
   return saveOK;
 }
 function restoreGame(world=currentWorld){
+  stepUp=null;
   seated=null;
   if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
   if(typeof movingTimber!=='undefined')movingTimber.clear();
@@ -198,6 +226,7 @@ function collides(x,y,z) {
   return false;
 }
 function goHome() {
+  stepUp=lastBoom=null;
   sailing=null;
   seated=null;
   knockX=knockZ=0;
@@ -242,6 +271,7 @@ function swimming(){
 }
 function move(dt,forward,right,up,fast,careful=false){
   mealTime=Math.max(0,mealTime-dt);
+  const previousHeight=stepHeight();
   moveBlast(dt);
   if(seated){
     if(!inChair()||forward||right||up||player.fly||knockX||knockZ)seated=null;
@@ -257,6 +287,7 @@ function move(dt,forward,right,up,fast,careful=false){
   else if(standing&&(floor===DASH||floor===RAIL))dashTime=2;
   else dashTime=Math.max(0,dashTime-dt);
   const speed=(p.fly?8:wet?(mealActive('swim')?6:3)*kitMultiplier('swim'):4.75*kitMultiplier('walk')*(dashTime>0?1.65:mealActive('speed')?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
+  const beforeStep=p.y;
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
   const startY=p.y;
@@ -290,6 +321,10 @@ function move(dt,forward,right,up,fast,careful=false){
     if(p.vy<0){p.grounded=true;p.y=Math.round(p.y);}
     else if(p.vy>0) p.y=Math.floor(p.y+bodyHeight+1)-bodyHeight-.0001;
     p.vy=0;
+  }
+  if(startY>beforeStep||stepUp){
+    const drop=startY>beforeStep?startY-previousHeight:0;
+    advanceStep(dt,drop,Math.hypot(p.x-startX,p.z-startZ)/dt);
   }
   if(!p.fly&&!free&&(walkingOnGround||wet||jump)){
     const distance=Math.hypot(p.x-startX,p.z-startZ,swimVertical?p.y-startY:0);
