@@ -55,7 +55,7 @@ function harvest(h){
   if(c.age<plant[c.id].seconds)return cropLabel(h);
   crops.delete(heatKey(h));
   const count=cropYield(c);
-  if(!free&&c.paid){inventory[c.id]+=count;awardXP(4);}
+  if(!free&&c.paid)inventory[c.id]+=count;
   return materials[c.id][0]+'を収穫'+(free||!c.paid?'':'　＋'+count);
 }
 function restoreCrops(data){
@@ -347,9 +347,9 @@ function hunt(a,damage){
   if(a.gone)return '';
   a.hp-=attackPower(damage);
   if(a.hp>0){a.wait=0;return name+'　残り '+a.hp+' / '+max;}
-  a.gone=55;a.hp=max;a.counter=0;awardXP(max);
+  a.gone=55;a.hp=max;a.counter=0;
   if(!free)for(const id of items)inventory[id]++;
-  return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
+  return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'))+awardXP(max);
 }
 function saveFrontier(){
   return {nature:saveNature(),water:saveWater(),interior:saveInterior(),leisure:saveLeisure(),pieces:savePieces(),shots:saveShots(),magic:saveMagic(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,oil:saveOil(),stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,shotDelay,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
@@ -416,7 +416,7 @@ function launch(){
   const speed=arrows[id].speed*(rangedBase(bow)===LAMINATED?1.3:1);
   if(!free)inventory[id]--;
   flights.push({id,p:eyePos(),v:look(player.yaw,player.pitch).map(x=>x*speed),life:6,paid:!free});
-  shotDelay=rangedItems[bow].delay;
+  shotDelay=rangedItems[bow].delay/useRate(bow);
   return useReport(bow,materials[id][0]+'　'+(free?'∞':'残り '+inventory[id]+'本'));
 }
 // Continuous testing of every crossed voxel/face plus segment vs creature spheres.
@@ -551,15 +551,16 @@ function useNewTool(id,h){
   if(isBow(id))return launch();
   if(id===IGNITER){
     if(h?.id===EAF)return '電気炉は銅端子からの電力で動きます';
-    if(isBurning(h)){putOut(h);return '消火しました';}
+    if(isBurning(h)){putOut(h);recordUse(id);return '消火しました';}
     if(flammable.has(h?.id)){
       if(!settings.spread)return '設定で「木材などの延焼」を有効にしてください';
-      return kindle(h)?'着火！　もう一度で消火':'水や部品のある場所には着火できません';
+      if(!kindle(h))return '水や部品のある場所には着火できません';
+      recordUse(id);return '着火！　もう一度で消火';
     }
     if(!hearths.includes(h?.id))return '焚き火台・焼成窯・炉・蒸気機関を狙おう';
     const on=!fires.has(index(h.x,h.y,h.z));
     if(!fireState(h,on))return '点火には薪・木炭・石炭・精製油が必要です';
-    return materials[h.id][0]+(on?'に点火　':'を消火　')+heatLabel(h);
+    recordUse(id);return materials[h.id][0]+(on?'に点火　':'を消火　')+heatLabel(h);
   }
   return '';
 }
@@ -574,9 +575,9 @@ function catchFish(id,water){
   const count=Math.min(waterCount(w),tool?.limit||1,free?Infinity:stockRoom(inventory,item));
   if(!count)return '持ち物がいっぱいです';
   changeShoal(w,count);
-  if(!free){inventory[item]+=count;awardXP(4);}
-  if(weapon(id))wearKit(id);
-  fishDelay=tool?.recovery||4;
+  if(!free)inventory[item]+=count;
+  fishDelay=(tool?.recovery||4)/useRate(id);
+  if(weapon(id)){recordUse(id);wearKit(id);}
   const message=materials[item][0]+(free?'を獲りました':' ＋'+count);
   return tool?useReport(id,message):message;
 }

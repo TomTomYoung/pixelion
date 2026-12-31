@@ -72,7 +72,16 @@
 #statusSummary .xpTrack{margin:8px 0 14px}
 #statusSummary [data-stat]{display:flex;align-items:center;gap:12px;margin-top:5px}
 #statusSummary [data-stat] b{color:var(--tone);min-width:2.2em}
-#statusSummary [data-stat] span{width:78px;text-align:right}
+#statusSummary [data-stat] span{min-width:13ch;text-align:right;white-space:nowrap}
+#actionStats .training{color:#a2f6ee;font-size:13px;margin-top:6px}
+.meters>span{min-width:max-content}
+@media(max-width:368px){
+  .blockPrefix{display:none}
+  .vHead,.meters{gap:3px}
+  #needLoss{font-size:10px}
+  .meters>span{gap:1px}
+  .meters output{font-size:11px}
+}
 #statusSummary meter{flex:1;width:0;height:16px}
 #statusSummary meter::-webkit-meter-bar{background:#091a2e;border:0}
 #statusSummary meter::-webkit-meter-optimum-value{background:var(--tone)}

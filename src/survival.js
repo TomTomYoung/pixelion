@@ -1,7 +1,8 @@
 'use strict';
-const MAX_LEVEL=9999,MAX_HP=100,MAX_NEED=100;
+const MAX_LEVEL=9999,BASE_HP=100,MAX_NEED=100;
 const needs={water:6,food:9}; // seconds per point, in active play only
-const nextLevel=level=>40+5*(level-1);
+const maxHP=(level=player.level)=>BASE_HP+level-1;
+const nextLevel=level=>8+2*Math.floor(Math.log2(level));
 const modeName=()=>free?'クリエイト':'サバイバル';
 let alternateBelt=null;
 function setGameMode(creative){
@@ -26,9 +27,15 @@ function loadSurvival(save){
   const p=save?.player;
   const bounded=(key,max,min=0)=>Number.isFinite(p?.[key])?clamp(p[key],min,max):max;
   const level=Number.isInteger(p?.level)?clamp(p.level,1,MAX_LEVEL):1;
-  Object.assign(player,{hp:bounded('hp',MAX_HP),water:bounded('water',MAX_NEED),
-    food:bounded('food',MAX_NEED),level,fly:free&&p?.fly===true,
-    xp:level<MAX_LEVEL&&Number.isSafeInteger(p?.xp)?clamp(p.xp,0,nextLevel(level)-1):0});
+  // Old saves used a flat 100 HP and a linear XP curve. Keep both fractions
+  // without turning past gathering rewards into extra combat levels.
+  const legacy=save?.growthVersion!==2,need=nextLevel(level);
+  const hp=legacy?bounded('hp',BASE_HP)*maxHP(level)/BASE_HP:bounded('hp',maxHP(level));
+  const oldXP=Number.isSafeInteger(p?.xp)?p.xp:0;
+  const xp=legacy?Math.floor(oldXP*need/(40+5*(level-1))):oldXP;
+  Object.assign(player,{hp,water:bounded('water',MAX_NEED),food:bounded('food',MAX_NEED),
+    level,fly:free&&p?.fly===true,xp:level===MAX_LEVEL?0:clamp(xp,0,need-1)});
+  loadPractice(legacy?null:save.practice);
   if(p?.fly&&!free){player.grounded=false;player.vy=0;}
   alternateBelt=null;
   const other=save?.alternateBelt;
@@ -38,31 +45,34 @@ function loadSurvival(save){
   }
 }
 function awardXP(n){
-  if(free||player.level>=MAX_LEVEL||!Number.isSafeInteger(n)||n<=0)return;
+  if(free||player.level>=MAX_LEVEL||!Number.isSafeInteger(n)||n<=0)return '';
+  const before=player.level;
   player.xp+=n;
   while(player.level<MAX_LEVEL&&player.xp>=nextLevel(player.level)){
     player.xp-=nextLevel(player.level++);
   }
+  if(player.hp>0)player.hp=Math.min(maxHP(),player.hp+player.level-before);
   if(player.level===MAX_LEVEL)player.xp=0;
+  return '　＋'+n+' XP';
 }
 function hurtPlayer(amount){
   if(!free&&Number.isFinite(amount)&&amount>0)player.hp=Math.max(0,player.hp-amount);
 }
 function advanceSurvival(dt){
   if(free||!Number.isFinite(dt)||dt<0)return false;
-  // Integrate only the part of a frame spent empty or well-fed. A dry
-  // meter costs 1 HP/s. With both reserves high, regain 1 HP every 4s.
+  // Integrate only the part of the frame spent empty or well-fed.
+  const percent=maxHP()/100;
   const healthy=Math.min(dt,Math.max(0,Math.min((player.water-70)*needs.water,(player.food-70)*needs.food)));
-  if(player.hp>0)player.hp=Math.min(MAX_HP,player.hp+healthy/4);
+  if(player.hp>0)player.hp=Math.min(maxHP(),player.hp+healthy*percent/4);
   for(const key of ['water','food']){
     const seconds=player[key]*needs[key]-dt;
     player[key]=seconds<1e-8?0:seconds/needs[key];
-    if(seconds<0)hurtPlayer(-seconds);
+    if(seconds<0)hurtPlayer(-seconds*percent);
   }
   if(player.hp>1e-8)return false;
   if(vessel?.flying)endPilot(!!planet?.zone(player.x));
   goHome();clearBite();bobber=null;mealTime=0;
-  Object.assign(player,{hp:MAX_HP,food:50,water:50});
+  Object.assign(player,{hp:maxHP(),food:50,water:50});
   return true;
 }
 // Cups, meals and raw supplies share the same replenishment rules.

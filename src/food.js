@@ -200,6 +200,7 @@ function useCreatureTool(id){
     }
     count++;
   }
+  if(count)recordUse(id);
   return count;
 }
 function armTofu(o){

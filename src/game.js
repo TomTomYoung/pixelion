@@ -28,7 +28,7 @@ function advanceWork(now){
   const progress=clamp((now-started)/plan.ms,0,1);
   $('workMeter').value=progress;
   if(progress<1){
-    if(elapsed-swingTime>.325){
+    if(elapsed-swingTime>.325/workRate(plan.id)){
       swingTime=elapsed;
       sfx('hit',plan.targets[Math.floor(progress*plan.targets.length)]);
     }
@@ -36,7 +36,7 @@ function advanceWork(now){
   }
   cancelWork();
   interact(which,true);
-  nextHit=now+65;
+  nextHit=now+65/workRate(plan.id);
 }
 function releaseDig(){
   if(handWork?.which==='dig')cancelWork();
@@ -107,11 +107,14 @@ function useHandTool(hit,finished){
     const msg=bell?'寿司を'+count+'匹呼びました':'豆腐を'+count+'匹冷やしました　12秒間';
     sfx(bell?'pet':'fly');swingTime=elapsed;
     toast(count?msg:hint,1700);
-    if(count&&!storeGame())toast('保存できませんでした');
+    if(count){
+      updateHud();
+      if(!storeGame())toast('保存できませんでした');
+    }
     return;
   }
   if(advanceTool(id)){
-    sfx('tap');swingTime=elapsed;
+    updateHud();sfx('tap');swingTime=elapsed;
     if(id===COMPASS)toast(compassReading().name+' に切り替えました',1050);
     return;
   }
@@ -201,6 +204,8 @@ function interact(which,finished=false){
     toast('先に中身を取り出してください');return;
   }
   if(which==='dig'){
+    const locked=masteryBarrier(heldTool(),hit.id);
+    if(locked){action=null;toast(locked,1500);return;}
     if(!free&&!finished){beginWork('dig',singleWork(hit));return;}
     const id=heldTool(),result=workCell(id,hit);
     if(!result)return;
@@ -529,7 +534,9 @@ function draw(t,dt=0){
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
     const warning=fishWorks(hit?.id)?'　'+farmStatus(devices.get(heatKey(hit))):cropUnderAim(hit)?'　'+cropLabel(hit):plant[belt[chosen]]&&soilReady(hit)?(touch?'　置く → 植える':'　右クリックで植える'):isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
     const text=inChair()?(touch?'着席中':'着席中　R 立つ'):holdingJack()?hullPrompt(hit):focus?'':visitor?visitorLabel(visitor,cmd):specimen?(specimen.animal?.name||materials[specimen.id][0])+(specimen.bug&&isBugNet(heldTool())?(touch?'　使う':'　右クリックで捕獲'):(touch?'':'　R '+cmd)):pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : bedCatch?(touch?'水底':'R '+bedCatch.label):hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(hit.id===PIPE?'　'+pipeLabel(devices.get(heatKey(hit))):'')+(isFreight(hit.id)||isControl(hit.id)||rotary(hit.id)||isMotion(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([GEO_GEN,WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
-    if($('target').textContent!==text)$('target').textContent=text;
+    const barrier=hit&&!hit.panel&&!focus&&!visitor&&!pet&&!specimen&&!workTools[heldTool()]&&masteryBarrier(heldTool(),hit.id);
+    const label=barrier?materials[hit.id][0]+'　'+barrier:text;
+    if($('target').textContent!==label)$('target').textContent=label;
   }
   if(holdingJack()&&!onTitle&&!vessel?.flying)drawHull(g,hit);
   else hullSelection=null;

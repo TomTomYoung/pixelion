@@ -318,6 +318,8 @@ function blockTools(){
     choice('本体を掘ると直下の辺・点は消え、子の面は部品ごと保管されます。独立した部品は残ります。');
     addButton($('choices'),'本体を掘る',()=>{
       const [x,y,z]=cell;
+      const locked=masteryBarrier(heldTool(),get(x,y,z));
+      if(locked){note(locked,true);return;}
       if(dig({x,y,z})){
         invalidate(x,z);edit.owner=loose;
         finishAction('','本体を掘りました');

@@ -113,8 +113,9 @@ function updateHud(){
   if(bobber&&heldTool()!==bobber.id)bobber=null;
   slots('belt');
   const id=belt[chosen];
-  $('itemTitle').textContent=id&&(free||inventory[id])?materials[id][0]+lifeText(id):'素手';
   const tool=heldTool();
+  const rank=tool&&!free?'　熟練度 '+masteryRank(practiceKey(tool)):'';
+  $('itemTitle').textContent=id&&(free||inventory[id])?materials[id][0]+lifeText(id)+rank:'素手';
   if(tool!==SCOPE)zoomed=false;
   const shield=wearing('shield');
   if(shield)$('wornShield').src=cubeIcon(shield);
@@ -387,13 +388,16 @@ $('thirdPerson').onchange=e=>{setCameraMode(e.target.value);syncOptions();if(loa
 function itemInfo(id,preview=false){
   if(touch&&id===SPRING)return '上に乗ると約5段分跳ねる';
   const tool=durableItems[id];
-  if(!tool)return (itemHelp[id]||'')+nutritionLabel(id);
+  const mastery=!free&&isTool(id)?'　熟練度 '+masteryRank(practiceKey(id))+'/'+MAX_MASTERY:'';
+  if(!tool)return (itemHelp[id]||'')+nutritionLabel(id)+mastery;
   const life=preview?tool.life:lifeNumbers(id)||tool.life;
-  return (itemHelp[id]||'')+(workTools[id]||weapon(id)?'　攻撃力 '+attackPower(handAttack(id))+'　破壊力 '+blockPower(id).power+'（'+workActions[blockPower(id).shape]+'）':'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life+
+  return (itemHelp[id]||'')+(workTools[id]||weapon(id)?'　攻撃力 '+attackPower(handAttack(id))+'　破壊力 '+blockPower(id).power+'（'+workActions[blockPower(id).shape]+'）':'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life+mastery+
     (tool.fabric||(catchTools[id]||rangedItems[id])&&!preview?'　修理用素材　'+materials[tool.repair][0]:'');
 }
 function workLabel(id,plan,hit){
   if(!hit||hit.panel||hit.y===BOTTOM)return plan.hint;
+  const barrier=masteryBarrier(id,hit.id);
+  if(barrier)return barrier;
   const price=(ms,wear)=>free?'':' '+(ms/1000).toFixed(2)+'秒 −'+Math.min(toolLife(id),wear);
   const cost=workCost(id,hit.id),count=plan.cells.length;
   if(handWork){
@@ -415,7 +419,7 @@ function showToolState(cam,plan,t,part,hit){
   const sprite=$('heldSprite');
   sprite.hidden=!(id||part&&(free||inventory[part.id]))||cam.showAvatar||scoped;
   if(!sprite.hidden){
-    const age=t-swingTime,swipe=age<.26?Math.sin(Math.PI*age/.26):0;
+    const age=(t-swingTime)*useRate(id),swipe=age<.26?Math.sin(Math.PI*age/.26):0;
     sprite.style.transform=weapon(id)?(equipment[id].style==='spear'?'translate('+(-32*swipe)+'%,'+(-22*swipe)+'%) rotate(8deg)':'translateX('+(-73*swipe)+'%) rotate('+(-13-78*swipe)+'deg)'):'translateY('+(walking*Math.sin(stride)*6+swipe*12)+'px) rotate('+(-12-swipe*32)+'deg)';
   }
   if(part){
@@ -438,7 +442,7 @@ function showToolState(cam,plan,t,part,hit){
   }
   if(plan&&workTools[id]){
     const msg=workLabel(id,plan,hit);
-    $('toolAction').classList.toggle('invalid',!!plan.breaks||msg.includes('不向き'));
+    $('toolAction').classList.toggle('invalid',!!plan.breaks||msg.includes('不向き')||!!masteryBarrier(id,hit?.id));
     if($('toolAction').textContent!==msg)$('toolAction').textContent=msg;
     return;
   }
