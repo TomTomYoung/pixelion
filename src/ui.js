@@ -381,7 +381,7 @@ function cycleMount(){
   if(isBow(heldTool())){
     const id=chooseAmmo(1);
     if(!id){showPage('pack',BOW);return;}
-    sfx('tap');updateHud();toast(materials[id][0]+'　'+itemInfo(id));return;
+    sfx('tap');updateHud();toast(materials[id][0]+'　'+itemInfo(id));storeGame();return;
   }
   mountMode=(mountMode+1)%mountNames.length;
   sfx('tap');updateHud();
@@ -486,6 +486,9 @@ function refreshPack(message=''){
   $('items').hidden=$('stockBar').hidden=tab!=='items';
   $('craft').hidden=!crafting;
   const toolsSelected=!fitting&&!repairing&&itemGroups[group]?.[1].includes(PICK);
+  const arrowTab=itemGroups[group]?.[1].includes(BOW),gunTab=itemGroups[group]?.[1].includes(MATCH_GUN);
+  showAmmoTypes(!fitting&&!repairing&&(arrowTab||gunTab),arrowTab);
+  const ammoPage=ammoCatalog[ammoFilter];
   $('toolTypes').hidden=!toolsSelected;
   if(!toolsSelected)toolFilter='';
   if(fitting){showFittings(message);return;}
@@ -494,9 +497,10 @@ function refreshPack(message=''){
   const partsSelected=itemGroups[group]?.[1].includes(FENCE);
   const farming=itemGroups[group]?.[1].includes(FLOUR);
   const cooking=itemGroups[group]?.[1].includes(PAN);
-  const arrowTab=itemGroups[group]?.[1].includes(BOW);
-  $('packHint').textContent=!crafting&&group===-2?(touch?'下の枠を選び、入れたいアイテムをタップ。':'下の枠を選んでクリック、またはアイテムにカーソルを置いて 1〜9。Shift＋クリックで移動。'):farming?'作物を土の上面に植えます。培養土と水辺で早く成長。':cooking?(free?'料理を選び、食べて効果を試せます。':nearbyFire(CAMP)?'焚き火あり。鍋・フライパンは繰り返し使えます。':'焚き火台に点火して4マス以内で調理。鍋は携帯。'):arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
-    itemGroups[group]?.[1].includes(MATCH_GUN)?(touch?'銃を持って「撃つ」。弾は「弾を替える」で切り替えます。':'銃を持ち右クリックで発射。Q で弾を切替。的は命中で弾を返します。'):
+  $('packHint').textContent=ammoPage?
+    (ammoFilter==='shell'?'砲ごとに弾を選択できます。':crafting?'工作すると選択中の弾が切り替わります。':'持っている弾を選ぶと切り替わります。')+' 素材によって効果が変わります。':
+    !crafting&&group===-2?(touch?'下の枠を選び、入れたいアイテムをタップ。':'下の枠を選んでクリック、またはアイテムにカーソルを置いて 1〜9。Shift＋クリックで移動。'):farming?'作物を土の上面に植えます。培養土と水辺で早く成長。':cooking?(free?'料理を選び、食べて効果を試せます。':nearbyFire(CAMP)?'焚き火あり。鍋・フライパンは繰り返し使えます。':'焚き火台に点火して4マス以内で調理。鍋は携帯。'):arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
+    gunTab?(touch?'銃を持って「撃つ」。弾は「弾を替える」で切り替えます。':'銃を持ち右クリックで発射。Q で弾を切替。的は命中で弾を返します。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
     toolsSelected&&rangedSets[toolFilter]?(free?'自由建築中は耐久を消費しません。':
@@ -521,13 +525,13 @@ function refreshPack(message=''){
     if(group<0)return true;
     if(farming&&plant[id])return true;
     if(cooking&&(isDish(id)||id===POT))return true;
-    if(toolsSelected)return true; // toolCatalog already filtered the family
+    if(toolsSelected||ammoPage)return true; // toolCatalog already filtered the family
     if(partsSelected)return isPart(id);
     if(crafting&&group===0)return canMake(recipe);
     return itemGroups[group][1].includes(id);
   }
   const items=$('items'), craft=$('craft');items.replaceChildren();craft.replaceChildren();
-  const catalog=toolsSelected?toolCatalog():itemIds;
+  const catalog=ammoPage?.ids||(toolsSelected?toolCatalog():itemIds);
   if(!crafting)for(const i of stockPage(catalog.filter(id=>match(id)))){
     const button=document.createElement('button');
     button.className='tile'+(belt[chosen]===i?' current':'');
@@ -542,19 +546,19 @@ function refreshPack(message=''){
       if(wearable(i)){
         equip(i);sfx('tap');refreshPack(storeGame()?materials[i][0]+'を装備しました':'保存できませんでした');return;
       }
-      if(shellRound(i)){refreshPack('設置した砲を狙って「照準」を開き、弾を選びます');return;}
+      if(shellRound(i)){refreshPack(materials[i][0]+'　'+itemInfo(i)+'　砲の画面で選択');return;}
       if(gunRound(i)){
         if(!free&&!inventory[i]){refreshPack('先に弾を作ってください');return;}
-        equip(i);storeGame();refreshPack(materials[i][0]+'を選択しました。銃を持つと使えます。');return;
+        equip(i);storeGame();refreshPack(materials[i][0]+'を選択　'+itemInfo(i));return;
       }
       if(isArrow(i)){
-        armArrow(i);refreshPack(materials[i][0]+(isBow(heldTool())?'を選択しました':'を選択。弓を作ってください'));return;
+        armArrow(i);storeGame();refreshPack(materials[i][0]+'を選択　'+(isBow(heldTool())?itemInfo(i):'弓を作ってください'));return;
       }
       assignStack(i,chosen,e.shiftKey);
     };
     items.append(button);
   }
-  const order=toolsSelected?(catchSets[toolFilter]||rangedSets[toolFilter]?catalog:[STICK,...catalog]):cooking?[IRON_POT,PAN,FRIED_EGG,HOTPOT,POT,SOUP,...itemIds.filter(i=>(isDish(i)||itemGroups[group][1].includes(i))&&![IRON_POT,PAN,POT,SOUP,FRIED_EGG,HOTPOT].includes(i))]:arrowTab?[CORD,BOW,STICK,SHAFT,WOOD_ARROW,FLETCH,TARGET,...rangedSets.bow.ids.slice(1),...ammoIds.slice(1)]:null;
+  const order=ammoPage?catalog:toolsSelected?(catchSets[toolFilter]||rangedSets[toolFilter]?catalog:[STICK,...catalog]):cooking?[IRON_POT,PAN,FRIED_EGG,HOTPOT,POT,SOUP,...itemIds.filter(i=>(isDish(i)||itemGroups[group][1].includes(i))&&![IRON_POT,PAN,POT,SOUP,FRIED_EGG,HOTPOT].includes(i))]:arrowTab?[CORD,BOW,STICK,SHAFT,WOOD_ARROW,FLETCH,TARGET,...rangedSets.bow.ids.slice(1),...ammoIds.slice(1)]:null;
   if(crafting)for(const r of order?order.map(i=>recipes.find(r=>r[0]===i)).filter(Boolean):recipes){
     if(order?!matchesStockName(r[0]):!match(r[0],r))continue;
     const [id,n,cost]=r,button=document.createElement('button');
@@ -599,7 +603,7 @@ function showPage(next,filterItem=0){
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
   if(next==='pack'){
-    $('findItem').value='';packPage=0;
+    $('findItem').value='';packPage=0;ammoFilter='';
     group=filterItem?itemGroups.findIndex(([,ids])=>ids.includes(filterItem)):free?-1:-2;
     tab=filterItem==='kit'?'kit':!free&&filterItem?'craft':'items';
     refreshPack();
@@ -680,7 +684,7 @@ $('free').onchange=e=>{
 };
 for(const k of ['items','craft','repair'])$(k+'Tab').onclick=()=>{
   tab=k;
-  group=k==='items'&&!free?-2:-1;
+  if(!ammoFilter||k==='repair')group=k==='items'&&!free?-2:-1;
   packPage=0;$('findItem').value='';
   sfx('tap');refreshPack();document.querySelector('.scroll').scrollTop=0;
 };

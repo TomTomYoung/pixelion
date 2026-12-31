@@ -60,7 +60,29 @@ function bindHovered(slot){
   else return false;
   return true;
 }
+const ammoCatalog={
+  arrow:{label:'矢',ids:ammoIds},shot:{label:'銃弾',ids:gunAmmoIds},shell:{label:'砲弾',ids:shellAmmoIds}
+};
+let ammoFilter='';
+function showAmmoTypes(active,arrowTab){
+  const root=$('ammoTypes');
+  root.hidden=!active;
+  if(!active){ammoFilter='';return;}
+  root.replaceChildren();
+  for(const key of ['',...Object.keys(ammoCatalog)]){
+    const b=document.createElement('button'),entry=ammoCatalog[key];
+    b.textContent=entry?entry.label+' '+entry.ids.length:arrowTab?'弓矢一式':'銃・砲一式';
+    b.dataset.ammo=key;b.setAttribute('aria-pressed',key===ammoFilter);
+    b.onclick=()=>{
+      if(entry)group=itemGroups.findIndex(([,ids])=>ids.includes(entry.ids[0]));
+      ammoFilter=key;packPage=0;$('findItem').value='';
+      refreshPack();document.querySelector('.scroll').scrollTop=0;
+    };
+    root.append(b);
+  }
+}
 function choosePackGroup(n){
+  ammoFilter='';
   group=n;packPage=0;$('findItem').value='';refreshPack();
   document.querySelector('.scroll').scrollTop=0;
 }
@@ -111,6 +133,8 @@ function matchesStockName(id){
   const query=$('findItem').value.trim().replaceAll('盾','楯').replaceAll('ネジ','ねじ');
   const name=materials[id][0];
   if(name.includes(query))return true;
+  const spell=fieldAmmo[id];
+  if(spell&&(materials[spell.material][0].includes(query)||itemHelp[id].includes(query)))return true;
   const d=equipment[id],tier=d?.tier;
   // Also find named variants like 鉄張りの大楯 by their material and slot.
   const compact=query.replaceAll('の','');

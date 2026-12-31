@@ -257,6 +257,7 @@ function deviceLights(){
     if(d.id===SENSOR&&Math.hypot(player.x-d.x-.5,player.y-d.y,player.z-d.z-.5)<6)lights.push([d.x+.5,d.y+.5,d.z+.5]);
   }
   for(const a of landed)if(arrows[a.id].effect==='light')lights.push(a.p);
+  for(const b of fireflyMarks)lights.push(b.p);
   return lights;
 }
 function useDevice(h){
@@ -350,16 +351,16 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {nature:saveNature(),water:saveWater(),interior:saveInterior(),leisure:saveLeisure(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,oil:saveOil(),stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,shotDelay,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {nature:saveNature(),water:saveWater(),interior:saveInterior(),leisure:saveLeisure(),pieces:savePieces(),shots:saveShots(),magic:saveMagic(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,oil:saveOil(),stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,shotDelay,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
-  resetWater();resetFreight();circuit=null;
+  resetMagic();resetWater();resetFreight();circuit=null;
   hauling=null;
   bobber=null;stumps.clear();crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
   loadWater(saved?.water);loadInterior(saved?.interior);loadLeisure(saved?.leisure);
-  loadShots(saved?.shots);loadPieces(saved?.pieces);
+  loadShots(saved?.shots);loadPieces(saved?.pieces);loadMagic(saved?.magic);
   restoreOil(saved?.oil);stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);loadFreight(saved?.freight);restoreHeat(saved?.heat);restoreCrops(saved?.crops);loadNature(saved?.nature);restoreStumps(saved?.stumps);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
@@ -379,7 +380,7 @@ function loadFrontier(saved){
     if(fuelSeconds.has(key))fireState(d,true);
   }
   if(Array.isArray(saved?.landed))for(const a of saved.landed.slice(-48)){
-    if(!Number.isInteger(a?.id)||!isArrow(a.id)||!Number.isFinite(a.life)||a.life<=0||
+    if(!Number.isInteger(a?.id)||!isArrow(a.id)||fieldAmmo[a.id]||!Number.isFinite(a.life)||a.life<=0||
       ![a.p,a.v].every(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite))||!inside(...a.p.map(Math.floor)))continue;
     landed.push({id:a.id,p:a.p,v:a.v,life:Math.min(a.life,30),paid:a.paid===true});
   }
@@ -433,6 +434,7 @@ function lineTarget(p,dir,limit,animalsOnly=false){
   return result;
 }
 function hitArrow(a,h){
+  if(fieldAmmo[a.id])return fieldImpact(a,h);
   const {effect,damage}=arrows[a.id],o=h.actor;
   let message='',recover=effect==='plain'||effect==='switch';
   const refund=()=>{if(a.paid)inventory[a.id]++;};
@@ -474,7 +476,7 @@ function hitArrow(a,h){
 function stepProjectile(a,dt){
   const shift=a.v.map((v,i)=>v*dt-(i===1?4.9*dt*dt:0));
   const len=Math.hypot(...shift),dir=shift.map(v=>v/len);
-  let hit=raycast(a.p,dir,len,'bullet');
+  let hit=raycast(a.p,dir,len,'bullet',fieldAmmo[a.id]?.spell==='kelp');
   // A copper tip may hit a physical switch even on an otherwise permeable panel.
   if(a.id===COPPER_ARROW&&details.panels.size){
     const button=raycast(a.p,dir,len,'switch');
@@ -491,7 +493,7 @@ function advanceArrow(a,dt){
   return {done:a.life<=0||!inside(...a.p.map(Math.floor))};
 }
 function tickFrontier(dt){
-  tickShots(dt);
+  tickShots(dt);tickMagic(dt);
   for(const d of devices.values())if(d.aim?.wait)d.aim.wait=Math.max(0,d.aim.wait-dt);
   shotDelay=Math.max(0,shotDelay-dt);fishDelay=Math.max(0,fishDelay-dt);
   const counterMessage=tickCounters(dt);
@@ -524,7 +526,7 @@ function tickFrontier(dt){
   for(let i=landed.length-1;i>=0;i--){
     const a=landed[i];a.life-=dt;
     if(a.life<=0){landed.splice(i,1);continue;}
-    if(a.paid&&!free&&a.id!==LIGHT_ARROW&&Math.hypot(...a.p.map((v,k)=>v-eyePos()[k]))<=2&&clearSight(eyePos(),a.p,'bullet')){
+    if(a.paid&&!free&&recoverableArrow(a.id)&&Math.hypot(...a.p.map((v,k)=>v-eyePos()[k]))<=2&&clearSight(eyePos(),a.p,'bullet')){
       landed.splice(i,1);inventory[a.id]++;dirty=true;
       message=message||materials[a.id][0]+'を回収しました';
     }

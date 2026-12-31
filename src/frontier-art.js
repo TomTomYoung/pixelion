@@ -19,7 +19,7 @@ function missileArt(g,a,stuck){
     if(a.gun){
       along(.21,.38,.034,materials[a.id][1],1);along(0,.1,.066,'#fff6ca',1);return;
     }
-    const light=[FIRE_ARROW,LIGHT_ARROW,ICE_ARROW].includes(a.id);
+    const light=!!fieldAmmo[a.id]||[FIRE_ARROW,LIGHT_ARROW,ICE_ARROW].includes(a.id);
     along(.37,.66,.038,'#a66b36');along(.668,.158,.077,'#ffefc9');
     along(.09,.176,.091,materials[a.id][1],+light);along(.54,.073,.055,materials[a.id][1]);
     if(!stuck)along(.84,.3,.022,'#fff5b4',1);
@@ -105,6 +105,26 @@ function frontierArt(g,t,eye){
   natureArt(g,t,eye);
   driveArt(g,eye);
   for(const c of crops.values())if(Math.hypot(c.x-eye[0],c.y-eye[1],c.z-eye[2])<36)cropArt(g,t,c);
+  for(const mark of fireflyMarks){
+    const [x,y,z]=mark.p;
+    if(Math.hypot(x-eye[0],z-eye[2])>46)continue;
+    const fade=Math.min(1,mark.life/2);
+    for(let i=0;i<8;i++){
+      const a=t*1.6+i*2.4,r=i?.17+.08*Math.cos(a*2):0;
+      const w=fade*(i?.044+.016*Math.sin(a*4):.14);
+      g.cuboid(x+r*Math.cos(a),y+.14+r*Math.sin(a*1.6),z+r*Math.sin(a),w,w,w,
+        i%2?'#d3ff67':'#fff9bc',a,1);
+    }
+  }
+  for(const ring of fieldRings){
+    const [x,y,z]=ring.p,u=1-ring.life/.7,r=ring.r*(1-(1-u)**3);
+    const count=Math.min(64,Math.ceil(12+ring.r*6));
+    for(let i=0;i<count;i++){
+      const a=TAU*i/count,w=(.06+ring.r*.012)*(1-u*u);
+      g.cuboid(x+r*Math.cos(a),y+.05+.12*Math.sin(u*Math.PI),z+r*Math.sin(a),w,w,w,
+        i%4?materials[ring.id][1]:'#fffcdf',a,1);
+    }
+  }
   for(const spark of sparks){
     const [x,y,z]=spark.p,u=1-spark.life/.32,r=spark.size*u;
     for(let j=0;j<9;j++){

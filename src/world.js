@@ -950,6 +950,36 @@ for(const [shape,set] of Object.entries(rangedSets)){
   });
 }
 const rangedBase=id=>rangedItems[id]?.base;
+// Append-only. Each row describes a spell in game units. The three
+// columns are for the bow, hand tool and mounted device respectively.
+const fieldAmmo={},gunAmmoIds=[SPARK_SHOT,FROST_SHOT],shellAmmoIds=[CANNON_BALL,QUARRY_BALL];
+const spellRows=[
+  ['pollen','花粉',POLLEN,'ffbd39',[2,3,5],r=>'半径'+r+'マスの開花作物に受粉　収量＋1'],
+  ['rain','潮雨',NACRE,'59dcfa',[2,4,6],r=>'半径'+r+'マスの畑に水やり・延焼を消火'],
+  ['moon','月砂',REGOLITH,'c2acff',[10,18,32],(s,r)=>'半径'+r+'マスの作物と切り株を'+s+'秒育てる'],
+  ['silk','絹糸',SILK,'ff8bb3',[1.5,2.5,4],r=>'半径'+r+'マスの実った作物をかばんへ'],
+  ['firefly','蛍灯',GLOW_DUST,'a6fc5f',[45,75,120],s=>'着弾点に蛍の灯りを'+s+'秒ともす'],
+  ['kelp','昆布',catchIds.kelp,'3fc995',[1,2,4],n=>'自然の水面で魚群を最大'+n+'尾回復'],
+  ['echo','藍晶',AZURE,'798dff',[4,6,9],r=>'半径'+r+'マスの最寄りの鉱石を30秒案内'],
+  ['web','蜘蛛糸',WEB,'e7efff',[5,8,12],r=>'半径'+r+'マスの落ちた矢を回収']
+];
+for(const [spell,name,material,color,values,describe] of spellRows){
+  for(const [i,kind] of ['Arrow','Shot','Shell'].entries()){
+    const key=spell+kind,label=name+['の矢','弾','砲弾'][i],value=values[i];
+    const radius=spell==='moon'?[2,3,5][i]:value;
+    const help=describe(value,radius);
+    let id;
+    if(i===0){
+      family='弓矢';
+      id=arrow(key,label,color,4,[[WOOD_ARROW,4],[material,1]],arrows[WOOD_ARROW].speed,0,spell,help);
+    }else{
+      family='銃・砲';
+      id=product(key,label,color,i===1?'shot':'ballShot',i===1?4:2,[[ORE,1],[material,i]],help);
+      (i===1?gunAmmoIds:shellAmmoIds).push(id);
+    }
+    fieldAmmo[id]={spell,material,value,radius};
+  }
+}
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -960,8 +990,8 @@ const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;
 const isCannon=id=>rangedItems[id]?.shape==='cannon';
-const shellRound=id=>id===CANNON_BALL||id===QUARRY_BALL;
-const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;
+const shellRound=id=>shellAmmoIds.includes(id);
+const gunRound=id=>gunAmmoIds.includes(id);
 const isGun=id=>rangedItems[id]?.shape==='gun';
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
@@ -1680,4 +1710,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={rangedSets,rangedItems,catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={fieldAmmo,ammoIds,gunAmmoIds,shellAmmoIds,rangedSets,rangedItems,catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

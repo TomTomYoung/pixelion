@@ -295,7 +295,7 @@ window.addEventListener('keydown',e=>{
   }
   if((k==='KeyT'||k==='KeyG'||k==='KeyY'||k==='KeyJ')&&(mode==='playing'||mode==='pack')){
     const item=k==='KeyG'?FENCE:k==='KeyY'?BOW:k==='KeyJ'?PAN:PICK;
-    if(mode==='pack'&&itemGroups[group]?.[1].includes(item))back();
+    if(mode==='pack'&&(itemGroups[group]?.[1].includes(item)||(k==='KeyY'&&ammoFilter)))back();
     else showPage('pack',item);
     return;
   }
@@ -427,6 +427,8 @@ function tick(dt,now) {
   walking=mix(walking,!sailing&&travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   const target=foodTarget();
   const event=tickFrontier(dt);
+  const reading=$('oreReading'),label=echoLabel();
+  if(reading.textContent!==label){reading.textContent=label;reading.hidden=!label;}
   tickField(dt);
   const fishing=tickRod(dt);
   if(fishing){toast(fishing,1500);sfx('tap');}

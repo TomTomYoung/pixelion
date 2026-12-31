@@ -26,7 +26,7 @@ function tickShots(dt){
   for(let i=sparks.length-1;i>=0;i--)if((sparks[i].life-=dt)<=0)sparks.splice(i,1);
 }
 function selectRound(cycle=false){
-  const ids=[SPARK_SHOT,FROST_SHOT].filter(i=>free||inventory[i]>0);
+  const ids=gunAmmoIds.filter(i=>free||inventory[i]>0);
   if(!ids.length)return 0;
   if(cycle||!ids.includes(chosenRound))chosenRound=ids[(ids.indexOf(chosenRound)+1)%ids.length];
   return chosenRound;
@@ -63,6 +63,7 @@ function scoreShot(a,h){
   return score+'点　最高 '+bestScore+'点　'+(isArrow(a.id)?'矢':'弾')+'を返却';
 }
 function impactGun(a,h){
+  if(fieldAmmo[a.id])return fieldImpact(a,h);
   flash(a.p,a.id);
   if(h.id===TARGET)return scoreShot(a,h);
   if(h.panel)return panelKinds[details.panels.get(h.panel).kind]+'で弾が止まりました';

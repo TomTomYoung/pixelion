@@ -111,6 +111,7 @@ function quarryHit(h){
   return cells.length;
 }
 function impactShell(a,h){
+  if(fieldAmmo[a.id])return fieldImpact(a,h);
   if(h.id===TARGET){flash(a.p,a.id,.65);return scoreShot(a,h);}
   if(h.panel){flash(a.p,a.id,.38);return panelKinds[details.panels.get(h.panel).kind]+'が砲弾を止めました';}
   if(a.id===QUARRY_BALL){

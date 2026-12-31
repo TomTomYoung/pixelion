@@ -299,7 +299,7 @@ function move(dt,forward,right,up,fast,careful=false){
   return false;
 }
 // Traverse cells exactly in ray order. "adj" is the last empty cell on the eye side.
-function raycast(origin,dir,range=reach,channel="edit"){
+function raycast(origin,dir,range=reach,channel="edit",water=channel==="fishing"){
   const pos=origin.map(Math.floor), step=dir.map(Math.sign);
   const delta=dir.map(d=>d===0?Infinity:Math.abs(1/d));
   const dist=dir.map((d,i)=>d===0?Infinity:((d>0?1:0)+pos[i]-origin[i])/d);
@@ -319,7 +319,7 @@ function raycast(origin,dir,range=reach,channel="edit"){
     pos[axis]+=step[axis];dist[axis]+=delta[axis];
     const id=get(...pos);
     if(channel==='camera'&&softTree(...pos,id))continue;
-    if(solid(id)||(channel==='fishing'&&id===WATER)) return {x:pos[0],y:pos[1],z:pos[2],adj,id,distance};
+    if(solid(id)||(water&&id===WATER)) return {x:pos[0],y:pos[1],z:pos[2],adj,id,distance};
   }
 }
 const sampleMaterial=id=>byCategory['地質・加工'].includes(id)||!!nature.stone[id]||!!nature.timber[id];
