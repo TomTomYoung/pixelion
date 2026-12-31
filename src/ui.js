@@ -583,6 +583,8 @@ function syncOptions(){
   $('music').checked=settings.music;
   $('musicVolume').value=settings.musicVolume;$('musicLevel').value=settings.musicVolume+'%';
   $('musicVolume').disabled=!settings.music;
+  $('soundVolume').value=settings.soundVolume;$('soundLevel').value=settings.soundVolume+'%';
+  $('soundVolume').disabled=!settings.audio;syncEffects();
   $('sound').checked=settings.audio;$('audio').innerHTML=icon(settings.audio?'sound':'mute');
   $('audio').setAttribute('aria-label',settings.audio?'効果音を切る':'効果音を入れる');
   $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;$('spread').checked=settings.spread;
@@ -623,7 +625,7 @@ function start(){
   const fromTitle=mode==='title';
   mode='playing';$('home').hidden=$('shade').hidden=$('corner').hidden=$('overlay').hidden=true;
   $('hud').hidden=false;
-  updateHud();resetInput();lockMouse();playScore();
+  updateHud();resetInput();lockMouse();syncEffects();playScore();
   if(fromTitle){
     sfx('craft');
     if(firstRun && !touch)tip('WASD 移動　左長押し 掘る　右 使う・置く　E かばん　T 道具　V 視点　R 調べる　Esc メニュー',11000);
@@ -676,7 +678,11 @@ $('musicVolume').oninput=e=>{
   playScore();
 };
 $('musicVolume').onchange=()=>{if(loaded)storeGame();};
-$('sound').onchange=e=>{settings.audio=e.target.checked;syncOptions();sfx('tap');};
+$('sound').onchange=e=>{settings.audio=e.target.checked;syncOptions();sfx('tap');if(loaded)storeGame();};
+$('soundVolume').oninput=e=>{
+  settings.soundVolume=+e.target.value;$('soundLevel').value=settings.soundVolume+'%';syncEffects();
+};
+$('soundVolume').onchange=()=>{sfx('hit',WOOD);if(loaded)storeGame();};
 $('free').onchange=e=>{
   free=e.target.checked;if(!free)calendar.override='';
   if(!free && !earned)player.fly=false;

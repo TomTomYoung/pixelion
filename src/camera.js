@@ -42,22 +42,25 @@ function boomRoom(base,arm){
   return 1;
 }
 let lastBoom=null;
-// In front view, look a little beyond the arm for a staircase. Only follow
-// walkable treads up. Walls, ceilings and panels still shorten the boom.
-function frontLift(distance){
-  const lift=clamp(.68+player.pitch*1.8,-.4,2.6);
-  if(!player.grounded||player.fly||inChair())return lift;
+// Sample walkable treads on the camera side. A wall or ceiling still stops
+// the arm. Returning the highest support also covers the lip of a descent.
+function stairProfile(front,distance){
+  let lift=front?clamp(.68+player.pitch*1.8,-.4,2.6):0;
+  if(!player.grounded||player.fly||inChair())return {lift,rise:0};
   const [dx,,dz]=look(player.yaw,0);
-  let floor=Math.round(player.y),height=lift;
+  const sign=front?1:-1;
+  let floor=Math.round(player.y);
   for(let d=.1;d<distance+1.5;d+=.2){
-    const x=Math.floor(player.x+d*dx),z=Math.floor(player.z+d*dz);
+    const x=Math.floor(player.x+sign*d*dx),z=Math.floor(player.z+sign*d*dz);
     if(!solid(get(x,floor,z)))continue;
     if(solid(get(x,floor+1,z))||solid(get(x,floor+2,z)))break;
     floor++;
-    const slope=clamp((distance+1.5-d)/2.25,0,1);
-    height=Math.max(height,floor>player.y+1?distance*1.13*slope:.42);
+    if(front){
+      const slope=clamp((distance+1.5-d)/2.25,0,1);
+      lift=Math.max(lift,floor>player.y+1?distance*1.13*slope:.42);
+    }
   }
-  return height;
+  return {lift,rise:floor>player.y?floor-stepHeight():0};
 }
 function followCamera(hit,aspect=1.78,limit=1,previous=null){
   const eye=eyePos(),{yaw,pitch}=player;
@@ -74,12 +77,21 @@ function followCamera(hit,aspect=1.78,limit=1,previous=null){
   // looking down at it instead of repeatedly switching to first person.
   const tread=!front&&hit?.y<=player.y&&player.grounded&&!player.fly;
   const ceiling=tread?1.88+clamp(-pitch,0,.47):1.88;
-  const wanted=front?frontLift(distance):clamp(.67*(1+distance/depth),1.16,ceiling);
+  const profile=stairProfile(front,distance);
+  const wanted=front?profile.lift:clamp(.67*(1+distance/depth),1.16,ceiling);
   let lift=previous?clamp(wanted,previous.lift-previous.delta,previous.lift+previous.delta):wanted;
   // At steep angles, keep the arm on this side of the target's vertical.
   if(tread&&pitch<0)lift=Math.min(lift,(distance+depth-.05)/Math.tan(-pitch));
-  const arm=front?look(yaw,0).map((n,i)=>i===1?pivot[1]+lift-eye[1]:n*distance):
-    forward.map((n,i)=>-n*distance+up[i]*lift);
+  // Rotate the rear arm over the steps before they can force a retraction.
+  // Relax gradually as the last high step leaves the camera's path.
+  const elevation=Math.atan2(lift,distance)-pitch;
+  const slope=front?0:clamp(profile.rise*.26,0,.8);
+  const angle=previous?clamp(slope,previous.slope-previous.turn,previous.slope+previous.turn):slope;
+  const raised=angle>0&&angle>elevation;
+  let arm;
+  if(front)arm=look(yaw,0).map((n,i)=>i===1?pivot[1]+lift-eye[1]:n*distance);
+  else if(raised)arm=look(yaw+Math.PI,angle).map(n=>n*Math.hypot(distance,lift));
+  else arm=forward.map((n,i)=>-n*distance+up[i]*lift);
   const max=boomRoom(eye,arm);
   for(let ratio=Math.min(max,limit);ratio*distance>=1.05;ratio-=.035){
     if(!front&&!tread&&lift*ratio*depth/(depth+distance*ratio)<.38)break;
@@ -87,8 +99,9 @@ function followCamera(hit,aspect=1.78,limit=1,previous=null){
     const ray=target.map((v,i)=>v-origin[i]),length=Math.hypot(...ray);
     if(raycast(origin,ray.map(v=>v/length),length-.025,'camera'))continue;
     return {eye:origin,yaw:front?yaw+Math.PI:yaw,
-      pitch:front?-Math.atan2(origin[1]-pivot[1],distance*ratio):pitch-Math.atan2(lift*ratio,depth+distance*ratio),
-      showAvatar:true,front,ratio,lift};
+      pitch:raised||front?Math.atan2(ray[1],Math.hypot(ray[0],ray[2])):
+        pitch-Math.atan2(lift*ratio,depth+distance*ratio),
+      showAvatar:true,front,ratio,lift,slope:angle};
   }
   return first;
 }
@@ -98,7 +111,7 @@ function trackingCamera(hit,aspect,t){
   const dt=prev&&prev.view===view?t-prev.t:1;
   const continuous=dt>=0&&dt<.25;
   const limit=continuous?Math.min(1,prev.ratio+dt*2.6):1;
-  const previous=continuous&&prev.lift!=null?{lift:prev.lift,delta:dt*(view==='front'?7:3)}:null;
+  const previous=continuous&&prev.lift!=null?{slope:prev.slope,turn:dt*2.2,lift:prev.lift,delta:dt*(view==='front'?7:3)}:null;
   const wanted=followCamera(hit,aspect,1,previous);
   const camera=wanted.ratio>limit?followCamera(hit,aspect,limit,previous):wanted;
   // Clearing the last riser changes the focus distance to the sky in one
@@ -109,6 +122,6 @@ function trackingCamera(hit,aspect,t){
       camera.pitch=player.pitch-clamp(tilt,prev.tilt-dt*1.6,prev.tilt+dt*1.6);
   }
   const tilt=camera.showAvatar?player.pitch-camera.pitch:null;
-  lastBoom={view,t,lift:wanted.lift,tilt,ratio:wanted.showAvatar?Math.min(limit,wanted.ratio):.35};
+  lastBoom={view,t,lift:wanted.lift,slope:wanted.slope,tilt,ratio:wanted.showAvatar?Math.min(limit,wanted.ratio):.35};
   return camera;
 }
