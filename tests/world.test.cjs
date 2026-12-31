@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('761 items in 38 groups, with 557 blocks (including legacy nets), 59 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('766 items in 38 groups, with 557 blocks (including legacy nets), 59 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,38);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,761);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,59);
+  assert.equal(ids.length,766);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,59);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,547);
+  assert.equal(recipes.length,552);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -1032,9 +1032,9 @@ testGame('All thirteen crops plant, grow, reload, harvest once and respect occup
   setBlock(60,45,84,MAT);storeGame();restoreGame();assert.equal(get(60,45,84),MAT);assert(MAT>255);
 });
 
-testGame('All 65 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
+testGame('All 70 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
   const ids=Object.keys(equipment).map(Number);
-  assert.equal(ids.length,65);
+  assert.equal(ids.length,70);
   for(const id of ids){
     const {slot}=equipment[id];inventory[id]=1;equip(id);assert.equal(wearing(slot),id);
     assert.equal(inventory[id],1);
@@ -4646,4 +4646,127 @@ testGame('Gear condition: storage, transfers, creative mode, loading older stock
   localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
   assert.equal(wearing('armor'),id);assert.equal(toolLife(id),max);assert(!repairQuote(id));
   assert.equal(inventory[age.stoneSword],0);
+});
+
+testGame('Clothing: seven materials span three slots, 34 distinct pieces have working stats, recipes and repairs',()=>{
+  assert.equal(apparelSets.length,7);
+  const regular=apparelSets.flatMap(([,part,ids,limits])=>{
+    assert.deepEqual(ids.map(id=>equipment[id].slot),fashionSlots);
+    assert.deepEqual(ids.map(id=>equipment[id].life),limits);
+    assert(ids.every(id=>equipment[id].repair===part));
+    return ids;
+  });
+  assert.equal(new Set(regular).size,21);
+  for(const slot of fashionSlots){
+    const items=regular.map(id=>equipment[id]).filter(d=>d.slot===slot);
+    assert.equal(new Set(items.map(d=>d.life)).size,7);
+    assert.equal(new Set(items.map(d=>[d.walk,d.swim,d.jump,d.resist].join())).size,7);
+  }
+  const ids=itemIds.filter(i=>fashionSlots.includes(equipment[i]?.slot));
+  assert.equal(ids.length,34);
+  for(const id of ids){
+    const {slot,life,repair,fabric}=equipment[id];
+    assert(fabric&&Number.isInteger(life)&&life>0);
+    assert(workOrders.get(id).materials.some(([i])=>i===repair));
+    inventory.fill(0);inventory[id]=1;equip(id);
+    assert.equal(toolLife(id),life);assert(!repairQuote(id));
+    wearTravel(apparelStride[slot],false,false);
+    const worn=repairQuote(id);
+    assert.equal(worn.left,life-(id===age.flippers?2:1));
+    assert(!repairTool(id));inventory[repair]=2;
+    assert(repairTool(id));assert(!repairTool(id));assert.equal(inventory[repair],1);
+    assert.equal(wearing(slot),id);assert.equal(toolLife(id),life);
+    wearHeld(id,life-1);wearTravel(apparelStride[slot],false,false);
+    assert.equal(wearing(slot),0);assert.equal(inventory[id],0);
+    assert(!repairTool(id,true));assert.equal(inventory[repair],1);
+  }
+  assert(storeGame());restoreGame();assert.equal(brokenTools.size,ids.length);
+  for(const id of ids){
+    const {slot,life,repair}=equipment[id];
+    inventory[repair]=inventory[CORD]=1;
+    assert(repairTool(id,true));assert(!repairTool(id,true));
+    assert.equal(inventory[repair]+inventory[CORD],0);
+    assert.equal(inventory[id],1);assert.equal(toolLife(id),life);
+    assert.equal(wearing(slot),0);
+  }
+  assert(!brokenTools.size);
+});
+
+testGame('Clothing: ground displacement excludes blocked input, idle, flight, knockback and creative movement',()=>{
+  const ids=[age.linenTunic,age.linenPants,age.linenShoes];
+  for(const id of ids)inventory[id]=1;
+  assert(wearLook(ids));assert.equal(kitMultiplier('walk'),1.27);
+  for(let z=29;z<=100;z++)put(60,45,z,SOIL);
+  Object.assign(player,{x:60.5,y:46,z:100.5,grounded:true,fly:false,yaw:0,vy:0});
+  const dt=.05/(4.75*1.27);
+  for(let i=0;i<959;i++)move(dt,1,0,0,false);
+  const lost=()=>ids.map(id=>equipment[id].life-toolLife(id));
+  assert.deepEqual(lost(),[0,1,2]);
+  move(dt,1,0,0,false);assert.deepEqual(lost(),[1,1,3]);
+  assert(Math.abs(player.z-52.5)<1e-8);
+  const before=ids.map(i=>itemCondition(i));
+  assert(Math.abs(before[1]-(equipment[ids[1]].life-1.5))<1e-8);
+  put(60,46,51,ROCK);put(60,47,51,ROCK);player.z=52.31;
+  for(let i=0;i<30;i++)move(dt,1,0,0,false);
+  assert.equal(player.z,52.31);
+  knockZ=1;move(.05,0,0,0,false);assert(player.z>52.31);knockZ=0;
+  player.fly=true;move(.04,0,1,1,false);
+  free=true;player.fly=false;player.grounded=true;assert(wearLook(ids));move(.02,-1,0,0,false);
+  free=false;
+  assert.deepEqual(ids.map(i=>itemCondition(i)),before);
+});
+
+testGame('Clothing: water wear uses actual swims and dives, water gear gets double mileage and fins wear faster on land',()=>{
+  const ids=[age.diveShirt,age.divePants,age.flippers];
+  for(const id of ids)inventory[id]=1;
+  assert(wearLook(ids));assert.equal(kitMultiplier('swim'),1.91);
+  for(let z=42;z<=90;z++)for(let y=42;y<=47;y++)put(60,y,z,WATER);
+  Object.assign(player,{x:60.5,y:46,z:88.5,yaw:0,vy:0,grounded:false,fly:false});
+  for(let n=0;n<310;n++)move(.1/(3*1.91),1,0,0,false);
+  assert.equal(toolLife(age.flippers),112);assert(!kitDirty);
+  move(1/6,0,0,-1,false);
+  assert.equal(player.y,45);assert.equal(toolLife(age.flippers),111);assert(kitDirty);
+  assert(Math.abs(itemCondition(age.divePants)-135.5)<1e-7);
+  player.y=47.4;
+  move(.04,0,0,0,false);assert.equal(toolLife(age.flippers),111);
+  assert.equal(itemCondition(age.flippers),111);
+  wearTravel(8,false,false);assert.equal(toolLife(age.flippers),110);
+});
+
+testGame('Clothing: only boosted jumps and active resistance pay. A broken piece retains its final effect and loads a spare',()=>{
+  const ids=[age.silkRobe,age.silkPants,age.silkShoes];
+  for(const id of ids){inventory[id]=id===age.silkShoes?2:1;equip(id);wearHeld(id,toolLife(id)-1);}
+  const home={x:60.5,y:46,z:84.5,yaw:0,vy:0,grounded:true,fly:false};
+  Object.assign(player,home);put(60,45,84,SOIL);put(60,48,84,ROCK);
+  move(.04,0,0,1,false);assert(!kitDirty);assert.deepEqual(fashionSlots.map(wearing),ids);
+  put(60,48,84,AIR);Object.assign(player,home);move(.02,0,0,1,false);
+  assert.equal(player.vy,8.4*1.35);assert.deepEqual(kitBreaks,ids);
+  assert.deepEqual(fashionSlots.map(wearing),[0,0,age.silkShoes]);
+  assert.equal(kitMultiplier('jump'),1.16);assert.equal(toolLife(age.silkShoes),72);
+  move(.02,0,0,1,false);assert.equal(toolLife(age.silkShoes),72);
+  const look=[age.leatherJacket,age.woolPants,age.linenShoes];
+  for(const id of look){inventory[id]=1;equip(id);wearHeld(id,toolLife(id)-1);}
+  const ratio=impactRatio(true);assert.equal(ratio,.75*.84);assert.equal(impactRatio(false),ratio);
+  assert.equal(absorbImpact(player),ratio);assert.equal(impactRatio(true),1);
+  assert.deepEqual(fashionSlots.map(wearing),[0,0,age.linenShoes]);assert.equal(toolLife(age.linenShoes),1);
+});
+
+testGame('Clothing: fractions persist by copy through mirror, chest and save. Repair skips a full-looking first copy',()=>{
+  const id=age.boots,key=index(63,41,83),max=equipment[id].life;
+  setBlock(63,41,83,CHEST);inventory[id]=2;inventory[LEATHER]=1;
+  assert(wearLook([0,0,id]));wearTravel(20,false,false);
+  transferStack(key,id,true,false);assert.equal(itemCondition(id,chests.get(key)),max-1.25);
+  wearTravel(12,false,false);assert(!repairQuote(id));
+  assert(wearLook([0,0,0]));wearTravel(50,false,false);
+  assert(wearLook([0,0,id]));assert(storeGame());restoreGame();
+  assert.equal(itemCondition(id),max-.75);assert.equal(itemCondition(id,chests.get(key)),max-1.25);
+  transferStack(key,id,false,true);
+  const quote=repairQuote(id);assert.equal(quote.left,max-1);assert.equal(quote.count,1);assert.equal(quote.offset,1);
+  assert(repairTool(id));assert(!repairTool(id));assert.equal(inventory[LEATHER],0);
+  assert.equal(itemCondition(id),max-.75);wearTravel(4,false,false);
+  assert.equal(itemCondition(id),max-1);
+  assert(storeGame());
+  const old=JSON.parse(localStorage.getItem(worldKey()));delete old.wear;old.inventory.length=age.leatherJacket;
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  assert.equal(wearing('feet'),id);assert.equal(toolLife(id),max);assert.equal(inventory[age.leatherJacket],0);
 });

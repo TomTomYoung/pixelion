@@ -131,7 +131,7 @@ function mirrorPanel(root){
     const label=document.createElement('label'),sel=document.createElement('select');
     label.textContent=wearSlots[slot];sel.id='try-'+slot;sel.add(new Option('なし',0));
     for(const id of itemIds)if(equipment[id]?.slot===slot){
-      sel.add(new Option(materials[id][0],id));
+      sel.add(new Option(materials[id][0]+lifeText(id),id));
     }
     label.append(sel);$('dressSlots').append(label);sel.onchange=()=>refresh();
     return sel;

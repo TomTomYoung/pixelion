@@ -57,9 +57,11 @@ function chooseKitSlot(slot,style){
 function showFittings(message){
   const search=$('findItem').value.trim().replaceAll('盾','楯');
   const active=wearing(kitSlot);
+  const apparelHint=free?'自由建築では耐久が減りません。':
+    wearSlots[kitSlot]+'は移動'+apparelStride[kitSlot]+'マスで耐久 −1。水泳向けの品は水中で長持ちします。';
   $('packMessage').textContent=message||(search?'全部位を検索中':kitSlot==='hand'?'剣は横斬り、槍は突き。右クリックか「斬る」「突く」。':
     kitSlot==='shield'?'猪の反撃と豆腐の爆風は、正面を向けると自動で防御。':
-    kitSlot==='armor'?'上衣の上に重ね着できます。衝撃が小さいほど吹き飛びません。':'作るとその場で着替えます。外した品はかばんに残ります。');
+    kitSlot==='armor'?'上衣の上に重ね着できます。衝撃が小さいほど吹き飛びません。':apparelHint);
   const slots=$('kitSlots');slots.replaceChildren();
   for(const [slot,name] of Object.entries(wearSlots)){
     const id=wearing(slot),btn=document.createElement('button');
@@ -86,7 +88,8 @@ function showFittings(message){
     if(search)return matchesStockName(i)||equipment[i].era.includes(search);
     return equipment[i].slot===kitSlot&&(kitSlot!=='hand'||equipment[i].style===armStyle);
   });
-  if(!search)ids.sort((a,b)=>(equipment[a].tier??toolHeads.length)-(equipment[b].tier??toolHeads.length));
+  const rank=id=>equipment[id].order??equipment[id].tier??Number.MAX_SAFE_INTEGER;
+  if(!search)ids.sort((a,b)=>rank(a)-rank(b));
   // Keep rows stable on craft/equip. In particular a second tap cannot buy the next row.
   if(!ids.length)list.textContent='該当する装備がありません。検索欄を空にしてください。';
   for(const i of ids){
@@ -99,7 +102,9 @@ function showFittings(message){
     for(const t of requires[i]||[])cost.push((gearReady(t)?'✓ ':'必要 ')+materials[t][0]+(hearths.includes(t)?'（点火・近く）':''));
     const low=d.life&&owned&&!free&&toolLife(i)<=d.life*.2;
     const condition=d.life?'<small class="condition'+(low?' low':'')+'">耐久 '+(lifeNumbers(i)||d.life)+'</small>':'';
-    row.innerHTML='<img alt="" src="'+cubeIcon(i)+'"><span><b>'+materials[i][0]+'</b> <em>'+d.era+'</em>'+condition+'<small>'+gearDescription(d)+'</small>'+
+    const material=d.fabric?d.fabric+'・'+d.era:d.era;
+    row.title=d.era+(d.fabric?'　修理用素材　'+materials[d.repair][0]:'');
+    row.innerHTML='<img alt="" src="'+cubeIcon(i)+'"><span><b>'+materials[i][0]+'</b> <em>'+material+'</em>'+condition+'<small>'+gearDescription(d)+'</small>'+
       (owned?'':'<small class="cost">'+cost.join('　')+'</small>')+'</span><strong>'+(selected?'装備中':owned?'装備':available?'作って装備':'不足')+'</strong>';
     showWear(row,i);
     row.onclick=()=>{

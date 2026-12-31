@@ -7,10 +7,27 @@ let outfits=[{},{}],meleeDelay=0,guardFlash=0;
 // the HUD and save after the event, including simultaneous slot breaks.
 let kitDirty=false;
 const kitBreaks=[];
-function wearKit(id){
-  if(free||!id||!equipment[id]?.life||wearing(equipment[id].slot)!==id)return;
-  if(wearHeld(id,1))kitBreaks.push(id);
-  kitDirty=true;
+function wearKit(id,cost=1){
+  if(free||!equipment[id]?.life||cost<=0)return;
+  const before=toolLife(id);
+  if(wearHeld(id,cost)){kitBreaks.push(id);kitDirty=true;}
+  else if(toolLife(id)!==before)kitDirty=true;
+}
+// Distance in blocks per full point. Fractions travel with the item. Only
+// whole-point changes refresh the HUD, not every physics substep.
+const apparelStride={top:48,bottom:32,feet:16};
+const fashionSlots=Object.keys(apparelStride);
+function wearTravel(distance,wet,jumped){
+  if(free||(!distance&&!jumped))return;
+  for(const slot of fashionSlots){
+    const id=wearing(slot),d=equipment[id];
+    if(!d)continue;
+    let rate=1;
+    if(wet&&d.swim)rate=.5;
+    else if(!wet&&d.style==='fins')rate=2;
+    const boost=jumped&&d.jump?1:0;
+    wearKit(id,distance*rate/apparelStride[slot]+boost);
+  }
 }
 function wearing(slot){
   const id=slot==='hand'?belt[chosen]:outfits[+free][slot];
@@ -54,6 +71,10 @@ function absorbImpact(o){
   const ratio=impactRatio(front)*(mealActive('guard')?.5:1);
   if(shield){guardFlash=.32;wearKit(shield);}
   wearKit(wearing('armor'));
+  for(const slot of fashionSlots){
+    const id=wearing(slot);
+    if(equipment[id]?.resist)wearKit(id);
+  }
   return ratio;
 }
 // Melee obeys movement barriers, including bullet-permeable fences. A sweep

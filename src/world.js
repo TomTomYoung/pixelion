@@ -406,18 +406,18 @@ kit('armor','starArmor','星晶の軽鎧','2db8c2','星晶工学','star',{resist
 family='衣服・履物';
 kit('top','hideVest','獣皮のベスト','bf7640','狩猟採集','vest',{resist:12},[[HIDE,1],[CORD,1]]);
 kit('top','linenTunic','麻の貫頭衣','d8bd80','農耕・織布','tunic',{walk:6},[[LINEN,2],[HEMP_YARN,1]],[NEEDLE]);
-kit('top','cottonShirt','木綿のシャツ','f8f2db','織布','shirt',{walk:4,jump:4},[[CLOTH,2],[THREAD,1]],[NEEDLE]);
-kit('top','woolJacket','毛織の上着','c8453d','牧畜・織布','coat',{resist:18,walk:-2},[[BLANKET,2],[THREAD,1]],[NEEDLE]);
-kit('top','silkRobe','絹の小袖','b878ce','養蚕','robe',{jump:9},[[SILK,4],[THREAD,1]],[NEEDLE_CU]);
+kit('top','cottonShirt','木綿のシャツ','f8f2db','織布','shirt',{walk:4,jump:4,resist:4},[[CLOTH,2],[THREAD,1]],[NEEDLE]);
+kit('top','woolJacket','毛織の上着','c8453d','牧畜・織布','coat',{resist:20,walk:-2},[[BLANKET,2],[THREAD,1]],[NEEDLE]);
+kit('top','silkRobe','絹の小袖','b878ce','養蚕','robe',{jump:10},[[SILK,4],[THREAD,1]],[NEEDLE_CU]);
 kit('top','diveShirt','ゴムの潜水着','147f8d','ゴム加工','wet',{swim:26},[[RUBBER,2],[CLOTH,1]],[NEEDLE_CU]);
 kit('bottom','hideSkirt','獣皮の腰巻き','af6237','狩猟採集','wrap',{resist:10},[[HIDE,1],[CORD,1]]);
 kit('bottom','linenPants','麻の短袴','a48956','農耕・織布','short',{walk:6},[[LINEN,1],[HEMP_YARN,1]],[NEEDLE]);
 kit('bottom','cottonPants','木綿の作業ズボン','4966ab','織布','pants',{walk:4,resist:6},[[CLOTH,2],[THREAD,1]],[NEEDLE]);
-kit('bottom','silkPants','絹の袴','663f96','養蚕','wide',{jump:8},[[SILK,3],[THREAD,1]],[NEEDLE_CU]);
-kit('bottom','leatherPants','革の脚衣','995238','製革','chaps',{resist:20},[[LEATHER,2],[THREAD,1]],[NEEDLE]);
+kit('bottom','silkPants','絹の袴','663f96','養蚕','wide',{jump:9},[[SILK,3],[THREAD,1]],[NEEDLE_CU]);
+kit('bottom','leatherPants','革の脚衣','995238','製革','chaps',{resist:22,walk:-2},[[LEATHER,2],[THREAD,1]],[NEEDLE]);
 kit('bottom','divePants','潜水ズボン','226375','ゴム加工','wet',{swim:20},[[RUBBER,2],[CLOTH,1]],[NEEDLE_CU]);
 kit('feet','sandals','草履','c3c75b','編組','sandal',{walk:8},[[LEAF,2],[CORD,1]]);
-kit('feet','moccasins','獣皮の沓','ca814b','狩猟採集','hide',{resist:10,walk:4},[[HIDE,1],[SINEW,1]],[AWL]);
+kit('feet','moccasins','獣皮の沓','ca814b','狩猟採集','hide',{resist:12,walk:4},[[HIDE,1],[SINEW,1]],[AWL]);
 kit('feet','clogs','下駄','df974a','木工','geta',{jump:10},[[WOOD,1],[CORD,1]],[CHOPPER]);
 kit('feet','clothShoes','布靴','5272b7','織布','shoe',{walk:13},[[CLOTH,1],[THREAD,1]],[NEEDLE]);
 kit('feet','boots','革の長靴','844630','製革','boots',{walk:8,resist:16},[[LEATHER,2],[THREAD,1]],[NEEDLE]);
@@ -844,6 +844,35 @@ for(const [id,life,repair] of [
   [age.starSword,512,STAR_CORE],[age.starSpear,544,STAR_CORE],
   [age.starShield,416,STAR_CORE],[age.starArmor,640,STAR_CORE]
 ])Object.assign(equipment[id],{life,repair});
+// Complete the seven fabric sets without renumbering existing clothes.
+family='衣服・履物';
+kit('top','leatherJacket','革のジャケット','874028','製革','jacket',{resist:25,walk:-3},[[LEATHER,3],[THREAD,1]],[NEEDLE]);
+kit('bottom','woolPants','毛織のズボン','914050','牧畜・織布','wool',{resist:16,walk:-1},[[BLANKET,2],[THREAD,1]],[NEEDLE]);
+kit('feet','linenShoes','麻の編み靴','cdac68','農耕・織布','braid',{walk:15},[[LINEN,1],[HEMP_YARN,1]],[NEEDLE]);
+kit('feet','woolShoes','毛織の短靴','b54c45','牧畜・織布','felt',{resist:14,walk:3},[[BLANKET,1],[THREAD,1]],[NEEDLE]);
+kit('feet','silkShoes','絹の沓','a067bd','養蚕','silk',{jump:16,walk:4},[[SILK,2],[THREAD,1]],[NEEDLE_CU]);
+
+// Each row pairs the three slots with their own condition limits.
+const apparelSets=[
+  ['獣皮',HIDE,   [age.hideVest,age.hideSkirt,age.moccasins],       [88,80,96]],
+  ['麻',LINEN,    [age.linenTunic,age.linenPants,age.linenShoes], [72,64,60]],
+  ['木綿',CLOTH,  [age.cottonShirt,age.cottonPants,age.clothShoes],[96,104,84]],
+  ['毛織',BLANKET,[age.woolJacket,age.woolPants,age.woolShoes],   [144,128,124]],
+  ['絹',SILK,     [age.silkRobe,age.silkPants,age.silkShoes],      [64,56,72]],
+  ['革',LEATHER,  [age.leatherJacket,age.leatherPants,age.boots], [208,192,240]],
+  ['天然ゴム',RUBBER,[age.diveShirt,age.divePants,age.flippers],  [152,136,112]]
+];
+apparelSets.forEach(([fabric,repair,ids,limits],order)=>{
+  ids.forEach((id,i)=>Object.assign(equipment[id],{fabric,order,repair,life:limits[i]}));
+});
+for(const [id,fabric,repair,life] of [
+  [age.sandals,'若葉',LEAF,32],[age.clogs,'木',WOOD,108],
+  [age.sabatons,'鋼',STEEL,360],[age.springBoots,'ばね鋼',SPRING_STEEL,224],
+  [age.sailor,'木綿',CLOTH,112],[age.navy,'木綿',CLOTH,100],[age.deck,'麻',LINEN,144],
+  [age.happi,'絹',SILK,92],[age.festival,'木綿',CLOTH,88],[age.tabi,'木綿',CLOTH,80],
+  [age.pilotJacket,'合成樹脂',RESIN,260],[age.pilotLeg,'合成樹脂',RESIN,232],
+  [age.orbit,'合成ゴム',SYNTH_RUBBER,288]
+])Object.assign(equipment[id],{fabric,repair,life});
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -1574,4 +1603,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

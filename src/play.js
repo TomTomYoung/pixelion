@@ -248,7 +248,8 @@ function move(dt,forward,right,up,fast,careful=false){
     else return false;
   }
   const p=player;
-  const wet=swimming();
+  // Measure only player movement after knockback and collision resolution.
+  const wet=swimming(),startX=p.x,startZ=p.z,walkingOnGround=p.grounded;
   const floor=get(Math.floor(p.x),Math.floor(p.y-.01),Math.floor(p.z));
   const standing=p.grounded&&!p.fly&&Math.abs(p.y-Math.round(p.y))<.001;
   if(standing&&floor===LIFT){p.vy=18;p.grounded=false;}
@@ -258,6 +259,8 @@ function move(dt,forward,right,up,fast,careful=false){
   const speed=(p.fly?8:wet?(mealActive('swim')?6:3)*kitMultiplier('swim'):4.75*kitMultiplier('walk')*(dashTime>0?1.65:mealActive('speed')?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
+  const startY=p.y;
+  let jump=false,swimVertical=false;
   if(p.fly){
     p.vy=up*7;
     // Star lamps carry a person around the islands. The ship takes over
@@ -272,10 +275,13 @@ function move(dt,forward,right,up,fast,careful=false){
     const open=get(Math.floor(p.x),top,Math.floor(p.z))===AIR;
     const water=get(Math.floor(p.x),top-1,Math.floor(p.z))===WATER;
     const drift=open&&water?top-.85-p.y:0;
+    swimVertical=!!up;
     p.vy=up>0?5:up<0?-6:Math.abs(drift)<.001?0:clamp(drift/dt,-2.5,2.5);
   }
   else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
-  else if(up>0 && p.grounded) p.vy=(floor===MAT?14:mealActive('jump')?11.5:8.4)*kitMultiplier('jump');
+  else if(up>0 && p.grounded){
+    jump=true;p.vy=(floor===MAT?14:mealActive('jump')?11.5:8.4)*kitMultiplier('jump');
+  }
   else p.vy=Math.max(-30,p.vy-23*dt);
   const y=p.y+p.vy*dt;
   p.grounded=false;
@@ -284,6 +290,10 @@ function move(dt,forward,right,up,fast,careful=false){
     if(p.vy<0){p.grounded=true;p.y=Math.round(p.y);}
     else if(p.vy>0) p.y=Math.floor(p.y+bodyHeight+1)-bodyHeight-.0001;
     p.vy=0;
+  }
+  if(!p.fly&&!free&&(walkingOnGround||wet||jump)){
+    const distance=Math.hypot(p.x-startX,p.z-startZ,swimVertical?p.y-startY:0);
+    wearTravel(distance,wet,jump&&p.vy>0&&p.y>startY);
   }
   if(p.y<BOTTOM){goHome();return true;}
   return false;
