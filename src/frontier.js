@@ -355,7 +355,7 @@ function saveFrontier(){
 function resetFrontier(){
   resetWater();resetFreight();circuit=null;
   hauling=null;
-  stumps.clear();crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
+  bobber=null;stumps.clear();crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
   loadWater(saved?.water);loadInterior(saved?.interior);loadLeisure(saved?.leisure);
@@ -531,9 +531,15 @@ function tickFrontier(dt){
   return {message,dirty};
 }
 function useNewTool(id,h){
-  if(id===nature.net){
+  if(id===ROD||id===NET||id===nature.net){
+    if(heldTool()!==id)return '使う道具をホットバーで選んでください';
+    if(id===ROD)return useRod();
+    if(id===NET){
+      const water=waterAim(3.5);
+      return water?catchFish(NET,water):'近くの水面に漁網を使おう';
+    }
     const bug=specimenTarget(h,true);
-    return bug?collectSample(bug):'花や水辺を飛ぶ虫を、4.5マス以内から狙います';
+    return bug?collectSample(bug,id):'花や水辺を飛ぶ虫を、4.5マス以内から狙います';
   }
   if(weapon(id))return swingWeapon(id,h);
   if(isGun(id))return fireGun(id);
@@ -557,18 +563,13 @@ function useNewTool(id,h){
     if(!free)inventory[HEMP]++;
     return free?'草地を耕しました':'草地を耕しました　麻 ＋1';
   }
-  if(id===ROD){
-    const water=raycast(eyePos(),look(player.yaw,player.pitch),reach,'fishing');
-    if(water?.id!==WATER)return '海や池の水面を狙おう';
-    return catchFish(id,water);
-  }
   return '';
 }
 function catchFish(id,water){
   const w=wetColumn(water.x,water.y,water.z);
   if(!w)return 'ここには地球の魚がいません';
   if(fishDelay>0)return '魚が戻るまで '+Math.ceil(fishDelay)+'秒';
-  const count=Math.min(waterCount(w),id===ROD?(inventory[NET]?3:2):1);
+  const count=Math.min(waterCount(w),id===ROD?2:id===NET?3:1);
   if(!count)return 'この漁場は休ませよう';
   changeShoal(w,count);
   const item=catchIds[waterLife(w).fish]||FISH;

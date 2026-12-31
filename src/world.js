@@ -169,8 +169,8 @@ const ROPE=product('rope','ロープ','deae62','rope',2,[[CORD,3]]),
   COTTON_YARN=product('cottonYarn','綿糸','f7ebcb','rope',4,[[COTTON,1]]),
   CLOTH=product('cloth','綿布','eae8d6','cloth',2,[[COTTON_YARN,3]]),
   SILK=product('silk','絹糸','ffdfed','rope',3,[[COCOON,1]]),
-  NET=product('net','漁網','699bab','net',1,[[HEMP_YARN,2],[WEB,1]]),
-  ROD=implement('rod','釣り竿','76d6e0','rod',[[BAMBOO,1],[HOOK,1],[HEMP_YARN,1]],'釣りで2尾。漁網を携帯すると3尾。Lで水域を調査'),
+  NET=product('net','漁網','699bab','net',1,[[HEMP_YARN,2],[WEB,1]],'手に持って近くの水に使うと最大3尾。船の漁にも使える'),
+  ROD=implement('rod','釣り竿','76d6e0','rod',[[BAMBOO,1],[HOOK,1],[HEMP_YARN,1]],'水面に投げ、浮きが沈んだらもう一度使って引く。最大2尾。Lで水域を調査'),
   BASKET=product('basket','竹籠','dfac6a','net',2,[[BAMBOO,1],[CORD,1]]),
   FISH_OIL=product('fishOil','魚油','daaa34','jar',2,[[FISH,1]],'', [SHELL_KNIFE]),
   HONEY=product('honey','蜂蜜','f8b730','jar',3,[[HIVE,1]]),
@@ -795,7 +795,8 @@ const resourceIds=Object.keys(sources).map(Number);
 
 const packedGoods=id=>forms[id]==='canister';
 const solid = id => !packedGoods(id)&&((id>0 && id<WATER) || (id>=IRON_ORE && id<=BLOSSOM_LAMP) || (id>=REEL && id<=STAR_LAMP)||!!(!screwParts[id]&&!gunRound(id)&&!shellRound(id)&&(id<CANVAS_FACE||id>CU_PIN&&!isDish(id)&&!isCookware(id)&&(!wearable(id)||id===LEATHER_COAT))&&forms[id]&&!isGear(id)&&!isArrow(id)));
-const isTool = id => (id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
+// A fishing net in an old save can still exist in the world and be picked up.
+const isTool = id => id===NET||(id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
 const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
 const collectible = id => processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;

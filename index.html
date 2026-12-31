@@ -70,7 +70,7 @@
   <div id="tip"></div>
   <div id="beltArea">
     <div id="itemName"><span id="itemTitle"></span><span id="toolAction" hidden></span></div>
-    <div class="line"><div id="belt" class="slots"></div><button id="bag" aria-label="持ち物と工作"><span data-icon="bag"></span><kbd>E</kbd></button></div>
+    <div class="line"><div id="belt" class="slots" aria-label="ホットバー"></div><button id="bag" aria-label="持ち物と工作"><span data-icon="bag"></span><kbd>E</kbd></button></div>
   </div>
   <div id="touch">
     <div id="stick"><div></div></div>
@@ -140,7 +140,8 @@
         <div class="guideGoal"><img id="sample" alt=""><div><b>星灯りを3つ置いて、空を飛ぼう</b>
           <p>水色の星晶石と木の幹を掘ると、星晶石と原木が手に入ります。かばんの「工作」で1個ずつ組み合わせ、星灯りを作って地面に置きましょう。</p></div></div>
         <p class="note"><b>生態系 v14</b>　M → 大陸地図 → 表示で「樹種別の自生地」「岩塊の分布」「生息域の分布」。花・果実・蔦・低木・苔に向けて R で採集、動物は R で観察。虫取り網で虫を狙って右クリック。かばんで素材を選ぶと共通素材にも加工できます。</p>
-        <p class="note"><b>ドパ最大の初期装備</b>　7 は虫取り網、8 は釣り竿。村の花壇で虫を捕まえたり、東の深海溝で釣りを試したりできます。地図の野外手帳に捕獲と観察を記録します。</p>
+        <p class="note"><b>インベントリ</b>　E でかばんを開き、アイテムを下のホットバーへドラッグ。枠を選んでからアイテムをタップしても移せます。1〜9 またはホイールで手に持ち、右クリックか「使う」で使用。収納箱や炉の側面にブロックを置くときは C を押しながら右クリック。</p>
+        <p class="note"><b>虫取りと釣り</b>　「ドパ最大で試す」の初回はかばんに虫取り網と釣り竿が入っています。網は虫を狙って振ります。釣り竿は水面に投げ、浮きが沈んだらもう一度使って引きます。捕獲や観察は大陸地図の野外手帳に記録します。</p>
         <p class="note"><b>大局＋局所</b>　「世界を選ぶ」で生成方式を切り替えます。M → 大陸地図 → 表示で村やダンジョンを探せます。自由建築なら同じ天体の入口へ直接移動できます。</p>
         <p class="note"><b>探索</b>　村人に R で話し、品物を交換できます。地下へは南の門から。魔物は視界に入ると図鑑に載り、R で追い払えます。赤い印は体当たりの予兆です。</p>
         <p class="note"><b>牧畜</b>　動物を狙い R か「世話」。猪・羊・牛は葉、狼は魚、馬・野鳥は小麦。餌を1回与えれば飼えます。3回与えても「家畜化」を選んで確定するまで猪や狼のままです。</p>
@@ -227,7 +228,12 @@
             <div id="kitList"></div>
           </div>
         </div>
-        <div id="items"></div><div id="craft"></div>
+        <div id="stockBar">
+          <span id="stackCount"></span>
+          <div id="pageNav"><button id="prevStock" aria-label="前のページ">‹</button><span id="pageLabel"></span><button id="nextStock" aria-label="次のページ">›</button></div>
+          <button id="stow">かばんに戻す</button>
+        </div>
+        <div id="items" aria-label="インベントリ"></div><div id="craft"></div>
       </div>
       <div id="furnace" class="page" hidden></div>
       <div id="artillery" class="page" hidden></div>
@@ -263,7 +269,7 @@
       </div>
     </div>
     <footer id="editFoot" hidden><small>変更はその場で反映されます</small><button id="finishEdit" class="primary">ゲームに戻る</button></footer>
-    <footer id="packFoot"><div id="packBelt" class="slots"></div><button class="primary" id="done">戻る</button></footer>
+    <footer id="packFoot"><div id="packBelt" class="slots" aria-label="ホットバー"></div><button class="primary" id="done">戻る</button></footer>
   </section>
 </div>
 <section id="buildStudio" hidden aria-label="建築">
@@ -351,6 +357,7 @@
 <script src="src/frontier-art.js"></script>
 <script src="src/food-art.js"></script>
 <script src="src/ui.js"></script>
+<script src="src/inventory-ui.js"></script>
 <script src="src/leisure-ui.js"></script>
 <script src="src/painting-ui.js"></script>
 <script src="src/furnace-ui.js"></script>

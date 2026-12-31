@@ -15,7 +15,7 @@ function waterGuide(add,note){
   }
   for(const [name,c] of found)note(fauna[name][0]+'　X '+c.x+'　Z '+c.z+'　水深'+c.depth);
   note('魚群は8×8マスの漁場ごとに回復します。近くに藻場を残すと稚魚が育ちます。');
-  note('釣り竿か槍で魚を獲ります。貝や藻は根元を狙って R。深いときは潜ります。干潮のアサリとカキは2個採れます。');
+  note('釣り竿は水面に投げ、浮きが沈んだらもう一度使って引きます。漁網は近くの水に使えます。貝や藻は根元を狙って R。深いときは潜ります。干潮のアサリとカキは2個採れます。');
   note('定置網・生け簀・養殖棚・養殖縄は水面に置きます。種苗を持って R、魚には養魚飼料を追加。漁網を持って R で育成を中止できます。');
 }
 function drawFish(g,t,kind,pos,yaw,k){
@@ -119,5 +119,31 @@ function shoals(g,t,eye){
       if(wet(-.53)&&wet(0)&&wet(.38))drawFish(g,t+i,life.fish,[u,h,v],-a-Math.PI/2,
         (band?1.02:life.fish==='tuna'?1.24:life.fish==='sardine'?.59:.79)*(1-i*.055));
     }
+  }
+}
+
+// A ribbon hanging from the rod to a bobber at a fixed world coordinate.
+// Its endpoints follow the hand and the local surface, not the aim cursor.
+function drawRodLine(g,t,cam){
+  if(!bobber||heldTool()!==ROD)return;
+  const hit=rodReady(),{x,y,z}=bobber,angle=player.yaw;
+  const tip=[x+.5,y+1+(hit?-.19:.07)+.047*Math.sin(t*(hit?23:4)),z+.5];
+  const side=[Math.cos(angle),0,Math.sin(angle)],front=look(angle,player.pitch);
+  const start=eyePos().map((v,i)=>v+side[i]*.32+front[i]*.59-(i===1?(cam.showAvatar ? .2 : .14):0));
+  const tone=rgb('#f3e7bc');
+  function path(u){
+    return tip.map((v,i)=>mix(start[i],v,u)-(i===1?u*(1-u)*(hit ? .12 : .78):0));
+  }
+  for(let n=0;n<16;n++){
+    const a=path(n/16),b=path((n+1)/16);
+    const edge=(p,s)=>p.map((v,i)=>v+side[i]*.012*s);
+    const points=[edge(a,-1),edge(a,1),edge(b,1),edge(b,-1)];
+    g.quad(points,flat,tone);g.quad(points.reverse(),flat,tone);
+  }
+  g.cuboid(...tip,.18,.18,.18,'#f44030');
+  g.cuboid(tip[0],tip[1]+.127,tip[2],.12,.094,.12,'#fffdd3');
+  if(hit)for(let i=0;i<8;i++){
+    const u=t*4+i*TAU/8;
+    g.cuboid(tip[0]+.28*Math.sin(u),y+1.04+.11*Math.abs(Math.sin(u*3)),tip[2]+.28*Math.cos(u),.055,.074,.055,'#d8fafa');
   }
 }

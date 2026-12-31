@@ -61,10 +61,10 @@ function specimenTarget(hit,onlyBugs=false){
   }
   return best;
 }
-function sampleCommand(a){return a.animal?'観察':a.bug?heldTool()===nature.net?'捕まえる':'観察':'採集';}
-function collectSample(a){
+function sampleCommand(a){return a.animal||a.bug?'観察':'採集';}
+function collectSample(a,tool=AIR){
   if(a.animal){field.observed.add(a.animal.i);return a.animal.name+'　'+a.zone+'で観察　'+field.observed.size+' / '+wildAnimals.length;}
-  if(a.bug&&heldTool()!==nature.net)return materials[a.id][0]+'　虫取り網を持つと捕獲できます';
+  if(a.bug&&(tool!==nature.net||heldTool()!==nature.net))return materials[a.id][0]+'　虫取り網を手に持って使うと捕獲できます';
   if(field.rest.has(a.key)||!field.patches.includes(a))return '採集済みです';
   if(!free&&!stockRoom(inventory,a.id))return '持ち物がいっぱいです';
   if(a.bug)field.seen.add(a.id);

@@ -238,10 +238,10 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('738 items in 38 groups, with 557 blocks, 40 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('738 items in 38 groups, with 557 blocks (including legacy nets), 41 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,38);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,738);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,40);
+  assert.equal(ids.length,738);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,41);
   assert.deepEqual(ids,itemIds);
   assert.equal(recipes.length,524);
   assert.equal(ids.filter(isArrow).length,14);
@@ -919,7 +919,10 @@ testGame('Hunting, fishing, bellows, electricity, transfers and resource protect
   const a=herd[0];hunt(a,5);assert(inventory[BONE]&&inventory[HIDE]&&inventory[SINEW]&&inventory[ANTLER]);assert(a.gone);
   free=true;hunt(herd[1],5);assert(!inventory[TUSK]);free=false;
   Object.assign(player,{x:64.5,y:45,z:88.5,pitch:-.5});
-  setBlock(64,45,86,WATER);useNewTool(ROD,null);assert.equal(inventory[FISH],2);useNewTool(ROD,null);assert.equal(inventory[FISH],2);
+  setBlock(64,45,86,WATER);inventory[ROD]=1;equip(ROD);
+  useNewTool(ROD,null);assert.equal(inventory[FISH],0);assert(bobber);
+  tickRod(bobber.wait+.05);useNewTool(ROD,null);assert.equal(inventory[FISH],2);
+  useNewTool(ROD,null);assert.equal(inventory[FISH],2);
   setBlock(64,45,86,WIND);setBlock(65,45,86,SENSOR);assert.equal(deviceLights().length,0);
   for(const x of [64,65])details.claim(details.points,gridKey(3,[x,46,86]),'copper',loose);
   details.claim(details.edges,gridKey(0,[64,46,86]),'copper',loose);
@@ -3653,7 +3656,7 @@ testGame('Water: harvesting one school leaves distant schools intact, persists a
   assert(!waterLife(wetColumn(65,45,88)).fish);
 });
 
-testGame('Fishery: species, rod, carried net, spear stock, ebb-tide doubles shellfish and hand harvest saves',()=>{
+testGame('Fishery: species, cast net, spear stock, ebb-tide doubles shellfish and hand harvest saves',()=>{
   let w;
   for(let x=1;x<140&&!w;x++)for(let z=1;z<140&&!w;z++){
     const h=wetColumn(x,-1,z);
@@ -3663,7 +3666,7 @@ testGame('Fishery: species, rod, carried net, spear stock, ebb-tide doubles shel
   const a=bottomCatch();assert.equal(a.id,catchIds.clam);harvestBed(a);
   assert.equal(inventory[catchIds.clam],2);assert(!bottomCatch());
   const id=catchIds[waterLife(w).fish];inventory[NET]=1;
-  useNewTool(ROD);assert.equal(inventory[id],3);assert.equal(waterCount(w),5);
+  equip(NET);useNewTool(NET);assert.equal(inventory[id],3);assert.equal(waterCount(w),5);
   assert(storeGame());restoreGame();assert.equal(fishDelay,4);assert.equal(waterCount(w),5);assert(!bottomCatch());
   fishDelay=0;catchFish(SPEAR,w);assert.equal(inventory[id],4);assert.equal(waterCount(w),4);
   tickNature(101);assert.equal(bottomCatch().id,catchIds.clam);
@@ -4230,6 +4233,7 @@ testGame('Wilds: the volcanic crater holds water, the trench supports rod fishin
   const w=wetColumn(x,-1,z);assert.equal(w.zone,'trench');assert(w.depth>=60);
   Object.assign(player,{x:x+.5,y:-.8,z:z+.5,pitch:-1.4,grounded:false});assert(swimming());
   const item=catchIds[waterLife(w).fish];belt[0]=ROD;inventory[ROD]=1;
+  useNewTool(ROD,aim());assert(bobber);tickRod(bobber.wait+.1);
   assert(useNewTool(ROD,aim()).includes(materials[item][0]));assert.equal(inventory[item],2);
   assert.equal(waterCount(w),6);
   for(let n=0;n<550;n++)move(1/60,0,0,-1,false);
@@ -4277,4 +4281,42 @@ testGame('Wilds: an automatic logger saves its species parcel and grows the same
   assert(storeGame());restoreGame(world);
   assert.equal(devices.get(key).parcel,s.type.log);
   growStumps(61);assert.equal(get(t.x,t.y,t.z),s.type.log);
+});
+
+testGame('Inventory: migrate eight slots, swap and stow bindings, number nine persists without copying stock',()=>{
+  assert(storeGame());
+  const data=JSON.parse(localStorage.getItem(worldKey()));
+  data.belt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,nature.net,ROD];
+  data.chosen=7;data.inventory[nature.net]=1;data.inventory[ROD]=1;
+  localStorage.setItem(worldKey(),JSON.stringify(data));restoreGame();
+  assert(loaded);assert.equal(belt.length,9);assert.equal(belt[8],AIR);
+  assert.equal(chosen,7);assert.equal(heldTool(),ROD);
+  assert.equal(slotIndex(9),0);assert.equal(slotIndex(-1),8);
+  const before=inventory.slice();
+  assert(bindSlot(ROD,1));assert.equal(belt[7],WOOD);assert.equal(belt[1],ROD);
+  assert(swapSlots(8,1));assert.equal(belt[1],AIR);chosen=8;
+  assert(!bindSlot(NET,0));assert(!bindSlot(nature.net,-1));assert(!bindSlot(ROD,9));
+  assert(!inBackpack(ROD));assert(bindSlot(AIR,6));assert(inBackpack(nature.net));
+  assert.equal(belt.filter(i=>i===ROD).length,1);
+  assert(storeGame());restoreGame();assert.equal(chosen,8);assert.equal(heldTool(),ROD);
+  assert(inBackpack(nature.net));assert.deepEqual(inventory,before);
+});
+
+testGame('Inventory: using a rod requires a real held item, a bite and an unbroken line',()=>{
+  Object.assign(player,{x:64.5,y:45,z:88.5,pitch:-.5});
+  setBlock(64,45,86,WATER);
+  inventory[nature.net]=inventory[NET]=inventory[ROD]=1;
+  assert(!bobber);useNewTool(ROD);assert(!bobber);
+  equip(ROD);useNewTool(ROD);assert(bobber);assert.equal(inventory[FISH],0);
+  useNewTool(ROD);assert(!bobber);assert.equal(inventory[FISH],0);
+  useNewTool(ROD);tickRod(bobber.wait+3);assert(!rodReady());assert.equal(inventory[FISH],0);
+  equip(nature.net);tickRod(.01);assert(!bobber);
+  equip(ROD);useNewTool(ROD);assert(bobber);
+  setBlock(64,45,86,ROCK);tickRod(.01);assert(!bobber);
+  setBlock(64,45,86,WATER);useNewTool(ROD);assert(bobber);
+  tickRod(bobber.wait+.2);assert(rodReady());
+  useNewTool(ROD);assert(!bobber);assert.equal(inventory[FISH],2);
+  assert.equal(inventory[ROD],1);assert.equal(inventory[NET],1);
+  fishDelay=0;useNewTool(ROD);assert(bobber);assert(storeGame());restoreGame();
+  assert(!bobber);assert.equal(inventory[FISH],2);
 });

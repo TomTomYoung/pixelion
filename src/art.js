@@ -653,7 +653,14 @@ function paintTool(id,rect){
   const set=(x,y,c)=>{if(pixels[y]&&x>=0&&x<16)pixels[y][x]=c;};
   const ink='#192436',wood='#a14a23',gold='#ffc74a',light='#fff7bd',
     metal='#7199ac',silver='#e6fbff',steel='#405377';
-  if(equipment[id])kitArt(id,set);
+  if(id===NET){
+    for(let x=1;x<=14;x++)for(let y=2;y<=13;y++){
+      if(y===2||y===13)set(x,y,y===2?'#ecc185':'#526777');
+      else if(x===1||x===14||(x+y)%4===1||(x-y+16)%4===1)set(x,y,'#8ed0d7');
+    }
+    for(const x of [1,6,11])for(let i=0;i<3;i++)set(x+i,1,'#ff8150');
+  }
+  else if(equipment[id])kitArt(id,set);
   else if(isGear(id)||isArrow(id)){equipmentArt(id,set);
   }else if(id===SUSHI_BELL){
     for(let y=2;y<=13;y++)for(let x=2;x<=13;x++){

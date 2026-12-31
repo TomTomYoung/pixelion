@@ -51,7 +51,7 @@ miningMaterials[CHOPPER].push(...nature.leaves);
 for(const id of [AXE,STONE_AXE,POLISHED,BRONZE_AXE])miningMaterials[id].push(...treeIds,...boardIds);
 miningMaterials[STONE_PICK]=miningMaterials[STEEL_PICK]=miningMaterials[PICK];
 const toolHint={...ageHelp,
-  [nature.net]:'飛ぶ虫を4.5マス以内で狙う',
+  [nature.net]:'虫を狙って網を振る', [NET]:'近くの水に網を投げる', [ROD]:'水面に投げる',
   [SUSHI_BELL]:'寿司を呼ぶ（12マス）', [CHILLER]:'豆腐を冷やす（6マス）',
   [HAMMER]:'足場の端を狙う', [PICK]:'岩や鉱石を狙う', [AXE]:'原木を狙う',
   [SPADE]:'草地・土・砂を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'

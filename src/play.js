@@ -29,7 +29,28 @@ function initialWorld(){
 const radius=.305, bodyHeight=1.77, reach=6.5;
 const player={...spawn,vy:0,grounded:true,fly:false};
 const inventory=Array(materials.length).fill(0);
-const belt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT];
+// Items live in inventory only. Hotbar bindings point to those stacks.
+const defaultBelt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,AIR,AIR,AIR];
+const belt=defaultBelt.slice();
+const slotIndex=i=>(i%belt.length+belt.length)%belt.length;
+function canBind(id){
+  return collectible(id)&&!packedGoods(id)&&!shellRound(id)&&!gunRound(id)&&!isArrow(id)&&(free||inventory[id]>0);
+}
+function bindSlot(id,slot){
+  if(!Number.isInteger(slot)||slot<0||slot>=belt.length)return false;
+  if(id!==AIR&&!canBind(id))return false;
+  const other=id===AIR?-1:belt.indexOf(id);
+  if(other>=0)belt[other]=belt[slot];
+  belt[slot]=id;
+  return true;
+}
+function swapSlots(a,b){
+  if(![a,b].every(i=>Number.isInteger(i)&&i>=0&&i<belt.length))return false;
+  [belt[a],belt[b]]=[belt[b],belt[a]];
+  return true;
+}
+function vacantSlot(){return belt.findIndex(id=>id===AIR||!free&&!inventory[id]);}
+function inBackpack(id){return inventory[id]>0&&!belt.includes(id);}
 let chosen=0,day=.051,free=false,earned=false;
 let settings={audio:true,music:true,musicVolume:35,spread:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false,frontView:false};
 const changes=new Map(),lights=new Map(),litBlocks=new Map(),chests=new Map();
@@ -86,7 +107,7 @@ function restoreGame(world=currentWorld){
   if(typeof movingTimber!=='undefined')movingTimber.clear();
   sailing=null;berths.length=0;resetVessel();lastBoom=null;currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
-  belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);
+  belt.splice(0,belt.length,...defaultBelt);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);loadOutfits(null);
   generate(world);resetExpedition();loadField();
@@ -94,7 +115,7 @@ function restoreGame(world=currentWorld){
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
   try { save=JSON.parse(localStorage.getItem(worldKey())); } catch {saveOK=false;}
-  if(!save || (world&&(!validWorld(save.world)||worldKey(save.world)!==worldKey())) || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || save.belt?.length!==8){
+  if(!save || (world&&(!validWorld(save.world)||worldKey(save.world)!==worldKey())) || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || !Array.isArray(save.belt)||![8,belt.length].includes(save.belt.length)){
     loadFood(null);loadFrontier(null);return;
   }
   for(const [key,t] of save.changes){
@@ -120,9 +141,12 @@ function restoreGame(world=currentWorld){
   }
   loadLimits(save.limits);loadExpedition(save.exploration);loadField(save.field);
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
-  belt.forEach((_,i)=>belt[i]=collectible(save.belt[i]|0)?save.belt[i]|0:GRASS);
+  belt.forEach((_,i)=>{
+    const item=save.belt[i]|0;
+    belt[i]=collectible(item)&&!belt.slice(0,i).includes(item)?item:AIR;
+  });
   loadOutfits(save.outfits);
-  chosen=clamp(save.chosen|0,0,7);
+  chosen=clamp(save.chosen|0,0,save.belt.length-1);
 
   earned=!!save.earned;
   Object.assign(player,save.player);
@@ -312,7 +336,7 @@ function place(hit) {
 function installBlock(cell,t,trim=null,skin=null) {
   const [x,y,z]=cell;
   if(y>BOTTOM&&crops.has(index(x,y-1,z)))return '先に作物を収穫してください';
-  if(!solid(t))return '設置できない素材です';
+  if(!solid(t)||isTool(t))return '設置できない素材です';
   if(!inside(x,y,z))return '島の外には置けません';
   if(!free && !inventory[t])return materials[t][0]+'がありません';
   if(overlaps(x,y,z) || solid(get(x,y,z)))return '少し離れてください';

@@ -82,7 +82,7 @@ function tickWaters(dt){
   }
 }
 function loadWaters(rows){
-  wetCache=null;waterStocks.clear();
+  bobber=null;wetCache=null;waterStocks.clear();
   if(!Array.isArray(rows))return;
   for(const r of rows){
     if(!r||![r.x,r.y,r.z,r.count].every(Number.isInteger)||r.count<0||r.count>=8)continue;
@@ -226,4 +226,44 @@ function loadFishery(rows){
     }else if(valid(spawn,id)){d.spawnId=spawn;d.fed=fed===true&&id===FISH_PEN;}
     if((d.spawnId||id===TRAP_NET)&&Number.isFinite(grow))d.grow=clamp(grow,0,farmPeriod(id)-.001);
   }
+}
+
+// Casting does not reserve fish. Revalidate the line and water at retrieval
+// before debiting the same stock used by fish farms, nets and fishing boats.
+let bobber=null;
+function rodReady(){
+  return bobber&&bobber.age>=bobber.wait&&bobber.age<bobber.wait+2.5;
+}
+function lineIntact(){
+  if(!bobber||heldTool()!==ROD||vessel?.flying||sailing)return false;
+  const {x,y,z}=bobber,eye=eyePos(),p=[x+.5,y+1.04,z+.5];
+  return waterWell(x,y,z)&&get(x,y+1,z)===AIR&&
+    Math.hypot(...p.map((v,i)=>v-eye[i]))<=20&&clearSight(eye,p);
+}
+function useRod(){
+  if(heldTool()!==ROD)return '釣り竿を手に持ってください';
+  if(bobber){
+    const a=bobber,hooked=lineIntact()&&rodReady();
+    bobber=null;
+    return hooked?catchFish(ROD,a):'糸を巻き取りました';
+  }
+  if(fishDelay>0)return '次の一投まで '+Math.ceil(fishDelay)+'秒';
+  const w=waterAim(16);
+  if(!w||get(w.x,w.top+1,w.z)!==AIR)return '開けた水面に照準を合わせてください';
+  if(!waterCount(w))return 'この漁場は休ませよう';
+  bobber={x:w.x,y:w.top,z:w.z,age:0,wait:1.8+Math.random()*2.2};
+  if(!lineIntact()){bobber=null;return '水面まで糸が届きません';}
+  return '浮きが沈んだら、もう一度使って引こう';
+}
+function tickRod(dt){
+  if(!bobber)return '';
+  if(!lineIntact()){bobber=null;return '糸を巻き取りました';}
+  const before=rodReady();
+  bobber.age+=dt;
+  if(!before&&rodReady())return 'ヒット！　今すぐ引く';
+  if(bobber.age>=bobber.wait+2.5){
+    bobber.age=0;bobber.wait=2+Math.random()*2;
+    return '逃げられた…　次の当たりを待とう';
+  }
+  return '';
 }
