@@ -106,11 +106,11 @@ function effectContext(){
   return ctx;
 }
 function syncEffects(){
-  if(!settings.audio||!settings.soundVolume)stopAmbience();
+  if(!settings.audio||!settings.soundVolume){stopAmbience();stopCreatures();}
   if(effectsGain)effectsGain.gain.setTargetAtTime(settings.audio?settings.soundVolume/100:0,audioContext.currentTime,.008);
 }
 function quietWorld(){
-  stopAmbience();
+  stopAmbience();stopCreatures();
   for(const source of worldVoices)source.stop();
   worldVoices.clear();
   soundTravel=0;shoreWait=0;strokeWait=0;

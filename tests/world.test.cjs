@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -5490,4 +5490,123 @@ testGame('Ambience: storms roll at intervals, clear weather cancels pending thun
   settings.audio=false;syncEffects();quietWorld();
   assert.equal(ambience,null);assert.equal(stops.length,4);
   assert(starts.every(s=>stops.includes(s)));
+});
+testGame('Creature audio: livestock, wildlife, food walkers and all 50 monsters have playable voices and gaits',()=>{
+  const all=[...gameSpecies.map((_,species)=>({species})),...wildAnimals.map(animal=>({animal})),
+    ...bestiary.map((beast,species)=>({beast,species})),...foodActors];
+  const timbres=new Set(),samples=new Set();
+  const ctx={createBuffer:(c,n,r)=>{
+    assert.equal(c,1);assert.equal(r,24000);assert(n>0&&n<=2*r);
+    const data=new Float32Array(n);return {getChannelData:()=>data};
+  }};
+  for(const a of all){
+    const p=creatureTimbreFor(a);
+    assert(p&&p.range>0&&p.level>0&&p.weight>0);
+    const pitch=creaturePitch(a,p);
+    assert(pitch>.4&&pitch<2);
+    if(a.beast)timbres.add(p.call+'/'+pitch);
+    for(const name of [p.call,p.gait]){
+      if(samples.has(name))continue;
+      samples.add(name);
+      const buffer=creatureSample(ctx,name);
+      assert.equal(creatureSample(ctx,name),buffer);
+      const data=buffer.getChannelData(0);
+      assert(data.every(x=>Number.isFinite(x)&&Math.abs(x)<=1),name);
+      assert(data.some(x=>Math.abs(x)>.75),name);
+      assert(Math.abs(data[0])<.001&&Math.abs(data.at(-1))<.01,name);
+    }
+  }
+  assert.equal(timbres.size,50);
+  assert.equal(creatureTimbreFor({role:1}),undefined);
+  assert.equal(creatureTimbreFor({beast:bestiary[10]}).gait,'flap');
+  assert.equal(creatureTimbreFor({beast:bestiary[30]}).gait,'drift');
+  assert(creaturePitch({growth:20},stockTimbres[2])>creaturePitch({growth:0},stockTimbres[2]));
+});
+testGame('Creature audio: stereo follows view heading, depth, height, walls, open gates and water',()=>{
+  const ear=[62.5,46.5,90.5];
+  const listen=(x,z,yaw=0,y=0,wet=false)=>creatureMix(ear,yaw,[ear[0]+x,ear[1]+y,ear[2]+z],20,wet);
+  const right=listen(4,0),left=listen(-4,0),front=listen(0,-4),rear=listen(0,4);
+  assert(right.pan>.9&&left.pan<-.9&&left.level===right.level);
+  assert(listen(4,0,Math.PI).pan<-.9&&Math.abs(listen(4,0,Math.PI/2).pan)<.001);
+  assert(front.pan===0&&rear.pan===0&&rear.level<front.level&&rear.cutoff<front.cutoff);
+  assert(listen(0,-2).level>front.level&&front.level>listen(0,-15).level);
+  assert.equal(listen(0,-20).level,0);
+  assert(listen(4,0,0,9).level<right.level);
+  assert.equal(listen(0,0).pan,0);assert.equal(listen(0,0).level,1);
+  assert(listen(4,0,0,0,true).cutoff<right.cutoff);
+  setBlock(64,46,90,ROCK);
+  const wall=listen(4,0);
+  assert(wall.level<right.level*.5&&wall.cutoff<right.cutoff&&wall.pan===right.pan);
+  setBlock(64,46,90,AIR);
+  const panel=gridKey(0,[64,46,90]);
+  details.attach(panel,panelKit('board'),loose);
+  assert.equal(listen(4,0).level,wall.level);
+  details.panels.get(panel).pass.person=true;
+  assert.deepEqual(listen(4,0),right);
+});
+testGame('Creature audio: walking follows real strides, not waiting, blocked movement, respawns or sleep',()=>{
+  herd.length=foodActors.length=0;
+  Object.assign(player,{x:62.5,y:45,z:90.5});
+  for(let x=62;x<=70;x++)setBlock(x,44,90,WOOD);
+  const a=stockAnimal(7,[65,45,90],{bond:1});
+  herd.push(a);
+  const events=[],record=(actor,p,step)=>events.push(step?p.gait:p.call);
+  const advance=n=>{for(let i=0;i<n;i++){tickHerd(1/60);creatureEvents(1/60,record);}};
+  advance(8*60);assert.deepEqual(events,['neigh']);
+  events.length=0;a.to=[66,45,90];advance(46);
+  assert.equal(a.x,66.5);assert.deepEqual(events,['hoof','hoof']);
+  a.to=[67,45,90];setBlock(67,45,90,ROCK);advance(15);
+  assert.equal(events.length,2);
+  positionFood(a,[64,45,90]);advance(1);assert.equal(events.length,2);
+  a.sleeping=true;advance(1500);assert.equal(events.length,2);assert.equal(creatureTracks.size,0);
+  a.sleeping=false;a.gone=12;advance(60);assert.equal(creatureTracks.size,0);
+  positionFood(a,[104,45,90]);a.gone=0;advance(60);assert.equal(creatureTracks.size,0);
+  quietWorld();assert.equal(creatureTime,0);
+});
+testGame('Creature audio: nearby calls win in a crowd and alert transitions do not repeat each frame',()=>{
+  herd.length=foodActors.length=0;
+  Object.assign(player,{x:62.5,y:45,z:90.5});
+  const far=stockAnimal(3,[72,45,90]),near=stockAnimal(3,[64,45,90]);
+  herd.push(far,near);
+  const heard=[],listen=(a,p,step)=>heard.push([a,p.call,step]);
+  creatureEvents(.05,listen);
+  for(const state of creatureTracks.values())state.callAt=0;
+  creatureEvents(.05,listen);
+  assert.deepEqual(heard,[[near,'moo',false]]);
+  quietWorld();herd.length=0;
+  const visitor={role:1},a={beast:bestiary[35],wind:.5,phase:0};
+  positionFood(a,[64,45,90]);positionFood(visitor,[65,45,90]);expedition.active.push(visitor,a);
+  for(let i=0;i<75;i++)creatureEvents(1/60,listen);
+  assert.deepEqual(heard.slice(1),[[a,'boulder',false]]);
+  assert.equal(creatureTracks.size,1);
+  a.gone=true;creatureEvents(.05,listen);
+  assert.equal(creatureTracks.size,0);
+});
+testGame('Creature audio: spawned dungeon residents and field walkers use the same actors as the renderer',()=>{
+  restoreGame({version:14,seed:173,span:32,density:100});
+  const s=planet.exploration.places.find(s=>s.group==='dungeon');
+  Object.assign(player,{x:s.x+.5,y:s.y-9,z:s.z+.5});
+  tickExpedition(.1);creatureEvents(.1,()=>{});
+  const residents=expedition.active.filter(a=>a.beast&&foodDistance(a)<10);
+  assert(residents.length>=2);
+  for(const a of residents)assert.equal(creatureTracks.get(a).profile,beastTimbres[a.beast.form]);
+  for(const anchor of planet.wild.anchors){
+    Object.assign(player,{x:anchor.x+.5,y:anchor.y+1,z:anchor.z+.5});tickField(.05);
+    if(field.walkers.some(a=>foodDistance(a)<8))break;
+  }
+  creatureEvents(.05,()=>{});
+  assert(field.walkers.some(a=>creatureTracks.has(a)));
+  for(const a of residents)assert(!creatureTracks.has(a));
+});
+testGame('Creature audio: a fast follower finishing a single step has one landing',()=>{
+  herd.length=foodActors.length=0;
+  Object.assign(player,{x:62.5,y:45,z:90.5});
+  for(let x=62;x<=66;x++)setBlock(x,44,90,WOOD);
+  const horse=stockAnimal(7,[65,45,90],{bond:1,order:'follow'});
+  horse.to=[64,45,90];herd.push(horse);
+  const steps=[],record=(a,p,step)=>{if(step)steps.push(p.gait);};
+  creatureEvents(.05,record);
+  for(let i=0;i<4;i++){tickHerd(.05);creatureEvents(.05,record);}
+  assert.equal(horse.x,64.5);assert(horse.phase<Math.PI);
+  assert.deepEqual(steps,['hoof']);
 });
