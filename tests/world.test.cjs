@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -4319,4 +4319,114 @@ testGame('Inventory: using a rod requires a real held item, a bite and an unbrok
   assert.equal(inventory[ROD],1);assert.equal(inventory[NET],1);
   fishDelay=0;useNewTool(ROD);assert(bobber);assert(storeGame());restoreGame();
   assert(!bobber);assert.equal(inventory[FISH],2);
+});
+
+testGame('Hand work: fit, grade and head material govern both first stroke time and wear',()=>{
+  for(const [tool,wrong,target] of [[AXE,PICK,LOG],[PICK,AXE,ROCK],[SPADE,AXE,SAND],[HOE,PICK,LEAF],
+    [HORN_PICK,STONE_PICK,MUD],[BRONZE_AXE,HOE,WOOD],[STEEL_PICK,CHOPPER,OBSIDIAN]]){
+    const a=workCost(tool,target),b=workCost(wrong,target);
+    assert(a.fit&&!b.fit);assert(a.ms>0&&a.ms<b.ms&&a.ms<workCost(AIR,target).ms);
+    assert(a.wear>0&&a.wear<b.wear);
+    assert.equal(workCost(AIR,target).wear,0);
+  }
+  for(const m of [ROCK,IRON_ORE,OBSIDIAN]){
+    assert(workCost(STEEL_PICK,m).ms<workCost(PICK,m).ms);
+    assert(workCost(PICK,m).ms<workCost(STONE_PICK,m).ms);
+    assert(workCost(STEEL_PICK,m).wear<workCost(PICK,m).wear);
+    assert(workCost(PICK,m).wear<workCost(STONE_PICK,m).wear);
+  }
+  assert(workCost(SPADE,MUD).ms>workCost(SPADE,SAND).ms);
+  assert(workCost(SPADE,MUD).wear>workCost(SPADE,SAND).wear);
+  for(const [tool,ids] of [[AXE,treeIds],[AXE,boardIds],[PICK,rockIds]]){
+    const costs=ids.map(id=>workCost(tool,id));
+    assert(costs.every(c=>c.fit));assert(new Set(costs.map(c=>c.ms)).size>=3);
+    assert(new Set(costs.map(c=>c.wear)).size>=2);
+  }
+  for(const id of Object.keys(workTools).map(Number)){
+    assert(isTool(id)&&!solid(id));assert(recipes.some(r=>r[0]===id));
+  }
+});
+testGame('Hand work: single blocks pay only on success, mixing materials sums costs, breaks stop at one copy',()=>{
+  Object.assign(player,{y:43,x:60.5,z:80.5,yaw:0,pitch:0});
+  inventory[PICK]=2;equip(PICK);
+  for(const [i,id] of [ROCK,IRON_ORE,OBSIDIAN].entries())setBlock(60,44,79-i,id);
+  const h=aim(),plan=planTool(h),max=workTools[PICK].life;
+  assert.equal(plan.cells.length,3);
+  assert.equal(plan.ms,plan.targets.reduce((s,id)=>s+workCost(PICK,id).ms,0));
+  assert.equal(plan.wear,plan.targets.reduce((s,id)=>s+workCost(PICK,id).wear,0));
+  assert.equal(toolLife(PICK),max);
+  setBlock(60,44,78,ROCK);
+  assert(!sameWork(plan,planTool(h)));
+  assert.equal(workCell(AXE,h),null);
+  assert.equal(workCell(PICK,{...h,id:GRASS}),null);
+  assert.equal(toolLife(PICK),max);
+  const cost=workCost(PICK,ROCK).wear;
+  wearHeld(PICK,max-cost-1);
+  const last=planTool(h);
+  assert(last.breaks);assert.equal(last.cells.length,2);
+  const out=applyTool(h);
+  assert(out.broken);assert.equal(out.changed.length,2);
+  assert.equal(get(60,44,77),OBSIDIAN);assert.equal(inventory[PICK],1);
+  assert.equal(toolLife(PICK),max);
+  wearHeld(PICK,max-1);
+  assert(workCell(PICK,aim()).broken);
+  assert.equal(heldTool(),0);assert.equal(inventory[PICK],0);assert.equal(belt[chosen],AIR);
+  assert.equal(workCell(PICK,h),null);
+});
+testGame('Hand work: hoe only tills unoccupied grass in reach, empty and free actions never pay',()=>{
+  const h={x:64,y:25,z:88,id:GRASS},cell=[64,25,88];
+  inventory[HOE]=1;equip(HOE);
+  const max=toolLife(HOE);
+  setBlock(64,26,88,ROCK);
+  assert(!applyTool(h).changed.length);
+  setBlock(64,26,88,AIR);
+  const edge=boxSlots(cell).edges[0];
+  assert.equal(details.claim(details.edges,edge,'wood',cellParent(cell)),'');
+  assert(!applyTool(h).changed.length);details.removeCell(cell);
+  assert.equal(toolLife(HOE),max);
+  assert.equal(applyTool(h).changed.length,1);
+  assert.equal(get(...cell),SOIL);assert.equal(inventory[HEMP],1);
+  const left=max-workCost(HOE,GRASS,true).wear;
+  assert(!applyTool(h).changed.length);assert.equal(toolLife(HOE),left);
+  setBlock(...cell,GRASS);free=true;
+  assert.equal(planTool(h).ms,0);assert.equal(applyTool(h).changed.length,1);
+  assert.equal(toolLife(HOE),left);assert.equal(inventory[HEMP],1);
+  equip(SPADE);assert.equal(applyTool(h).changed.length>0,true);assert.equal(inventory[SPADE],0);
+});
+testGame('Hand work: partial copies survive hotbar, box, conveyor, save, old save and recipe consumption',()=>{
+  const box=index(65,41,88),line=index(64,41,88);
+  setBlock(65,41,88,CHEST);setBlock(64,41,88,CONVEYOR);
+  inventory[STONE_AXE]=2;equip(STONE_AXE);
+  const max=toolLife(STONE_AXE);
+  wearHeld(STONE_AXE,7);
+  assert(swapSlots(0,8));chosen=8;assert.equal(toolLife(heldTool()),max-7);
+  assert(loadParcel(devices.get(line),STONE_AXE));
+  assert.equal(toolLife(STONE_AXE),max);
+  wearHeld(STONE_AXE,4);assert(storeGame());restoreGame();
+  const d=devices.get(line);assert(sendParcel(d));clearParcel(d);
+  assert.equal(toolLife(STONE_AXE,chests.get(box)),max-7);
+  assert.equal(transferStack(box,STONE_AXE,true,true),1);
+  assert(storeGame());restoreGame();
+  assert.equal(transferStack(box,STONE_AXE,false,true),2);assert.equal(toolLife(STONE_AXE),max-7);
+  inventory[SAND]=1;assert(make(recipes.find(r=>r[0]===POLISHED)));
+  assert.equal(toolLife(STONE_AXE),max-4);assert.equal(toolLife(POLISHED),workTools[POLISHED].life);
+  assert(storeGame());const data=JSON.parse(localStorage.getItem(worldKey()));
+  delete data.wear;localStorage.setItem(worldKey(),JSON.stringify(data));restoreGame();
+  assert.equal(toolLife(STONE_AXE),max);
+  loadWear(inventory,[[STONE_AXE,[0,-1,max+1]],[AXE,[2]],[WOOD,[1]],null]);
+  assert.equal(toolLife(STONE_AXE),max);assert.equal(toolLife(AXE),0);
+});
+testGame('Hand work: installed tools retain their condition when removed from automatic stations',()=>{
+  setBlock(60,44,80,ASSEMBLER);setBlock(62,44,80,FORGE);
+  const a=index(60,44,80),f=index(62,44,80);
+  inventory[STONE_AXE]=1;equip(STONE_AXE);wearHeld(STONE_AXE,9);
+  assert(setOrder(devices.get(a),POLISHED));assert(supplyOrder(devices.get(a),1)>0);
+  inventory[MALLET]=1;equip(MALLET);wearHeld(MALLET,5);
+  const forge=devices.get(f);
+  assert(startHeatLine(forge,'plates'));assert(receiveHeat(forge,MALLET));
+  moveWear(inventory,forge.heat.tray,MALLET,1);inventory[MALLET]--;
+  assert(storeGame());restoreGame();
+  collectOrder(devices.get(a),true);stopHeatLine(devices.get(f));
+  assert.equal(toolLife(STONE_AXE),workTools[STONE_AXE].life-9);
+  assert.equal(toolLife(MALLET),workTools[MALLET].life-5);
 });

@@ -227,7 +227,7 @@ function freightPanel(d,label,action){
   label('搬送先 ・ '+(target?.id?materials[target.id][0]:'接続なし'));
   for(const i of linePorts(d))action('exit'+i,pipeNames[i],()=>{d.exitFace=i;d.blocked=false;},mainExit(d)===i);
   if(d.parcel)action('takeParcel',materials[d.parcel][0]+'を回収',()=>{
-    inventory[d.parcel]++;clearParcel(d);
+    moveWear(d,inventory,d.parcel,1);inventory[d.parcel]++;clearParcel(d);
   });
   else{
     const ids=itemIds.filter(i=>inventory[i]>0&&(!d.fuelMode||fuelTime.has(i)));

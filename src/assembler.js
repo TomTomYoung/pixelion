@@ -46,6 +46,7 @@ function supplyOrder(d,batches=8){
   for(const id of order.limits.keys()){
     const n=Math.min(inventory[id],supplyLimit(order,id,batches)-(job.stock[id]||0));
     if(n>0){
+      moveWear(inventory,job.stock,id,n);
       inventory[id]-=n;job.stock[id]=(job.stock[id]||0)+n;total+=n;
       if(!inventory[id]&&wearable(id)&&outfits[0][equipment[id].slot]===id)delete outfits[0][equipment[id].slot];
     }
@@ -57,7 +58,9 @@ function collectOrder(d,empty=false){
   if(!job)return;
   inventory[job.target]+=job.ready;job.ready=0;
   if(empty){
-    for(const [id,n] of Object.entries(job.stock))inventory[id]+=n;
+    for(const [id,n] of Object.entries(job.stock)){
+      moveWear(job.stock,inventory,+id,n);inventory[id]+=n;
+    }
     job.stock={};job.seconds=0;
   }
 }
@@ -83,7 +86,7 @@ function runOrder(d,dt){
   job.seconds+=dt;
   // Transport splits simulation time into intervals no longer than 0.5 s.
   if(job.seconds+1e-9>=p.seconds){
-    for(const [id,n] of p.materials)job.stock[id]-=n;
+    for(const [id,n] of p.materials){moveWear(job.stock,null,id,n);job.stock[id]-=n;}
     job.ready+=p.count;job.seconds=Math.max(0,job.seconds-p.seconds);
   }
 }

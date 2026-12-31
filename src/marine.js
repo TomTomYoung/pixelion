@@ -222,6 +222,7 @@ function dockTrade(b,load){
       const n=Math.min(stockOut(src,id),stockRoom(chests.get(to),id),load?b.cap-b.cargo-total:Infinity);
       if(n<=0)continue;
       if(!chests.has(to))chests.set(to,Array(materials.length).fill(0));
+      moveWear(src,chests.get(to),id,n);
       src[id]-=n;chests.get(to)[id]+=n;total+=n;
     }
   }

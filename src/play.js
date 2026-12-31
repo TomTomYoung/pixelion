@@ -64,6 +64,7 @@ function transferStack(key,id,deposit,all){
   const [from,to]=deposit?[inventory,box]:[box,inventory];
   if(!from[id])return 0;
   const moved=all?from[id]:1;
+  moveWear(from,to,id,moved);
   from[id]-=moved;to[id]+=moved;
   chests.set(key,box);
   if(deposit&&!inventory[id]&&wearable(id)&&outfits[0][equipment[id].slot]===id)delete outfits[0][equipment[id].slot];
@@ -94,7 +95,7 @@ function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
       world:currentWorld,vessel:saveVessel(),berths:saveBerths(),
-      player,inventory,belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers(),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
+      player,inventory,wear:saveWear(inventory),belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers().map(([key,items])=>[key,items,saveWear(items)]),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
     }));
     loaded=true;saveOK=true;
     localStorage.setItem(LAST_WORLD,worldKey());
@@ -109,7 +110,7 @@ function restoreGame(world=currentWorld){
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,belt.length,...defaultBelt);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
-  dashTime=0;inventory.fill(0);loadOutfits(null);
+  dashTime=0;inventory.fill(0);wornTools.delete(inventory);loadOutfits(null);
   generate(world);resetExpedition();loadField();
   resetDestinations();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
@@ -138,9 +139,11 @@ function restoreGame(world=currentWorld){
     const [key,items]=entry;
     if(!Number.isInteger(key)||!isBox(blockAt(key))||!Array.isArray(items))continue;
     chests.set(key,materials.map((_,id)=>collectible(id)?Math.max(0,items[id]|0):0));
+    loadWear(chests.get(key),entry[2]);
   }
   loadLimits(save.limits);loadExpedition(save.exploration);loadField(save.field);
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
+  loadWear(inventory,save.wear);
   belt.forEach((_,i)=>{
     const item=save.belt[i]|0;
     belt[i]=collectible(item)&&!belt.slice(0,i).includes(item)?item:AIR;
@@ -171,7 +174,7 @@ function canMake(recipe) {
 }
 function make(recipe) {
   if(!canMake(recipe) || free) return false;
-  for(const [t,n] of recipe[2]) inventory[t]-=n;
+  for(const [t,n] of recipe[2]){moveWear(inventory,null,t,n);inventory[t]-=n;}
   inventory[recipe[0]]+=recipe[1];
   equip(recipe[0]);
   return true;

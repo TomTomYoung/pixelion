@@ -28,7 +28,7 @@ function chooseWorld(w,quick=false){
     if(!loaded)player.pitch=-.5;
     if(quick&&!loaded){
       // A first survey can begin without returning to the island workbench.
-      inventory[nature.net]=inventory[ROD]=1;
+      for(const id of [nature.net,ROD,STONE_AXE,STONE_PICK,SPADE,HOE])inventory[id]=1;
       // Start on the mainland so the new terrain is visible on the first frame.
       village=planet.exploration.places.find(s=>s.body===0&&s.group==='village'&&arriveAtSite(s));
     }
@@ -36,7 +36,7 @@ function chooseWorld(w,quick=false){
   }
   if(quick){
     start();
-    if(saveOK)toast('ドパ最大　'+(village?.name||'出発群島')+'　'+(touch?'かばん':'E かばん')+'に虫取り網と釣り竿',5200);
+    if(saveOK)toast('ドパ最大　'+(village?.name||'出発群島')+'　'+(touch?'かばん':'E かばん')+'に網・竿と作業道具4種',5200);
   }else{title();draw(0);}
 }
 $('quickExplore').onclick=()=>{
