@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -5368,4 +5368,126 @@ testGame('SFX: level is independent from BGM, clamped, and defaults for previous
   assert.equal(settings.soundVolume,80);assert(!settings.audio);
   save.settings.soundVolume=214;localStorage.setItem(worldKey(),JSON.stringify(save));restoreGame();
   assert.equal(settings.soundVolume,100);
+});
+testGame('Ambience: sunrise, summer days, warm evenings and winter change the chorus',()=>{
+  free=true;calendar.override='clear';
+  function at(date,hour,zone='桜林'){
+    return natureMix(climateAt(64,21,88,date,hour),zone,0).calls;
+  }
+  assert(at(0,6).bird>at(0,13).bird);
+  assert(at(3,5).bird>at(3,10).bird);
+  assert(!at(0,5).bird&&!at(3,3).bird);
+  assert(at(3,13).cicada&&!at(0,13).cicada);
+  assert(at(3,22).cricket&&at(3,22).owl&&!at(3,22).bird);
+  assert(at(6,20).bellbug&&!at(6,20).cicada);
+  assert.deepEqual(at(9,22),{});
+  assert(!at(3,22,'乾燥地').cricket);
+  assert(at(0,8,'海岸').gull&&!at(0,8,'海岸').bird);
+  assert(at(3,19,'河畔').frog&&!at(3,19,'草原').frog);
+  calendar.override='rain';
+  assert(at(3,12,'湿地').frog&&!at(3,12,'湿地').cicada);
+  calendar.override='snow';
+  assert.deepEqual(at(3,12),{});
+});
+testGame('Ambience: wind follows the listener, thunder requires a storm and alien skies have no fauna',()=>{
+  free=true;calendar.override='rain';
+  const rain=climateAt(64,26,88,3,14);rain.wind=2;
+  const a=natureMix(rain,'温帯',0),b=natureMix(rain,'温帯',Math.PI);
+  assert(a.pan>0&&b.pan<0&&a.rain>0&&!a.calls.thunder);
+  assert(natureMix(rain,'山地',0).wind>a.wind);
+  calendar.override='storm';
+  const storm=natureMix(climateAt(64,26,88,3,14),'温帯',0);
+  assert(storm.wind>a.wind&&storm.rain>a.rain);
+  assert.deepEqual(storm.calls,{thunder:1});
+  restoreGame({version:14,seed:173,span:32,density:100});
+  for(const {x,z} of planet.bodies.slice(1)){
+    Object.assign(player,{x,y:55,z});
+    const local=listenerMix();
+    if(climateAt(x,55,z).kind==='vacuum')assert.equal(local,null);
+    else {assert(local.wind>0);assert.deepEqual(local.calls,{});}
+  }
+  player.y=SPACE_Y;assert.equal(listenerMix(),null);
+});
+testGame('Ambience: fixed islands, old archipelagos and current terrain use their local habitats',()=>{
+  assert.equal(soundZone(64,26,88),'温帯');assert.equal(soundZone(4,0,4),'海岸');
+  restoreGame({version:2,seed:42});
+  for(const [key,zone] of [['marsh','湿地'],['taiga','寒帯'],['dune','乾燥地'],['cherry','桜林']]){
+    const [x,z]=islands[regions.indexOf(key)];
+    assert.equal(soundZone(x,surface(x,z),z),zone);
+  }
+  restoreGame({version:14,seed:173,span:32,density:100});
+  const found=new Set();
+  for(const {x,z} of planet.wild.anchors){
+    const zone=planet.wild.zone(planet.profile(x,z));
+    if(found.has(zone))continue;
+    assert.equal(soundZone(x,24,z),zone);found.add(zone);
+  }
+  for(const zone of ['山地','草原','雨林','乾燥地','海岸','火山'])assert(found.has(zone),zone);
+});
+testGame('Ambience: roof, foliage, waterproof panels, deep rock, immersion and resurfacing',()=>{
+  free=true;calendar.override='storm';
+  Object.assign(player,{x:62.5,y:42,z:90.5});
+  const open=listenerMix();
+  assert.equal(open.level,1);
+  setBlock(62,52,90,LEAF);
+  const leaves=listenerMix();
+  setBlock(62,52,90,WOOD);
+  const indoor=listenerMix();
+  assert(open.level>leaves.level&&leaves.level>indoor.level);
+  assert(indoor.cutoff<leaves.cutoff&&indoor.calls.thunder);
+  for(let y=44;y<=49;y++)setBlock(62,y,90,ROCK);
+  assert.equal(listenerMix(),null);
+  for(let y=44;y<=52;y++)setBlock(62,y,90,AIR);
+  assert.deepEqual(listenerMix(),open);
+  const panel=gridKey(1,[62,45,90]);
+  details.attach(panel,panelKit('board'),loose);
+  assert(listenerMix().level<open.level);
+  Object.assign(player,{x:4.5,y:-2,z:4.5});
+  assert.equal(listenerMix(),null);player.y=.25;
+  assert(listenerMix().rain>0);
+});
+testGame('Ambience: procedural stereo rain, wind, rolls and calls are finite, distinct and click-free at call boundaries',()=>{
+  const ctx={createBuffer:(c,n,r)=>{
+    const channels=Array.from({length:c},()=>new Float32Array(n));
+    return {getChannelData:i=>channels[i],numberOfChannels:c,sampleRate:r};
+  }};
+  for(const name of ['rain','wind',...Object.keys(natureIntervals)]){
+    const b=makeNatureSound(ctx,name),s=b.getChannelData(0);
+    assert.equal(b.numberOfChannels,name==='rain'?2:1);
+    for(let i=0;i<b.numberOfChannels;i++){
+      const wave=b.getChannelData(i);
+      assert(wave.every(x=>Number.isFinite(x)&&Math.abs(x)<=1),name);
+      assert(wave.some(x=>Math.abs(x)>.16),name);
+    }
+    if(name==='rain')assert(s.some((x,i)=>x!==b.getChannelData(1)[i]));
+    if(natureIntervals[name]){
+      assert(Math.abs(s[0])<.001&&Math.abs(s.at(-1))<.001,name);
+      assert(natureLevels[name]>0);
+    }
+  }
+});
+testGame('Ambience: storms roll at intervals, clear weather cancels pending thunder and muting stops every layer',()=>{
+  const starts=[],stops=[];
+  function node(){
+    const value={value:0,setTargetAtTime(n){this.value=n;}};
+    return {connect:next=>next,gain:value,Q:value,playbackRate:value,
+      start(){starts.push(this);},stop(){stops.push(this);}};
+  }
+  const ctx=audioContext={currentTime:1,createGain:node,createBiquadFilter:node,createBufferSource:node};
+  for(const key of ['wind0','rain0','thunder0','thunder1'])effectBuffers.set(key,key);
+  const bus=ambience=startAmbience(ctx);
+  bus.rain=natureSource(ctx,bus.low,'rain',true);bus.rain.source.start();
+  const storm={thunder:1};
+  updateNatureCalls(ctx,bus,storm,1);assert.equal(starts.length,2);
+  updateNatureCalls(ctx,bus,storm,3.1);assert.equal(starts.length,3);
+  assert(starts[2].buffer.startsWith('thunder'));
+  updateNatureCalls(ctx,bus,storm,9);assert.equal(starts.length,3);
+  updateNatureCalls(ctx,bus,{},.2);
+  assert.deepEqual(stops,[starts[2]]);assert.deepEqual(bus.waits,{});
+  starts[2].onended();assert.equal(bus.voices.size,0);
+  updateNatureCalls(ctx,bus,storm,.1);assert.equal(starts.length,3);
+  updateNatureCalls(ctx,bus,storm,4);assert.equal(starts.length,4);
+  settings.audio=false;syncEffects();quietWorld();
+  assert.equal(ambience,null);assert.equal(stops.length,4);
+  assert(starts.every(s=>stops.includes(s)));
 });
