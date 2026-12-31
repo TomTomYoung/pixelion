@@ -12,6 +12,17 @@ function tint(c,f) {return 'rgb('+rgb(c).map(x=>Math.round(clamp(x*f*255,0,255))
 // The inventory, hand sprites and third-person models use the same pixel grid.
 const toolPixels=new Map();
 // Equipment is drawn both into the atlas and into a 3D hand mesh.
+// A common 5 x 5 emblem makes the family readable even when the icon
+// is scaled down or several material colours look similar.
+const spellGlyph={
+  pollen:[4,14,27,14,4],rain:[4,4,14,31,14],moon:[14,24,24,25,14],silk:[17,27,14,4,4],
+  firefly:[4,21,14,21,4],kelp:[9,26,11,13,6],echo:[4,10,21,10,4],web:[21,14,31,14,21]
+};
+function spellBadge(id,box,x,y){
+  const mask=spellGlyph[fieldAmmo[id].spell],c=materials[id][1];
+  box(x-1,y,7,5,'#142b40');box(x,y-1,5,7,'#142b40');
+  for(let j=0;j<5;j++)for(let i=0;i<5;i++)if(mask[j]&(16>>i))box(x+i,y+j,1,1,c);
+}
 function equipmentArt(id,set){
   const shape=forms[id].split(':').pop(),c=materials[id][1],dark='#623724',gold='#ffcd67',light='#f6edd0';
   const box=(x,y,w,h,col)=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++)set(x+i,y+j,col);};
@@ -51,6 +62,7 @@ function equipmentArt(id,set){
     for(let i=0;i<4;i++){box(1+i,12-i,2,2,c);box(3+i,13-i,2,2,light);}
     for(let i=0;i<5;i++){box(10+i,1,1,i+1,c);set(10+i,1,light);}
     box(8,5,3,3,c);
+    if(fieldAmmo[id])spellBadge(id,box,2,2);
   }else if(shape==='spark'){
     box(2,9,7,5,'#667794');box(4,8,4,4,'#8fa9c8');box(10,7,4,6,'#d18e2a');
     box(6,2,2,6,'#ff8139');box(4,4,6,2,gold);box(6,4,2,2,light);
@@ -133,12 +145,14 @@ function materialArt(id,rect,edge){
   }
   if(shellRound(id)){
     r(1,4,14,8,ink);r(4,1,8,14,ink);r(3,3,10,10,'#475869');r(4,4,3,2,pale);
-    if(id===QUARRY_BALL){r(5,8,6,2);r(7,6,2,6);}else r(1,8,14,3);
+    if(fieldAmmo[id]){r(3,3,10,10,c);r(4,4,3,1,pale);spellBadge(id,r,6,6);}
+    else if(id===QUARRY_BALL){r(5,8,6,2);r(7,6,2,6);}else r(1,8,14,3);
     return;
   }
   if(gunRound(id)){
     r(3,4,10,8,ink);r(5,2,6,12,ink);r(4,5,8,6,c);r(6,3,4,10,c);
     r(5,5,3,3,pale);r(8,10,3,2,d);
+    if(fieldAmmo[id])spellBadge(id,r,6,6);
     if(id===FROST_SHOT){r(0,7,16,2,h);r(7,0,2,16,h);}
     return;
   }

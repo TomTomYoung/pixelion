@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,13 +238,13 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('794 items in 38 groups, with 562 blocks (including legacy nets), 82 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('818 items in 38 groups, with 562 blocks (including legacy nets), 82 tools, 22 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,38);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,794);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,562);assert.equal(ids.filter(isTool).length,82);
+  assert.equal(ids.length,818);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,562);assert.equal(ids.filter(isTool).length,82);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,580);
-  assert.equal(ids.filter(isArrow).length,14);
+  assert.equal(recipes.length,604);
+  assert.equal(ids.filter(isArrow).length,22);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
   const enable=id=>{
@@ -862,7 +862,7 @@ testGame('Every arrow follows a ballistic arc. A target scores and refunds once,
     assert.equal(inventory[id],1,materials[id][0]);inventory[id]=0;
   }
   assert(launch().includes('矢がありません'));
-  storeGame();restoreGame();assert(bestScore&&selectedArrow===WHISTLE_ARROW);
+  storeGame();restoreGame();assert(bestScore&&selectedArrow===ammoIds.at(-1));
   free=true;equip(LAMINATED);launch();tickFrontier(.5);
   assert(ammoIds.every(id=>!inventory[id]));
 });
@@ -5030,4 +5030,144 @@ testGame('Ranged items: box transfers and material upgrades preserve untouched c
     assert.equal(toolLife(next),rangedItems[next].life);
     assert.equal(inventory[GLOWSTONE],0);
   }
+});
+
+testGame('Field ammo: 24 utility items, three lists, shared crafting, storage and persisted selections',()=>{
+  assert.deepEqual([ammoIds.length,gunAmmoIds.length,shellAmmoIds.length],[22,10,10]);
+  assert.equal(new Set([...ammoIds,...gunAmmoIds,...shellAmmoIds]).size,42);
+  assert.equal(Object.keys(fieldAmmo).length,24);
+  const box=index(60,55,88);
+  setBlock(60,55,88,CHEST);
+  for(const row of spellRows){
+    const [name,,material]=row;
+    for(const [n,suffix] of ['Arrow','Shot','Shell'].entries()){
+      const id=age[name+suffix],d=fieldAmmo[id],recipe=recipes.find(r=>r[0]===id);
+      assert.equal(d.material,material);assert.equal(d.value,row[4][n]);
+      assert([ammoIds,gunAmmoIds,shellAmmoIds][n].includes(id));
+      assert(!canBind(id)&&!solid(id)&&!isTool(id));
+      assert.deepEqual(workOrders.get(id).materials,recipe[2]);assert(itemHelp[id]);
+      inventory.fill(0);
+      for(const [t,k] of recipe[2])inventory[t]=k;
+      assert(make(recipe));assert.equal(inventory[id],recipe[1]);
+      assert.equal(transferStack(box,id,true,true),recipe[1]);
+    }
+  }
+  const pos=[61,55,88];setBlock(...pos,FIELD_GUN);
+  const other=[62,55,88];setBlock(...other,MORTAR);
+  train(devices.get(index(...pos))).round=age.echoShell;
+  train(devices.get(index(...other))).round=age.rainShell;
+  assert(storeGame());restoreGame();
+  assert.equal(selectedArrow,age.webArrow);assert.equal(chosenRound,age.webShot);
+  assert.equal(train(devices.get(index(...pos))).round,age.echoShell);
+  assert.equal(train(devices.get(index(...other))).round,age.rainShell);
+  assert.equal(selectRound(),0);
+  for(const id of gunAmmoIds.slice(2))assert.equal(transferStack(box,id,false,true),4);
+  for(const id of gunAmmoIds.slice(2))assert.equal(selectRound(true),id);
+  inventory[chosenRound]=0;assert.equal(selectRound(),gunAmmoIds[2]);
+  free=true;assert.deepEqual(availableAmmo(),ammoIds);
+  assert.deepEqual(new Set(gunAmmoIds.map(()=>selectRound(true))),new Set(gunAmmoIds));
+});
+
+testGame('Field ammo: refund at the scoring block, no effects on actors, panels or in previews',()=>{
+  const actor={tofu:true,fuse:0,chill:0},h={x:64,y:46,z:82,id:TARGET,adj:[64,46,83]};
+  for(const key of Object.keys(fieldAmmo)){
+    const id=+key,a={id,p:[64.5,46.5,83],paid:true};
+    const impact=isArrow(id)?hitArrow:gunRound(id)?impactGun:impactShell;
+    assert.match(impact(a,h),/返却/);assert.equal(inventory[id],1);
+    impact({...a,paid:false},h);impact(a,{actor});impact(a,{panel:'wall'});
+    assert.equal(inventory[id],1);assert.equal(actor.fuse,0);assert(!fieldRings.length);
+  }
+  const pos=[64,45,86];setBlock(...pos,FIELD_GUN);setBlock(64,46,78,ROCK);
+  const d=devices.get(index(...pos));
+  train(d).round=age.fireflyShell;inventory[age.fireflyShell]=1;
+  assert(previewShell(d).h);assert(!fireflyMarks.length);assert.equal(pieceLife(d),96);
+  assert(firePiece(d));assert(!firePiece(d));tickFrontier(.6);
+  assert.equal(fireflyMarks.length,1);assert.equal(inventory[age.fireflyShell],0);assert.equal(pieceLife(d),95);
+});
+
+testGame('Field ammo: flowering, moisture and monthly growth persist, silk harvest pays exactly once',()=>{
+  const plot=(x,id,stage)=>{
+    const h={x,y:45,z:80,id:SOIL,adj:[x,46,80]};
+    setBlock(x,45,80,SOIL);inventory[id]++;sow(h,id);
+    cropUnderAim(h).age=plant[id].seconds*stage;return h;
+  };
+  const a=plot(60,SOY,.65),b=plot(63,COTTON,.4),c=plot(64,SOY,.05),other=plot(61,WHEAT,.4);
+  const cast=id=>fieldImpact({id,p:[60.5,46,80.5]},a);
+  cast(age.pollenArrow);assert(cropUnderAim(a).pollinated);assert(!cropUnderAim(b).pollinated);
+  cast(age.pollenShot);cast(age.pollenShell);
+  assert(cropUnderAim(b).pollinated);assert(!cropUnderAim(c).pollinated);assert(!cropUnderAim(other).pollinated);
+  cast(age.rainArrow);assert.equal(cropUnderAim(a).moisture,35);assert(!cropUnderAim(c).moisture);
+  cast(age.rainShell);assert.equal(cropUnderAim(c).moisture,35);
+  cast(age.moonShell);assert.equal(cropUnderAim(a).age,plant[SOY].seconds);
+  assert(storeGame());restoreGame();assert(cropUnderAim(a).pollinated);assert.equal(cropUnderAim(c).moisture,35);
+  free=true;cast(age.silkArrow);free=false;assert(cropUnderAim(a));assert(!inventory[SOY]);
+  cast(age.silkArrow);cast(age.silkArrow);assert.equal(inventory[SOY],4);assert(!cropUnderAim(a));
+  assert(cropUnderAim(b));cropUnderAim(b).age=plant[COTTON].seconds;
+  cast(age.silkShot);assert(cropUnderAim(b));
+  cast(age.silkShell);assert(!cropUnderAim(b));assert.equal(inventory[COTTON],4);
+});
+
+testGame('Field ammo: walls block field effects, rain clears nearby spread and growth respects stump space',()=>{
+  const h={x:60,y:45,z:80,id:SOIL,adj:[60,46,80]},p=[60.5,46,80.5];
+  setBlock(60,45,80,SOIL);setBlock(62,45,80,SOIL);
+  const c={x:62,y:45,z:80,age:1,id:SOY,paid:true};crops.set(heatKey(c),c);
+  setBlock(61,46,80,ROCK);fieldImpact({id:age.moonShell,p},h);assert.equal(c.age,1);
+  setBlock(61,46,80,AIR);fieldImpact({id:age.moonArrow,p},h);assert.equal(c.age,11);
+  const fire={x:59,y:45,z:80,id:WOOD};setBlock(59,45,80,WOOD);
+  burning.set(heatKey(fire),fire);fieldImpact({id:age.rainShot,p},h);assert(!isBurning(fire));
+  const key=index(60,45,79),s={key,height:3,cut:2,age:45};
+  put(60,44,79,GRASS);put(60,45,79,LOG);put(60,48,79,LEAF);
+  setBlock(60,46,79,AIR);setBlock(60,47,79,AIR);stumps.set(key,s);
+  fieldImpact({id:age.moonShot,p},h);assert.equal(s.age,regrowSeconds);
+  setBlock(60,47,79,WOOD);growStumps(.1);assert.equal(get(60,47,79),WOOD);assert(stumps.has(key));
+  setBlock(60,47,79,AIR);growStumps(.1);assert.equal(get(60,47,79),LOG);assert(!stumps.has(key));
+});
+
+testGame('Field ammo: kelp meets the real water surface, restores only a natural shoal and caps at eight',()=>{
+  const w=wetColumn(8,-1,8);changeShoal(w,7);
+  for(const [id,n] of [[age.kelpArrow,2],[age.kelpShot,4],[age.kelpShell,8]]){
+    const a={id,p:[8.5,.2,8.5],v:[0,-2,0],life:2,paid:true};
+    if(gunRound(id))a.gun=MATCH_GUN;
+    if(shellRound(id))a.cannon=FIELD_GUN;
+    const result=advanceArrow(a,.2);
+    assert(result.done);assert.match(result.message,/魚群/);assert.equal(waterCount(w),n);
+    assert.equal(inventory[id],0);
+  }
+  assert(!waterStocks.has(w.key));
+  const id=age.kelpShell,p=[60.5,46,80.5];setBlock(60,45,80,WATER);
+  assert.match(fieldImpact({id,p},{x:60,y:45,z:80,id:WATER}),/自然/);assert(!waterStocks.size);
+  const a={id:WOOD_ARROW,p:[8.5,.2,8.5],v:[0,-2,0],life:2};
+  assert(!stepProjectile(a,.2));assert(a.p[1]<0);
+});
+
+testGame('Field ammo: glowing markers expire, scan ignores placed ores, tracks location and vanishes on collection',()=>{
+  const h={x:47,y:23,z:73,id:IRON_ORE,adj:[47,24,73]},p=[47.5,24,73.5];
+  setBlock(47,24,73,ORE);
+  fieldImpact({id:age.echoShot,p},{...h,y:24,id:ORE,adj:[47,25,73]});
+  assert.equal(oreEcho.id,IRON_ORE);assert.equal(oreEcho.key,index(47,23,73));
+  assert.match(echoLabel(),/鉄鉱石/);
+  for(const id of [age.fireflyArrow,age.fireflyShot,age.fireflyShell])fieldImpact({id,p},h);
+  assert.equal(fireflyMarks.length,3);assert(deviceLights().includes(fireflyMarks[0].p));
+  tickMagic(12);assert(storeGame());restoreGame();assert.equal(oreEcho.life,18);
+  assert.deepEqual(fireflyMarks.map(b=>b.life),[33,63,108]);
+  setBlock(47,23,73,AIR);tickMagic(.1);assert.equal(echoLabel(),'');
+  tickMagic(34);assert.equal(fireflyMarks.length,2);tickMagic(75);assert(!fireflyMarks.length);
+  loadMagic({lights:[null,{id:age.fireflyShot,life:999,p},{id:age.kelpShell,life:3,p}],echo:{key:-1,id:ORE,life:5}});
+  assert.equal(fireflyMarks.length,1);assert.equal(fireflyMarks[0].life,75);assert(!oreEcho);
+  for(let n=0;n<12;n++)fieldImpact({id:age.fireflyArrow,p},h);
+  assert.equal(fireflyMarks.length,8);assert(storeGame());restoreGame();assert.equal(fireflyMarks.length,8);
+});
+
+testGame('Field ammo: web recovers paid loose arrows in sight, never duplicates or collects light markers',()=>{
+  const p=[60.5,46.5,80.5];
+  for(const [id,dx,paid] of [[WOOD_ARROW,1,true],[WOOD_ARROW,6,true],[WOOD_ARROW,10,true],[LIGHT_ARROW,2,true],[BONE_ARROW,2,false]]){
+    landed.push({id,p:[p[0]+dx,p[1],p[2]],v:[1,0,0],life:10,paid});
+  }
+  free=true;gatherArrows(p,12);free=false;assert.equal(landed.length,5);
+  const cast=id=>fieldImpact({id,p},{x:60,y:46,z:80,id:ROCK});
+  cast(age.webArrow);assert.equal(inventory[WOOD_ARROW],1);
+  setBlock(64,46,80,ROCK);cast(age.webShell);assert.equal(inventory[WOOD_ARROW],1);
+  setBlock(64,46,80,AIR);cast(age.webShot);assert.equal(inventory[WOOD_ARROW],2);
+  cast(age.webShell);cast(age.webShell);assert.equal(inventory[WOOD_ARROW],3);
+  assert.equal(landed.length,2);assert(!inventory[BONE_ARROW]);assert(!inventory[LIGHT_ARROW]);
 });

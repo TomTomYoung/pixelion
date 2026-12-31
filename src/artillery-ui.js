@@ -34,8 +34,12 @@ function openPiece(d){
     return slider;
   }
   const yaw=control('yaw','方位',0,359),angle=control('angle','仰角',spec.low,spec.high);
-  const rounds=add('div',root);
-  const ammo=[CANNON_BALL,QUARRY_BALL].map(id=>button(rounds,'shell'+id,materials[id][0]+' '+(free?'∞':inventory[id]),()=>{a.round=id;refresh();}));
+  const rounds=add('div',root);rounds.id='shellPicker';
+  const swatch=add('img',rounds);swatch.alt='';
+  const ammo=add('select',rounds);ammo.id='pieceAmmo';ammo.setAttribute('aria-label','砲弾と所持数');
+  for(const id of shellAmmoIds)ammo.add(new Option(materials[id][0]+'　× '+(free?'∞':inventory[id]),id));
+  ammo.onchange=()=>{a.round=Number(ammo.value);refresh();};
+  const effect=add('p',root);effect.id='shellEffect';
   const status=add('p',root);status.setAttribute('role','status');
   const foot=add('div',root);
   button(foot,'closeSight','戻る',back);
@@ -60,14 +64,16 @@ function openPiece(d){
       ctx.fillStyle='#fff1cc';ctx.beginPath();ctx.arc(x(r),y(h),10,0,TAU);ctx.fill();
     }
     aimInfo.textContent='予測　'+name+' ・ 水平 '+range.toFixed(1)+'マス';
-    ammo.forEach((b,i)=>b.setAttribute('aria-pressed',a.round===[CANNON_BALL,QUARRY_BALL][i]));
+    ammo.value=a.round;swatch.src=cubeIcon(a.round);
+    effect.textContent=itemHelp[a.round];
     const empty=!free&&!inventory[a.round];
     const quote=pieceRepairQuote(d),broken=!!quote&&!quote.left;
     life.textContent=(broken?'破損　':'')+'耐久 '+pieceLife(d)+'/'+rangedItems[d.id].life;
     repair.hidden=!quote;repair.disabled=!quote?.ready;
     if(quote)repair.textContent='修理　'+quote.parts.map(m=>materials[m][0]+' '+inventory[m]+'/1').join('　');
     fire.disabled=empty||a.wait>0||broken;
-    status.textContent=broken?'破損しています。修理すると再び使えます。':a.wait>0?'装填中 ・ 戻ってあと'+(Math.ceil(a.wait*10)/10).toFixed(1)+'秒':empty?'弾切れ ・ かばんの「銃・砲」で工作':a.round===QUARRY_BALL?'天然の岩や鉱石を最大7マス採掘':'着弾点から半径2.5マス ・ 地形は残ります';
+    status.textContent=broken?'破損しています。修理すると再び使えます。':a.wait>0?'装填中 ・ 戻ってあと'+(Math.ceil(a.wait*10)/10).toFixed(1)+'秒':empty?'弾切れ ・ かばんの「銃・砲」で工作':'';
+    status.hidden=!status.textContent;
     storeGame();
   }
   refresh();

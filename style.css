@@ -521,7 +521,14 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #artillery input{flex:1;width:0;min-width:40px;margin:0;min-height:44px;accent-color:#ffba5e;touch-action:none}
 #artillery button{height:auto;min-height:44px;min-width:44px;white-space:normal;line-height:1.3;padding:6px 8px;font-size:14px}
 #artillery p{margin:0}
-#artillery button[id^=shell],#artillery>div:last-child button{flex:1}
+#artillery>div:last-child button{flex:1}
+#shellPicker select{width:0;min-width:0;flex:1;font-size:14px;padding:6px 9px;min-height:38px;border-radius:7px;border:1px solid #5d93a8;box-shadow:none}
+#shellEffect{color:#b4ecff;font-size:13px}
+#oreReading{display:block;color:#b4dfff;font-size:12px;margin-top:3px}
+#ammoTypes{display:grid;grid-template-columns:1.25fr repeat(3,1fr);gap:5px}
+#ammoTypes button{padding:5px 1px;min-width:0;font-size:13px;box-shadow:none;border:1px solid #597789;border-radius:7px;min-height:34px}
+#ammoTypes button[aria-pressed=true]{background:#255855;color:var(--teal);border-color:#7ce3c2}
+@media(max-width:400px){#ammoTypes{gap:3px}#ammoTypes button{font-size:11px}}
 #artillery button[aria-pressed=true]{background:#ffcd79;color:#243040;border-color:#ffe6a3}
 #artillery [role=status]{color:#9deed7}
 #pieceWear{background:#122f41;border-radius:8px;padding:4px 8px;color:#b6f5e0;flex-wrap:wrap}
@@ -801,15 +808,15 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
  #toolTypes button:nth-child(-n+5){flex-basis:18%}
 }
 @media(min-width:540px) and (max-height:420px){
- #panel:has(#pack:not([hidden]) #toolTypes:not([hidden])) #packBar{
+ #panel:has(#pack:not([hidden]) :is(#toolTypes,#ammoTypes):not([hidden])) #packBar{
    display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:3px 8px;padding:4px 12px;
  }
- #packBar:has(+.scroll #toolTypes:not([hidden])) :is(.tabs,#groups){margin:0}
+ #packBar:has(+.scroll :is(#toolTypes,#ammoTypes):not([hidden])) :is(.tabs,#groups){margin:0}
  #packBar #packMessage{grid-column:1/-1}
- #packBar:has(+.scroll #toolTypes:not([hidden])) #groups button{padding-inline:1px;font-size:11px}
+ #packBar:has(+.scroll :is(#toolTypes,#ammoTypes):not([hidden])) #groups button{padding-inline:1px;font-size:11px}
  #toolTypes{display:grid;gap:3px}
- #toolTypes button{min-height:29px;font-size:11px}
- #pack:has(#toolTypes:not([hidden])){gap:6px}
- #panel.wide:not(.fitting):has(#pack:not([hidden]) #toolTypes:not([hidden])) .scroll{padding-block:5px}
- #toolTypes:not([hidden])~#craft .recipe{padding:5px 7px}
+ :is(#toolTypes,#ammoTypes) button{min-height:29px;font-size:11px}
+ #pack:has(:is(#toolTypes,#ammoTypes):not([hidden])){gap:6px}
+ #panel.wide:not(.fitting):has(#pack:not([hidden]) :is(#toolTypes,#ammoTypes):not([hidden])) .scroll{padding-block:5px}
+ :is(#toolTypes,#ammoTypes):not([hidden])~#craft .recipe{padding:5px 7px}
 }
