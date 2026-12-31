@@ -76,12 +76,16 @@ function toast(msg,ms=1900){
 function tip(msg,ms=7200){
   $('tip').textContent=msg;tipUntil=performance.now()+ms;
 }
+function lifeNumbers(id,stock=inventory){
+  return durableItems[id]&&stock[id]&&!free?toolLife(id,stock)+'/'+durableItems[id].life:'';
+}
 function lifeText(id,stock=inventory){
-  return workTools[id]&&stock[id]&&!free?'　耐久 '+toolLife(id,stock)+'/'+workTools[id].life:'';
+  const value=lifeNumbers(id,stock);
+  return value?'　耐久 '+value:'';
 }
 function showWear(el,id){
-  if(!workTools[id]||!inventory[id]||free)return;
-  const bar=document.createElement('i'),ratio=toolLife(id)/workTools[id].life;
+  if(!durableItems[id]||!inventory[id]||free)return;
+  const bar=document.createElement('i'),ratio=toolLife(id)/durableItems[id].life;
   bar.className='lifeBar';bar.setAttribute('aria-hidden','true');
   bar.style.setProperty('--fill',Math.ceil(ratio*100)+'%');
   bar.style.setProperty('--life',ratio<=.2?'#ff795b':ratio<=.5?'#ffd04b':'#7be7aa');
@@ -114,6 +118,14 @@ function updateHud(){
   if(tool!==SCOPE)zoomed=false;
   const shield=wearing('shield');
   if(shield)$('wornShield').src=cubeIcon(shield);
+  const status=$('kitCondition');status.replaceChildren();
+  if(!free)for(const piece of [shield,wearing('armor')]){
+    if(!piece)continue;
+    const d=equipment[piece],left=toolLife(piece),label=document.createElement('span');
+    label.textContent=wearSlots[d.slot]+' '+lifeNumbers(piece);
+    label.classList.toggle('low',left<=d.life*.2);
+    status.append(label);
+  }
   $('build').textContent=!id||!free&&!inventory[id]?'調べる':weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isGun(id)?'撃つ':isBow(id)?'射る':isDish(id)?'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
   $('mount').hidden=!isGun(tool)&&!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
   $('mountName').textContent=isGun(tool)?'弾を替える':isBow(tool)?'矢を替える':'取付先　'+mountNames[mountMode];
@@ -258,7 +270,7 @@ function refreshBox(message=''){
     if(!inventory[id]&&!box[id])continue;
     const row=document.createElement('div'),name=materials[id][0];
     row.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><b>'+name+'<small>手元 '+inventory[id]+'　箱 '+(box[id]||0)+'</small></b>';
-    if(workTools[id]&&box[id])row.querySelector('small').append(lifeText(id,box));
+    if(durableItems[id]&&box[id])row.querySelector('small').append(lifeText(id,box));
     const rule=stockRules.get(box)?.get(id);
     if(rule)row.querySelector('small').append(' ・ '+stockLabel(rule));
     for(const deposit of [true,false]){
@@ -378,10 +390,10 @@ $('mount').onclick=cycleMount;
 $('thirdPerson').onchange=e=>{setCameraMode(e.target.value);syncOptions();if(loaded)storeGame();};
 function itemInfo(id,preview=false){
   if(touch&&id===SPRING)return '上に乗ると約5段分跳ねる';
-  const tool=workTools[id];
+  const tool=durableItems[id];
   if(!tool)return itemHelp[id]||'';
-  const life=!preview&&!free&&inventory[id]?toolLife(id)+'/'+tool.life:tool.life;
-  return (itemHelp[id]||'')+'　速度 ×'+tool.speed+'　耐久 '+life;
+  const life=preview?tool.life:lifeNumbers(id)||tool.life;
+  return (itemHelp[id]||'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life;
 }
 function workLabel(id,plan,hit){
   if(!hit||hit.panel||hit.y===BOTTOM)return plan.hint;

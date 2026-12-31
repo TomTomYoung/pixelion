@@ -63,8 +63,10 @@ function showFittings(message){
   const slots=$('kitSlots');slots.replaceChildren();
   for(const [slot,name] of Object.entries(wearSlots)){
     const id=wearing(slot),btn=document.createElement('button');
+    const state=lifeNumbers(id);
+    if(state)btn.title=materials[id][0]+'　耐久 '+state;
     btn.dataset.slot=slot;btn.setAttribute('aria-pressed',slot===kitSlot&&!search);
-    btn.innerHTML=(id?'<img alt="" src="'+cubeIcon(id)+'">':'<i></i>')+'<span><small>'+name+'</small>'+(id?materials[id][0]:'未装備')+'</span>';
+    btn.innerHTML=(id?'<img alt="" src="'+cubeIcon(id)+'">':'<i></i>')+'<span><small>'+name+(state?' '+state:'')+'</small>'+(id?materials[id][0]:'未装備')+'</span>';
     btn.onclick=()=>chooseKitSlot(slot);
     slots.append(btn);
   }
@@ -81,11 +83,10 @@ function showFittings(message){
   };
   const list=$('kitList');list.replaceChildren();
   const ids=Object.keys(equipment).map(Number).filter(i=>{
-    if(search)return materials[i][0].includes(search)||equipment[i].era.includes(search);
+    if(search)return matchesStockName(i)||equipment[i].era.includes(search);
     return equipment[i].slot===kitSlot&&(kitSlot!=='hand'||equipment[i].style===armStyle);
   });
-  const starter=armStyle==='spear'?age.woodSpear:age.woodSword;
-  if(!search&&kitSlot==='hand')ids.unshift(...ids.splice(ids.indexOf(starter),1));
+  if(!search)ids.sort((a,b)=>(equipment[a].tier??toolHeads.length)-(equipment[b].tier??toolHeads.length));
   // Keep rows stable on craft/equip. In particular a second tap cannot buy the next row.
   if(!ids.length)list.textContent='該当する装備がありません。検索欄を空にしてください。';
   for(const i of ids){
@@ -96,8 +97,11 @@ function showFittings(message){
     row.setAttribute('aria-pressed',selected);
     const cost=recipe[2].map(([t,n])=>materials[t][0]+' '+inventory[t]+'/'+n);
     for(const t of requires[i]||[])cost.push((gearReady(t)?'✓ ':'必要 ')+materials[t][0]+(hearths.includes(t)?'（点火・近く）':''));
-    row.innerHTML='<img alt="" src="'+cubeIcon(i)+'"><span><b>'+materials[i][0]+'</b> <em>'+d.era+'</em><small>'+gearDescription(d)+'</small>'+
+    const low=d.life&&owned&&!free&&toolLife(i)<=d.life*.2;
+    const condition=d.life?'<small class="condition'+(low?' low':'')+'">耐久 '+(lifeNumbers(i)||d.life)+'</small>':'';
+    row.innerHTML='<img alt="" src="'+cubeIcon(i)+'"><span><b>'+materials[i][0]+'</b> <em>'+d.era+'</em>'+condition+'<small>'+gearDescription(d)+'</small>'+
       (owned?'':'<small class="cost">'+cost.join('　')+'</small>')+'</span><strong>'+(selected?'装備中':owned?'装備':available?'作って装備':'不足')+'</strong>';
+    showWear(row,i);
     row.onclick=()=>{
       if(owned)equip(i);else if(!make(recipe))return;
       kitSlot=d.slot;if(weapon(i))armStyle=d.style;
