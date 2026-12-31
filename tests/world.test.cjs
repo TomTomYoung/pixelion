@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('738 items in 38 groups, with 557 blocks (including legacy nets), 41 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('755 items in 38 groups, with 557 blocks (including legacy nets), 58 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,38);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,738);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,41);
+  assert.equal(ids.length,755);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,58);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,524);
+  assert.equal(recipes.length,541);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -4429,4 +4429,122 @@ testGame('Hand work: installed tools retain their condition when removed from au
   collectOrder(devices.get(a),true);stopHeatLine(devices.get(f));
   assert.equal(toolLife(STONE_AXE),workTools[STONE_AXE].life-9);
   assert.equal(toolLife(MALLET),workTools[MALLET].life-5);
+});
+
+testGame('Tool series: craft all 24 heads, scale real work by material and reuse the original IDs',()=>{
+  assert.equal(Object.keys(standardTools).length,24);
+  assert.equal(new Set(Object.values(toolSets).flatMap(s=>s.ids)).size,24);
+  assert.equal(toolSets.axe.ids[1],STONE_AXE);assert.equal(toolSets.axe.ids[3],BRONZE_AXE);
+  assert.deepEqual(toolSets.pick.ids.filter((_,i)=>[1,4,5].includes(i)),[STONE_PICK,PICK,STEEL_PICK]);
+  assert.equal(toolSets.hoe.ids[1],HOE);assert.equal(toolSets.spade.ids[1],SPADE);
+  for(const [shape,set] of Object.entries(toolSets)){
+    const target={axe:LOG,pick:ROCK,spade:SAND,hoe:GRASS}[shape];
+    let lastTime=Infinity,lastLife=0;
+    assert.equal(set.ids.length,6);
+    for(const [i,id] of set.ids.entries()){
+      const stats=standardTools[id],price=workCost(id,target,shape==='hoe');
+      assert(price.fit&&price.ms<lastTime&&stats.life>lastLife,materials[id][0]);
+      lastTime=price.ms;lastLife=stats.life;
+      assert.equal(stats.repair,[WOOD,ROCK,CU,BRONZE,IRON,STEEL][i]);
+      assert.equal(stats.shape,shape);assert(isTool(id)&&!solid(id));
+      const recipe=recipes.find(r=>r[0]===id);
+      assert.deepEqual(workOrders.get(id).materials,recipe[2]);
+      assert.equal(production.rows[id].name,materials[id][0]);assert(production.plan(production.rows,id,1).steps[id]);
+      inventory.fill(0);
+      for(const [m,n] of recipe[2])inventory[m]=n;
+      if(i===3){assert(!make(recipe));inventory[MOLD]=1;}
+      assert(make(recipe));assert.equal(heldTool(),id);assert.equal(toolLife(id),stats.life);
+      assert(!repairTool(id));
+    }
+  }
+});
+testGame('Tool series: all tiers preview and perform exactly the quoted harvest or tilling',()=>{
+  Object.assign(player,{x:60.5,y:43,z:80.5,yaw:0,pitch:0});
+  const start=[60,44,79];
+  for(const [shape,set] of Object.entries(toolSets)){
+    const material={axe:LOG,pick:ROCK,spade:SOIL,hoe:GRASS}[shape];
+    for(const id of set.ids){
+      const t=standardTools[id],n=t.range;
+      inventory[id]=1;equip(id);
+      for(let j=0;j<7;j++){
+        const p=shape==='axe'?shiftCell(start,1,j):shape==='pick'?shiftCell(start,2,-j):shiftCell(start,0,j-3);
+        setBlock(...p,material);
+        if(shape==='hoe')setBlock(...shiftCell(p,1,1),AIR);
+      }
+      const h=aim(),plan=planTool(h),one=workCost(id,material,isHoe(id));
+      assert.equal(plan.cells.length,n,materials[id][0]);
+      assert.equal(plan.ms,n*one.ms);assert.equal(plan.wear,n*one.wear);
+      const loot=isHoe(id)?HEMP:material,old=inventory[loot];
+      const out=applyTool(h);
+      assert.equal(out.changed.length,n);assert.equal(inventory[loot],old+n);
+      assert.equal(toolLife(id),t.life-plan.wear);
+      for(const cell of plan.cells)assert.equal(get(...cell),isHoe(id)?SOIL:AIR);
+    }
+  }
+});
+testGame('Tool series: wide hoe and shovel stop at panels, protected ground, gaps and a breaking head',()=>{
+  Object.assign(player,{x:60.5,y:43,z:80.5,yaw:0,pitch:0});
+  for(const id of [age.steelHoe,age.steelSpade]){
+    const start=[60,44,78],barrier=gridSide(start,0,false);
+    inventory[id]=1;equip(id);
+    for(let x=58;x<=62;x++)setBlock(x,44,78,GRASS);
+    assert.equal(planTool(aim()).cells.length,5);
+    assert.equal(details.attach(barrier,panelKit('fence')),'');
+    assert.deepEqual(planTool(aim()).cells.map(p=>p[0]),[60,61,62]);
+    setBlock(61,44,78,AIR);
+    assert.equal(planTool(aim()).cells.length,1);
+    setBlock(61,44,78,GRASS);
+    if(isHoe(id)){
+      crops.set(index(61,44,78),{id:RICE});
+      assert.equal(planTool(aim()).cells.length,1);crops.clear();
+      setBlock(61,45,78,ROCK);assert.equal(planTool(aim()).cells.length,1);setBlock(61,45,78,AIR);
+    }
+    wearHeld(id,toolLife(id)-1);
+    const out=applyTool(aim());
+    assert(out.broken);assert.equal(out.changed.length,1);assert.equal(brokenTools.get(id),1);
+    assert.equal(get(61,44,78),GRASS);assert.equal(get(59,44,78),GRASS);details.take(barrier);
+  }
+});
+testGame('Tool repair: all heads require a matching part, broken ones also require a handle and survive saves',()=>{
+  for(const [k,tool] of Object.entries(workTools)){
+    const id=+k,part=tool.repair;
+    inventory.fill(0);inventory[id]=1;equip(id);
+    wearHeld(id,1);assert.equal(toolLife(id),tool.life-1);
+    assert(!repairTool(id));assert.equal(toolLife(id),tool.life-1);
+    inventory[part]=2;
+    assert(repairTool(id));assert.equal(toolLife(id),tool.life);
+    assert(!repairTool(id));assert.equal(inventory[id],1);assert.equal(inventory[part],1);
+    assert(wearHeld(id,tool.life));assert.equal(heldTool(),0);
+    assert(!repairTool(id,true));assert.equal(inventory[part],1);
+    assert.equal(inventory[id],0);assert(!canBind(id));
+  }
+  assert(storeGame());restoreGame();
+  assert.equal(brokenTools.size,Object.keys(workTools).length);
+  for(const [id] of [...brokenTools]){
+    const tool=workTools[id];
+    inventory[STICK]=1;inventory[tool.repair]=1;
+    assert(repairTool(id,true));assert.equal(toolLife(id),tool.life);
+    assert.equal(inventory[STICK],0);assert.equal(inventory[tool.repair],0);
+    assert.equal(inventory[id],1);assert(!repairTool(id,true));
+  }
+  assert(!brokenTools.size);assert(storeGame());restoreGame();assert(!brokenTools.size);
+});
+testGame('Tool repair: multiple copies, storage, free mode and old saves cannot grant duplicate repairs',()=>{
+  const id=age.copperAxe,key=index(63,41,83),max=workTools[id].life;
+  inventory[id]=3;inventory[CU]=4;inventory[STICK]=1;equip(id);setBlock(63,41,83,CHEST);
+  wearHeld(id,14);transferStack(key,id,true,false);
+  assert(!repairQuote(id));wearHeld(id,9);transferStack(key,id,false,true);
+  assert.equal(repairQuote(id).count,2);
+  free=true;assert(!repairTool(id));assert.equal(inventory[CU],4);free=false;
+  assert(repairTool(id));assert.equal(toolLife(id),max-14);assert.equal(inventory[CU],3);
+  assert(wearHeld(id,max));assert.equal(inventory[id],2);
+  wearHeld(id,7);assert(storeGame());restoreGame();
+  assert.equal(repairQuote(id).left,max-7);assert.equal(repairQuote(id,true).count,1);
+  assert(repairTool(id,true));assert.equal(inventory[id],3);assert.equal(toolLife(id),max-7);
+  assert(repairTool(id));assert.equal(toolLife(id),max);assert.equal(inventory[CU],1);
+  assert(!repairTool(id,true));assert(!repairTool(id));assert.equal(inventory[CU],1);
+  wearHeld(id,max);assert(storeGame());
+  const old=JSON.parse(localStorage.getItem(worldKey()));delete old.brokenTools;
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();assert(!brokenTools.size);
+  loadBroken([[id,-1],[id,1.5],[WOOD,1],null,[9999,1]]);assert(!brokenTools.size);
 });

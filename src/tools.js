@@ -41,21 +41,23 @@ function advanceTool(id){
 const miningMaterials={
   [PICK]:[...byCategory['地質・加工'],ROCK,MOSS,ORE,IRON_ORE,COPPER_ORE,AZURE,...resourceIds.filter(i=>['ore','flint'].includes(forms[i]))],
   [CHOPPER]:[LEAF,BLOOM,GOLD,HIDE,BONE,ANTLER,SINEW,FEATHER],
-  [STONE_AXE]:[LOG], [POLISHED]:[LOG], [BRONZE_AXE]:[LOG],
+  [AXE]:[LOG,WOOD,DARK,SAKURA,PARQUET,...treeIds,...boardIds],
   [HORN_PICK]:[GRASS,SOIL,SAND,MUD], [MALLET]:[ROCK,MOSS],
-  [AXE]:[LOG],
   [SPADE]:[SOIL,GRASS,SAND,MUD,RED_SAND,REGOLITH,SOIL_RICH,HERBAL_SOIL]
 };
 miningMaterials[PICK].push(...rockIds);
 miningMaterials[CHOPPER].push(...nature.leaves);
-for(const id of [AXE,STONE_AXE,POLISHED,BRONZE_AXE])miningMaterials[id].push(WOOD,DARK,SAKURA,PARQUET,...treeIds,...boardIds);
-miningMaterials[STONE_PICK]=miningMaterials[STEEL_PICK]=miningMaterials[PICK];
+miningMaterials[POLISHED]=miningMaterials[AXE];
+for(const [shape,base] of [['axe',AXE],['pick',PICK],['spade',SPADE]]){
+  for(const id of toolSets[shape].ids)miningMaterials[id]=miningMaterials[base];
+}
 const toolHint={...ageHelp,
   [nature.net]:'虫を狙って網を振る', [NET]:'近くの水に網を投げる', [ROD]:'水面に投げる',
   [SUSHI_BELL]:'寿司を呼ぶ（12マス）', [CHILLER]:'豆腐を冷やす（6マス）',
   [HAMMER]:'足場の端を狙う', [PICK]:'岩や鉱石を狙う', [AXE]:'原木を狙う',
   [HOE]:'上が空いた草地を狙う', [SPADE]:'草地・土・砂・粘土を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'
 };
+for(const id of toolSets.hoe.ids)toolHint[id]=toolHint[HOE];
 function toolReach(cell){
   const eye=eyePos();
   // Squared distance to the nearest point on the cell, from the player's eyes.
@@ -77,10 +79,6 @@ function planTool(hit){
   const result={id,cells,hint:toolHint[id]};
   if(!hit||hit.panel)return result;
   const start=[hit.x,hit.y,hit.z];
-  if(id===HOE){
-    if(tillable(start))cells.push(start);
-    return quotePlan(result);
-  }
   const [forward,sign]=ahead();
   if(id===HAMMER){
     const count=free?5:Math.min(5,inventory[WOOD]);
@@ -103,7 +101,9 @@ function planTool(hit){
     if(!cells.length)result.hint='前方に空きのある端を狙う';
     return result;
   }
+  const {shape,range}=workTools[id];
   const valid=cell=>{
+    if(isHoe(id))return tillable(cell);
     const material=get(...cell);
     return cell[1]>BOTTOM&&miningMaterials[id].includes(material)&&workCost(id,material).fit&&
       toolReach(cell)&&!carriesDetail(cell);
@@ -122,12 +122,21 @@ function planTool(hit){
       cells.push(cell);
     }
   }
-  if([AXE,STONE_AXE,POLISHED,BRONZE_AXE].includes(id))extend(1,1,id===AXE?4:id===POLISHED?3:id===STONE_AXE?2:5);
-  if([PICK,STONE_PICK,STEEL_PICK,HORN_PICK].includes(id)){
+  if(shape==='axe')extend(1,1,range-1);
+  else if(shape==='pick'){
     const axis=hit.adj?start.findIndex((v,i)=>v!==hit.adj[i]):-1;
-    if(axis>=0)extend(axis,Math.sign(start[axis]-hit.adj[axis]),id===STONE_PICK?1:id===STEEL_PICK?4:2);
+    if(axis>=0)extend(axis,Math.sign(start[axis]-hit.adj[axis]),range-1);
+  }else{
+    // Alternate left and right by distance, so the nearest neighbours are
+    // worked first when a worn head breaks partway through a wider row.
+    const axis=2-forward,blocked=new Set();
+    for(let step=1;step<=Math.floor(range/2);step++)for(const sign of [-1,1]){
+      if(blocked.has(sign))continue;
+      const prev=shiftCell(start,axis,sign*(step-1)),cell=shiftCell(prev,axis,sign);
+      if(details.panels.has(gridSide(prev,axis,sign>0))||!valid(cell))blocked.add(sign);
+      else cells.push(cell);
+    }
   }
-  if([SPADE,MALLET,CHOPPER].includes(id))for(const d of [-1,1])extend(2-forward,d,1);
   const cost=Math.floor((hardGrade(get(...start))-1)/2);
   if(cost)cells.length=Math.max(1,cells.length-cost);
   return quotePlan(result);
@@ -145,7 +154,7 @@ function applyTool(hit){
       const error=installBlock([x,y,z],WOOD);
       if(error)break;
     }else{
-      const outcome=workCell(id,before,id===HOE);
+      const outcome=workCell(id,before,isHoe(id));
       if(!outcome)break;
       broken=outcome.broken;
     }

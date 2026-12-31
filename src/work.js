@@ -2,19 +2,14 @@
 // Balance values in game units. A higher edge can work harder grades without
 // chipping. The class determines the fit, independently of the tool's reach.
 const workTools={
-  [STONE_AXE]:  {kind:'wood',speed:2.4,edge:2,life:64},
-  [POLISHED]:   {kind:'wood',speed:3.2,edge:3,life:112},
-  [AXE]:        {kind:'wood',speed:3.6,edge:3,life:128},
-  [BRONZE_AXE]: {kind:'wood',speed:4.5,edge:4,life:208},
-  [STONE_PICK]: {kind:'stone',speed:2.5,edge:2,life:72},
-  [PICK]:       {kind:'stone',speed:4,edge:4,life:224},
-  [STEEL_PICK]: {kind:'stone',speed:5.6,edge:5,life:384},
-  [HORN_PICK]:  {kind:'earth',speed:2.8,edge:2,life:80},
-  [SPADE]:      {kind:'earth',speed:4,edge:3,life:104},
-  [HOE]:        {kind:'green',speed:3,edge:2,life:88},
-  [CHOPPER]:    {kind:'green',speed:2.2,edge:1,life:40},
-  [MALLET]:     {kind:'stone',speed:2,edge:2,life:80}
+  ...standardTools,
+  [POLISHED]: {shape:'axe',kind:'wood',speed:3.2,edge:3,life:112,range:4,repair:ROCK},
+  [AXE]:      {shape:'axe',kind:'wood',speed:3.6,edge:3,life:128,range:5,repair:ROCK},
+  [HORN_PICK]:{shape:'pick',kind:'earth',speed:2.8,edge:2,life:80,range:3,repair:ANTLER},
+  [CHOPPER]:  {shape:'chip',kind:'green',speed:2.2,edge:1,life:40,range:3,repair:ROCK},
+  [MALLET]:   {shape:'hammer',kind:'stone',speed:2,edge:2,life:80,range:3,repair:ROCK}
 };
+const isHoe=id=>workTools[id]?.shape==='hoe';
 const workSurfaces=new Map();
 function surfaceGroup(kind,grade,ids){
   for(const id of ids)workSurfaces.set(id,{kind,grade});
@@ -37,9 +32,12 @@ for(const rock of nature.rocks)surfaceGroup('stone',rock.hard,[rock.id]);
 const workBase={stone:630,wood:465,earth:280,green:180,other:330};
 function workCost(id,material,till=false){
   const tool=workTools[id],{kind,grade}=workSurfaces.get(material)||{kind:'other',grade:2};
-  const fit=!!tool&&(kind===tool.kind||id===HOE&&material===GRASS||id===CHOPPER&&miningMaterials[CHOPPER].includes(material));
+  const fit=!!tool&&(kind===tool.kind||isHoe(id)&&material===GRASS||id===CHOPPER&&miningMaterials[CHOPPER].includes(material));
   const speed=fit?tool.speed:1;
-  const ms=free?0:Math.max(100,Math.round((till?820:workBase[kind]*(1+.48*(grade-1)))/speed));
+  // Apply the minimum workload before the speed multiplier. A flat time
+  // floor would make different shovels equally fast on loose sand.
+  const effort=till?820:workBase[kind]*(1+.48*(grade-1));
+  const ms=free?0:Math.round(Math.max(320,effort)/speed);
   const chipping=tool?Math.max(0,grade-tool.edge):0;
   const normal=tool?.edge===5?Math.max(1,grade-1):grade;
   const wear=free||!tool?0:chipping+(fit?normal:grade+2);
@@ -94,8 +92,45 @@ function wearHeld(id,amount){
     return false;
   }
   moveWear(inventory,null,id,1);
+  brokenTools.set(id,(brokenTools.get(id)||0)+1);
   inventory[id]--;
   if(!inventory[id])belt[chosen]=AIR;
+  return true;
+}
+// Broken tools cannot be selected, spent on recipes or counted as usable
+// stock. The repair tab holds their counts per world until a handle is fitted.
+const brokenTools=new Map();
+function loadBroken(rows){
+  brokenTools.clear();
+  if(!Array.isArray(rows))return;
+  for(const entry of rows){
+    if(!Array.isArray(entry))continue;
+    const [id,n]=entry;
+    if(Number.isInteger(id)&&workTools[id]&&Number.isSafeInteger(n)&&n>0)brokenTools.set(id,n);
+  }
+}
+function repairQuote(id,broken=false){
+  const tool=workTools[id];
+  if(free||!tool||!Number.isInteger(id))return null;
+  const left=broken?0:toolLife(id);
+  const count=broken?brokenTools.get(id):wornTools.get(inventory)?.get(id)?.length;
+  if(!count||!broken&&(!left||left>=tool.life))return null;
+  const parts=broken?[tool.repair,STICK]:[tool.repair];
+  return {id,broken,left,count,parts,life:tool.life,ready:parts.every(m=>inventory[m]>0)};
+}
+function repairTool(id,broken=false){
+  // Recheck the actual inventory. A stale button never pays for a missing tool.
+  const quote=repairQuote(id,broken);
+  if(!quote?.ready)return false;
+  for(const m of quote.parts)inventory[m]--;
+  if(broken){
+    if(quote.count===1)brokenTools.delete(id);
+    else brokenTools.set(id,quote.count-1);
+    inventory[id]++;
+  }else{
+    // A fully repaired copy rejoins the implicit stack of unused copies.
+    moveWear(inventory,null,id,1);
+  }
   return true;
 }
 function tillable(cell){
@@ -111,7 +146,7 @@ function quotePlan(plan){
   let ms=0,wear=0;
   const targets=[],life=toolLife(id);
   for(const cell of cells){
-    const material=get(...cell),cost=workCost(id,material,id===HOE);
+    const material=get(...cell),cost=workCost(id,material,isHoe(id));
     targets.push(material);ms+=cost.ms;wear+=cost.wear;
     if(!free&&wear>=life)break;
   }
@@ -132,7 +167,7 @@ function workCell(id,hit,till=false){
   if(!hit||hit.panel||id!==heldTool()||get(hit.x,hit.y,hit.z)!==hit.id||!toolReach([hit.x,hit.y,hit.z]))return null;
   if(till){
     const {x,y,z}=hit;
-    if(id!==HOE||!tillable([x,y,z]))return null;
+    if(!isHoe(id)||!tillable([x,y,z]))return null;
     setBlock(x,y,z,SOIL);
     if(grassOrFlower(get(x,y+1,z)))setBlock(x,y+1,z,AIR);
     if(!free)inventory[HEMP]++;

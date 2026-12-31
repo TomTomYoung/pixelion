@@ -396,7 +396,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 @media(max-height:530px){#groups button{min-height:26px}#packBar .tabs{width:26%}#packMessage{clear:both}#panel.wide header{padding-block:4px}}
 
 /* Outfit picker shares the equipment model with the third-person view. */
-#packBar .tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#packBar .tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #packBar .tabs button{padding-inline:4px}
 #packBar .tabs:has(#craftTab[hidden]){grid-template-columns:1fr 1fr}
 #groups button:last-child{color:inherit}
@@ -764,4 +764,17 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 @media(max-width:680px){
  #itemName:has(#toolAction:not([hidden])) #toolAction{display:block;margin:0;font-size:11px}
  .lifeBar{height:3px}
+}
+
+#toolTypes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#toolTypes button{min-height:32px;padding:4px 0;border:1px solid #6889a0;box-shadow:none;border-radius:7px;font-size:13px}
+#toolTypes button[aria-pressed=true]{background:#255855;color:var(--teal);border-color:#7ce3c2}
+#repairList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;color:#c4dbe4;font-size:14px;line-height:1.6}
+#repairList .repairCard{color:var(--paper);min-height:86px}
+#repairList:not(:has(button)){display:block;text-align:center;padding:26px 12px}
+@media(max-width:650px){
+ #repairList{grid-template-columns:minmax(0,1fr)}
+ #packBar .tabs button{gap:3px;font-size:12px}
+ #toolTypes{gap:3px}
+ #toolTypes button{font-size:11px}
 }

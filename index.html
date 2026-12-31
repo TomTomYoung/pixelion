@@ -88,7 +88,7 @@
   <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
     <header><input id="findItem" type="search" placeholder="アイテム名で検索" aria-label="アイテム名で検索" hidden><h2 id="heading"></h2><button class="square" id="close" aria-label="戻る"><span data-icon="close"></span></button></header>
     <div id="packBar" hidden>
-      <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button><button id="kitTab">装備<kbd>K</kbd></button></div>
+      <div class="tabs"><button id="itemsTab">持ち物</button><button id="craftTab">工作</button><button id="repairTab">修理</button><button id="kitTab">装備<kbd>K</kbd></button></div>
       <div id="groups" role="group" aria-label="絞り込み"></div>
       <div id="packHint"></div>
       <div id="packMessage" role="status"></div>
@@ -141,9 +141,11 @@
         <div class="guideGoal"><img id="sample" alt=""><div><b>星灯りを3つ置いて、空を飛ぼう</b>
           <p>水色の星晶石と木の幹を掘ると、星晶石と原木が手に入ります。かばんの「工作」で1個ずつ組み合わせ、星灯りを作って地面に置きましょう。</p></div></div>
         <p class="note"><b>生態系 v14</b>　M → 大陸地図 → 表示で「樹種別の自生地」「岩塊の分布」「生息域の分布」。花・果実・蔦・低木・苔に向けて R で採集、動物は R で観察。虫取り網で虫を狙って右クリック。かばんで素材を選ぶと共通素材にも加工できます。</p>
+        <p class="note"><b>作業道具</b>　T → 斧・つるはし・シャベル・鍬で木、石、銅、青銅、鉄、鋼の6素材を比較。最初は木板から木の棒を作れます。素材によって速度・耐久・作業範囲が変わります。</p>
+        <p class="note"><b>修理</b>　E → 修理で、傷んだ道具を1本ずつ直せます。表示された素材を1個使って耐久が全回復します。壊れた道具は修理欄に残り、木の棒がもう1本必要です。</p>
         <p class="note"><b>採掘と耕作</b>　木には斧、岩にはつるはし、土砂にはシャベル、葉や草には鍬。左ボタンか「掘る」を押し続けると1マスずつ、右クリックか「使う」で金枠の範囲をまとめて作業します。鍬は草地を耕して麻を採れます。道具を替えるか照準を外すと中断できます。</p>
         <p class="note"><b>インベントリ</b>　E でかばんを開き、アイテムを下のホットバーへドラッグ。枠を選んでからアイテムをタップしても移せます。1〜9 またはホイールで手に持ち、右クリックか「使う」で使用。収納箱や炉の側面にブロックを置くときは C を押しながら右クリック。</p>
-        <p class="note"><b>虫取りと釣り</b>　「ドパ最大で試す」の初回はかばんに虫取り網、釣り竿、石斧、石のつるはし、シャベル、石の鍬が入っています。網は虫を狙って振ります。釣り竿は水面に投げ、浮きが沈んだらもう一度使って引きます。捕獲や観察は大陸地図の野外手帳に記録します。</p>
+        <p class="note"><b>虫取りと釣り</b>　「ドパ最大で試す」の初回はかばんに虫取り網、釣り竿、石斧、石のつるはし、石のシャベル、石の鍬が入っています。網は虫を狙って振ります。釣り竿は水面に投げ、浮きが沈んだらもう一度使って引きます。捕獲や観察は大陸地図の野外手帳に記録します。</p>
         <p class="note"><b>大局＋局所</b>　「世界を選ぶ」で生成方式を切り替えます。M → 大陸地図 → 表示で村やダンジョンを探せます。自由建築なら同じ天体の入口へ直接移動できます。</p>
         <p class="note"><b>探索</b>　村人に R で話し、品物を交換できます。地下へは南の門から。魔物は視界に入ると図鑑に載り、R で追い払えます。赤い印は体当たりの予兆です。</p>
         <p class="note"><b>牧畜</b>　動物を狙い R か「世話」。猪・羊・牛は葉、狼は魚、馬・野鳥は小麦。餌を1回与えれば飼えます。3回与えても「家畜化」を選んで確定するまで猪や狼のままです。</p>
@@ -230,6 +232,8 @@
             <div id="kitList"></div>
           </div>
         </div>
+        <div id="repairList" aria-label="道具の修理" hidden></div>
+        <div id="toolTypes" role="group" aria-label="道具の種類" hidden></div>
         <div id="stockBar">
           <span id="stackCount"></span>
           <div id="pageNav"><button id="prevStock" aria-label="前のページ">‹</button><span id="pageLabel"></span><button id="nextStock" aria-label="次のページ">›</button></div>

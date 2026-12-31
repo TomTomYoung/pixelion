@@ -129,8 +129,8 @@ function useHandTool(hit,finished){
     invalidate(cell.x,cell.z);
   }
   const items=Array.from(counts,([item,n])=>materials[item][0]+' × '+n).join('　');
-  const msg=placing?'木板を'+changed.length+'枚敷きました':id===HOE?'草地を耕しました'+(free?'':'　麻 ＋1'):items;
-  toast(msg+(broken?'　'+materials[id][0]+'が壊れました':''),broken?1900:1200);
+  const msg=placing?'木板を'+changed.length+'枚敷きました':isHoe(id)?changed.length+'マス耕しました'+(free?'':'　麻 ＋'+changed.length):items;
+  toast(msg+(broken?'　'+materials[id][0]+'が壊れました　かばん → 修理':''),broken?1900:1200);
   swingTime=elapsed;sfx(placing?'place':'dig');updateHud();
 }
 function interact(which,finished=false){
@@ -207,7 +207,7 @@ function interact(which,finished=false){
     if(!result)return;
     breakEffect(hit);sfx('dig');
     if(result.broken)action=null;
-    toast(materials[hit.id][0]+(free?'':' ＋1')+(result.broken?'　'+materials[id][0]+'が壊れました':''),result.broken?1900:950);
+    toast(materials[hit.id][0]+(free?'':' ＋1')+(result.broken?'　'+materials[id][0]+'が壊れました　かばん → 修理':''),result.broken?1900:950);
     invalidate(hit.x,hit.z);
   }else{
     const error=place(hit);
