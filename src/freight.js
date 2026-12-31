@@ -86,12 +86,12 @@ function putParcel(d,id){
 function clearParcel(d){
   // Harvest batches leave one item at a time, on distinct transport ticks.
   if(d.id===FARM&&d.extra)d.extra--;
-  else d.parcel=0;
+  else{wornTools.delete(d);d.parcel=0;}
   d.travel=0;d.blocked=false;
 }
 function loadParcel(d,id){
   if(!inventory[id]||!putParcel(d,id))return false;
-  inventory[id]--;
+  moveWear(inventory,d,id,1);inventory[id]--;
   if(!inventory[id]&&wearable(id)&&outfits[0][equipment[id].slot]===id)delete outfits[0][equipment[id].slot];
   return true;
 }
@@ -104,7 +104,7 @@ function pullStorage(d,source,accept=()=>true){
     const slot=((d.cursor||0)+n)%itemIds.length,id=itemIds[slot];
     if(!box[id]||!stockOut(box,id)||!accept(id))continue;
     if(!putParcel(d,id))return false;
-    box[id]--;d.cursor=(slot+1)%itemIds.length;return true;
+    moveWear(box,d,id,1);box[id]--;d.cursor=(slot+1)%itemIds.length;return true;
   }
   return false;
 }
@@ -155,10 +155,18 @@ function sendParcel(d){
   const {key,id,device}=next;
   if(d.fuelMode)return takeFuel(next,d.parcel);
   if(id===THRUSTER)return d.parcel===PROPELLANT&&addPropellant(device,1)===1;
-  if(isFurnace(id))return receiveHeat(device,d.parcel);
+  if(isFurnace(id)){
+    if(!receiveHeat(device,d.parcel))return false;
+    moveWear(d,device.heat.tray,d.parcel,1);
+    return true;
+  }
   if(fishWorks(id))return addFarmInput(device,d.parcel);
   if(id===FARM)return receiveSeed(device,d.parcel);
-  if(isWorkshop(id))return receivePart(device,d.parcel);
+  if(isWorkshop(id)){
+    if(!receivePart(device,d.parcel))return false;
+    moveWear(d,device.job.stock,d.parcel,1);
+    return true;
+  }
   if(d.id===HANDLER&&processing[id]){
     if(!handlerAccepts(d,d.parcel))return false;
     bins(device).stock++;return true;
@@ -169,10 +177,13 @@ function sendParcel(d){
     const box=chests.get(key);
     // Another line may have filled the last slot during this delivery tick.
     if(!stockRoom(box,d.parcel))return false;
+    moveWear(d,box,d.parcel,1);
     box[d.parcel]=(box[d.parcel]||0)+1;
     return true;
   }
-  return isFreight(id)&&putParcel(device,d.parcel);
+  if(!isFreight(id)||!putParcel(device,d.parcel))return false;
+  moveWear(d,device,d.parcel,1);
+  return true;
 }
 function advanceFreight(dt){
   if(!freightLine.length)return;
@@ -230,6 +241,7 @@ function saveFreight(){
   for(const d of devices.values())if(isFreight(d.id)){
     const {key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job}=d;
     parts.push({key,id,exitFace,paused,parcel,travel,cursor,filterId,left,job,
+      parcelWear:saveWear(d),jobWear:saveWear(job?.stock),
       fuelMode:d.fuelMode,gather:isGatherer(id)?saveGatherer(d):undefined});
   }
   return {clock:freightClock,priority:freightPriority,parts};
@@ -248,10 +260,14 @@ function loadFreight(data){
       if(itemIds.includes(r.filterId))d.filterId=r.filterId;
       d.left=r.left===true;
     }
-    if(isWorkshop(d.id))restoreOrder(d,r.job);
+    if(isWorkshop(d.id)){
+      restoreOrder(d,r.job);
+      if(d.job)loadWear(d.job.stock,r.jobWear);
+    }
     if(isGatherer(d.id)){restoreGatherer(d,r);continue;}
     d.paused=r.paused===true;
     if(putParcel(d,r.parcel)&&Number.isFinite(r.travel))d.travel=clamp(r.travel,0,parcelSeconds);
+    if(d.parcel)loadWear(d,r.parcelWear,true);
     if(r.fuelMode===true)setFuelPort(d,true);
   }
 }

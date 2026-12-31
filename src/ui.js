@@ -58,11 +58,11 @@ logo();
 const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0 && innerWidth<1024;
 document.body.classList.toggle('touch',touch);
 const controlRows=touch?[
-  ['移動・視点','左スティック・画面をなぞる'],['採掘・設置','照準を合わせて「掘る」「置く」'],
+  ['移動・視点','左スティック・画面をなぞる'],['採掘・設置','「掘る」長押し・「置く」'],
   ['素材を選ぶ','下の枠をタップ'],['道具の一覧','右上の「道具」'],['部品の一覧','右上の「部品」'],['部品を取り付ける','右の「取付」'],['取付先を切り替える','左上の「取付先」'],['手に持つ道具を使う','右の「使う」'],['持ち物・工作','かばん'],['一人称・三人称','右上の FPS ／ TPS'],['使う','照準を合わせて表示ボタンをタップ'],['細部編集','右上の「細部」'],['飛行中','上昇・下降ボタン']
 ]:[
   ['移動・ダッシュ','W A S D ・ Shift'],['視点','マウス移動／ドラッグ'],['足場の端で止まる','C を押しながら移動'],
-  ['掘る・置く','左クリック・右クリック'],['ジャンプ・水面へ','Space'],
+  ['掘る・置く','左長押し・右クリック'],['ジャンプ・水面へ','Space'],
   ['素材を選ぶ','1〜9 ／ ホイール'],['持ち物・工作','E'],['道具の一覧','T'],['部品の一覧','G'],['部品を取り付ける','右クリック'],['取付先を切り替える','Q'],['手に持つ道具を使う','右クリック'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['飛行の切り替え','F'],
   ['飛行中の上昇・下降','Space ・ C'],['メニュー','Esc ／ P']
 ];
@@ -76,15 +76,27 @@ function toast(msg,ms=1900){
 function tip(msg,ms=7200){
   $('tip').textContent=msg;tipUntil=performance.now()+ms;
 }
+function lifeText(id,stock=inventory){
+  return workTools[id]&&stock[id]&&!free?'　耐久 '+toolLife(id,stock)+'/'+workTools[id].life:'';
+}
+function showWear(el,id){
+  if(!workTools[id]||!inventory[id]||free)return;
+  const bar=document.createElement('i'),ratio=toolLife(id)/workTools[id].life;
+  bar.className='lifeBar';bar.setAttribute('aria-hidden','true');
+  bar.style.setProperty('--fill',Math.ceil(ratio*100)+'%');
+  bar.style.setProperty('--life',ratio<=.2?'#ff795b':ratio<=.5?'#ffd04b':'#7be7aa');
+  el.append(bar);
+}
 function slots(which) {
   const panel=which==='packBelt';
   const parent=$(which);parent.replaceChildren();
   belt.forEach((id,i)=>{
     const el=document.createElement('button');
     const empty=!id||!free&&!inventory[id];
-    el.title=empty?'空き枠':materials[id][0];el.setAttribute('aria-label',(i+1)+' '+el.title);
+    el.title=empty?'空き枠':materials[id][0]+lifeText(id);el.setAttribute('aria-label',(i+1)+' '+el.title);
     el.className='slot'+(i===chosen?' current':'')+(empty?' empty':'');
     el.innerHTML='<kbd>'+(i+1)+'</kbd>'+(empty?'':'<img alt="" src="'+cubeIcon(id)+'"><b>'+(free?'∞':inventory[id])+'</b>');
+    showWear(el,id);
     el.onclick=e=>{if(panel&&e.shiftKey)return returnToBag(i);selectSlot(i);};
     if(panel){
       stockSource(el,empty?AIR:id,i);stockDrop(el,i);
@@ -97,7 +109,7 @@ function updateHud(){
   if(bobber&&heldTool()!==ROD)bobber=null;
   slots('belt');
   const id=belt[chosen],fly=free||earned;
-  $('itemTitle').textContent=id&&(free||inventory[id])?materials[id][0]:'素手';
+  $('itemTitle').textContent=id&&(free||inventory[id])?materials[id][0]+lifeText(id):'素手';
   const tool=heldTool();
   if(tool!==SCOPE)zoomed=false;
   const shield=wearing('shield');
@@ -127,7 +139,7 @@ function switchView(){
   if(vessel?.flying){
     vessel.external=!vessel.external;pilotHud();storeGame();return;
   }
-  action=null;clearBite();
+  cancelWork();action=null;clearBite();
   setCameraMode({first:'back',back:'front',front:'first'}[cameraMode()]);
   syncOptions();sfx('tap');
   toast({first:'一人称視点（FPS）',back:'背面視点（TPS）',front:'正面視点'}[cameraMode()],1200);
@@ -246,6 +258,7 @@ function refreshBox(message=''){
     if(!inventory[id]&&!box[id])continue;
     const row=document.createElement('div'),name=materials[id][0];
     row.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><b>'+name+'<small>手元 '+inventory[id]+'　箱 '+(box[id]||0)+'</small></b>';
+    if(workTools[id]&&box[id])row.querySelector('small').append(lifeText(id,box));
     const rule=stockRules.get(box)?.get(id);
     if(rule)row.querySelector('small').append(' ・ '+stockLabel(rule));
     for(const deposit of [true,false]){
@@ -365,9 +378,23 @@ $('mount').onclick=cycleMount;
 $('thirdPerson').onchange=e=>{setCameraMode(e.target.value);syncOptions();if(loaded)storeGame();};
 function itemInfo(id){
   if(touch&&id===SPRING)return '上に乗ると約5段分跳ねる';
-  return itemHelp[id]||'';
+  return (itemHelp[id]||'')+lifeText(id);
 }
-function showToolState(cam,plan,t,part){
+function workLabel(id,plan,hit){
+  if(!hit||hit.panel||hit.y===BOTTOM)return plan.hint;
+  const price=(ms,wear)=>free?'':' '+(ms/1000).toFixed(2)+'秒 −'+Math.min(toolLife(id),wear);
+  const cost=workCost(id,hit.id),count=plan.cells.length;
+  if(handWork){
+    const {which,plan:p}=handWork;
+    return (which==='dig'?'採掘中':id===HOE?'耕作中':p.cells.length+'マス作業中')+
+      price(p.ms,p.wear)+(p.wear>=toolLife(id)?' 破損注意':'');
+  }
+  const left=(touch?'掘る':'左長押し')+price(cost.ms,cost.wear);
+  if(!count)return left+(cost.fit||free?'':' 不向き')+(id===HOE?' ／ '+plan.hint:'');
+  const right=(touch?'使う':'右')+' '+(id===HOE?'耕す':count+'マス')+price(plan.ms,plan.wear);
+  return left+' ／ '+right+(plan.breaks?' 破損注意':'');
+}
+function showToolState(cam,plan,t,part,hit){
   const id=heldTool(),scoped=magnified();
   $('scopeMask').hidden=!scoped;
   const left=$('wornShield');
@@ -396,6 +423,12 @@ function showToolState(cam,plan,t,part){
     $('distance').textContent=arrived?'到着しました':'水平距離 '+distance+' マス';
     $('needle').style.transform='rotate('+angle+'rad)';
     $('dial').classList.toggle('arrived',arrived);
+  }
+  if(plan&&workTools[id]){
+    const msg=workLabel(id,plan,hit);
+    $('toolAction').classList.toggle('invalid',!!plan.breaks||msg.includes('不向き'));
+    if($('toolAction').textContent!==msg)$('toolAction').textContent=msg;
+    return;
   }
   if(!id)desc='手元にありません';
   else if(id===ROD&&bobber)desc=rodReady()?'ヒット！ 今すぐ引く':'当たり待ち ・ 巻き取る';
@@ -438,7 +471,7 @@ function refreshPack(message=''){
     itemGroups[group]?.[1].includes(MATCH_GUN)?(touch?'銃を持って「撃つ」。弾は「弾を替える」で切り替えます。':'銃を持ち右クリックで発射。Q で弾を切替。的は命中で弾を返します。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
-    toolsSelected?(touch?'「使う」をタップ。':'右クリックで使います。')+'道具は何度でも使えます。':
+    toolsSelected?(touch?'「掘る」長押しで1マス。「使う」で範囲作業や耕作。':'左長押しで1マス。右クリックで範囲作業や耕作。')+(free?'':'適した道具ほど速く長持ちします。'):
     crafting?'素材は所持数 / 必要数。作ると手に持ちます。':'下の枠を選び、入れるアイテムを選びます。';
   const held=belt[chosen];
   $('packMessage').textContent=message||((chosen+1)+' 番　'+(held&&(free||inventory[held])?materials[held][0]+'　'+itemInfo(held):'空き枠'));
@@ -467,8 +500,9 @@ function refreshPack(message=''){
     button.className='tile'+(belt[chosen]===i?' current':'');
     button.disabled=!packedGoods(i)&&!free&&!inventory[i];
     button.title=materials[i][0]+'　'+itemInfo(i);
-    button.setAttribute('aria-label',materials[i][0]+' '+(free?'∞':inventory[i]));
+    button.setAttribute('aria-label',materials[i][0]+' '+(free?'∞':inventory[i])+lifeText(i));
     button.innerHTML='<img alt="" src="'+cubeIcon(i)+'"><span>'+materials[i][0]+'</span><small>'+(free&&!packedGoods(i)?'∞':inventory[i])+'</small>';
+    showWear(button,i);
     stockSource(button,i);
     button.onclick=e=>{
       if(packedGoods(i))return refreshPack(itemInfo(i));
@@ -554,7 +588,7 @@ function start(){
   updateHud();resetInput();lockMouse();playScore();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　 左 掘る　 右 使う・置く　 E かばん　 K 装備　 T 道具　 Y 弓矢　 J 料理　 G 部品　 V 視点　 R 仕掛け　 N 建築　 B 細部　 Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　左長押し 掘る　右 使う・置く　E かばん　T 道具　V 視点　R 調べる　Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }

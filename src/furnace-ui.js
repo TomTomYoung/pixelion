@@ -49,7 +49,7 @@ function openFurnace(d){
     if(h.auto){
       el('p','搬入中 ・ '+p.input.map(([id,n])=>materials[id][0]+' '+(h.tray[id]||0)+'/'+n).join('　'));
       for(const tool of p.tools)button(mode,'heatTool',materials[tool][0]+(h.tray[tool]?' 装着済み':'を装着'),()=>{
-        if(inventory[tool]&&receiveHeat(d,tool))inventory[tool]--;
+        if(inventory[tool]&&receiveHeat(d,tool)){moveWear(inventory,h.tray,tool,1);inventory[tool]--;}
       },!inventory[tool]||!heatAccepts(d,tool));
     }else{
       el('p',p.input.map(([id,n])=>materials[id][0]+' '+inventory[id]+'/'+n).concat(p.tools.map(id=>materials[id][0]+(inventory[id]||free?' ✓':' 必要'))).join('　'));

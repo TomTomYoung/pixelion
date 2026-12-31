@@ -22,13 +22,49 @@ function sfx(name){
 const keys=new Set(),stick=[0,0],dust=[];
 let action=null,nextHit=0,drag=null,stickId=null,locked=false;
 let elapsed=0,wasPlaying=false,saveAt=0,lastHand=0;
+// Single-cell work requires a held button. A right-click orders one batch.
+let handWork=null;
+function cancelWork(){
+  handWork=null;
+  $('workMeter').hidden=true;
+}
+function beginWork(which,plan){
+  if(handWork)return;
+  handWork={which,plan,slot:chosen,item:belt[chosen],started:performance.now()};
+  swingTime=elapsed;
+  const bar=$('workMeter');
+  bar.hidden=false;bar.value=0;
+  bar.classList.toggle('warning',!!plan.breaks||plan.fit===false&&plan.wear>0);
+}
+function advanceWork(now){
+  const job=handWork;
+  if(!job)return;
+  const {plan,which,slot,item,started}=job;
+  const single=which==='dig',hit=aim();
+  if(sailing||vessel?.flying||free||slot!==chosen||item!==belt[chosen]||plan.id!==heldTool()||
+     single&&action!=='dig'||!hit||hit.panel||!sameWork(plan,single?singleWork(hit):planTool(hit))){
+    cancelWork();return;
+  }
+  const progress=clamp((now-started)/plan.ms,0,1);
+  $('workMeter').value=progress;
+  if(elapsed-swingTime>.325)swingTime=elapsed;
+  if(progress<1)return;
+  cancelWork();
+  interact(which,true);
+  nextHit=now+65;
+}
+function releaseDig(){
+  if(handWork?.which==='dig')cancelWork();
+  action=null;
+}
 function resetInput(){
+  cancelWork();
   clearBite();keys.clear();stick.fill(0);stickId=null;
   $('stick').firstElementChild.style.transform='';action=null;drag=null;
 }
 function lockMouse(){
   if(touch || document.pointerLockElement===canvas)return;
-  const failed=()=>tip('ドラッグで視点移動　左クリックで掘る　右クリックで使う・置く　P メニュー',9000);
+  const failed=()=>tip('ドラッグで視点移動　左長押しで掘る　右クリックで使う・置く　P メニュー',9000);
   if(!canvas.requestPointerLock){failed();return;}
   try{canvas.requestPointerLock()?.catch(failed);}catch{failed();}
 }
@@ -49,13 +85,19 @@ function breakEffect(hit) {
     vz:Math.random()*4-2,birth:elapsed,color:materials[id][1]
   });
 }
-function useHandTool(hit){
+function useHandTool(hit,finished){
   const id=heldTool();
   if(!id){toast('手元に道具がありません');return;}
-  if((isGear(id)||id===NET)&&!miningMaterials[id]){
+  if(workTools[id]&&!free&&!finished){
+    const plan=planTool(hit);
+    if(plan.cells.length)beginWork('place',plan);
+    else toast(plan.hint,1200);
+    return;
+  }
+  if((isGear(id)||id===NET)&&!workTools[id]){
     const previousFlights=flights.length,msg=useNewTool(id,hit);
     if(!msg)return;
-    if((id===HOE||id===DAGGER)&&hit&&!hit.panel)invalidate(hit.x,hit.z);
+    if(id===DAGGER&&hit&&!hit.panel)invalidate(hit.x,hit.z);
     if(isGun(id)&&flights.length>previousFlights){
       $('heldSprite').animate?.([{translate:'0 0'},{translate:'-5px -9px'},{translate:'0 0'}],{duration:170});
       sfx('shot');
@@ -77,7 +119,7 @@ function useHandTool(hit){
     if(id===COMPASS)toast(compassReading().name+' に切り替えました',1050);
     return;
   }
-  const {changed,hint}=applyTool(hit);
+  const {changed,hint,broken}=applyTool(hit);
   if(!changed.length){toast(hint,1200);return;}
   const placing=id===HAMMER;
   const counts=new Map();
@@ -87,10 +129,11 @@ function useHandTool(hit){
     invalidate(cell.x,cell.z);
   }
   const items=Array.from(counts,([item,n])=>materials[item][0]+' × '+n).join('　');
-  toast(placing?'木板を'+changed.length+'枚敷きました':items,1200);
+  const msg=placing?'木板を'+changed.length+'枚敷きました':id===HOE?'草地を耕しました'+(free?'':'　麻 ＋1'):items;
+  toast(msg+(broken?'　'+materials[id][0]+'が壊れました':''),broken?1900:1200);
   swingTime=elapsed;sfx(placing?'place':'dig');updateHud();
 }
-function interact(which){
+function interact(which,finished=false){
   if(sailing)return;
   if(resumeRear())return;
   if(vessel?.flying)return;
@@ -141,7 +184,7 @@ function interact(which){
     toast(storeGame()?msg:'設置しましたが保存できませんでした',1350);
     return;
   }
-  if(which==='place'&&isTool(belt[chosen])){useHandTool(hit);return;}
+  if(which==='place'&&isTool(belt[chosen])){useHandTool(hit,finished);return;}
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
   if(hit.panel){openEditor(hit);return;}
   const hadFlight=earned;
@@ -159,9 +202,12 @@ function interact(which){
     toast('先に中身を取り出してください');return;
   }
   if(which==='dig'){
-    if(!dig(hit))return;
+    if(!free&&!finished){beginWork('dig',singleWork(hit));return;}
+    const id=heldTool(),result=workCell(id,hit);
+    if(!result)return;
     breakEffect(hit);sfx('dig');
-    toast(materials[hit.id][0]+(free?'':' ＋1'),950);
+    if(result.broken)action=null;
+    toast(materials[hit.id][0]+(free?'':' ＋1')+(result.broken?'　'+materials[id][0]+'が壊れました':''),result.broken?1900:950);
     invalidate(hit.x,hit.z);
   }else{
     const error=place(hit);
@@ -176,8 +222,9 @@ function interact(which){
   }
   swingTime=elapsed;updateHud();
 }
-function digDelay(){return free?0:65*(hardGrade(aim()?.id)-1);}
 function hold(which){
+  if(handWork?.which===which)return;
+  cancelWork();
   if(sailing)return;
   if(resumeRear())return;
   if(vessel?.flying)return;
@@ -186,8 +233,7 @@ function hold(which){
   }
   action=which==='place'&&(!solid(belt[chosen])||isTool(belt[chosen])||isDish(belt[chosen]))?null:which;
   if(which==='place'&&!free&&!inventory[belt[chosen]])action=null;
-  const delay=which==='dig'?digDelay():0;
-  interact(which);nextHit=performance.now()+380+delay;
+  interact(which);nextHit=performance.now()+380;
 }
 function flight(){
   if(vessel?.flying)return openShip();
@@ -197,7 +243,7 @@ function flight(){
   if(player.fly)toast(touch?'上昇・下降で高さを変えられます':'Space で上昇　C で下降');
 }
 function selectSlot(i){
-  if(chosen!==slotIndex(i)){action=null;clearBite();bobber=null;}
+  if(chosen!==slotIndex(i)){cancelWork();action=null;clearBite();bobber=null;}
   chosen=slotIndex(i);sfx('tap');
   if(mode==='pack') refreshPack();else updateHud();
 }
@@ -279,7 +325,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.button===1){
     if(resumeRear())return;
     const hit=aim();
-    if(hit && !hit.panel && (free||inventory[hit.id])) {action=null;bobber=null;equip(hit.id);updateHud();}
+    if(hit && !hit.panel && (free||inventory[hit.id])) {cancelWork();action=null;bobber=null;equip(hit.id);updateHud();}
     return;
   }
   const which=e.button===2?'place':'dig';
@@ -287,6 +333,11 @@ canvas.addEventListener('pointerdown',e=>{
   if(drag)return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,which,touch:e.pointerType==='touch'};
+  // When pointer lock is unavailable a mouse drag still turns the camera.
+  const hit=!drag.touch&&which==='dig'&&!free&&aim();
+  if(hit&&!hit.panel){
+    drag.mining=true;hold(which);
+  }
 });
 let menuX=0,menuY=0;
 window.addEventListener('mousemove',e=>{
@@ -305,16 +356,17 @@ canvas.addEventListener('pointermove',e=>{
   if(mode!=='playing'||!drag||drag.id!==e.pointerId)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.hypot(dx,dy);
+  if(drag.mining&&drag.d>3)releaseDig();
   if(drag.d>3) turn(dx,dy,drag.touch);
 });
 window.addEventListener('pointerup',e=>{
   if(mode==='playing' && drag && drag.id===e.pointerId) {
-    if(!drag.touch && drag.d<5)interact(drag.which);
+    if(!drag.touch&&!drag.mining&&drag.d<5)hold(drag.which);
     drag=null;
   }
-  if(e.pointerType==='mouse')action=null;
+  if(e.pointerType==='mouse'||e.pointerType==='pen')releaseDig();
 });
-canvas.addEventListener('pointercancel',()=>{drag=null;action=null;});
+canvas.addEventListener('pointercancel',()=>{drag=null;releaseDig();cancelWork();});
 $('fly').onclick=flight;
 for(const [id,k] of [['up','Space'],['down','KeyC'],['mine','dig'],['build','place']]){
   const el=$(id),motion=id==='up'||id==='down';
@@ -323,7 +375,7 @@ for(const [id,k] of [['up','Space'],['down','KeyC'],['mine','dig'],['build','pla
     if(motion)keys.add(k);else hold(k);
   };
   el.onlostpointercapture=el.onpointerup=el.onpointercancel=()=>{
-    if(motion)keys.delete(k);else action=null;
+    if(motion)keys.delete(k);else if(k==='dig')releaseDig();else action=null;
   };
 }
 const pad=$('stick');
@@ -391,10 +443,11 @@ function tick(dt,now) {
   const boost=dashTime>0?'加速中':mealLabel(mealEffect,secondEffect)+'　'+Math.ceil(mealTime)+'秒';
   if($('boost').textContent!==boost)$('boost').textContent=boost;
   if(action==='place'&&(!solid(belt[chosen])||isTool(belt[chosen])||!free&&!inventory[belt[chosen]]))action=null;
-  if(action==='rapid'){
+  if(handWork)advanceWork(now);
+  else if(action==='rapid'){
     if(heldTool()!==REPEATER||!selectRound())action=null;
     else if(!locks.get(REPEATER).delay)interact('place');
-  }else if(action && now>=nextHit){nextHit=now+(action==='dig'?215+digDelay():185);interact(action);}
+  }else if(action && now>=nextHit){nextHit=now+(action==='dig'?215:185);interact(action);}
   advanceSky(dt);
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
   if(now>toastUntil)$('toasts').textContent='';
@@ -434,12 +487,13 @@ function draw(t){
     $('target').textContent=cam.front?'':'正面に空間がありません';
     showToolState(cam,planTool(hit),t,null);
   }else if(mode==='playing'){
-    const plan=planTool(hit),part=placement(hit);
-    showToolState(cam,plan,t,part);
-    if(part?.group)previewPart(g,part);
+    const plan=handWork?.which==='dig'&&workTools[handWork.plan.id]?handWork.plan:planTool(hit),part=placement(hit);
+    showToolState(cam,plan,t,part,hit);
+    if(handWork?.which==='dig'&&hit)outline(g,hit,'#ffbf43');
+    else if(part?.group)previewPart(g,part);
     else if(hit?.panel)markPanel(g,hit.panel);
     else if(hit&&(!plan?.cells.length||plan.id===HAMMER))outline(g,hit);
-    if(plan)for(const [x,y,z] of plan.cells)
+    if(plan&&handWork?.which!=='dig')for(const [x,y,z] of plan.cells)
       outline(g,{x,y,z},plan.id===HAMMER?'#45ffc4':'#ffbf43');
     const ready=buttonUnderAim(hit);
     const panel=hit?.panel&&details.panels.get(hit.panel);

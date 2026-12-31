@@ -556,13 +556,6 @@ function useNewTool(id,h){
     if(!fireState(h,on))return '点火には薪・木炭・石炭・精製油が必要です';
     return materials[h.id][0]+(on?'に点火　':'を消火　')+heatLabel(h);
   }
-  if(id===HOE){
-    if(h?.id!==GRASS||carriesDetail([h.x,h.y,h.z]))return '部品の付いていない草地を狙おう';
-    setBlock(h.x,h.y,h.z,SOIL);
-    if(grassOrFlower(get(h.x,h.y+1,h.z)))setBlock(h.x,h.y+1,h.z,AIR);
-    if(!free)inventory[HEMP]++;
-    return free?'草地を耕しました':'草地を耕しました　麻 ＋1';
-  }
   return '';
 }
 function catchFish(id,water){

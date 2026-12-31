@@ -751,3 +751,17 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
   #items .tile,#items .bagSpace{height:43px}
   #pack{gap:5px}
 }
+
+/* Tool condition belongs to the first physical copy in each stack. */
+.lifeBar{position:absolute;pointer-events:none;bottom:0;left:7%;width:86%;height:4px;border-radius:2px;background:linear-gradient(to right,var(--life) var(--fill),#091b25 var(--fill));box-shadow:0 0 0 1px #071826}
+.slot:has(.lifeBar) b{bottom:4px}
+#items .tile:has(.lifeBar){padding-bottom:6px}
+#workMeter{position:absolute;top:calc(50% - 23px);left:50%;transform:translateX(-50%);width:90px;height:8px;appearance:none;border:2px solid #112637;border-radius:3px;background:#112637;--progress:#8cf3cf;box-shadow:0 1px 3px #0008}
+#workMeter.warning{--progress:#ffb56a}
+#workMeter::-webkit-progress-bar{background:#112637}
+#workMeter::-webkit-progress-value{background:var(--progress)}
+#workMeter::-moz-progress-bar{background:var(--progress)}
+@media(max-width:680px){
+ #itemName:has(#toolAction:not([hidden])) #toolAction{display:block;margin:0;font-size:11px}
+ .lifeBar{height:3px}
+}

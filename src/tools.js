@@ -44,17 +44,17 @@ const miningMaterials={
   [STONE_AXE]:[LOG], [POLISHED]:[LOG], [BRONZE_AXE]:[LOG],
   [HORN_PICK]:[GRASS,SOIL,SAND,MUD], [MALLET]:[ROCK,MOSS],
   [AXE]:[LOG],
-  [SPADE]:[SOIL,GRASS,SAND]
+  [SPADE]:[SOIL,GRASS,SAND,MUD,RED_SAND,REGOLITH,SOIL_RICH,HERBAL_SOIL]
 };
 miningMaterials[PICK].push(...rockIds);
 miningMaterials[CHOPPER].push(...nature.leaves);
-for(const id of [AXE,STONE_AXE,POLISHED,BRONZE_AXE])miningMaterials[id].push(...treeIds,...boardIds);
+for(const id of [AXE,STONE_AXE,POLISHED,BRONZE_AXE])miningMaterials[id].push(WOOD,DARK,SAKURA,PARQUET,...treeIds,...boardIds);
 miningMaterials[STONE_PICK]=miningMaterials[STEEL_PICK]=miningMaterials[PICK];
 const toolHint={...ageHelp,
   [nature.net]:'虫を狙って網を振る', [NET]:'近くの水に網を投げる', [ROD]:'水面に投げる',
   [SUSHI_BELL]:'寿司を呼ぶ（12マス）', [CHILLER]:'豆腐を冷やす（6マス）',
   [HAMMER]:'足場の端を狙う', [PICK]:'岩や鉱石を狙う', [AXE]:'原木を狙う',
-  [SPADE]:'草地・土・砂を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'
+  [HOE]:'上が空いた草地を狙う', [SPADE]:'草地・土・砂・粘土を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'
 };
 function toolReach(cell){
   const eye=eyePos();
@@ -73,10 +73,14 @@ function ahead(){
 }
 function planTool(hit){
   const id=heldTool(),cells=[];
-  if(id!==HAMMER&&!miningMaterials[id])return null;
+  if(id!==HAMMER&&!workTools[id])return null;
   const result={id,cells,hint:toolHint[id]};
   if(!hit||hit.panel)return result;
   const start=[hit.x,hit.y,hit.z];
+  if(id===HOE){
+    if(tillable(start))cells.push(start);
+    return quotePlan(result);
+  }
   const [forward,sign]=ahead();
   if(id===HAMMER){
     const count=free?5:Math.min(5,inventory[WOOD]);
@@ -99,7 +103,11 @@ function planTool(hit){
     if(!cells.length)result.hint='前方に空きのある端を狙う';
     return result;
   }
-  const valid=cell=>cell[1]>BOTTOM&&miningMaterials[id].includes(get(...cell))&&toolReach(cell)&&!carriesDetail(cell);
+  const valid=cell=>{
+    const material=get(...cell);
+    return cell[1]>BOTTOM&&miningMaterials[id].includes(material)&&workCost(id,material).fit&&
+      toolReach(cell)&&!carriesDetail(cell);
+  };
   if(!valid(start)){
     if(carriesDetail(start))result.hint='細部付きの本体は1個ずつ掘る';
     return result;
@@ -116,13 +124,13 @@ function planTool(hit){
   }
   if([AXE,STONE_AXE,POLISHED,BRONZE_AXE].includes(id))extend(1,1,id===AXE?4:id===POLISHED?3:id===STONE_AXE?2:5);
   if([PICK,STONE_PICK,STEEL_PICK,HORN_PICK].includes(id)){
-    const axis=start.findIndex((v,i)=>v!==hit.adj[i]);
+    const axis=hit.adj?start.findIndex((v,i)=>v!==hit.adj[i]):-1;
     if(axis>=0)extend(axis,Math.sign(start[axis]-hit.adj[axis]),id===STONE_PICK?1:id===STEEL_PICK?4:2);
   }
   if([SPADE,MALLET,CHOPPER].includes(id))for(const d of [-1,1])extend(2-forward,d,1);
   const cost=Math.floor((hardGrade(get(...start))-1)/2);
   if(cost)cells.length=Math.max(1,cells.length-cost);
-  return result;
+  return quotePlan(result);
 }
 // Recompute on input. The last rendered preview may be stale after changing
 // slots, turning, moving or transferring a stack to a chest.
@@ -130,13 +138,19 @@ function applyTool(hit){
   const plan=planTool(hit);
   if(!plan)return null;
   const {id,cells}=plan,changed=[];
+  let broken=false;
   for(const [x,y,z] of cells){
     const before={x,y,z,id:get(x,y,z)};
     if(id===HAMMER){
       const error=installBlock([x,y,z],WOOD);
       if(error)break;
-    }else if(!dig(before))break;
+    }else{
+      const outcome=workCell(id,before,id===HOE);
+      if(!outcome)break;
+      broken=outcome.broken;
+    }
     changed.push(before);
+    if(broken)break;
   }
-  return {...plan,changed};
+  return {...plan,changed,broken};
 }

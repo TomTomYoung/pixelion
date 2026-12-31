@@ -58,7 +58,9 @@ function receiveHeat(d,id){
 function stopHeatLine(d){
   const h=furnaceState(d);
   if(!h.auto)return;
-  for(const [id,n] of Object.entries(h.tray))inventory[id]+=n;
+  for(const [id,n] of Object.entries(h.tray)){
+    moveWear(h.tray,inventory,+id,n);inventory[id]+=n;
+  }
   h.tray={};h.auto=false;emptyHeat(d,true);
 }
 function furnaceCargo(h){
@@ -99,7 +101,7 @@ function emptyHeat(d,cancel=false){
   return qty;
 }
 function saveHeat(){
-  return [...devices.values()].filter(d=>d.heat).map(d=>[d.key,d.id,d.heat]);
+  return [...devices.values()].filter(d=>d.heat).map(d=>[d.key,d.id,d.heat,saveWear(d.heat.tray)]);
 }
 function restoreHeat(records){
   if(!Array.isArray(records))return;
@@ -118,6 +120,7 @@ function restoreHeat(records){
         const n=h.tray?.[id];
         if(Number.isInteger(n)&&n>0&&n<=heatLimit(p,id))state.tray[id]=n;
       }
+      loadWear(state.tray,row[3]);
       if(h.left&&p.tools.some(t=>!state.tray[t])){state.auto=false;state.tray={};continue;}
     }
     Object.assign(state,{key:h.key,left:h.left,ready:h.ready,
