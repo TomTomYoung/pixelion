@@ -1,6 +1,12 @@
 'use strict';
 // A cart owns exactly one cell and chest. The draw pose eases between committed cells.
 let hauling=null;
+const cartRadius=.22;
+function cartPose(d){
+  const h=hauling?.key===d.key?hauling:null,back=h?.duration?h.delay/h.duration:0;
+  const pos=[d.x,d.y,d.z].map((v,i)=>v+(back?(h.start[i]-v)*back:0)+(i===1?0:.5));
+  return {pos,angle:(d.angle||0)-back/cartRadius,yaw:h?.yaw||0};
+}
 const haulable=a=>a?.bond&&!a.growth&&!a.gone&&[3,7].includes(a.species);
 function cartTeam(d){
   return herd.filter(a=>haulable(a)&&Math.hypot(a.x-d.x-.5,a.y-d.y,a.z-d.z-.5)<=5
@@ -49,6 +55,6 @@ function rollCart(dt){
   setBlock(...start,AIR);setBlock(...next,CART);
   if(cargo)chests.set(key,cargo);
   const duration=animal?(animal.species===7?.16:.25):.32;
-  hauling={key,team,delay:duration,duration,start,yaw:Math.atan2(next[2]-start[2],start[0]-next[0]),angle:(d.angle||0)+1/.22};
+  hauling={key,team,delay:duration,duration,start,yaw:Math.atan2(next[2]-start[2],start[0]-next[0]),angle:(d.angle||0)+1/cartRadius};
   devices.get(key).angle=hauling.angle;
 }

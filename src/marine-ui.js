@@ -79,7 +79,7 @@ function drawBerths(g,t,eye){
   }
 }
 function drawBoat(g,t){
-  const a=sailing,s=boatPlans[a.type],moving=a.clock>0&&a.pace>0;
+  const a=sailing,s=boatPlans[a.type],moving=boatMoving(a);
   const [dx,dz]=a.heading;
   const x=(a.lo[0]+a.hi[0]+1)/2,z=(a.lo[2]+a.hi[2]+1)/2,y=a.lo[1];
   const r=(dx?a.hi[0]-a.lo[0]:a.hi[2]-a.lo[2])*.5+.5;
@@ -98,10 +98,8 @@ function drawBoat(g,t){
 // Rotate the oar about its physical pin. The blade enters on the power
 // stroke and lifts for the return. Both oars share one stroke per grid step.
 boatPlans[1].draw=(g,t,moving,a)=>{
-  const {axis,pins}=a.rig,phase=moving?(1-a.clock*a.pace)*TAU:0;
-  const dip=moving?.54+.34*Math.sin(phase):.25,sweep=.52*Math.cos(phase);
-  for(const [j,p] of pins.entries()){
-    const pivot=p.map((n,i)=>n+a.lo[i]+(i===1?1.08:.5));
+  const {axis}=a.rig,{dip,sweep,pivots}=oarPose(a,moving);
+  for(const [j,pivot] of pivots.entries()){
     g.cuboid(...pivot,.22,.21,.22,'#cf8634');
     const start=g.v.length;
     g.cuboid(.74,0,0,2.72,.092,.098,'#713923');
@@ -153,7 +151,7 @@ boatPlans[3].draw=(g,t,moving,a)=>{
   const {axis,engine}=a.rig,d=mountedAt(a,engine);
   if(!d)return;
   const x=d.x+.5,y=d.y+.5,z=d.z+.5;
-  const turn=moving?t*4.6:0;
+  const turn=moving?boatTurns(a)*TAU:0;
   for(const side of [-1,1]){
     const add=(s,u,v,w,h,b,c)=>g.cuboid(x+(axis?v:s*side),y+u,z+(axis?s*side:v),axis?b:w,h,axis?w:b,c);
     add(1.54,-.61,0,.68,.31,.31,'#624031');
@@ -185,7 +183,7 @@ boatPlans[4].draw=(g,t,moving,a)=>{
   add(.72,-.39,0,.32,.66,.23,'#235467');
   add(.96,-.56,0,.41,.24,.24,'#e4ac4e');
   for(let i=0;i<3;i++)for(let j=1;j<5;j++){
-    const turn=i*TAU/3+(moving?t*11:0)+.105*j;
+    const turn=i*TAU/3+(moving?boatTurns(a)*TAU:0)+.105*j;
     add(1.02,Math.cos(turn)*j*.109-.56,Math.sin(turn)*j*.109,.095,.185,.179,j===4?'#fcce70':'#bd731f');
   }
   if(generator){

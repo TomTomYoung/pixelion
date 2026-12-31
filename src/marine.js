@@ -3,6 +3,26 @@
 // Every loaded world resumes at anchor, including after a save under way.
 let sailing=null;
 const berths=[];
+const boatMoving=a=>a?.clock>0&&a.pace>0;
+function boatEngine(a){
+  if(a.type===3)return mountedAt(a,a.rig.engine);
+  if(a.type===4){
+    const {axis,sign,shaft}=a.rig;
+    return mountedAt(a,shiftCell(shaft,axis,-sign));
+  }
+}
+// The stroke, paddle wheels and screw follow distance through completed
+// grid steps, including the remaining fraction of the current animation.
+const turnsPerBlock=a=>(a.type===3?4.6:11)/(TAU*boatPlans[a.type].speed);
+function boatTurns(a){
+  const step=a.steps-(boatMoving(a)?a.clock*a.pace:0);
+  return step*turnsPerBlock(a);
+}
+function oarPose(a,moving){
+  const phase=moving?1-a.clock*a.pace:0;
+  const dip=moving?.54+.34*Math.sin(TAU*phase):.25,sweep=.52*Math.cos(TAU*phase);
+  return {phase,dip,sweep,pivots:a.rig.pins.map(p=>p.map((n,i)=>n+a.lo[i]+(i===1?1.08:.5)))};
+}
 function rememberRig(a){
   // Only remember how to draw the fittings. The world blocks, their
   // inventories, and their connections remain the sole authoritative state.

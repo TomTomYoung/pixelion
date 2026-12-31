@@ -106,11 +106,11 @@ function effectContext(){
   return ctx;
 }
 function syncEffects(){
-  if(!settings.audio||!settings.soundVolume){stopAmbience();stopCreatures();stopWorkshop();}
+  if(!settings.audio||!settings.soundVolume){stopAmbience();stopCreatures();stopWorkshop();stopVehicles();}
   if(effectsGain)effectsGain.gain.setTargetAtTime(settings.audio?settings.soundVolume/100:0,audioContext.currentTime,.008);
 }
 function quietWorld(){
-  stopAmbience();stopCreatures();stopWorkshop();
+  stopAmbience();stopCreatures();stopWorkshop();stopVehicles();
   for(const source of worldVoices)source.stop();
   worldVoices.clear();
   soundTravel=0;shoreWait=0;strokeWait=0;
@@ -192,11 +192,7 @@ function travelSounds(dt,travel,before,emit=sfx){
     if(now.submerged)emit('bubbles',null,.65);
     else shoreSound(emit);
   }
-  if(sailing){
-    if(travel&&strokeWait<=0){emit('wade');strokeWait=.25;}
-    return;
-  }
-  if(player.fly){soundTravel=0;return;}
+  if(sailing||player.fly){soundTravel=0;return;}
   if(now.wet!==before.wet||now.submerged!==before.submerged){
     if(!before.wet&&now.wet)emit('splash',null,clamp(.62-before.vy*.045,.55,1.3));
     else if(now.submerged!==before.submerged)emit(now.submerged?'dive':'surface');
@@ -232,8 +228,10 @@ function spatialMix(ear,yaw,point,range,wet,cell=false){
   // A solid machine emits from its own cell. Only an intervening block
   // or closed panel should muffle it, never the casing of the source.
   const hit=d>.01&&raycast(ear,[dx/d,dy/d,dz/d],d-.005,'camera');
-  const blocked=hit&&(!cell||hit.panel||hit.x!==Math.floor(point[0])||
-    hit.y!==Math.floor(point[1])||hit.z!==Math.floor(point[2]));
+  // A moving cart occupies its destination before its wheels get there.
+  const sourceCell=cell===true?point:cell;
+  const blocked=hit&&(!sourceCell||hit.panel||hit.x!==Math.floor(sourceCell[0])||
+    hit.y!==Math.floor(sourceCell[1])||hit.z!==Math.floor(sourceCell[2]));
   const level=(1-r*r)**2/Math.hypot(1,d/5)*(1-.23*behind)*(blocked?.34:1)*(wet?.21:1);
   const cutoff=wet?520:blocked?1250:(13000-7800*behind)*(1-.65*r);
   return {level,pan,cutoff};
@@ -256,9 +254,10 @@ function placeSound(v,mix,initial=false){
 function tickSpatialSounds(dt,yaw){
   if(!settings.audio||!settings.soundVolume||!effectsGain||document.hidden||
      player.y>=SPACE_Y||planet?.zone(Math.floor(player.x))===1){
-    stopCreatures();stopWorkshop();return;
+    stopCreatures();stopWorkshop();stopVehicles();return;
   }
   const ear=eyePos(),wet=get(...ear.map(Math.floor))===WATER;
   tickCreatureSounds(dt,yaw,ear,wet);
   tickWorkshop(dt,yaw,ear,wet);
+  tickVehicles(yaw,ear,wet);
 }
