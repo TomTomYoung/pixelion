@@ -110,8 +110,15 @@ for(const [id,step] of [['prevStock',-1],['nextStock',1]])$(id).onclick=()=>{
 function matchesStockName(id){
   const query=$('findItem').value.trim().replaceAll('盾','楯').replaceAll('ネジ','ねじ');
   const name=materials[id][0];
-  // Older labels include both 石斧 and 石の鍬.
-  return name.includes(query)||!!standardTools[id]&&name.replaceAll('の','').includes(query.replaceAll('の',''));
+  if(name.includes(query))return true;
+  const d=equipment[id],tier=d?.tier;
+  // Also find named variants like 鉄張りの大楯 by their material and slot.
+  const compact=query.replaceAll('の','');
+  if(tier!=null){
+    const label=d.slot==='hand'?(d.style==='spear'?'槍':'剣'):wearSlots[d.slot];
+    if((toolHeads[tier].name+label).includes(compact))return true;
+  }
+  return !!(standardTools[id]||d)&&name.replaceAll('の','').includes(compact);
 }
 let toolFilter='';
 function toolCatalog(){
@@ -132,11 +139,11 @@ function showToolTypes(){
 }
 function showRepairs(message){
   $('groups').hidden=true;
-  $('packHint').textContent='1回で1本の耐久を全回復。壊れた道具には木の棒を1本追加します。';
+  $('packHint').textContent='1点ずつ全回復。壊れた品は修理後に持ち物へ戻ります。';
   const list=$('repairList'),held=heldTool();
   list.replaceChildren();
   const quotes=[];
-  for(const id of Object.keys(workTools).map(Number)){
+  for(const id of Object.keys(durableItems).map(Number)){
     for(const broken of [false,true]){
       const quote=repairQuote(id,broken);
       if(quote)quotes.push(quote);
@@ -144,7 +151,7 @@ function showRepairs(message){
   }
   quotes.sort((a,b)=>Number(b.id===held)-Number(a.id===held)||Number(b.ready)-Number(a.ready));
   const n=quotes.reduce((sum,q)=>sum+q.count,0);
-  $('packMessage').textContent=message||(n?'修理待ち '+n+'本　必要な素材は所持数 / 必要数':'傷んだ作業道具はありません。');
+  $('packMessage').textContent=message||(n?'修理待ち '+n+'点　素材は所持数 / 必要数':'傷んだ道具・装備はありません。');
   for(const {id,broken,ready,left,count,life,parts} of quotes){
     const name=materials[id][0];
     if(!matchesStockName(id))continue;
@@ -152,17 +159,18 @@ function showRepairs(message){
     card.className='recipe repairCard';card.disabled=!ready;
     card.dataset.repair=id;card.dataset.broken=broken;
     const cost=parts.map(m=>materials[m][0]+' '+inventory[m]+'/1').join('　');
-    const condition=(broken?'破損':'耐久 '+left)+' → '+life;
+    const equipped=!broken&&equipment[id]&&wearing(equipment[id].slot)===id;
+    const condition=(equipped?'装備中　':'')+(broken?'破損':'耐久 '+left)+' → '+life;
     card.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+name+(count>1?' × '+count:'')+
       '<small class="'+(broken?'gear':'effect')+'">'+condition+'</small><small>'+cost+
       '</small></span><span class="plus">'+(ready?'修理':'不足')+'</span>';
     card.onclick=()=>{
-      if(!repairTool(id,broken))return refreshPack('道具と材料を確認してください。');
+      if(!repairTool(id,broken))return refreshPack('対象と材料を確認してください。');
       sfx('craft');
-      refreshPack(storeGame()?name+'を1本修理しました　耐久 '+life+'/'+life:'修理しましたが保存できませんでした');
+      refreshPack(storeGame()?name+'を1点修理しました　耐久 '+life+'/'+life:'修理しましたが保存できませんでした');
     };
     list.append(card);
   }
-  if(!list.children.length)list.textContent=quotes.length?'該当する道具がありません。':
-    '使いかけの道具と壊れた道具がここに並びます。収納箱の道具は先に取り出してください。';
+  if(!list.children.length)list.textContent=quotes.length?'該当する道具・装備がありません。':
+    '作業道具・剣・槍・楯・鎧の耐久が減ると、ここに並びます。収納箱の品は先に取り出してください。';
 }

@@ -3,12 +3,21 @@
 // never copies of it. Keep creative choices separate from the adventure save.
 const outfitSlots=Object.keys(wearSlots).filter(s=>s!=='hand');
 let outfits=[{},{}],meleeDelay=0,guardFlash=0;
+// Passive events can happen outside an input action. Flush changes to
+// the HUD and save after the event, including simultaneous slot breaks.
+let kitDirty=false;
+const kitBreaks=[];
+function wearKit(id){
+  if(free||!id||!equipment[id]?.life||wearing(equipment[id].slot)!==id)return;
+  if(wearHeld(id,1))kitBreaks.push(id);
+  kitDirty=true;
+}
 function wearing(slot){
   const id=slot==='hand'?belt[chosen]:outfits[+free][slot];
   return equipment[id]?.slot===slot&&(free||inventory[id]>0)?id:0;
 }
 function loadOutfits(saved){
-  outfits=[{},{}];meleeDelay=guardFlash=0;
+  outfits=[{},{}];meleeDelay=guardFlash=0;kitDirty=false;kitBreaks.length=0;
   if(!saved&&inventory[LEATHER_COAT])outfits[0].armor=LEATHER_COAT;
   for(const i of [0,1])for(const slot of outfitSlots){
     const id=saved?.[i]?.[slot];
@@ -40,9 +49,12 @@ function facingImpact(o){
   return Math.hypot(x,z)>.001&&x*Math.sin(player.yaw)-z*Math.cos(player.yaw)>=.5*Math.hypot(x,z);
 }
 function absorbImpact(o){
-  const front=facingImpact(o);
-  if(front&&wearing('shield'))guardFlash=.32;
-  return impactRatio(front)*(mealActive('guard')?.5:1);
+  const front=facingImpact(o),shield=front&&wearing('shield');
+  // Resolve the whole event with the current outfit, even on its last point.
+  const ratio=impactRatio(front)*(mealActive('guard')?.5:1);
+  if(shield){guardFlash=.32;wearKit(shield);}
+  wearKit(wearing('armor'));
+  return ratio;
 }
 // Melee obeys movement barriers, including bullet-permeable fences. A sweep
 // tests the line to each animal, not only the one through the crosshair.
@@ -81,9 +93,12 @@ function swingWeapon(id,h){
       }
       return report;
     });
+    wearKit(id);
     return messages.join(' ／ ');
   }
-  if(id===DAGGER&&[HIDE,SINEW].includes(h?.id)&&!carriesDetail([h.x,h.y,h.z])&&dig(h))return materials[h.id][0]+'を切り出しました';
+  if(id===DAGGER&&[HIDE,SINEW].includes(h?.id)&&!carriesDetail([h.x,h.y,h.z])&&dig(h)){
+    wearKit(id);return materials[h.id][0]+'を切り出しました';
+  }
   if(d.style==='spear'){
     const water=raycast(eyePos(),look(player.yaw,player.pitch),d.range,'fishing');
     if(water?.id===WATER)return catchFish(id,water);
@@ -99,10 +114,11 @@ function tickCounters(dt){
     a.counter=Math.max(0,a.counter-dt);
     if(a.counter||foodDistance(a)>=2.5||!foodVisible(a))continue;
     const dx=player.x-a.x,dz=player.z-a.z;
+    const guarded=facingImpact(a)&&wearing('shield');
     const strength=absorbImpact(a),force=12*strength/(Math.hypot(dx,dz)||1);
     knockX=dx*force;knockZ=dz*force;
     if(!player.fly){player.vy=Math.max(player.vy,6*strength);player.grounded=false;}
-    text=facingImpact(a)&&wearing('shield')?'楯で猪の反撃を受けた':'猪の反撃！';
+    text=guarded?'楯で猪の反撃を受けた':'猪の反撃！';
   }
   return text;
 }

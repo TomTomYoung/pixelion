@@ -352,7 +352,7 @@ dish('chocolate','チョコレート','924226','choco',3,[[COCOA,1],[SUGAR,1]],P
 const equipment={},wearSlots={hand:'右手',shield:'楯',top:'上衣',bottom:'下衣',armor:'鎧',feet:'履物'};
 function gearDescription(d){
   const traits=[];
-  if(d.damage)traits.push('威力'+d.damage,d.range+'マス',d.style==='spear'?'突き・漁':'横斬り');
+  if(d.damage)traits.push('威力'+d.damage,d.range+'マス','間隔'+d.delay+'秒',d.style==='spear'?'突き・漁':'横斬り');
   if(d.resist)traits.push((d.slot==='shield'?'正面':'全方向')+'の衝撃 −'+d.resist+'%');
   for(const [k,s] of [['walk','歩速'],['swim','泳速'],['jump','跳躍初速']]){
     if(d[k])traits.push(s+(d[k]>0?' ＋':' −')+Math.abs(d[k])+'%');
@@ -809,6 +809,41 @@ for(const [shape,set] of Object.entries(toolSets)){
     return id;
   });
 }
+// Fill the gaps in the six material sets after all legacy IDs.
+family='剣・槍';
+bladeKit('stoneSword','石の剣','9696a7','石器','sword',3,2.4,.49,[[ROCK,2],[STICK,1]]);
+family='楯・鎧';
+kit('shield','stoneShield','石の楯','90919e','石器','board',{resist:40,walk:-8},[[ROCK,3],[CORD,1]]);
+kit('shield','copperShield','銅の楯','e78250','銅加工','round',{resist:46,walk:-2},[[CU,2],[WOOD,1]],[MALLET]);
+kit('armor','woodArmor','木の鎧','c88b48','木工','lamellar',{resist:25},[[WOOD,4],[CORD,1]]);
+kit('armor','stoneArmor','石の鎧','989aaa','石器','scale',{resist:39,walk:-10},[[ROCK,4],[CORD,2]]);
+kit('armor','copperArmor','銅の鎧','e48954','銅加工','lamellar',{resist:48,walk:-3},[[CU,3],[CORD,2]],[MALLET]);
+
+// IDs and maximum condition follow the same material order as toolHeads.
+// Equipment uses the metal tokens from its own recipes (鉄塊 for iron).
+const gearSets={
+  sword:[age.woodSword,age.stoneSword,age.copperSword,age.bronzeSword,age.ironSword,age.steelSword],
+  spear:[age.woodSpear,age.stoneSpear,age.copperSpear,age.bronzeSpear,age.ironSpear,age.steelSpear],
+  shield:[age.boardShield,age.stoneShield,age.copperShield,age.bronzeShield,age.towerShield,age.steelShield],
+  armor:[age.woodArmor,age.stoneArmor,age.copperArmor,age.bronzeArmor,age.ironArmor,age.steelArmor]
+};
+const gearLife={
+  sword:[32,64,100,160,240,360],spear:[36,72,112,176,256,384],
+  shield:[24,48,80,128,192,288],armor:[40,80,120,200,300,450]
+};
+for(const [kind,ids] of Object.entries(gearSets)){
+  ids.forEach((id,tier)=>{
+    const head=toolHeads[tier];
+    Object.assign(equipment[id],{tier,life:gearLife[kind][tier],repair:head.key==='iron'?FE:head.part});
+  });
+}
+for(const [id,life,repair] of [
+  [DAGGER,52,TUSK],[age.obsSword,56,OBSIDIAN],[SPEAR,60,BONE],
+  [age.hideShield,64,HIDE],[age.wickerShield,52,BAMBOO],
+  [LEATHER_COAT,108,LEATHER],[age.boneArmor,68,BONE],[age.paddedArmor,92,CLOTH],
+  [age.starSword,512,STAR_CORE],[age.starSpear,544,STAR_CORE],
+  [age.starShield,416,STAR_CORE],[age.starArmor,640,STAR_CORE]
+])Object.assign(equipment[id],{life,repair});
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -1539,4 +1574,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

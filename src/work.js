@@ -9,6 +9,9 @@ const workTools={
   [CHOPPER]:  {shape:'chip',kind:'green',speed:2.2,edge:1,life:40,range:3,repair:ROCK},
   [MALLET]:   {shape:'hammer',kind:'stone',speed:2,edge:2,life:80,range:3,repair:ROCK}
 };
+// Share stock and repair logic without classifying equipment as digging tools.
+const durableItems={...workTools};
+for(const [id,d] of Object.entries(equipment))if(d.life)durableItems[id]=d;
 const isHoe=id=>workTools[id]?.shape==='hoe';
 const workSurfaces=new Map();
 function surfaceGroup(kind,grade,ids){
@@ -49,8 +52,8 @@ function workCost(id,material,till=false){
 // array through a cart or ship move, not the original block coordinates.
 const wornTools=new WeakMap();
 function toolLife(id,stock=inventory){
-  if(!workTools[id]||!stock[id])return 0;
-  return wornTools.get(stock)?.get(id)?.[0]??workTools[id].life;
+  if(!durableItems[id]||!stock[id])return 0;
+  return wornTools.get(stock)?.get(id)?.[0]??durableItems[id].life;
 }
 function addWorn(stock,id,values){
   if(!values.length)return;
@@ -76,14 +79,16 @@ function loadWear(stock,rows,parcel=false){
   for(const row of rows){
     if(!Array.isArray(row))continue;
     const [id,list]=row;
-    if(!Number.isInteger(id)||!workTools[id]||seen.has(id)||!Array.isArray(list))continue;
+    if(!Number.isInteger(id)||!durableItems[id]||seen.has(id)||!Array.isArray(list))continue;
     const count=parcel?Number(stock.parcel===id):stock[id]||0;
     seen.add(id);
-    addWorn(stock,id,list.slice(0,count).filter(v=>Number.isInteger(v)&&v>0&&v<workTools[id].life));
+    addWorn(stock,id,list.slice(0,count).filter(v=>Number.isInteger(v)&&v>0&&v<durableItems[id].life));
   }
 }
 function wearHeld(id,amount){
-  if(free||!amount||!workTools[id]||heldTool()!==id)return false;
+  if(free||!Number.isInteger(amount)||amount<=0||!durableItems[id])return false;
+  const slot=equipment[id]?.slot;
+  if((slot?wearing(slot):heldTool())!==id)return false;
   const left=toolLife(id)-amount;
   const list=wornTools.get(inventory)?.get(id);
   if(left>0){
@@ -94,11 +99,14 @@ function wearHeld(id,amount){
   moveWear(inventory,null,id,1);
   brokenTools.set(id,(brokenTools.get(id)||0)+1);
   inventory[id]--;
-  if(!inventory[id])belt[chosen]=AIR;
+  if(!inventory[id]){
+    if(slot&&slot!=='hand')takeOff(slot);
+    const bound=belt.indexOf(id);
+    if(bound>=0)belt[bound]=AIR;
+  }
   return true;
 }
-// Broken tools cannot be selected, spent on recipes or counted as usable
-// stock. The repair tab holds their counts per world until a handle is fitted.
+// Broken copies are unavailable for use or crafting until restored.
 const brokenTools=new Map();
 function loadBroken(rows){
   brokenTools.clear();
@@ -106,16 +114,17 @@ function loadBroken(rows){
   for(const entry of rows){
     if(!Array.isArray(entry))continue;
     const [id,n]=entry;
-    if(Number.isInteger(id)&&workTools[id]&&Number.isSafeInteger(n)&&n>0)brokenTools.set(id,n);
+    if(Number.isInteger(id)&&durableItems[id]&&Number.isSafeInteger(n)&&n>0)brokenTools.set(id,n);
   }
 }
 function repairQuote(id,broken=false){
-  const tool=workTools[id];
+  const tool=durableItems[id];
   if(free||!tool||!Number.isInteger(id))return null;
   const left=broken?0:toolLife(id);
   const count=broken?brokenTools.get(id):wornTools.get(inventory)?.get(id)?.length;
   if(!count||!broken&&(!left||left>=tool.life))return null;
-  const parts=broken?[tool.repair,STICK]:[tool.repair];
+  const parts=[tool.repair];
+  if(broken)parts.push(wearable(id)?CORD:STICK);
   return {id,broken,left,count,parts,life:tool.life,ready:parts.every(m=>inventory[m]>0)};
 }
 function repairTool(id,broken=false){

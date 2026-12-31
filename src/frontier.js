@@ -567,5 +567,6 @@ function catchFish(id,water){
   changeShoal(w,count);
   const item=catchIds[waterLife(w).fish]||FISH;
   if(!free)inventory[item]+=count;
+  if(weapon(id))wearKit(id);
   fishDelay=4;return materials[item][0]+(free?'を獲りました':' ＋'+count);
 }

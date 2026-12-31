@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('755 items in 38 groups, with 557 blocks (including legacy nets), 58 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('761 items in 38 groups, with 557 blocks (including legacy nets), 59 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,38);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,755);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,58);
+  assert.equal(ids.length,761);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,59);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,541);
+  assert.equal(recipes.length,547);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -1032,9 +1032,9 @@ testGame('All thirteen crops plant, grow, reload, harvest once and respect occup
   setBlock(60,45,84,MAT);storeGame();restoreGame();assert.equal(get(60,45,84),MAT);assert(MAT>255);
 });
 
-testGame('All 59 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
+testGame('All 65 pieces equip in the right slot, layer, save and respect stock, legacy saves and creative mode',()=>{
   const ids=Object.keys(equipment).map(Number);
-  assert.equal(ids.length,59);
+  assert.equal(ids.length,65);
   for(const id of ids){
     const {slot}=equipment[id];inventory[id]=1;equip(id);assert.equal(wearing(slot),id);
     assert.equal(inventory[id],1);
@@ -1059,8 +1059,12 @@ testGame('Sword sweep, cooldown, line of sight and nearest-only spear thrust. Fi
   const [left,right]=herd;positionFood(left,[63,45,86]);positionFood(right,[65,45,86]);
   inventory[age.woodSword]=1;equip(age.woodSword);
   assert.equal(meleeTargets(heldTool()).length,2);
+  const initial=equipment[age.woodSword].life;
+  assert.equal(toolLife(heldTool()),initial);
   useNewTool(heldTool());useNewTool(heldTool());assert.equal(left.hp,2);assert.equal(right.hp,3);
+  assert.equal(toolLife(heldTool()),initial-1); // Multiple hits, then blocked by cooldown.
   tickCounters(.7);setBlock(64,46,87,ROCK);assert.equal(meleeTargets(heldTool()).length,0);
+  useNewTool(heldTool());assert.equal(toolLife(heldTool()),initial-1);tickCounters(.7);
   setBlock(64,46,87,AIR);
   const fence='2:64:46:88';details.attach(fence,panelKit('fence'));
   assert(details.allows(fence,'bullet'));assert.equal(meleeTargets(heldTool()).length,0);details.take(fence);
@@ -1070,6 +1074,9 @@ testGame('Sword sweep, cooldown, line of sight and nearest-only spear thrust. Fi
   useNewTool(heldTool());assert(left.gone);assert.equal(right.hp,3);
   tickCounters(1);right.gone=1;setBlock(64,45,86,WATER);player.pitch=-.5;
   useNewTool(heldTool());assert.equal(inventory[FISH],1);
+  const life=equipment[age.steelSpear].life-2;
+  assert.equal(toolLife(heldTool()),life);
+  tickCounters(1);useNewTool(heldTool());assert.equal(toolLife(heldTool()),life);
 });
 
 testGame('Shield faces the impact, armor works from either side. A missed boar counter has no impulse',()=>{
@@ -1077,6 +1084,8 @@ testGame('Shield faces the impact, armor works from either side. A missed boar c
   const boar=herd[1];positionFood(boar,[64,45,86]);
   for(const id of [age.boardShield,LEATHER_COAT,age.woodSword]){inventory[id]=1;equip(id);}
   assert.equal(absorbImpact(boar),.35);player.yaw=Math.PI;assert.equal(absorbImpact(boar),.5);
+  assert.equal(toolLife(age.boardShield),equipment[age.boardShield].life-1);
+  assert.equal(toolLife(LEATHER_COAT),equipment[LEATHER_COAT].life-2);
   player.yaw=0;useNewTool(heldTool());assert(boar.counter);
   assert(!tickCounters(.6));assert(!knockZ);
   assert(tickCounters(.3).includes('楯'));assert(Math.abs(knockZ-4.2)<.00001);
@@ -4547,4 +4556,94 @@ testGame('Tool repair: multiple copies, storage, free mode and old saves cannot 
   const old=JSON.parse(localStorage.getItem(worldKey()));delete old.brokenTools;
   localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();assert(!brokenTools.size);
   loadBroken([[id,-1],[id,1.5],[WOOD,1],null,[9999,1]]);assert(!brokenTools.size);
+});
+testGame('Gear sets: six ordered materials, distinct gameplay stats and increasing durability for each slot',()=>{
+  assert.equal(new Set(Object.values(gearSets).flat()).size,24);
+  for(const [kind,ids] of Object.entries(gearSets)){
+    const stats=new Set();
+    assert.equal(ids.length,6);
+    ids.forEach((id,tier)=>{
+      const d=equipment[id];
+      assert.equal(weapon(id)?d.style:d.slot,kind);
+      assert.equal(d.tier,tier);
+      assert.equal(d.repair,[WOOD,ROCK,CU,BRONZE,FE,STEEL][tier]);
+      assert(d.life>(equipment[ids[tier-1]]?.life||0));
+      assert(recipes.some(r=>r[0]===id)&&workOrders.has(id));
+      assert.equal(workTools[id],undefined);
+      assert.equal(workCost(id,ROCK).wear,0);
+      stats.add(JSON.stringify([d.damage,d.range,d.delay,d.resist,d.walk]));
+      if(weapon(id))assert(gearDescription(d).includes(d.delay+'秒'));
+    });
+    assert.equal(stats.size,6);
+  }
+});
+testGame('Gear repair: all 36 pieces survive destruction, pay once for each repair and reject missing parts',()=>{
+  const ids=Object.keys(equipment).map(Number).filter(id=>['hand','shield','armor'].includes(equipment[id].slot));
+  assert.equal(ids.length,36);
+  for(const id of ids){
+    const {slot,life,repair}=equipment[id];
+    assert(collectible(repair)&&Number.isInteger(life));
+    inventory.fill(0);inventory[id]=1;equip(id);
+    assert.equal(toolLife(id),life);assert(!repairQuote(id));
+    wearKit(id);assert.equal(toolLife(id),life-1);assert(!repairTool(id));
+    inventory[repair]=2;
+    assert(repairTool(id));assert(!repairTool(id));assert.equal(inventory[repair],1);
+    assert.equal(toolLife(id),life);assert.equal(wearing(slot),id);
+    assert(wearHeld(id,life));assert.equal(wearing(slot),0);
+    assert.equal(inventory[id],0);assert(!canBind(id));
+    assert(!repairTool(id,true));assert.equal(inventory[repair],1);
+  }
+  assert(storeGame());restoreGame();
+  assert.equal(brokenTools.size,36);
+  for(const id of ids){
+    const {slot,life,repair}=equipment[id],extra=slot==='hand'?STICK:CORD;
+    inventory[repair]=inventory[extra]=1;
+    assert.deepEqual(repairQuote(id,true).parts,[repair,extra]);
+    assert(repairTool(id,true));assert(!repairTool(id,true));
+    assert.equal(inventory[id],1);assert.equal(toolLife(id),life);
+    assert.equal(inventory[repair]+inventory[extra],0);assert.equal(wearing(slot),0);
+  }
+  assert(!brokenTools.size);
+});
+testGame('Gear condition: last point applies, simultaneous breaks keep the hand and replace only available spares',()=>{
+  const shield=age.stoneShield,armor=age.copperArmor,hand=age.stoneSword;
+  Object.assign(player,{x:64.5,y:45,z:88.5,yaw:0,pitch:-.55});
+  for(const id of [hand,armor,shield]){
+    inventory[id]=id===shield?2:1;equip(id);
+    wearHeld(id,toolLife(id)-1);
+  }
+  assert(bindSlot(armor,8));
+  const front={x:64.5,z:87},before=impactRatio(true);
+  assert.equal(before,.60*.52);assert.equal(impactRatio(false),.52);
+  assert(!kitDirty);assert.equal(toolLife(armor),1);
+  assert.equal(absorbImpact(front),before);
+  assert(kitDirty);assert.deepEqual(kitBreaks,[shield,armor]);
+  assert.equal(wearing('armor'),0);assert.equal(belt[8],AIR);
+  assert.equal(wearing('shield'),shield);assert.equal(toolLife(shield),equipment[shield].life);
+  assert.equal(impactRatio(true),.6);assert.equal(heldTool(),hand);
+  positionFood(herd[0],[63,45,86]);useNewTool(hand);
+  assert.equal(herd[0].hp,1);assert.equal(heldTool(),0);assert.equal(belt[chosen],AIR);
+  assert.equal(brokenTools.get(hand),1);
+  assert(storeGame());restoreGame();assert(!kitDirty&&!kitBreaks.length);
+  assert.equal(brokenTools.size,3);assert.equal(wearing('shield'),shield);
+});
+testGame('Gear condition: storage, transfers, creative mode, loading older stock and switching slots',()=>{
+  const id=age.ironArmor,key=index(63,41,83),max=equipment[id].life;
+  setBlock(63,41,83,CHEST);
+  inventory[id]=2;equip(id);wearHeld(id,13);transferStack(key,id,true,false);
+  assert.equal(wearing('armor'),id);assert.equal(toolLife(id),max);
+  wearHeld(id,6);takeOff('armor');wearKit(id);assert.equal(toolLife(id),max-6);
+  free=true;equip(id);absorbImpact(player);assert.equal(toolLife(id),max-6);
+  assert(!repairQuote(id));free=false;
+  assert(storeGame());restoreGame();
+  assert.equal(toolLife(id,chests.get(key)),max-13);
+  transferStack(key,id,false,true);assert.equal(repairQuote(id).count,2);
+  inventory[FE]=1;assert(repairTool(id));assert.equal(toolLife(id),max-13);
+  assert.equal(inventory[id],2);equip(id);
+  assert(storeGame());
+  const old=JSON.parse(localStorage.getItem(worldKey()));
+  delete old.wear;delete old.brokenTools;old.inventory.length=age.stoneSword;
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  assert.equal(wearing('armor'),id);assert.equal(toolLife(id),max);assert(!repairQuote(id));
+  assert.equal(inventory[age.stoneSword],0);
 });

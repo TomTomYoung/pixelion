@@ -85,6 +85,12 @@ function breakEffect(hit) {
     vz:Math.random()*4-2,birth:elapsed,color:materials[id][1]
   });
 }
+function kitReport(message=''){
+  kitDirty=false;
+  if(!kitBreaks.length)return message;
+  const names=kitBreaks.splice(0).map(id=>materials[id][0]+'が破損'+(inventory[id]?'（予備に交代）':''));
+  return [message,names.join('・'),'かばん → 修理'].filter(Boolean).join('　');
+}
 function useHandTool(hit,finished){
   const id=heldTool();
   if(!id){toast('手元に道具がありません');return;}
@@ -101,7 +107,9 @@ function useHandTool(hit,finished){
     if(isGun(id)&&flights.length>previousFlights){
       $('heldSprite').animate?.([{translate:'0 0'},{translate:'-5px -9px'},{translate:'0 0'}],{duration:170});
       sfx('shot');
-    }else sfx(isBow(id)?'shoot':weapon(id)?'impact':'tap');swingTime=elapsed;updateHud();toast(msg,1400);
+    }else sfx(isBow(id)?'shoot':weapon(id)?'impact':'tap');
+    const duration=kitBreaks.length?2600:1400;
+    swingTime=elapsed;updateHud();toast(kitReport(msg),duration);
     if(!storeGame())toast('保存できませんでした');return;
   }
   if(id===SUSHI_BELL||id===CHILLER){
@@ -435,6 +443,11 @@ function tick(dt,now) {
       toast(name+'を食べました！　30秒間 足が速くなります',1900);
       swingTime=elapsed;saveFoodNow=true;
     }
+  }
+  if(kitDirty){
+    const notice=kitReport();
+    if(notice)toast(notice,2600);
+    updateHud();saveFoodNow=true;
   }
   if(saveFoodNow&&!storeGame())toast('保存できませんでした');
   for(const sound of foodSounds)sfx(sound);
