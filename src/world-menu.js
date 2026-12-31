@@ -1,5 +1,5 @@
 'use strict';
-const explorationPresets={sparse:[512,5],medium:[128,50],rich:[64,100]};
+const explorationPresets={sparse:[512,5],medium:[128,50],rich:[64,100],max:[32,100]};
 function worldName(w){
   if(w?.version===13){
     const {span,density}=terrainOptions(w);
@@ -16,18 +16,36 @@ function savedWorlds(){
   }catch{}
   return list.sort((a,b)=>b.version-a.version||a.seed-b.seed);
 }
-function chooseWorld(w){
+function chooseWorld(w,quick=false){
+  let village;
   if(worldKey(w)!==worldKey()){
     if(loaded&&!storeGame()){
+      if(mode==='title')$('worldButton').click();
       $('seedNote').textContent='今の世界を保存できませんでした。空き容量をご確認ください。';return;
     }
     hullSelection=null;movingGates.clear();dust.length=0;destination=0;zoomed=false;
     restoreGame(w);firstRun=!loaded;
     if(!loaded)player.pitch=-.5;
+    if(quick&&!loaded){
+      // Start on the mainland so the new terrain is visible on the first frame.
+      village=planet.exploration.places.find(s=>s.body===0&&s.group==='village'&&arriveAtSite(s));
+    }
     lastIsland=-1;setupLandscape();drawAt=0;
   }
-  title();draw(0);
+  if(quick){
+    start();
+    if(saveOK)toast('ドパ最大　'+(village?.name||'出発群島')+'　シード '+w.seed,4200);
+  }else{title();draw(0);}
 }
+$('quickExplore').onclick=()=>{
+  if(mode!=='title')return;
+  const [span,density]=explorationPresets.max;
+  const used=new Set(savedWorlds().map(w=>w.seed));
+  if(currentWorld)used.add(currentWorld.seed);
+  let {seed}=randomWorld();
+  while(used.has(seed))seed=(seed+1)>>>0;
+  chooseWorld({version:13,seed,span,density},true);
+};
 function seedCandidate(){
   const value=$('seedBox').value.trim();
   const version=+$('worldMode').value||standardWorld,seed=Number(value);
