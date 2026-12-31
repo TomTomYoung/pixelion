@@ -32,7 +32,7 @@ function translateBerths(lo,hi,move){
     a.lo=move(a.lo);a.hi=move(a.hi);
   }
 }
-const floats=id=>[LOG,WOOD,RAFT,DARK,PARQUET,SAKURA].includes(id);
+const floats=id=>isTrunk(id)||isPlank(id)||[RAFT,DARK,PARQUET,SAKURA].includes(id);
 const boatPlans=[
   {name:'いかだ',speed:1.35,length:3,width:2,fit:[],hint:'水に接する木板・原木・竹の足場などを2個以上つなぐ',ready:()=>true}
 ];
@@ -104,7 +104,8 @@ function floatTest(plan,axis=0,sign=0){
   let lift=0,minDepth=Infinity,weight=0,cargo=0,logs=0;
   for(const c of plan.cells.values()){
     cargo+=boxTotal(c.key)+freightMass(c.device);
-    if(c.pos[1]!==plan.lo[1]){weight++;continue;}
+    const timber=woodType(c.id);
+    if(c.pos[1]!==plan.lo[1]){weight+=timber?Math.max(1,Math.round(2*timber.sg)):1;continue;}
     const p=shiftCell(c.pos,axis,sign);
     const below=shiftCell(p,1,-1);
     if(!waterWell(...below)||planet?.zone(p[0]))return {error:'岸か浅瀬です。水のある方向へ'};
@@ -114,7 +115,7 @@ function floatTest(plan,axis=0,sign=0){
     let depth=1;
     while(depth<16&&waterWell(p[0],p[1]-depth-1,p[2]))depth++;
     minDepth=Math.min(minDepth,depth);
-    if(floats(c.id)){lift+=c.id===LOG?5:4;logs++;}
+    if(floats(c.id)){lift+=timber?Math.round(10*(1-timber.sg)):c.id===LOG?5:4;logs++;}
     else weight++;
   }
   weight+=Math.ceil((plan.panels.size+plan.edges.size+plan.points.size)/6);
@@ -251,7 +252,7 @@ boatPlans.push({
 function boatMast(b){
   for(const c of b.cells.values())if([LINEN,CLOTH].includes(c.id)){
     const [x,y,z]=c.pos;
-    if([1,2].every(k=>b.cells.get(index(x,y-k,z))?.id===LOG))
+    if([1,2].every(k=>isTrunk(b.cells.get(index(x,y-k,z))?.id)))
       return localBoatPoint(b,c.pos);
   }
 }

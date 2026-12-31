@@ -10,7 +10,7 @@ function wetColumn(x,y,z){
   while(bed>BOTTOM&&waterWell(x,bed-1,z))bed--;
   const depth=top-bed+1,artificial=changes.has(index(x,bed,z))||streams.has(index(x,bed,z));
   const river=planet&&outer(x,z)&&planet.profile(x,z).river;
-  const zone=artificial?'canal':river?(x<218?'mouth':'run'):top>=0?'pool':depth<=9?'reef':'sea';
+  const zone=artificial?'canal':planet?.wild&&top<0&&depth>=30&&planet.profile(x,z).trench?'trench':river?(x<218?'mouth':'run'):top>=0?'pool':depth<=9?'reef':'sea';
   const key=[zone,Math.floor(x/8),Math.floor(z/8)].join('/');
   return {x,y,z,top,bed,depth,zone,key};
 }
@@ -41,6 +41,7 @@ function waterLife(w,s=climateAt(w.x,w.top+1,w.z)){
       fish=night?'squid':s.rain?'bass':cold?'mackerel':j<.44||tide==='満潮'?'bream':'sardine';
       if(r<.5)floor=r<.14?'clam':r<.26?'oyster':r<.39?'shrimp':'urchin';
       else if(r<.9)weed=depth>5?'kelp':r<.65?'laver':'wakame';break;
+    case 'trench':fish=night||j<.5?'angler':'oarfish';break;
     case 'sea':
       fish=night?'squid':cold?'mackerel':j<.38?'tuna':j<.7?'mackerel':'sardine';
       if(depth<16&&r<.27)weed='kelp';break;
@@ -81,7 +82,7 @@ function tickWaters(dt){
   }
 }
 function loadWaters(rows){
-  wetCache=null;waterStocks.clear();
+  bobber=null;wetCache=null;waterStocks.clear();
   if(!Array.isArray(rows))return;
   for(const r of rows){
     if(!r||![r.x,r.y,r.z,r.count].every(Number.isInteger)||r.count<0||r.count>=8)continue;
@@ -91,7 +92,7 @@ function loadWaters(rows){
 }
 function nearbyWater(eye){
   const [x,y,z]=eye.map(Math.floor),u=(x>>2)*4,v=(z>>2)*4;
-  if(y<-43||y>42||planet?.zone(x))return [];
+  if(y<(planet?.wild?-95:-43)||y>42||planet?.zone(x))return [];
   const stamp=[u,v,y>>3,hullRevision].join(':');
   if(wetCache?.stamp===stamp)return wetCache.cells;
   const cells=[];
@@ -225,4 +226,44 @@ function loadFishery(rows){
     }else if(valid(spawn,id)){d.spawnId=spawn;d.fed=fed===true&&id===FISH_PEN;}
     if((d.spawnId||id===TRAP_NET)&&Number.isFinite(grow))d.grow=clamp(grow,0,farmPeriod(id)-.001);
   }
+}
+
+// Casting does not reserve fish. Revalidate the line and water at retrieval
+// before debiting the same stock used by fish farms, nets and fishing boats.
+let bobber=null;
+function rodReady(){
+  return bobber&&bobber.age>=bobber.wait&&bobber.age<bobber.wait+2.5;
+}
+function lineIntact(){
+  if(!bobber||heldTool()!==ROD||vessel?.flying||sailing)return false;
+  const {x,y,z}=bobber,eye=eyePos(),p=[x+.5,y+1.04,z+.5];
+  return waterWell(x,y,z)&&get(x,y+1,z)===AIR&&
+    Math.hypot(...p.map((v,i)=>v-eye[i]))<=20&&clearSight(eye,p);
+}
+function useRod(){
+  if(heldTool()!==ROD)return '釣り竿を手に持ってください';
+  if(bobber){
+    const a=bobber,hooked=lineIntact()&&rodReady();
+    bobber=null;
+    return hooked?catchFish(ROD,a):'糸を巻き取りました';
+  }
+  if(fishDelay>0)return '次の一投まで '+Math.ceil(fishDelay)+'秒';
+  const w=waterAim(16);
+  if(!w||get(w.x,w.top+1,w.z)!==AIR)return '開けた水面に照準を合わせてください';
+  if(!waterCount(w))return 'この漁場は休ませよう';
+  bobber={x:w.x,y:w.top,z:w.z,age:0,wait:1.8+Math.random()*2.2};
+  if(!lineIntact()){bobber=null;return '水面まで糸が届きません';}
+  return '浮きが沈んだら、もう一度使って引こう';
+}
+function tickRod(dt){
+  if(!bobber)return '';
+  if(!lineIntact()){bobber=null;return '糸を巻き取りました';}
+  const before=rodReady();
+  bobber.age+=dt;
+  if(!before&&rodReady())return 'ヒット！　今すぐ引く';
+  if(bobber.age>=bobber.wait+2.5){
+    bobber.age=0;bobber.wait=2+Math.random()*2;
+    return '逃げられた…　次の当たりを待とう';
+  }
+  return '';
 }

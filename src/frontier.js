@@ -68,7 +68,7 @@ function restoreCrops(data){
   }
 }
 const burning=new Map();
-const flammable=new Set([LOG,LEAF,BLOOM,GOLD,WOOD,DARK,SAKURA,PARQUET,BOOKS,GOLD_PAPER,
+const flammable=new Set([...treeIds,...boardIds,...nature.leaves,LOG,LEAF,BLOOM,GOLD,WOOD,DARK,SAKURA,PARQUET,BOOKS,GOLD_PAPER,
   PAPER,BARK,FUEL,STICK,HEMP,BAMBOO,COTTON,LINEN,CLOTH,FLEECE,BLANKET,RAFT,ROPE]);
 function isBurning(h){return h&&!h.panel&&burning.has(heatKey(h));}
 function adjacentWater(h){
@@ -78,11 +78,12 @@ function putOut(h){
   const k=heatKey(h);if(!burning.delete(k))return false;
   litBlocks.delete(k);return true;
 }
-function kindle(h,life=12){
+function burnTime(id){return woodType(id)?10+woodType(id).life*4:12;}
+function kindle(h,life){
   const {x,y,z}=h,k=heatKey(h),id=get(x,y,z);
   if(!settings.spread||!flammable.has(id)||burning.has(k)||burning.size>=96||
     carriesDetail([x,y,z])||adjacentWater(h)||rainedOn(h))return false;
-  burning.set(k,{x,y,z,life,id});
+  burning.set(k,{x,y,z,life:life??burnTime(id),id});
   litBlocks.set(k,[x+.5,y+.7,z+.5]);return true;
 }
 function stopSpread(){for(const h of burning.values())putOut(h);}
@@ -354,7 +355,7 @@ function saveFrontier(){
 function resetFrontier(){
   resetWater();resetFreight();circuit=null;
   hauling=null;
-  stumps.clear();crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
+  bobber=null;stumps.clear();crops.clear();burning.clear();fires.clear();devices.clear();fuelSeconds.clear();flights.length=landed.length=0;shotDelay=fishDelay=bestScore=0;selectedArrow=WOOD_ARROW;
 }
 function loadFrontier(saved){
   loadWater(saved?.water);loadInterior(saved?.interior);loadLeisure(saved?.leisure);
@@ -362,7 +363,7 @@ function loadFrontier(saved){
   restoreOil(saved?.oil);stockHerd(saved?.herd);restoreCart(saved?.cart);restoreDrive(saved?.drive);loadSignals(saved?.signals);loadFreight(saved?.freight);restoreHeat(saved?.heat);restoreCrops(saved?.crops);loadNature(saved?.nature);restoreStumps(saved?.stumps);
   if(Array.isArray(saved?.burning))for(const h of saved.burning.slice(0,96)){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
-      kindle(h,Math.min(12,h.life));
+      kindle(h,Math.min(burnTime(h.id),h.life));
   }
   if(isArrow(saved?.selectedArrow)&&Number.isInteger(saved.selectedArrow))selectedArrow=saved.selectedArrow;
   if(Number.isInteger(saved?.bestScore))bestScore=clamp(saved.bestScore,0,10);
@@ -460,7 +461,7 @@ function hitArrow(a,h){
     message=!fireState(h,effect==='fire')?'燃料切れ　薪・木炭・石炭・精製油が必要です':materials[h.id][0]+(effect==='fire'?'に点火しました':'を消火しました');
   }
   if(!o&&!h.panel&&!hearths.includes(h.id)){
-    if(effect==='fire'&&flammable.has(h.id))message=kindle(h)?'着火！　4秒後に延焼します':'ここには着火できません';
+    if(effect==='fire'&&flammable.has(h.id))message=kindle(h)?'着火！　燃え広がる前に消火':'ここには着火できません';
     if(effect==='ice'){const n=coolArea(h);if(n)message=n+'マスを消火しました';}
   }
   if((recover&&!o)||effect==='light'){
@@ -530,6 +531,16 @@ function tickFrontier(dt){
   return {message,dirty};
 }
 function useNewTool(id,h){
+  if(id===ROD||id===NET||id===nature.net){
+    if(heldTool()!==id)return '使う道具をホットバーで選んでください';
+    if(id===ROD)return useRod();
+    if(id===NET){
+      const water=waterAim(3.5);
+      return water?catchFish(NET,water):'近くの水面に漁網を使おう';
+    }
+    const bug=specimenTarget(h,true);
+    return bug?collectSample(bug,id):'花や水辺を飛ぶ虫を、4.5マス以内から狙います';
+  }
   if(weapon(id))return swingWeapon(id,h);
   if(isGun(id))return fireGun(id);
   if(isBow(id))return launch();
@@ -538,7 +549,7 @@ function useNewTool(id,h){
     if(isBurning(h)){putOut(h);return '消火しました';}
     if(flammable.has(h?.id)){
       if(!settings.spread)return '設定で「木材などの延焼」を有効にしてください';
-      return kindle(h)?'着火！　4秒後に延焼。もう一度で消火':'水や部品のある場所には着火できません';
+      return kindle(h)?'着火！　もう一度で消火':'水や部品のある場所には着火できません';
     }
     if(!hearths.includes(h?.id))return '焚き火台・焼成窯・炉・蒸気機関を狙おう';
     const on=!fires.has(index(h.x,h.y,h.z));
@@ -552,18 +563,13 @@ function useNewTool(id,h){
     if(!free)inventory[HEMP]++;
     return free?'草地を耕しました':'草地を耕しました　麻 ＋1';
   }
-  if(id===ROD){
-    const water=raycast(eyePos(),look(player.yaw,player.pitch),reach,'fishing');
-    if(water?.id!==WATER)return '海や池の水面を狙おう';
-    return catchFish(id,water);
-  }
   return '';
 }
 function catchFish(id,water){
   const w=wetColumn(water.x,water.y,water.z);
   if(!w)return 'ここには地球の魚がいません';
   if(fishDelay>0)return '魚が戻るまで '+Math.ceil(fishDelay)+'秒';
-  const count=Math.min(waterCount(w),id===ROD?(inventory[NET]?3:2):1);
+  const count=Math.min(waterCount(w),id===ROD?2:id===NET?3:1);
   if(!count)return 'この漁場は休ませよう';
   changeShoal(w,count);
   const item=catchIds[waterLife(w).fish]||FISH;

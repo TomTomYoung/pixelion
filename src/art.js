@@ -2,7 +2,7 @@
 'use strict';
 const turfSide=54,logEnd=55,flat=56,shelfCap=57,boxLid=58,clockCap=59,
   padSide=60,grate=61,flue=62,flowerTop=1023;
-const lampTint=id=>id===NACRE_LAMP?[.44,1.18,1.12]:id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
+const lampTint=id=>id===nature.leaves[11]?[.31,1.18,1.04]:id===NACRE_LAMP?[.44,1.18,1.12]:id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
   id===STAR_LAMP?[.58,.41,1.3]:id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
 const atlas=document.createElement('canvas');
 atlas.width=128; atlas.height=2048;
@@ -16,6 +16,15 @@ function equipmentArt(id,set){
   const shape=forms[id].split(':').pop(),c=materials[id][1],dark='#623724',gold='#ffcd67',light='#f6edd0';
   const box=(x,y,w,h,col)=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++)set(x+i,y+j,col);};
   const slash=(n,col)=>{for(let x=0;x<n;x++)set(x+2,13-x,col);};
+  if(id===nature.net){
+    for(let i=0;i<8;i++)box(i+1,14-i,2,2,'#ae7846');
+    for(let x=0;x<9;x++)for(let y=0;y<9;y++){
+      const r=(x-4)**2+(y-4)**2;
+      if(r>=12&&r<=19)set(7+x,1+y,'#efffff');
+      else if(r<12&&(x+y)%2===0)set(7+x,1+y,c);
+    }
+    return;
+  }
   if(isGun(id)){
     const star=id===REPEATER;
     for(let j=0;j<12;j++){
@@ -71,6 +80,11 @@ function materialArt(id,rect,edge){
   const c=materials[id][1],s=forms[id],h=tint(c,1.34),d=tint(c,.56),ink='#2a3442',pale='#ffefc4';
   const r=(x,y,w,m,col=c)=>rect(x,y,w,m,col);
   const dot=(x,y,col)=>r(x,y,1,1,col);
+  if(s==='bole'||s==='plank'||s==='canopy')return;
+  if(s==='insect'){
+    for(const x of [2,9]){r(x,4,5,6,d);r(x,4,4,4,h);r(x+1,11,3,2,h);}
+    r(7,3,2,11,ink);r(5,2,2,1,ink);r(9,2,2,1,ink);return;
+  }
   if(s==='canister'){
     r(3,3,10,12,ink);r(4,4,8,10,c);r(4,1,4,2,'#c3d4dc');r(9,1,3,2,d);
     for(const y of [5,12])r(2,y,12,1,'#a2bcc9');
@@ -639,7 +653,14 @@ function paintTool(id,rect){
   const set=(x,y,c)=>{if(pixels[y]&&x>=0&&x<16)pixels[y][x]=c;};
   const ink='#192436',wood='#a14a23',gold='#ffc74a',light='#fff7bd',
     metal='#7199ac',silver='#e6fbff',steel='#405377';
-  if(equipment[id])kitArt(id,set);
+  if(id===NET){
+    for(let x=1;x<=14;x++)for(let y=2;y<=13;y++){
+      if(y===2||y===13)set(x,y,y===2?'#ecc185':'#526777');
+      else if(x===1||x===14||(x+y)%4===1||(x-y+16)%4===1)set(x,y,'#8ed0d7');
+    }
+    for(const x of [1,6,11])for(let i=0;i<3;i++)set(x+i,1,'#ff8150');
+  }
+  else if(equipment[id])kitArt(id,set);
   else if(isGear(id)||isArrow(id)){equipmentArt(id,set);
   }else if(id===SUSHI_BELL){
     for(let y=2;y<=13;y++)for(let x=2;x<=13;x++){
@@ -753,20 +774,20 @@ function tileArt(id){
     const d=Math.floor(3+3*rnd(x));
     rect(x,0,1,d+1,'#695637');rect(x,0,1,d,tint('#8fc841',.9+rnd(x,4)*.19));
   }
-  if(id===LOG||id===DARK) for(let i=0;i<16;i++){
+  if(isTrunk(id)||id===DARK) for(let i=0;i<16;i++){
     rect(i,Math.floor(rnd(i)*11)-4,1,13,tint(base,.68+rnd(i,5)*.55));
   }
   if(id===logEnd) {
     rect(0,0,16,16,'#814331');rect(1,1,14,14,'#e5ab67');
     for(let j=2;j<8;j+=3) edge(j,j+1,16-2*j,15-2*j,'#be7549');
   }
-  if([LEAF,BLOOM,GOLD,MOSS].includes(id)) for(let i=0;i<32;i++){
+  if([LEAF,BLOOM,GOLD,MOSS].includes(id)||forms[id]==='canopy') for(let i=0;i<32;i++){
     const x=Math.floor(rnd(i,6)*16),y=Math.floor(rnd(i,7)*16);
     rect(x,y,3,2,tint(base,.72+.49*rnd(i,2)));
     rect(x+1,y-1,2,1,tint(base,1.18));
   }
-  if([BRICK,WOOD,TILE,CYAN].includes(id)) {
-    const width=id===WOOD?16:8;
+  if([BRICK,WOOD,TILE,CYAN].includes(id)||isPlank(id)) {
+    const width=isPlank(id)?16:8;
     for(let y=0;y<16;y+=4) {
       rect(0,y,16,1,tint(base,1.14));rect(0,y+3,16,1,tint(base,.7));
       for(let x=y%8;x<16;x+=width) rect(x,y,1,4,tint(base,.74));
@@ -1022,9 +1043,21 @@ function tileArt(id){
 }
 for(let i=0;i<=flue;i++)tileArt(i);
 for(let i=REEL;i<materials.length;i++)tileArt(i);
+const cuts=new Map();
+nature.species.forEach((t,i)=>{
+  const tile=flowerTop-1-i;
+  if(tile<materials.length)throw Error('木口タイルが不足しています');
+  cuts.set(t.log,tile);
+  const x=tile%8*16,y=(tile>>3)*16,c=materials[t.board][1];
+  for(let n=0;n<8;n++){
+    paint.fillStyle=n?tint(c,n%3===0?.78:1):materials[t.log][1];
+    paint.fillRect(x+n,y+n,16-n*2,16-n*2);
+  }
+});
 tileArt(flowerTop);
 function tileFor(t,face) {
   const cap=face===2||face===3;
+  if(cap&&cuts.has(t))return cuts.get(t);
   if(face===2&&t===FLOWER_BOX)return flowerTop;
   if(cap&&t===CHEST)return boxLid;
   if(cap&&t===BOOKS)return shelfCap;

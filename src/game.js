@@ -28,7 +28,7 @@ function resetInput(){
 }
 function lockMouse(){
   if(touch || document.pointerLockElement===canvas)return;
-  const failed=()=>tip('ドラッグで視点移動　左クリックで掘る　右クリックで置く　P メニュー',9000);
+  const failed=()=>tip('ドラッグで視点移動　左クリックで掘る　右クリックで使う・置く　P メニュー',9000);
   if(!canvas.requestPointerLock){failed();return;}
   try{canvas.requestPointerLock()?.catch(failed);}catch{failed();}
 }
@@ -52,7 +52,7 @@ function breakEffect(hit) {
 function useHandTool(hit){
   const id=heldTool();
   if(!id){toast('手元に道具がありません');return;}
-  if(isGear(id)&&!miningMaterials[id]){
+  if((isGear(id)||id===NET)&&!miningMaterials[id]){
     const previousFlights=flights.length,msg=useNewTool(id,hit);
     if(!msg)return;
     if((id===HOE||id===DAGGER)&&hit&&!hit.panel)invalidate(hit.x,hit.z);
@@ -95,6 +95,18 @@ function interact(which){
   if(resumeRear())return;
   if(vessel?.flying)return;
   const hit=aim();
+  const hand=belt[chosen];
+  if(which==='place'&&(!hand||!free&&!inventory[hand])){
+    if(hit||foodTarget(hit)||specimenTarget(hit)||fieldTarget(hit)||stockTarget(hit))activateTarget();
+    return;
+  }
+  // A normal click opens storage or a workstation. Sneaking lets builders
+  // attach a block to its side. Touch keeps a separate interaction button.
+  if(which==='place'&&!touch&&!keys.has('KeyC')&&hit&&!hit.panel&&
+     solid(hand)&&!isTool(hand)&&!isDish(hand)&&!isCookware(hand)&&!wearable(hand)&&
+     (isBox(hit.id)||isFurnace(hit.id)||hit.id===TABLE||rotary(hit.id))){
+    action=null;activateTarget();return;
+  }
   if(which==='place'&&(fishWorks(belt[chosen])||floats(belt[chosen]))){
     const h=raycast(eyePos(),look(player.yaw,player.pitch),reach,'fishing');
     if(h?.id===WATER&&h.adj[1]===h.y+1){
@@ -164,6 +176,7 @@ function interact(which){
   }
   swingTime=elapsed;updateHud();
 }
+function digDelay(){return free?0:65*(hardGrade(aim()?.id)-1);}
 function hold(which){
   if(sailing)return;
   if(resumeRear())return;
@@ -171,8 +184,10 @@ function hold(which){
   if(which==='place'&&heldTool()===REPEATER){
     interact(which);action=selectRound()?'rapid':null;return;
   }
-  action=which==='place'&&(!solid(belt[chosen])||isDish(belt[chosen]))?null:which;
-  interact(which);nextHit=performance.now()+380;
+  action=which==='place'&&(!solid(belt[chosen])||isTool(belt[chosen])||isDish(belt[chosen]))?null:which;
+  if(which==='place'&&!free&&!inventory[belt[chosen]])action=null;
+  const delay=which==='dig'?digDelay():0;
+  interact(which);nextHit=performance.now()+380+delay;
 }
 function flight(){
   if(vessel?.flying)return openShip();
@@ -182,7 +197,8 @@ function flight(){
   if(player.fly)toast(touch?'上昇・下降で高さを変えられます':'Space で上昇　C で下降');
 }
 function selectSlot(i){
-  chosen=(i+8)%8;sfx('tap');
+  if(chosen!==slotIndex(i)){action=null;clearBite();bobber=null;}
+  chosen=slotIndex(i);sfx('tap');
   if(mode==='pack') refreshPack();else updateHud();
 }
 window.addEventListener('keydown',e=>{
@@ -233,7 +249,11 @@ window.addEventListener('keydown',e=>{
     if(mode==='playing') showPage('pack');else back();
     return;
   }
-  if((mode==='playing'||mode==='pack') && /^Digit[1-8]$/.test(k)){selectSlot(+k[5]-1);return;}
+  if((mode==='playing'||mode==='pack')&&/^Digit[1-9]$/.test(k)){
+    const i=Number(k[5])-1;
+    if(mode==='pack'&&bindHovered(i))return;
+    selectSlot(i);return;
+  }
   if(mode!=='playing')return;
   if(k==='KeyH')return openShip();
   if(k==='KeyM')return holdingJack()?selectHull():openAtlas();
@@ -259,7 +279,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.button===1){
     if(resumeRear())return;
     const hit=aim();
-    if(hit && !hit.panel && (free||inventory[hit.id])) {equip(hit.id);updateHud();}
+    if(hit && !hit.panel && (free||inventory[hit.id])) {action=null;bobber=null;equip(hit.id);updateHud();}
     return;
   }
   const which=e.button===2?'place':'dig';
@@ -347,6 +367,9 @@ function tick(dt,now) {
   walking=mix(walking,!sailing&&travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   const target=foodTarget();
   const event=tickFrontier(dt);
+  tickField(dt);
+  const fishing=tickRod(dt);
+  if(fishing){toast(fishing,1500);sfx('tap');}
   const report=tickExpedition(dt);
   if(report)toast(report,2200);
   if(vessel)pilotHud();
@@ -367,11 +390,11 @@ function tick(dt,now) {
   $('boost').hidden=!(Math.max(dashTime,mealTime)>0&&!player.fly);
   const boost=dashTime>0?'加速中':mealLabel(mealEffect,secondEffect)+'　'+Math.ceil(mealTime)+'秒';
   if($('boost').textContent!==boost)$('boost').textContent=boost;
-  if(action==='place'&&!solid(belt[chosen]))action=null;
+  if(action==='place'&&(!solid(belt[chosen])||isTool(belt[chosen])||!free&&!inventory[belt[chosen]]))action=null;
   if(action==='rapid'){
     if(heldTool()!==REPEATER||!selectRound())action=null;
     else if(!locks.get(REPEATER).delay)interact('place');
-  }else if(action && now>=nextHit){interact(action);nextHit=now+(action==='dig'?215:185);}
+  }else if(action && now>=nextHit){nextHit=now+(action==='dig'?215+digDelay():185);interact(action);}
   advanceSky(dt);
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
   if(now>toastUntil)$('toasts').textContent='';
@@ -398,7 +421,7 @@ function draw(t){
     g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
   }
   $('hud').classList.toggle('sailing',!!sailing);
-  if(!onTitle){drawBerths(g,t,eye);drawEncounters(g,t,eye);}
+  if(!onTitle){drawBerths(g,t,eye);drawEncounters(g,t,eye);drawField(g,t,eye);drawRodLine(g,t,cam);}
   if(sailing)drawBoat(g,t);
   else if(mode==='playing'&&vessel?.flying){
     engineGlow(g,t);
@@ -420,15 +443,15 @@ function draw(t){
       outline(g,{x,y,z},plan.id===HAMMER?'#45ffc4':'#ffbf43');
     const ready=buttonUnderAim(hit);
     const panel=hit?.panel&&details.panels.get(hit.panel);
-    const visitor=!focus&&fieldTarget(hit),pet=stockTarget(hit);
+    const visitor=!focus&&fieldTarget(hit),pet=stockTarget(hit),specimen=!focus&&!visitor&&!pet&&specimenTarget(hit);
     const bedCatch=bottomCatch();
-    const cmd=inChair()?'立つ':holdingJack()?hullCommand():visitor?(visitor.beast?'退ける':'話す'):pet?'世話':panel?.hinge?hingeCommand(panel.hinge):panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
+    const cmd=inChair()?'立つ':holdingJack()?hullCommand():visitor?(visitor.beast?'退ける':'話す'):pet?'世話':specimen?sampleCommand(specimen):panel?.hinge?hingeCommand(panel.hinge):panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
       ready?'スイッチ':bedCatch?bedCatch.label:fishWorks(hit?.id)?'漁場を調べる':cropUnderAim(hit)?(cropUnderAim(hit).age>=plant[cropUnderAim(hit).id].seconds?'収穫':'生育状況'):isBurning(hit)?'消火':hit?.id===PIPE?(devices.get(heatKey(hit))?.outlet==null?'開栓':'止水'):foraging(hit)?.label||actionName(hit?.id);
     foodHud(focus);
     $('useSwitch').hidden=!!focus&&!holdingJack()||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
     const warning=fishWorks(hit?.id)?'　'+farmStatus(devices.get(heatKey(hit))):cropUnderAim(hit)?'　'+cropLabel(hit):plant[belt[chosen]]&&soilReady(hit)?(touch?'　置く → 植える':'　右クリックで植える'):isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
-    const text=inChair()?(touch?'着席中':'着席中　R 立つ'):holdingJack()?hullPrompt(hit):focus?'':visitor?visitorLabel(visitor,cmd):pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : bedCatch?(touch?'水底':'R '+bedCatch.label):hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(hit.id===PIPE?'　'+pipeLabel(devices.get(heatKey(hit))):'')+(isFreight(hit.id)||isControl(hit.id)||rotary(hit.id)||isMotion(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([GEO_GEN,WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
+    const text=inChair()?(touch?'着席中':'着席中　R 立つ'):holdingJack()?hullPrompt(hit):focus?'':visitor?visitorLabel(visitor,cmd):specimen?(specimen.animal?.name||materials[specimen.id][0])+(specimen.bug&&heldTool()===nature.net?(touch?'　使う':'　右クリックで捕獲'):(touch?'':'　R '+cmd)):pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : bedCatch?(touch?'水底':'R '+bedCatch.label):hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(hit.id===PIPE?'　'+pipeLabel(devices.get(heatKey(hit))):'')+(isFreight(hit.id)||isControl(hit.id)||rotary(hit.id)||isMotion(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([GEO_GEN,WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   if(holdingJack()&&!onTitle&&!vessel?.flying)drawHull(g,hit);

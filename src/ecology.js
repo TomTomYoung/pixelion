@@ -8,7 +8,7 @@ function patchAt(x,y,z){
   if(y<-1||y>=BAND||!inside(x,y,z)||planet?.zone(x))return '';
   const id=get(x,y,z),k=index(x,y,z);
   if(changes.has(k)||burning.has(k))return '';
-  if(id===LOG)return 'trunk';
+  if(isTrunk(id))return 'trunk';
   if(naturalCrown(id))return 'crown';
   if(![GRASS,MOSS,SAND,COBBLES,SOIL].includes(id)||crops.has(k))return '';
   const above=get(x,y+1,z);
@@ -57,7 +57,7 @@ function improvement(h,id=belt[chosen]){
     if(out)return {id,out,label:materials[id][0]+'を下処理'};
   }
   if((id===HUMUS||id===FISH_MANURE)&&t===SOIL)return {to:SOIL_RICH,id,label:'土を培養土に改良'};
-  if(id===VARNISH&&t===WOOD)return {to:SEAL_BOARD,id,label:'木板を防水板に改修'};
+  if(id===VARNISH&&isPlank(t))return {to:SEAL_BOARD,id,label:'木板を防水板に改修'};
   if(id===GLOW_DUST&&t===LANTERN)return {to:FIREFLY_LAMP,id,label:'角ランタンを蛍の吊り灯に改修'};
   return null;
 }

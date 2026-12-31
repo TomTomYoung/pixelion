@@ -15,11 +15,11 @@ function setCameraMode(view){
 // Only the camera may pass natural foliage and tree stems. A placed log wall
 // or even a user-built tree must remain solid. Edits never alter the aim ray.
 function softTree(x,y,z,id=get(x,y,z)){
-  if((!naturalCrown(id)&&id!==LOG)||changes.has(index(x,y,z)))return false;
-  if(id!==LOG)return true;
-  for(let i=1;i<=8;i++){
+  if((!naturalCrown(id)&&!isTrunk(id))||changes.has(index(x,y,z)))return false;
+  if(!isTrunk(id))return true;
+  for(let i=1;i<=(nature.timber[id]?24:8);i++){
     const up=get(x,y+i,z);
-    if(up!==LOG)return naturalCrown(up)&&!changes.has(index(x,y+i,z));
+    if(!isTrunk(up))return naturalCrown(up)&&!changes.has(index(x,y+i,z));
   }
   return false;
 }

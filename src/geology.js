@@ -1,7 +1,7 @@
 'use strict';
 // Sparse 16×16 columns outside the original island map. All decisions depend
 // on absolute positions and a private seed, never on chunk visitation order.
-function makeGeology(seed,version,ids,options,build){
+function makeGeology(seed,version,ids,options,build,woods){
   const layers=version>=13?options:null;
   const {ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age}=ids;
   const size=1024,stride=1280,span=version>=11?stride*5+size:size,chunk=16,height=H-BOTTOM;
@@ -338,6 +338,37 @@ function makeGeology(seed,version,ids,options,build){
     }
   }
   const zone=x=>Math.floor(x/stride);
+  const trenchAxis=z=>941+Math.round(17*Math.sin(z/52+phase));
+  if(woods){
+    sites.push({name:'東の深海溝',x:trenchAxis(432),z:432,visit:true},{name:'火山島の火口',x:vx+19,z:vz-10,visit:true},
+      {name:'マングローブの入江',x:457,z:68,visit:true},{name:'地底樹の岸',x:kx+86,z:course(86)});
+    event(36,'海底の沈降','東の海底が帯状に沈み、深い海溝ができた。');
+  }
+  function coastline(p){
+    const {x,z}=p;
+    const d=Math.hypot(x-vx-19,z-vz+10);
+    if(d<=6){
+      p.h-=Math.max(0,4-d)*2.35;
+      if(d<3)p.h=Math.min(17+Math.floor(d),p.h);
+      p.crater=true;p.kind=d<3?'火口湖':'火口縁';p.color=d<3?'#389193':'#a95039';
+    }
+    if(x>=310&&x<=585&&z<=140){
+      const q=Math.hypot((x-457)/126,(z-68)/64);
+      if(q<=1){
+        const wet=noise(x,z,16,1717);
+        p.h=mix(p.h,-2.4+wet*3.6,smooth(bound((1-q)*4)));
+        if(q<.75){
+          p.water=-1;p.tidal=true;p.kind='マングローブの入江';p.color='#357f69';p.fault=false;
+        }
+      }
+    }
+    if(x<870||z<215||z>803)return;
+    const r=Math.abs(x-trenchAxis(z));
+    const fraction=smooth(bound((54-r)/32))*smooth(bound(Math.min(z-215,803-z)/85));
+    if(!fraction||p.volcanic||p.basin||p.river)return;
+    p.h=mix(p.h,-12-66*Math.exp(-r*r/130)-noise(x,z,11,1760)*11,fraction);
+    if(p.h< -14){p.trench=true;p.color='#103052';p.kind='海溝';p.water=-1;p.fault=false;}
+  }
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
     if(body)return alien(x,z,body);
@@ -351,9 +382,10 @@ function makeGeology(seed,version,ids,options,build){
     if(version>=8)caldera(p);
     if(version>=9)basin(p);
     if(version>=10)climate(p);
+    if(woods)coastline(p);
     // Relief passes operate on a continuous height, before voxel rounding.
     p.h=Math.max(-90,Math.min(60,Math.floor(mix(-10,p.h,coast))));
-    if(p.h<=-1&&!p.river)p.kind='海底';
+    if(p.h<=-1&&!p.river&&!p.tidal&&!p.trench)p.kind='海底';
     if(layers){
       [p.biome,p.cover]=region(x,z,body);
       if(p.h>=3&&p.h<=49&&!p.river&&!p.shore&&!p.volcanic&&!p.ice&&!p.dune&&!p.cave&&!p.fault&&!p.coastal&&!p.cliff&&!p.basin){
@@ -399,7 +431,7 @@ function makeGeology(seed,version,ids,options,build){
       a.fill(WATER,i-5,i);
       a.fill(AIR,i,i+5+Math.floor(7*Math.sqrt(1-((x-88)/10)**2)));
     }
-    // Subsurface and surface detail passes.
+    if(p.tidal)a[i+h]=rand(x,z,1872)<.7?ids.SOIL:ids.SAND;
   }
   // Recompute the same grove from both sides of a chunk boundary.
   // Roots live in disjoint 8-block squares, so no claim depends on load order.
@@ -436,7 +468,8 @@ function makeGeology(seed,version,ids,options,build){
       a=new Uint16Array(chunk*chunk*height);
       const x0=x&~15,z0=z&~15;
       for(let u=x0;u<x0+chunk;u++)for(let v=z0;v<z0+chunk;v++)column(a,u,v);
-      woodland(a,x0,z0);
+      if(wild&&options.density)wild.paint(x0,z0,(u,y,v)=>a[offset(u,y,v)],(u,y,v,id)=>{a[offset(u,y,v)]=id;});
+      else woodland(a,x0,z0);
       if(exploration)exploration.paint(x0,z0,(u,y,v,id)=>{a[offset(u,y,v)]=id;});
       for(const [i,id] of edits.get(k)||[])a[i]=id;
       if(cache.size>=limit)cache.delete(cache.keys().next().value);
@@ -464,7 +497,8 @@ function makeGeology(seed,version,ids,options,build){
   }
   if(version>=5){locate('造山帯',p=>p.kind==='褶曲山脈'&&p.h>=26);locate('断層の露頭',p=>p.fault&&p.h>4);}
   const exploration=layers?build({options,profile,zone,bodies,wells,sites,rand,size,stride,ids}):null;
+  const wild=woods?woods({profile,rand,noise,options,size,stride,exploration,ids,course,kx,riverZ,bodies,wells}):null;
   history.sort((a,b)=>b.time-a.time);
-  return {exploration,bodies,wells,samples:new Map(),columnView,read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
+  return {wild,exploration,bodies,wells,samples:new Map(),columnView,read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
 }
 if(typeof module!=='undefined')module.exports=makeGeology;

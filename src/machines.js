@@ -1,7 +1,10 @@
 'use strict';
 // Raw materials remain in the input bin until a whole batch completes.
 // No partial product, no unearned progress from idle or over-speed rotation.
-function millRecipe(d){return d.id===POWER_HAMMER&&d.billet?steelPress:processing[d.id];}
+function millRecipe(d){
+  if(d.id===SAWMILL&&nature.mill[d.sawLog])return nature.mill[d.sawLog];
+  return d.id===POWER_HAMMER&&d.billet?steelPress:processing[d.id];
+}
 function heatForHammer(d){
   return d.id!==POWER_HAMMER||blastTargets(d).some(b=>b.id===FORGE&&fires.has(b.key));
 }

@@ -2,7 +2,7 @@
 // A blueprint contains dimensions and materials only. Resolve terrain, shared
 // slots, actor bounds and costs afresh for every placement, including redo.
 const buildMaterials=[WOOD,BRICK,WHITE,TILE,PANE,LOG,ROCK,DARK,CYAN,PARQUET,MARBLE,SAKURA,STAINED,ROAD,
-  CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,IRON,COPPER,MOSS,GRASS,SOIL,SAND];
+  CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,IRON,COPPER,MOSS,GRASS,SOIL,SAND,...treeIds,...boardIds,...rockIds];
 const buildFaces=[FENCE,BOARD,WINDOW,BARS,OAK_WINDOW,STEEL_WINDOW];
 const buildShapes={
   house:['小屋',5,4,3], floor:['床',5,4,1], wall:['壁',5,1,3],

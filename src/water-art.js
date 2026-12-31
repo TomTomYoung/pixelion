@@ -6,7 +6,7 @@ function waterGuide(add,note){
   const w=hit||cells[0];if(!w)return;
   const life=waterLife(w);
   if(!life.fish){note('人工水路　自然の魚群はありません。');return;}
-  const sea=['reef','sea','mouth'].includes(w.zone);
+  const sea=['reef','sea','mouth','trench'].includes(w.zone);
   add('b',(hit?'照準の水域':'近くの水域')+'　'+waterNames[w.zone]+' ・ 水深'+w.depth+'マス'+(sea?' ・ '+life.tide:''));
   note(fauna[life.fish][0]+'　魚群 '+waterCount(w)+' / 8　X '+w.x+'　Z '+w.z);
   const found=new Map();
@@ -15,7 +15,7 @@ function waterGuide(add,note){
   }
   for(const [name,c] of found)note(fauna[name][0]+'　X '+c.x+'　Z '+c.z+'　水深'+c.depth);
   note('魚群は8×8マスの漁場ごとに回復します。近くに藻場を残すと稚魚が育ちます。');
-  note('釣り竿か槍で魚を獲ります。貝や藻は根元を狙って R。深いときは潜ります。干潮のアサリとカキは2個採れます。');
+  note('釣り竿は水面に投げ、浮きが沈んだらもう一度使って引きます。漁網は近くの水に使えます。貝や藻は根元を狙って R。深いときは潜ります。干潮のアサリとカキは2個採れます。');
   note('定置網・生け簀・養殖棚・養殖縄は水面に置きます。種苗を持って R、魚には養魚飼料を追加。漁網を持って R で育成を中止できます。');
 }
 function drawFish(g,t,kind,pos,yaw,k){
@@ -23,6 +23,21 @@ function drawFish(g,t,kind,pos,yaw,k){
   const tall=kind==='bream'||kind==='carp',h=tall?.31:eel?.12:.205;
   atYaw(g,pos,yaw,()=>{
     const block=(x,y,z,a,b,c,col,r=0)=>g.cuboid(x*k,y*k,z*k,a*k,b*k,c*k,col,r,1);
+    if(kind==='angler'){
+      block(0,0,0,.6,.45,.39,color);block(.3,.086,0,.09,.11,.42,'#85ffed');
+      block(.3,-.074,0,.09,.097,.36,'#170e26');
+      block(.18,.31,0,.033,.24,.03,'#dbc5aa');block(.29,.42,0,.25,.03,.03,'#dbc5aa');
+      block(.42,.39,0,.119,.117,.12,'#fcff89');
+      block(-.38,0,.074*Math.sin(t*6),.21,.28,.058,'#9855bb');return;
+    }
+    if(kind==='oarfish'){
+      for(let i=0;i<13;i++){
+        const x=.68-i*.123,z=.13*Math.sin(t*4-i*.43),h=.19-i*.009;
+        block(x,0,z,.141,h,.108,color);block(x,h/2,z,.14,i?.045:.27,.05,'#fe5055');
+        if(!i)block(x-.02,.02,z,.058,.064,.12,'#143b52');
+      }
+      return;
+    }
     block(.09,0,0,.4,h,.17,color);
     block(.13,-h*.41,0,.29,.052,.167,'#ffefcf');
     block(.21,h*.16,0,.055,.058,.18,'#102d42');
@@ -93,7 +108,8 @@ function shoals(g,t,eye){
     const n=waterCount(w);
     if(!n||!life.fish||seen.has(w.key)||weatherHash(x,z,237)>.14)continue;
     const seed=weatherHash(x>>3,z>>3,838),r=depth<3?.92:1.84;
-    const cy=top+.49-Math.min(depth-1,life.fish==='tuna'?4:life.fish==='eel'?depth-1:1);
+    const band=w.zone==='trench'?Math.max(1,Math.round((top-eye[1])/15)):0;
+    const cy=top+.49-Math.min(depth-1,band?band*15+seed*5-2:life.fish==='tuna'?4:life.fish==='eel'?depth-1:1);
     if(Math.abs(eye[1]-cy)>12)continue;
     seen.add(w.key);
     for(let i=0;i<Math.ceil(n*.6);i++){
@@ -101,7 +117,33 @@ function shoals(g,t,eye){
       const u=x+.5+r*co,v=z+.5+r*sn,h=cy+.082*Math.sin(a*5+i);
       const wet=q=>waterWell(Math.floor(u-q*sn),Math.floor(h),Math.floor(v+q*co));
       if(wet(-.53)&&wet(0)&&wet(.38))drawFish(g,t+i,life.fish,[u,h,v],-a-Math.PI/2,
-        (life.fish==='tuna'?1.24:life.fish==='sardine'?.59:.79)*(1-i*.055));
+        (band?1.02:life.fish==='tuna'?1.24:life.fish==='sardine'?.59:.79)*(1-i*.055));
     }
+  }
+}
+
+// A ribbon hanging from the rod to a bobber at a fixed world coordinate.
+// Its endpoints follow the hand and the local surface, not the aim cursor.
+function drawRodLine(g,t,cam){
+  if(!bobber||heldTool()!==ROD)return;
+  const hit=rodReady(),{x,y,z}=bobber,angle=player.yaw;
+  const tip=[x+.5,y+1+(hit?-.19:.07)+.047*Math.sin(t*(hit?23:4)),z+.5];
+  const side=[Math.cos(angle),0,Math.sin(angle)],front=look(angle,player.pitch);
+  const start=eyePos().map((v,i)=>v+side[i]*.32+front[i]*.59-(i===1?(cam.showAvatar ? .2 : .14):0));
+  const tone=rgb('#f3e7bc');
+  function path(u){
+    return tip.map((v,i)=>mix(start[i],v,u)-(i===1?u*(1-u)*(hit ? .12 : .78):0));
+  }
+  for(let n=0;n<16;n++){
+    const a=path(n/16),b=path((n+1)/16);
+    const edge=(p,s)=>p.map((v,i)=>v+side[i]*.012*s);
+    const points=[edge(a,-1),edge(a,1),edge(b,1),edge(b,-1)];
+    g.quad(points,flat,tone);g.quad(points.reverse(),flat,tone);
+  }
+  g.cuboid(...tip,.18,.18,.18,'#f44030');
+  g.cuboid(tip[0],tip[1]+.127,tip[2],.12,.094,.12,'#fffdd3');
+  if(hit)for(let i=0;i<8;i++){
+    const u=t*4+i*TAU/8;
+    g.cuboid(tip[0]+.28*Math.sin(u),y+1.04+.11*Math.abs(Math.sin(u*3)),tip[2]+.28*Math.cos(u),.055,.074,.055,'#d8fafa');
   }
 }
