@@ -51,7 +51,7 @@ function fireGun(id){
   const dir=look(player.yaw,player.pitch),p=eyePos();
   const shot={id:ammo,p,v:dir.map(n=>n*spec.speed),life:3,paid:!free,gun:id};
   flights.push(shot);flash(p.map((x,i)=>x+dir[i]*.48),ammo,.09);
-  q.fired=(q.fired+1)%spec.count;q.delay=q.fired?.25:spec.delay;
+  q.fired=(q.fired+1)%spec.count;q.delay=(q.fired?.25:spec.delay)/useRate(id);
   return useReport(id,materials[id][0]+' ・ '+materials[ammo][0]+'　'+(free?'∞':'残り '+inventory[ammo]+'発'));
 }
 function scoreShot(a,h){

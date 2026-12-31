@@ -120,7 +120,7 @@ function setBlock(x,y,z,t){
 function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
-      world:currentWorld,vessel:saveVessel(),berths:saveBerths(),
+      world:currentWorld,growthVersion:2,practice,vessel:saveVessel(),berths:saveBerths(),
       player,inventory,wear:saveWear(inventory),brokenTools:[...brokenTools],belt,chosen,outfits,day,calendar,free,gameMode:free?'creative':'survival',alternateBelt,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers().map(([key,items])=>[key,items,saveWear(items)]),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
     }));
     loaded=true;saveOK=true;
@@ -204,7 +204,7 @@ function make(recipe) {
   if(!canMake(recipe) || free) return false;
   for(const [t,n] of recipe[2]){moveWear(inventory,null,t,n);inventory[t]-=n;}
   inventory[recipe[0]]+=recipe[1];
-  equip(recipe[0]);awardXP(3);
+  equip(recipe[0]);
   return true;
 }
 function overlaps(x,y,z) {
@@ -365,6 +365,7 @@ const sampleMaterial=id=>byCategory['地質・加工'].includes(id)||!!nature.st
 function dig(hit) {
   if(!hit || hit.panel || hit.y===BOTTOM || !solid(get(hit.x,hit.y,hit.z)))return false;
   const {x,y,z}=hit;
+  if(masteryBarrier(heldTool(),get(x,y,z)))return false;
   if(isBox(get(x,y,z))&&boxTotal(index(x,y,z)))return false;
   if(freightMass(devices.get(index(x,y,z))))return false;
   if(furnaceBusy(index(x,y,z))||machineBusy(index(x,y,z)))return false;

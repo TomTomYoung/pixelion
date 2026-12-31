@@ -96,6 +96,7 @@ function quarryHit(h){
   if(!Number.isInteger(h.id))return 0;
   const centre=[h.x,h.y,h.z];
   const extractable=p=>inside(...p)&&p[1]>BOTTOM&&miningMaterials[PICK].includes(get(...p))&&
+    !masteryBarrier(0,get(...p),true)&&
     !changes.has(index(...p))&&!carriesDetail(p)&&!crops.has(index(...p))&&!devices.has(index(...p));
   if(!extractable(centre))return 0;
   const cells=[centre];

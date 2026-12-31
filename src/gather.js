@@ -19,6 +19,8 @@ function drillTarget(d){
     if(details.panels.has(gridSide([x,y,z],1,true)))return {reason:'仕切りあり'};
     if(id===AIR||grassOrFlower(id))continue;
     if(changes.has(key)||crops.has(key)||burning.has(key))return {reason:'設置物・作物を保護'};
+    const reason=masteryBarrier(0,id,true);
+    if(reason)return {reason};
     if(!drillingStone.has(id))return {reason:materials[id][0]+'は掘削対象外'};
     if(protectedCell([x,y,z]))return {reason:'面・線・点を保護'};
     return {x,y,z,id};
@@ -105,6 +107,8 @@ const naturalCrown=id=>id===LEAF||id===GOLD||id===BLOOM||nature.leaves.includes(
 function treeTarget(d){
   const base=freightNext(d,mainExit(d)^1);
   if(!isTrunk(base?.id))return {reason:'根元の原木が必要'};
+  const reason=masteryBarrier(0,base.id,true);
+  if(reason)return {reason};
   const [x,y,z]=cellAt(base.key),record=stumps.get(base.key);
   const ground=get(x,y-1,z);
   const rooted=nature.timber[base.id]?solid(ground)&&!isTrunk(ground):[GRASS,SOIL,MOSS,SAND,ROCK].includes(ground);

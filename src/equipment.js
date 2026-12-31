@@ -103,7 +103,7 @@ function meleeTargets(id){
 function swingWeapon(id,h){
   if(meleeDelay>0||!weapon(id)||heldTool()!==id)return '';
   const d=equipment[id],hits=meleeTargets(id);
-  meleeDelay=d.delay;
+  meleeDelay=d.delay/useRate(id);
   if(hits.length){
     const messages=hits.map(({a})=>{
       const report=hunt(a,handAttack(id));
@@ -114,11 +114,11 @@ function swingWeapon(id,h){
       }
       return report;
     });
-    wearKit(id);
+    recordUse(id);wearKit(id);
     return messages.join(' ／ ');
   }
   if(id===DAGGER&&[HIDE,SINEW].includes(h?.id)&&!carriesDetail([h.x,h.y,h.z])&&dig(h)){
-    wearKit(id);return materials[h.id][0]+'を切り出しました';
+    recordUse(id);wearKit(id);return materials[h.id][0]+'を切り出しました';
   }
   if(d.style==='spear'){
     const water=raycast(eyePos(),look(player.yaw,player.pitch),d.range,'fishing');
@@ -159,7 +159,7 @@ function handStrike(a,hit){
   const id=heldTool();
   if(!a||a.gone||a.bond||meleeDelay>0||expedition.cooldown>0)return '';
   if(weapon(id))return swingWeapon(id,hit);
-  meleeDelay=.46;
+  meleeDelay=.46/(workTools[id]?useRate(id):1);
   const msg=hunt(a,handAttack(id));
   if(!a.beast&&a.species===1&&!a.gone&&!a.counter)a.counter=.85;
   return workTools[id]?useReport(id,msg):msg;

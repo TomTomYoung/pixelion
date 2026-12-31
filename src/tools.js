@@ -36,7 +36,7 @@ function advanceTool(id){
   if(id===COMPASS)destination=(destination+1)%destinations.length;
   else if(id===SCOPE)zoomed=!zoomed;
   else return false;
-  return true;
+  recordUse(id);return true;
 }
 const miningMaterials={
   [PICK]:[...byCategory['地質・加工'],ROCK,MOSS,ORE,IRON_ORE,COPPER_ORE,AZURE,...resourceIds.filter(i=>['ore','flint'].includes(forms[i]))],
@@ -108,11 +108,13 @@ function planTool(hit){
   const valid=cell=>{
     if(isHoe(id))return tillable(cell);
     const material=get(...cell);
-    return cell[1]>BOTTOM&&miningMaterials[id].includes(material)&&workCost(id,material).fit&&
+    return cell[1]>BOTTOM&&!masteryBarrier(id,material)&&miningMaterials[id].includes(material)&&workCost(id,material).fit&&
       toolReach(cell)&&!carriesDetail(cell);
   };
   if(!valid(start)){
-    if(carriesDetail(start))result.hint='細部付きの本体は1個ずつ掘る';
+    const locked=masteryBarrier(id,get(...start));
+    if(locked)result.hint=locked;
+    else if(carriesDetail(start))result.hint='細部付きの本体は1個ずつ掘る';
     return result;
   }
   cells.push(start);
@@ -157,12 +159,13 @@ function applyTool(hit){
       const error=installBlock([x,y,z],WOOD);
       if(error)break;
     }else{
-      const outcome=workCell(id,before,isHoe(id));
+      const outcome=workCell(id,before,isHoe(id),true);
       if(!outcome)break;
       broken=outcome.broken;
     }
     changed.push(before);
     if(broken)break;
   }
+  if(changed.length)recordUse(id);
   return {...plan,changed,broken};
 }

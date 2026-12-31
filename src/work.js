@@ -36,6 +36,43 @@ const workBase={stone:630,wood:465,earth:280,green:180,other:330};
 // The same action has independent effectiveness against living targets
 // and blocks. Material resistance is a percentage of the incoming power.
 const workActions={axe:'切断',pick:'破砕',spade:'掘削',hoe:'刈取',hammer:'打撃',chip:'切削',hand:'素手'};
+// One successful command trains one family, even if it affected several
+// cells or targets. Counts belong to the player, independent of tool wear.
+const MAX_MASTERY=50,practice=Object.create(null);
+function practiceKey(id){
+  if(!isTool(id))return '';
+  if(id===HORN_PICK)return 'antler';
+  return workTools[id]?.shape||catchTools[id]?.shape||rangedItems[id]?.shape||
+    equipment[id]?.style||'item'+id;
+}
+function loadPractice(saved){
+  for(const key of Object.keys(practice))delete practice[key];
+  if(!saved)return;
+  for(const id of itemIds){
+    const key=practiceKey(id),n=saved[key];
+    if(key&&Number.isSafeInteger(n)&&n>0)practice[key]=Math.min(MAX_MASTERY**2,n);
+  }
+}
+const masteryRank=key=>Math.floor(Math.sqrt(practice[key]||0));
+const useRate=id=>free?1:1+masteryRank(practiceKey(id))/1000;
+const workRate=id=>workTools[id]||weapon(id)?useRate(id):1;
+function recordUse(id){
+  const key=practiceKey(id);
+  if(!free&&key)practice[key]=Math.min(MAX_MASTERY**2,(practice[key]||0)+1);
+}
+const masteryLocks=new Map([
+  [OBSIDIAN,['pick',3]],[METEOR,['pick',8]],
+  ...nature.rocks.filter(r=>r.hard===5).map(r=>[r.id,['pick',5]]),
+  ...nature.species.filter(t=>t.hard===5).map(t=>[t.log,['axe',3]])
+]);
+function masteryBarrier(id,material,automatic=false){
+  const rule=masteryLocks.get(material);
+  if(!rule||free)return '';
+  const [key,need]=rule,rank=masteryRank(key);
+  const name=key==='pick'?'つるはし':'斧';
+  if(rank<need)return name+'の熟練度 '+rank+'/'+need+'　あと'+(need**2-(practice[key]||0))+'回';
+  return automatic||practiceKey(id)===key?'':name+'に持ち替えてください';
+}
 const blockResistance={
   stone:{hand:45,axe:85,pick:0,spade:86,hoe:90,chip:78,hammer:0},
   wood: {hand:20,axe:0,pick:72,spade:82,hoe:78,chip:48,hammer:59},
@@ -48,14 +85,16 @@ function handAttack(id){
   const tool=workTools[id];
   return tool?1+Math.ceil(tool.edge/2):1;
 }
+const attackBonus=level=>[5,25,125,625,3125].filter(n=>level>=n).length;
+const breakingBonus=level=>Math.floor(Math.log2(level));
 function attackPower(base){
-  return base>0?base+Math.floor(Math.sqrt(player.level-1)):0;
+  return base>0?base+attackBonus(player.level):0;
 }
 function blockPower(id){
   const tool=workTools[id];
   const shape=tool?.shape||(weapon(id)?'chip':'hand');
   const base=tool?Math.round(tool.speed*10):weapon(id)?12:10;
-  return {shape,power:base+Math.floor(2*Math.sqrt(player.level-1))};
+  return {shape,power:base+breakingBonus(player.level)};
 }
 function workCost(id,material,till=false){
   const tool=workTools[id],{kind,grade}=workSurfaces.get(material)||{kind:'other',grade:2};
@@ -67,7 +106,7 @@ function workCost(id,material,till=false){
   // Apply the minimum workload before the speed multiplier. A flat time
   // floor would make different shovels equally fast on loose sand.
   const effort=till?820:workBase[kind]*(1+.48*(grade-1));
-  const ms=free?0:Math.round(Math.max(320,effort)*10/effective);
+  const ms=free?0:Math.round(Math.max(320,effort)*10/effective/workRate(id));
   const chipping=tool?Math.max(0,grade-tool.edge):0;
   const normal=tool?.edge===5?Math.max(1,grade-1):grade;
   const wear=free||!tool?0:chipping+(fit?normal:grade+2);
@@ -150,6 +189,7 @@ function wearStock(id,amount){
 }
 // Debit after an accepted action, so the final use still takes effect.
 function useReport(id,message){
+  recordUse(id);
   if(!wearStock(id,1))return message;
   return message+'　'+materials[id][0]+'が破損'+(inventory[id]?'（予備に交代）':'　かばん → 修理');
 }
@@ -232,9 +272,8 @@ function sameWork(a,b){
 }
 // Low-level dig() is also used by non-player systems. Only manual operations
 // pay wear, only after a successful change.
-function workCell(id,hit,till=false){
+function workCell(id,hit,till=false,batch=false){
   if(!hit||hit.panel||id!==heldTool()||get(hit.x,hit.y,hit.z)!==hit.id||!toolReach([hit.x,hit.y,hit.z]))return null;
-  const natural=!changes.has(index(hit.x,hit.y,hit.z));
   if(till){
     const {x,y,z}=hit;
     if(!isHoe(id)||!tillable([x,y,z]))return null;
@@ -243,6 +282,6 @@ function workCell(id,hit,till=false){
     if(!free)inventory[HEMP]++;
   }else if(!dig(hit))return null;
   const cost=workCost(id,hit.id,till);
-  if(natural)awardXP(cost.grade);
+  if(!batch&&(workTools[id]||weapon(id)))recordUse(id);
   return {broken:wearHeld(id,cost.wear)};
 }

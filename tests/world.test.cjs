@@ -4509,6 +4509,7 @@ testGame('Hand work: fit, grade and head material govern both first stroke time 
 testGame('Hand work: single blocks pay only on success, mixing materials sums costs, breaks stop at one copy',()=>{
   Object.assign(player,{y:43,x:60.5,z:80.5,yaw:0,pitch:0});
   inventory[PICK]=2;equip(PICK);
+  practice.pick=9;
   for(const [i,id] of [ROCK,IRON_ORE,OBSIDIAN].entries())setBlock(60,44,79-i,id);
   const h=aim(),plan=planTool(h),max=workTools[PICK].life;
   assert.equal(plan.cells.length,3);
@@ -5004,9 +5005,10 @@ testGame('Catch tools: net range and yield, failed casts, real shoal depletion a
   for(const id of catchSets.fishNet.ids){
     const d=catchTools[id],start=inventory[item];inventory[id]=1;equip(id);
     const before=toolLife(id);
+    const recovery=d.recovery/useRate(id);
     fishDelay=0;waterStocks.clear();useNewTool(id);
     assert.equal(inventory[item],start+d.limit);assert.equal(waterCount(w),8-d.limit);
-    assert.equal(fishDelay,d.recovery);useNewTool(id);
+    assert.equal(fishDelay,recovery);useNewTool(id);
     assert.equal(toolLife(id),before-1);assert.equal(inventory[item],start+d.limit);
     fishDelay=0;changeShoal(w,8);useNewTool(id);assert.equal(toolLife(id),before-1);
   }
@@ -5075,7 +5077,7 @@ testGame('Ranged items: accepted bow actions debit one point, keep their delay a
   for(const id of rangedSets.bow.ids){
     inventory.fill(0);inventory[id]=1;shotDelay=0;equip(AIR);armArrow(WOOD_ARROW);
     assert.equal(heldTool(),id);assert.match(launch(),/矢がありません/);assert(!repairQuote(id));
-    inventory[WOOD_ARROW]=3;const {life,delay}=rangedItems[id];
+    inventory[WOOD_ARROW]=3;const {life}=rangedItems[id],delay=rangedItems[id].delay/useRate(id);
     launch();assert.equal(shotDelay,delay);assert.equal(launch(),'');assert.equal(inventory[WOOD_ARROW],2);
     assert.equal(toolLife(id),life-1);assert(storeGame());restoreGame();
     assert.equal(shotDelay,delay);assert.equal(toolLife(id),life-1);assert(!launch());
@@ -5088,12 +5090,13 @@ testGame('Ranged items: accepted bow actions debit one point, keep their delay a
 
 testGame('Ranged items: each gun preserves its timer, debits only accepted actions and switches to a spare',()=>{
   for(const id of rangedSets.gun.ids){
-    const spec=gunSpecs[id],{life,delay}=rangedItems[id];
+    const spec=gunSpecs[id],{life}=rangedItems[id];let delay;
     inventory.fill(0);inventory[id]=2;equip(id);
     assert.match(fireGun(id),/弾切れ/);assert(!repairQuote(id));
     inventory[SPARK_SHOT]=spec.count+2;
     for(let i=0;i<spec.count;i++){
       if(i)tickShots(.25);
+      delay=rangedItems[id].delay/useRate(id);
       assert(fireGun(id));assert(!fireGun(id));assert.equal(toolLife(id),life-1-i);
     }
     assert.equal(inventory[SPARK_SHOT],2);assert.equal(locks.get(id).delay,delay);
@@ -5101,7 +5104,7 @@ testGame('Ranged items: each gun preserves its timer, debits only accepted actio
     assert.equal(toolLife(id),life-spec.count);assert(!fireGun(id));
     tickShots(delay);free=true;assert(fireGun(id));free=false;assert.equal(inventory[SPARK_SHOT],2);
     assert.equal(toolLife(id),life-spec.count);
-    tickShots(delay);wearHeld(id,life-spec.count-1);
+    tickShots(rangedItems[id].delay);wearHeld(id,life-spec.count-1);
     assert.match(fireGun(id),/予備/);assert.equal(heldTool(),id);
     assert.equal(inventory[id],1);assert.equal(toolLife(id),life);assert.equal(inventory[SPARK_SHOT],1);
   }
@@ -6134,10 +6137,10 @@ testGame('Survival: exhaustion returns home once, retaining inventory and advanc
   free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
   assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
   assert.equal(beginPilot(),'');free=false;
-  awardXP(47);const inv=inventory.slice();
+  awardXP(9);const inv=inventory.slice();
   Object.assign(player,{water:0,food:60,hp:1});
   assert(advanceSurvival(1));assert(!vessel.flying&&!player.fly);
-  assert.deepEqual([player.hp,player.water,player.food,player.level,player.xp],[100,50,50,2,7]);
+  assert.deepEqual([player.hp,player.water,player.food,player.level,player.xp],[101,50,50,2,1]);
   assert.deepEqual(inventory,inv);assert.equal(player.x,spawn.x);
   assert(!advanceSurvival(.1));assert(player.water<50);
 });
@@ -6184,27 +6187,27 @@ testGame('Survival: creative mode freezes needs, HP, XP, and restores separate h
 testGame('Survival: old and malformed save fields are normalized and worlds never share vitals',()=>{
   assert(storeGame());
   const old=JSON.parse(localStorage.getItem(worldKey()));
-  delete old.gameMode;old.free=false;old.earned=true;old.player.fly=true;
+  delete old.gameMode;delete old.growthVersion;old.free=false;old.earned=true;old.player.fly=true;
   for(const k of ['hp','water','food','level','xp'])delete old.player[k];
   localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
   assert.deepEqual([free,player.fly,player.hp,player.water,player.food,player.level,player.xp],[false,false,100,100,100,1,0]);
   old.free=true;Object.assign(old.player,{hp:420,food:2,water:-1,level:10001,xp:8000});
   localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
-  assert.deepEqual([free,player.fly,player.hp,player.water,player.food,player.level,player.xp],[true,true,100,0,2,9999,0]);
+  assert.deepEqual([free,player.fly,player.hp,player.water,player.food,player.level,player.xp],[true,true,10098,0,2,9999,0]);
   restoreGame({version:2,seed:365});
   assert.deepEqual([player.water,player.food,player.level,free,player.fly],[100,100,1,false,false]);
 });
 
-testGame('Survival: earned levels improve two independent powers, stop at 9999 and never reward re-mining a placed block',()=>{
+testGame('Survival: mining never awards XP, overflow carries, and progress stops at 9999',()=>{
   const h={x:64,y:25,z:88,id:get(64,25,88)};
   const price=workCost(AIR,h.id);
-  assert(workCell(AIR,h));assert.equal(player.xp,price.grade);
+  assert(workCell(AIR,h));assert.equal(player.xp,0);
   assert.equal(installBlock([h.x,h.y,h.z],h.id),'');
-  assert(workCell(AIR,h));assert.equal(player.xp,price.grade);
-  assert(!workCell(AIR,h));assert.equal(player.xp,price.grade);
-  assert.equal(attackPower(1),1);awardXP(nextLevel(1)+nextLevel(2)-price.grade+7);
+  assert(workCell(AIR,h));assert.equal(player.xp,0);
+  assert(!workCell(AIR,h));assert.equal(player.xp,0);
+  assert.equal(attackPower(1),1);awardXP(nextLevel(1)+nextLevel(2)+7);
   assert.equal(player.level,3);assert.equal(player.xp,7);
-  assert(attackPower(1)>1);assert(workCost(AIR,h.id).ms<price.ms);
+  assert.equal(attackPower(1),1);assert(workCost(AIR,h.id).ms<price.ms);
   player.level=9998;awardXP(90000);awardXP(3000);
   assert.equal(player.level,9999);assert.equal(player.xp,0);assert(storeGame());
   restoreGame();assert.equal(player.level,9999);assert.equal(player.xp,0);
@@ -6241,4 +6244,115 @@ testGame('Survival: aimed hand attacks obey cover, cooldown, wear and animal bon
   tickCounters(.2);assert.equal(player.hp,88);
   inventory[LEATHER_COAT]=1;equip(LEATHER_COAT);boar.counter=.1;tickCounters(.2);
   assert(player.hp>76&&player.hp<88);
+});
+
+testGame('Progression: every one of 9998 levels adds HP, powers advance on milestones and the XP curve is bounded',()=>{
+  let total=0;
+  const checkpoints={10:104,100:1740,1000:23948,9999:307194};
+  player.hp=75;
+  for(let level=1;level<MAX_LEVEL;level++){
+    assert.equal(player.level,level);
+    const before=maxHP(),need=nextLevel(level);
+    assert(need>=8&&need<=34);
+    awardXP(need-1);assert.equal(player.level,level);
+    awardXP(1);total+=need;
+    assert.equal(maxHP(),before+1);assert.equal(player.hp,maxHP()-25);
+    assert.equal(player.xp,0);
+    if(checkpoints[player.level])assert.equal(total,checkpoints[player.level]);
+    assert.equal(attackPower(1),1+[5,25,125,625,3125].filter(n=>player.level>=n).length);
+    assert.equal(blockPower(AIR).power,10+Math.floor(Math.log2(player.level)));
+  }
+  assert.equal(maxHP(),10098);assert.equal(attackPower(1),6);assert.equal(blockPower(AIR).power,23);
+  player.food=player.water=0;player.hp=maxHP();
+  advanceSurvival(10);assert(Math.abs(player.hp-.8*maxHP())<1e-6);
+  assert(advanceSurvival(40));assert.equal(player.hp,maxHP());
+});
+
+testGame('Progression: only fatal hits grant XP, once per creature, with overflow and no creative rewards',()=>{
+  const a=stockAnimal(0,[65,45,84]);
+  hunt(a,1);assert.equal(player.xp,0);
+  hunt(a,3);assert.equal(player.xp,4);hunt(a,8);assert.equal(player.xp,4);
+  const b={beast:{hp:8,loot:BONE,name:'テスト'},species:0,hp:8,key:345};
+  repelBeast(b,7);assert.equal(player.xp,4);
+  repelBeast(b,1);repelBeast(b,1);
+  assert.deepEqual([player.level,player.xp,player.hp],[3,6,102]);
+  const pet=stockAnimal(1,[63,45,84]);pet.bond=1;hunt(pet,10);
+  setGameMode(true);hunt(stockAnimal(0,[65,45,84]),10);repelBeast({...b,key:456,gone:false,hp:1},9);
+  setGameMode(false);assert.deepEqual([player.level,player.xp],[3,6]);
+});
+
+testGame('Progression: crafting, farming, gathering, fishing and catching bugs are not kills',()=>{
+  for(const [id,n] of recipes[0][2])inventory[id]=n;
+  assert(make(recipes[0]));
+  const h={x:60,y:45,z:84,id:SOIL,adj:[60,46,84]};
+  setBlock(60,45,84,SOIL);inventory[WHEAT]=1;sow(h,WHEAT);tickCrops(120);
+  assert.match(harvest(h),/収穫/);
+  const bug={key:1,bug:true,id:nature.bugs[0]},berry={key:2,id:BERRY},net=catchSets.bugNet.ids[0];
+  field.patches.push(bug,berry);inventory[net]=1;equip(net);
+  assert.match(collectSample(bug,net),/捕獲/);collectSample(bug,net);
+  assert.equal(practice.bugNet,1);assert.match(collectSample(berry),/採集/);
+  Object.assign(player,{x:64.5,y:45,z:88.5,pitch:-.14,yaw:0});setBlock(64,45,84,WATER);
+  inventory[age.synthFishNet]=1;equip(age.synthFishNet);useNewTool(heldTool());
+  assert.equal(practice.fishNet,1);assert.equal(inventory[FISH],6);
+  assert.deepEqual([player.level,player.xp],[1,0]);
+});
+
+testGame('Mastery: one use per completed command, no previews, failed attempts, auto training or creative bypass rewards',()=>{
+  Object.assign(player,{y:43,x:60.5,z:80.5,yaw:0,pitch:0});
+  inventory[PICK]=3;equip(PICK);
+  const h={x:60,y:44,z:79,id:OBSIDIAN,adj:[60,44,80]},life=toolLife(PICK);
+  put(60,44,79,OBSIDIAN);
+  assert.match(planTool(h).hint,/あと9回/);
+  assert(!dig({...h,id:ROCK}));assert(!workCell(PICK,h));assert(!applyTool(h).changed.length);
+  assert.equal(toolLife(PICK),life);assert.equal(practice.pick,undefined);
+  const machine={x:60,y:45,z:79,depth:8};
+  assert.match(drillTarget(machine).reason,/熟練/);
+  for(let i=0;i<8;i++){
+    put(60,44,79,ROCK);assert(workCell(PICK,{...h,id:ROCK}));
+  }
+  changes.delete(index(60,44,79)); // Simulate fresh natural rock in the same test lane.
+  put(60,44,79,OBSIDIAN);assert(!dig(h));assert.match(masteryBarrier(PICK,OBSIDIAN),/あと1回/);
+  for(let z=76;z<=78;z++)put(60,44,z,z===76?OBSIDIAN:ROCK);
+  const row={...h,z:78,id:ROCK,adj:[60,44,79]};
+  assert.equal(planTool(row).cells.length,2);
+  assert.equal(applyTool(row).changed.length,2);assert.equal(practice.pick,9);
+  assert.equal(get(60,44,76),OBSIDIAN);assert(!masteryBarrier(STONE_PICK,OBSIDIAN));
+  assert(masteryBarrier(HORN_PICK,OBSIDIAN));assert(masteryBarrier(AIR,OBSIDIAN));
+  assert.equal(drillTarget(machine).id,OBSIDIAN);assert.equal(practice.pick,9);
+  assert(workCell(PICK,h));assert.equal(practice.pick,10);
+  assert.equal(player.xp,0);setGameMode(true);equip(PICK);
+  put(60,44,79,METEOR);assert(workCell(PICK,{...h,id:METEOR}));
+  assert.equal(practice.pick,10);assert.equal(useRate(PICK),1);setGameMode(false);
+  assert(masteryBarrier(PICK,METEOR));
+});
+
+testGame('Mastery: all gates open at the stated rank, initial materials stay accessible and speed gains are modest',()=>{
+  for(const id of [ROCK,IRON_ORE,LOG,GRASS,SOIL])assert(!masteryBarrier(AIR,id));
+  assert.equal(masteryLocks.size,17);
+  for(const [id,[key,rank]] of masteryLocks){
+    const tool=key==='pick'?STONE_PICK:AXE;
+    assert(miningMaterials[tool].includes(id));assert(workCost(tool,id).fit);
+    practice[key]=rank**2-1;assert(masteryBarrier(tool,id));assert(masteryBarrier(0,id,true));
+    recordUse(tool);assert(!masteryBarrier(tool,id));assert(!masteryBarrier(0,id,true));
+    assert(masteryBarrier(AIR,id));assert(masteryBarrier(SPADE,id));
+  }
+  loadPractice(null);const start=workCost(STONE_PICK,ROCK);
+  for(let i=0;i<3000;i++)recordUse(STEEL_PICK);
+  const end=workCost(STONE_PICK,ROCK);
+  assert.equal(practice.pick,2500);assert.equal(useRate(PICK),1.05);assert.equal(useRate(AXE),1);
+  assert.equal(end.power,start.power);assert.equal(end.wear,start.wear);
+  assert(end.ms<start.ms&&Math.abs(start.ms/end.ms-1.05)<.003);
+});
+
+testGame('Progression: legacy saves scale once, mastery is bounded, saved and independent per world',()=>{
+  assert(storeGame());const save=JSON.parse(localStorage.getItem(worldKey()));
+  delete save.growthVersion;Object.assign(save.player,{hp:50,level:5,xp:30});
+  localStorage.setItem(worldKey(),JSON.stringify(save));restoreGame();
+  assert.deepEqual([player.hp,player.level,player.xp],[52,5,6]);
+  loadPractice({fake:19,pick:4,axe:999999,rod:-1,hoe:1.2});recordUse(STONE_PICK);
+  assert(storeGame());restoreGame();
+  assert.deepEqual([player.hp,player.level,player.xp],[52,5,6]);
+  assert.deepEqual({...practice},{pick:5,axe:2500});
+  restoreGame({version:2,seed:4242});
+  assert.equal(maxHP(),100);assert.deepEqual({...practice},{});
 });

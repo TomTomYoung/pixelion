@@ -169,8 +169,8 @@ function repelBeast(a,amount){
     return b.name+'　残り '+a.hp+' / '+b.hp;
   }
   a.gone=true;e.defeated.add(a.key);e.health.delete(a.key);
-  if(!free){inventory[b.loot]++;awardXP(4+2*b.hp);}
-  return b.name+'を退けた'+(free?'':'　'+materials[b.loot][0]+' × 1');
+  if(!free)inventory[b.loot]++;
+  return b.name+'を退けた'+(free?'':'　'+materials[b.loot][0]+' × 1')+awardXP(4+2*b.hp);
 }
 function tickExpedition(dt){
   if(!planet?.exploration)return '';
