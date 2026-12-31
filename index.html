@@ -183,12 +183,13 @@
         <p class="note"><b>火を使う</b>　出発地点の左前で火打石、右前で黄鉄鉱を掘り、「火・炉」で火打ち具を工作。焚き火台や窯を置いて火打ち具で使うと点火・消火できます。点火した設備から4マス以内で工作してください。</p>
         <div id="controls"></div>
         <p class="note">西の洞窟で鉄鉱石・銅鉱石・藍晶石を探しましょう。収納箱・空時計・帰還石は置いたあとに照準を合わせて使えます。三人称では背後が狭いと一時的に一人称に戻ります。</p>
-        <p class="note">足元の1段は自動で登れます。落下すると持ち物を残して最初の場所に戻ります。進み具合はこのブラウザに自動保存されます。</p>
+        <p class="note">足元の1段は自動で上り下りできます。落下すると持ち物を残して最初の場所に戻ります。進み具合はこのブラウザに自動保存されます。</p>
       </div>
       <div id="prefsPage" class="page">
         <label>BGM「潮の散歩道」<input type="checkbox" id="music"></label>
-        <label><span>音量 <output id="musicLevel" for="musicVolume"></output></span><input type="range" id="musicVolume" aria-label="BGMの音量" min="0" max="100" step="1"></label>
+        <label><span>BGM音量 <output id="musicLevel" for="musicVolume"></output></span><input type="range" id="musicVolume" aria-label="BGMの音量" min="0" max="100" step="1"></label>
         <label>効果音 <input type="checkbox" id="sound"></label>
+        <label><span>効果音量 <output id="soundLevel" for="soundVolume"></output></span><input type="range" id="soundVolume" aria-label="効果音の音量" min="0" max="100" step="1"></label>
         <label>木材などの延焼（オフで鎮火）<input id="spread" type="checkbox"></label>
         <label>視点<select id="thirdPerson"><option value="first">一人称（FPS）</option><option value="back">背面（TPS）</option><option value="front">正面（TPS）</option></select></label>
         <label>視点の速さ <input id="speed" type="range" min=".3" max="2" step=".1"></label>
@@ -387,6 +388,7 @@
 <script src="src/ecology.js"></script>
 <script src="src/nature-art.js"></script>
 <script src="src/sky-ui.js"></script>
+<script src="src/sound.js"></script>
 <script src="src/music.js"></script>
 <script src="src/marine.js"></script>
 <script src="src/marine-ui.js"></script>

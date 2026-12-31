@@ -1,24 +1,4 @@
 'use strict';
-let audioContext;
-function sfx(name){
-  if(!settings.audio || !window.AudioContext)return;
-  try{
-    if(!audioContext)audioContext=new AudioContext();
-    const ctx=audioContext;
-    if(ctx.state==='suspended')ctx.resume();
-    const now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();
-    const [f,to,duration,volume]={
-      shot:[168,28,.21,.097],salvo:[104,19,.47,.135],shoot:[460,75,.105,.075],impact:[202,80,.15,.07],pet:[595,1185,.155,.069],eat:[352,106,.23,.1],warn:[780,525,.097,.06],
-      burst:[141,22,.55,.19],tap:[680,390,.065,.044],dig:[176,42,.13,.095],place:[230,77,.09,.082],
-      craft:[510,1140,.17,.052],fly:[290,1250,.38,.055],jump:[165,340,.125,.04]
-    }[name];
-    osc.type=(name==='shot'||name==='salvo'||name==='dig'||name==='burst')?'sawtooth':'triangle';
-    osc.frequency.setValueAtTime(f,now);
-    osc.frequency.exponentialRampToValueAtTime(to,now+duration);
-    gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(now+duration);
-  }catch{settings.audio=false;syncOptions();}
-}
 const keys=new Set(),stick=[0,0],dust=[];
 let action=null,nextHit=0,drag=null,stickId=null,locked=false;
 let elapsed=0,wasPlaying=false,saveAt=0,lastHand=0;
@@ -31,7 +11,7 @@ function cancelWork(){
 function beginWork(which,plan){
   if(handWork)return;
   handWork={which,plan,slot:chosen,item:belt[chosen],started:performance.now()};
-  swingTime=elapsed;
+  swingTime=elapsed;sfx('hit',plan.targets[0]);
   const bar=$('workMeter');
   bar.hidden=false;bar.value=0;
   bar.classList.toggle('warning',!!plan.breaks||plan.fit===false&&plan.wear>0);
@@ -47,8 +27,13 @@ function advanceWork(now){
   }
   const progress=clamp((now-started)/plan.ms,0,1);
   $('workMeter').value=progress;
-  if(elapsed-swingTime>.325)swingTime=elapsed;
-  if(progress<1)return;
+  if(progress<1){
+    if(elapsed-swingTime>.325){
+      swingTime=elapsed;
+      sfx('hit',plan.targets[Math.floor(progress*plan.targets.length)]);
+    }
+    return;
+  }
   cancelWork();
   interact(which,true);
   nextHit=now+65;
@@ -58,7 +43,7 @@ function releaseDig(){
   action=null;
 }
 function resetInput(){
-  cancelWork();
+  quietWorld();cancelWork();
   clearBite();keys.clear();stick.fill(0);stickId=null;
   $('stick').firstElementChild.style.transform='';action=null;drag=null;
 }
@@ -101,13 +86,16 @@ function useHandTool(hit,finished){
     return;
   }
   if((isGear(id)||isFishNet(id))&&!workTools[id]){
+    const previousFishDelay=fishDelay;
     const previousFlights=flights.length,brokenBefore=brokenTools.get(id),msg=useNewTool(id,hit);
     if(!msg)return;
     if(id===DAGGER&&hit&&!hit.panel)invalidate(hit.x,hit.z);
     if(isGun(id)&&flights.length>previousFlights){
       $('heldSprite').animate?.([{translate:'0 0'},{translate:'-5px -9px'},{translate:'0 0'}],{duration:170});
       sfx('shot');
-    }else sfx(isBow(id)?'shoot':weapon(id)?'impact':'tap');
+    }else if(isRod(id)&&bobber)sfx('cast');
+    else if((isRod(id)||isFishNet(id))&&fishDelay>previousFishDelay)sfx('splash');
+    else sfx(isBow(id)?'shoot':weapon(id)?'impact':'tap');
     const duration=kitBreaks.length||brokenBefore!==brokenTools.get(id)?2600:1400;
     swingTime=elapsed;updateHud();toast(kitReport(msg),duration);
     if(!storeGame())toast('保存できませんでした');return;
@@ -139,7 +127,7 @@ function useHandTool(hit,finished){
   const items=Array.from(counts,([item,n])=>materials[item][0]+' × '+n).join('　');
   const msg=placing?'木板を'+changed.length+'枚敷きました':isHoe(id)?changed.length+'マス耕しました'+(free?'':'　麻 ＋'+changed.length):items;
   toast(msg+(broken?'　'+materials[id][0]+'が壊れました　かばん → 修理':''),broken?1900:1200);
-  swingTime=elapsed;sfx(placing?'place':'dig');updateHud();
+  swingTime=elapsed;sfx(placing?'place':'dig',placing?WOOD:changed[0].id);updateHud();
 }
 function interact(which,finished=false){
   if(sailing)return;
@@ -164,7 +152,7 @@ function interact(which,finished=false){
       action=null;
       const error=installBlock(h.adj,belt[chosen]);
       if(error)return toast(error);
-      invalidate(h.x,h.z);sfx('place');updateHud();storeGame();
+      invalidate(h.x,h.z);sfx('wade');updateHud();storeGame();
       toast(floats(belt[chosen])?'甲板に乗って H で出航':farmStatus(devices.get(index(...h.adj))));return;
     }
   }
@@ -186,7 +174,7 @@ function interact(which,finished=false){
   if(which==='place'&&isPart(belt[chosen])){
     const p=installPart(hit);
     if(p.error){toast(p.error,1100);return;}
-    swingTime=elapsed;sfx('place');updateHud();
+    swingTime=elapsed;sfx('place',p.id);updateHud();
     const stock=p.merged&&!p.charge?'（追加消費なし）':'';
     const msg=materials[p.id][0]+(p.merged?'を結合しました'+stock:'を取り付けました');
     toast(storeGame()?msg:'設置しましたが保存できませんでした',1350);
@@ -213,14 +201,14 @@ function interact(which,finished=false){
     if(!free&&!finished){beginWork('dig',singleWork(hit));return;}
     const id=heldTool(),result=workCell(id,hit);
     if(!result)return;
-    breakEffect(hit);sfx('dig');
+    breakEffect(hit);sfx('dig',hit.id);
     if(result.broken)action=null;
     toast(materials[hit.id][0]+(free?'':' ＋1')+(result.broken?'　'+materials[id][0]+'が壊れました　かばん → 修理':''),result.broken?1900:950);
     invalidate(hit.x,hit.z);
   }else{
     const error=place(hit);
     if(error){toast(error,1300);return;}
-    invalidate(hit.adj[0],hit.adj[2]);sfx('place');
+    invalidate(hit.adj[0],hit.adj[2]);sfx('place',hand);
     const cmd=actionName(belt[chosen]);
     if(cmd)toast(touch?'照準を合わせて「'+cmd+'」':'照準を合わせて R で'+cmd);
   }
@@ -316,11 +304,12 @@ window.addEventListener('keydown',e=>{
   if(k==='KeyF')flight();
   if(k==='KeyR')activateTarget();
   if(k==='KeyX')startEating();
-  if(k==='Space'){e.preventDefault();if(player.grounded&&!player.fly)sfx('jump');}
+  if(k==='Space')e.preventDefault();
   keys.add(k);
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyX')clearBite();});
 window.addEventListener('blur',()=>{if(mode==='playing')showPage('pause');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)quietWorld();});
 window.addEventListener('pagehide',()=>{if(loaded)storeGame();});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{
@@ -407,6 +396,7 @@ function tick(dt,now) {
   turn((held('ArrowRight')-held('ArrowLeft'))*dt*720,(held('ArrowDown')-held('ArrowUp'))*dt*560);
   // Limit a collision step to a small fraction of one block even at low frame rates.
   const wasX=player.x,wasZ=player.z;
+  const contact=settings.audio&&settings.soundVolume&&!document.hidden?soundContact():null;
   const steps=Math.max(1,Math.ceil(dt*120));
   if(sailing){
     const error=helmTick(dt,forward,right);
@@ -423,6 +413,7 @@ function tick(dt,now) {
     if(move(step,forward,right,rise,fast,held('KeyC')&&!player.fly&&!swimming())){resetInput();updateHud();toast('最初の場所に戻りました');break;}
   }
   const travel=Math.hypot(player.x-wasX,player.z-wasZ);
+  if(contact)travelSounds(dt,travel,contact);
   stride=(stride+Math.min(travel,1)*3.9)%TAU;
   walking=mix(walking,!sailing&&travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   const target=foodTarget();
@@ -431,7 +422,7 @@ function tick(dt,now) {
   if(reading.textContent!==label){reading.textContent=label;reading.hidden=!label;}
   tickField(dt);
   const fishing=tickRod(dt);
-  if(fishing){toast(fishing,1500);sfx('tap');}
+  if(fishing){toast(fishing,1500);sfx(bobber&&rodReady()?'bite':'tap');}
   const report=tickExpedition(dt);
   if(report)toast(report,2200);
   if(vessel)pilotHud();

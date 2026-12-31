@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -99,7 +99,7 @@ testGame('Step up: a supported body, eyes and picking stay in sync while the ris
   assert(storeGame());
   const saved=JSON.parse(localStorage.getItem(worldKey()));
   assert.equal(saved.player.y,46);
-  assert(!('stepUp' in saved.player));
+  assert(!('stepMotion' in saved.player));
   let prev=45;
   for(let i=0;i<16;i++){
     const height=stepHeight();
@@ -110,7 +110,7 @@ testGame('Step up: a supported body, eyes and picking stay in sync while the ris
     for(let j=0;j<2;j++)move(1/120,0,0,0,false);
   }
   assert.equal(stepHeight(),46);assert.equal(aim().id,IRON);
-  assert.equal(stepUp,null);
+  assert.equal(stepMotion,null);
 });
 testGame('Step up: walls, low ceilings and jumps do not trigger a rise, and relocations clear it',()=>{
   setBlock(64,44,88,ROCK);setBlock(64,45,87,WOOD);
@@ -118,7 +118,7 @@ testGame('Step up: walls, low ceilings and jumps do not trigger a rise, and relo
   for(const pos of [[64,46,87],[64,47,88]]){
     approach();setBlock(...pos,ROCK);
     move(1/120,1,0,0,false);
-    assert.equal(player.y,45);assert.equal(stepUp,null);
+    assert.equal(player.y,45);assert.equal(stepMotion,null);
     setBlock(...pos,AIR);
   }
   move(1/120,0,0,1,false);
@@ -126,7 +126,7 @@ testGame('Step up: walls, low ceilings and jumps do not trigger a rise, and relo
   for(const relocate of [()=>{player.z+=8;},goHome,()=>{assert(storeGame());restoreGame();}]){
     approach();move(1/120,1,0,0,false);
     assert(stepHeight()<player.y);
-    relocate();assert.equal(stepHeight(),player.y);assert.equal(stepUp,null);
+    relocate();assert.equal(stepHeight(),player.y);assert.equal(stepMotion,null);
   }
 });
 testGame('Step up: smooth FPS, rear and front views through six treads at walking and running speeds',()=>{
@@ -167,6 +167,68 @@ testGame('Step up: a waterline exit uses the actual fractional ledge height',()=
   assert(player.y>=1);assert(stepHeight()>-.32&&stepHeight()<0);
   for(let i=0;i<60;i++)move(1/120,i<18?1:0,0,0,false);
   assert.equal(stepHeight(),1);assert(player.grounded);
+});
+testGame('Step down: six treads stay grounded with smooth body, first, rear and front views',()=>{
+  for(let i=-11;i<17;i++)for(let j=38;j<=44-clamp(i,0,6);j++)put(62,j,90-i,ROCK);
+  for(const [view,pitch] of [['first',0],['back',.25],['back',0],['back',-.85],['front',0]]){
+    for(const fast of [false,true]){
+      setCameraMode(view);
+      Object.assign(player,{x:62.5,y:45,z:94.5,vy:0,grounded:true,yaw:0,pitch});
+      let last=null,feet=45;
+      for(let n=0;n<195&&player.z>80;n++){
+        const hit=aim(),cam=trackingCamera(hit,1.6,n/60),height=stepHeight();
+        assert(player.grounded&&player.vy===0&&!collides(player.x,player.y,player.z));
+        assert(height<=feet&&feet-height<(fast?.21:.13));
+        assert.equal(eyePos()[1],height+1.62);
+        assert.equal(cam.showAvatar,view!=='first');
+        assert(!cameraBlocked(cam.eye));
+        if(last){
+          const delta=Math.hypot(...cam.eye.map((v,i)=>v-last.eye[i]));
+          assert(delta<(fast?.33:.23),view+' moved '+delta+' at '+n);
+        }
+        if(view==='back'&&hit){
+          const sight=look(player.yaw,player.pitch),dir=look(cam.yaw,cam.pitch);
+          const point=eyePos().map((v,i)=>v+sight[i]*hit.distance);
+          const range=Math.hypot(...point.map((v,i)=>v-cam.eye[i]));
+          assert(dir.every((v,i)=>Math.abs(cam.eye[i]+range*v-point[i])<1e-8));
+        }
+        last=cam;feet=height;
+        for(let i=0;i<2;i++)move(1/120,1,0,0,fast);
+      }
+      assert.equal(feet,39);
+    }
+  }
+});
+testGame('Step down: stop on a tread, reverse, and restore the supported position',()=>{
+  setBlock(62,44,90,WOOD);setBlock(62,43,89,ROCK);
+  const step=f=>move(1/120,f,0,0,false);
+  const lip=()=>Object.assign(player,{x:62.5,y:45,z:89.71,vy:0,grounded:true,yaw:0,pitch:0});
+  lip();step(1);
+  assert.equal(player.y,44);assert(stepHeight()>44.9&&stepHeight()<45);
+  assert(storeGame());restoreGame();assert.equal(stepHeight(),44);assert.equal(stepMotion,null);
+  lip();step(1);
+  for(let i=0;i<6;i++)step(0);
+  const h=stepHeight();step(-1);
+  assert.equal(player.y,45);assert(stepHeight()>=h&&stepHeight()-h<.07);
+  for(let i=0;i<26;i++)step(0);
+  assert.equal(stepHeight(),45);
+  step(1);for(let i=0;i<25;i++)step(0);
+  assert.equal(stepHeight(),44);assert.equal(stepMotion,null);
+});
+testGame('Step down: careful edging, jumping, missing floors, deep drops and water stay independent',()=>{
+  put(62,44,90,WOOD);put(62,43,89,ROCK);
+  const approach=(up=0,safe=false)=>{
+    Object.assign(player,{x:62.5,y:45,z:89.703,vy:0,grounded:true,yaw:0,pitch:0});
+    move(1/120,1,0,up,false,safe);
+    assert.equal(stepMotion,null);
+  };
+  approach(0,true);assert.equal(player.z,89.703);assert.equal(player.y,45);
+  approach(1);assert(player.y>45&&!player.grounded);
+  put(62,44,89,WATER);approach();assert(!player.grounded&&player.y>44.9);
+  put(62,44,89,AIR);put(62,43,89,AIR);put(62,42,89,WOOD);
+  approach();assert(!player.grounded&&player.y>44.9);
+  put(62,44,90,AIR);put(62,43,89,ROCK);
+  approach();assert(!player.grounded&&player.y>44.9);
 });
 testGame('Free build preserves inventory and does not unlock adventure flight',()=>{
   free=true;equip(LIGHT);
@@ -5251,4 +5313,59 @@ testGame('Field ammo: web recovers paid loose arrows in sight, never duplicates 
   setBlock(64,46,80,AIR);cast(age.webShot);assert.equal(inventory[WOOD_ARROW],2);
   cast(age.webShell);cast(age.webShell);assert.equal(inventory[WOOD_ARROW],3);
   assert.equal(landed.length,2);assert(!inventory[BONE_ARROW]);assert(!inventory[LIGHT_ARROW]);
+});
+
+testGame('SFX: block voices cover timber, rock, foliage and distinct impacts, chips and splashes',()=>{
+  const ids=[WOOD,ROCK,IRON,PANE,SOIL,GRASS,SAND,LEAF];
+  assert.equal(new Set(ids.map(soundSurface)).size,8);
+  for(const tree of nature.species){
+    assert.equal(soundSurface(tree.log),'wood');assert.equal(soundSurface(tree.board),'wood');
+  }
+  for(const rock of nature.rocks)assert.equal(soundSurface(rock.id),'stone');
+  const ctx={createBuffer:(channels,n,hz)=>{
+    assert.equal(channels,1);assert.equal(hz,24000);
+    const data=new Float32Array(n);return {getChannelData:()=>data};
+  }};
+  function check(name,mat){
+    const samples=makeEffect(ctx,name,mat).getChannelData(0);
+    assert(samples.every(n=>Number.isFinite(n)&&Math.abs(n)<=1));
+    assert(samples.some(n=>Math.abs(n)>.7));assert(Math.abs(samples.at(-1))<.01);
+  }
+  for(const mat of Object.keys(surfaceVoices))for(const action of Object.keys(impactLevels))check(action,mat);
+  for(const id of Object.keys(waterLevels))check(id);
+});
+testGame('SFX: real travel triggers steps and landings, wading, swimming, diving and resurfacing',()=>{
+  const events=[],record=(name,id)=>events.push([name,id]);
+  const pulse=(distance,props={})=>{
+    const before=soundContact();Object.assign(player,props);
+    travelSounds(1/60,distance,before,record);
+  };
+  Object.assign(player,{x:62.5,y:45,z:90.5,grounded:true,vy:0});
+  put(62,44,90,WOOD);
+  shoreWait=100;
+  for(let i=0;i<20;i++)pulse(0);
+  assert.equal(events.length,0);
+  pulse(.75);pulse(.85);pulse(0,{grounded:false,vy:8});
+  pulse(0,{vy:-7});pulse(0,{grounded:true,vy:0});
+  assert.deepEqual(events,[['foot',WOOD],['jump',undefined],['land',WOOD]]);
+  events.length=0;
+  Object.assign(player,{x:4.5,y:.25,z:4.5,vy:-5,grounded:false});
+  pulse(0,{y:-.85,vy:0});
+  for(let i=0;i<35;i++)pulse(.05);
+  pulse(0,{y:-2});pulse(0,{y:-.85});pulse(0,{y:.25});
+  assert.deepEqual(events.map(e=>e[0]),['splash','swim','dive','surface','wade']);
+  events.length=0;shoreSound(record);assert.equal(events[0][0],'shore');
+  Object.assign(player,{x:62.5,y:45,z:90.5});
+  events.length=0;shoreSound(record);assert.equal(events.length,0);
+  put(63,44,90,WATER);streams.add(index(63,44,90));
+  shoreSound(record);assert.equal(events[0][0],'stream');
+});
+testGame('SFX: level is independent from BGM, clamped, and defaults for previous saves',()=>{
+  settings.musicVolume=27;settings.soundVolume=0;settings.audio=false;assert(storeGame());restoreGame();
+  assert.equal(settings.soundVolume,0);assert.equal(settings.musicVolume,27);assert(!settings.audio);
+  const save=JSON.parse(localStorage.getItem(worldKey()));
+  delete save.settings.soundVolume;localStorage.setItem(worldKey(),JSON.stringify(save));restoreGame();
+  assert.equal(settings.soundVolume,80);assert(!settings.audio);
+  save.settings.soundVolume=214;localStorage.setItem(worldKey(),JSON.stringify(save));restoreGame();
+  assert.equal(settings.soundVolume,100);
 });
