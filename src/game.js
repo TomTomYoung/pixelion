@@ -461,7 +461,7 @@ function tick(dt,now) {
   if(now>tipUntil)$('tip').textContent='';
   skyWatch();
 }
-function draw(t){
+function draw(t,dt=0){
   const onTitle=!$('home').hidden;
   const narrow=innerWidth/innerHeight<1.08;
   const hit=onTitle?null:aim();
@@ -470,6 +470,7 @@ function draw(t){
   const cam=onTitle?{eye:[67.1,31.5+.12*Math.sin(t*.43),91.5],
     yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:sailing?boatCamera():vessel?.flying?pilotCamera():trackingCamera(sight,innerWidth/innerHeight,t);
   const {eye,yaw,pitch}=cam;
+  if(dt>0&&mode==='playing')tickCreatureSounds(dt,yaw);
   $('hud').classList.toggle('faceView',!!cam.front);
   const g=new Geometry();
   if(!onTitle)precipitation(g,t,eye);
@@ -532,7 +533,7 @@ function frame(now) {
     if(playing||mode==='title')elapsed+=dt;
     if(playing){tick(dt,now);mixScore();}
     if(playing)announceRegion();
-    draw(elapsed);drawAt=now+(mode==='title'?33:220);
+    draw(elapsed,dt);drawAt=now+(mode==='title'?33:220);
     prev=now;wasPlaying=playing;
   }
   requestAnimationFrame(frame);
