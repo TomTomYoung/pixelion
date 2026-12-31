@@ -110,7 +110,7 @@ function slots(which) {
   });
 }
 function updateHud(){
-  if(bobber&&heldTool()!==ROD)bobber=null;
+  if(bobber&&heldTool()!==bobber.id)bobber=null;
   slots('belt');
   const id=belt[chosen],fly=free||earned;
   $('itemTitle').textContent=id&&(free||inventory[id])?materials[id][0]+lifeText(id):'素手';
@@ -395,7 +395,7 @@ function itemInfo(id,preview=false){
   if(!tool)return itemHelp[id]||'';
   const life=preview?tool.life:lifeNumbers(id)||tool.life;
   return (itemHelp[id]||'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life+
-    (tool.fabric?'　修理用素材　'+materials[tool.repair][0]:'');
+    (tool.fabric||catchTools[id]&&!preview?'　修理用素材　'+materials[tool.repair][0]:'');
 }
 function workLabel(id,plan,hit){
   if(!hit||hit.panel||hit.y===BOTTOM)return plan.hint;
@@ -448,7 +448,10 @@ function showToolState(cam,plan,t,part,hit){
     return;
   }
   if(!id)desc='手元にありません';
-  else if(id===ROD&&bobber)desc=rodReady()?'ヒット！ 今すぐ引く':'当たり待ち ・ 巻き取る';
+  else if(isRod(id)&&bobber){
+    const left=bobber.wait+catchTools[id].window-bobber.age;
+    desc=rodReady()?'ヒット！ あと'+Math.max(.1,Math.ceil(left*10)/10)+'秒 ・ 引く':'当たり待ち ・ 巻き取る';
+  }
   else if(weapon(id)){
     const d=equipment[id],hits=meleeTargets(id);
     const names=hits.map(({a})=>gameSpecies[a.species][0]+' '+a.hp).join('・');
@@ -495,6 +498,8 @@ function refreshPack(message=''){
     itemGroups[group]?.[1].includes(MATCH_GUN)?(touch?'銃を持って「撃つ」。弾は「弾を替える」で切り替えます。':'銃を持ち右クリックで発射。Q で弾を切替。的は命中で弾を返します。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
+    toolsSelected&&catchSets[toolFilter]?(touch?'「使う」で':'右クリックで')+
+      (toolFilter==='rod'?'水面に投げ、当たりでもう一度引きます。':toolFilter==='fishNet'?'近くの水面に投げます。船上でも使えます。':'虫を捕獲します。')+(free?'':'成功で耐久 −1。'):
     toolsSelected?(touch?'「掘る」長押しで1マス。「使う」で範囲作業や耕作。':'左長押しで1マス。右クリックで範囲作業や耕作。')+(free?'':'適した道具ほど速く長持ちします。'):
     crafting?'素材は所持数 / 必要数。作ると手に持ちます。':'下の枠を選び、入れるアイテムを選びます。';
   const held=belt[chosen];
@@ -546,7 +551,7 @@ function refreshPack(message=''){
     };
     items.append(button);
   }
-  const order=toolsSelected?[STICK,...catalog]:cooking?[IRON_POT,PAN,FRIED_EGG,HOTPOT,POT,SOUP,...itemIds.filter(i=>(isDish(i)||itemGroups[group][1].includes(i))&&![IRON_POT,PAN,POT,SOUP,FRIED_EGG,HOTPOT].includes(i))]:arrowTab?[CORD,BOW,STICK,SHAFT,WOOD_ARROW,FLETCH,TARGET,LAMINATED,...ammoIds.slice(1)]:null;
+  const order=toolsSelected?(catchSets[toolFilter]?catalog:[STICK,...catalog]):cooking?[IRON_POT,PAN,FRIED_EGG,HOTPOT,POT,SOUP,...itemIds.filter(i=>(isDish(i)||itemGroups[group][1].includes(i))&&![IRON_POT,PAN,POT,SOUP,FRIED_EGG,HOTPOT].includes(i))]:arrowTab?[CORD,BOW,STICK,SHAFT,WOOD_ARROW,FLETCH,TARGET,LAMINATED,...ammoIds.slice(1)]:null;
   if(crafting)for(const r of order?order.map(i=>recipes.find(r=>r[0]===i)).filter(Boolean):recipes){
     if(order?!matchesStockName(r[0]):!match(r[0],r))continue;
     const [id,n,cost]=r,button=document.createElement('button');

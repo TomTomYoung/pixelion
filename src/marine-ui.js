@@ -24,7 +24,9 @@ function marinePanel(message=''){
       },!!(b.error||error)).className='primary';
     }
     if(b.boxes.length){
-      shipAction('seaNet','漁網で獲って船倉へ',()=>refresh(boatCatch(b)));
+      const net=boatNet();
+      const label=net?materials[net][0]+'　最大'+catchTools[net].limit+'尾'+lifeText(net):'漁網が必要です';
+      shipAction('seaNet',label+' → 船倉',()=>refresh(boatCatch(b)),!net);
       if([...b.cells.values()].some(c=>fishWorks(c.id)))shipAction('landCatch','定置網と養殖設備の収穫を船倉へ',()=>refresh(landCatch(b)));
       for(const load of [true,false])shipAction(load?'dockLoad':'dockUnload',load?'岸の箱から積み込む':'岸の箱へ荷下ろし',()=>refresh(dockTrade(b,load)));
     }

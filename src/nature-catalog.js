@@ -106,7 +106,7 @@ function natureCatalog({register,groups,wildSources,STICK,CORD,SAWMILL,processin
     const [name,c]=row.split(' ');
     bugs.push(wild(4,'bug'+i,name,c,'insect','飛ぶ姿に虫取り網を使う。採集記録は大陸地図から'));
   }
-  const net=register('bugNet','虫取り網','80edd4','tool:bugNet',titles[4],1,[[STICK,2],[CORD,2]],'虫に近づき、照準を合わせて右クリックか「使う」');
+  const net=register('bugNet','草紐の虫取り網','80edd4','tool:bugNet',titles[4],1,[[STICK,2],[CORD,2]],'虫に近づき、照準を合わせて右クリックか「使う」');
   return {timber,lumber,stone,species,leaves,rocks,flora,bugs,net,mill,titles};
 }
 if(typeof module!=='undefined')module.exports=natureCatalog;

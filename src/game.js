@@ -100,15 +100,15 @@ function useHandTool(hit,finished){
     else toast(plan.hint,1200);
     return;
   }
-  if((isGear(id)||id===NET)&&!workTools[id]){
-    const previousFlights=flights.length,msg=useNewTool(id,hit);
+  if((isGear(id)||isFishNet(id))&&!workTools[id]){
+    const previousFlights=flights.length,brokenBefore=brokenTools.get(id),msg=useNewTool(id,hit);
     if(!msg)return;
     if(id===DAGGER&&hit&&!hit.panel)invalidate(hit.x,hit.z);
     if(isGun(id)&&flights.length>previousFlights){
       $('heldSprite').animate?.([{translate:'0 0'},{translate:'-5px -9px'},{translate:'0 0'}],{duration:170});
       sfx('shot');
     }else sfx(isBow(id)?'shoot':weapon(id)?'impact':'tap');
-    const duration=kitBreaks.length?2600:1400;
+    const duration=kitBreaks.length||brokenBefore!==brokenTools.get(id)?2600:1400;
     swingTime=elapsed;updateHud();toast(kitReport(msg),duration);
     if(!storeGame())toast('保存できませんでした');return;
   }
@@ -518,7 +518,7 @@ function draw(t){
     $('useSwitch').hidden=!!focus&&!holdingJack()||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
     const warning=fishWorks(hit?.id)?'　'+farmStatus(devices.get(heatKey(hit))):cropUnderAim(hit)?'　'+cropLabel(hit):plant[belt[chosen]]&&soilReady(hit)?(touch?'　置く → 植える':'　右クリックで植える'):isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
-    const text=inChair()?(touch?'着席中':'着席中　R 立つ'):holdingJack()?hullPrompt(hit):focus?'':visitor?visitorLabel(visitor,cmd):specimen?(specimen.animal?.name||materials[specimen.id][0])+(specimen.bug&&heldTool()===nature.net?(touch?'　使う':'　右クリックで捕獲'):(touch?'':'　R '+cmd)):pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : bedCatch?(touch?'水底':'R '+bedCatch.label):hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(hit.id===PIPE?'　'+pipeLabel(devices.get(heatKey(hit))):'')+(isFreight(hit.id)||isControl(hit.id)||rotary(hit.id)||isMotion(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([GEO_GEN,WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
+    const text=inChair()?(touch?'着席中':'着席中　R 立つ'):holdingJack()?hullPrompt(hit):focus?'':visitor?visitorLabel(visitor,cmd):specimen?(specimen.animal?.name||materials[specimen.id][0])+(specimen.bug&&isBugNet(heldTool())?(touch?'　使う':'　右クリックで捕獲'):(touch?'':'　R '+cmd)):pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : bedCatch?(touch?'水底':'R '+bedCatch.label):hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(hit.id===PIPE?'　'+pipeLabel(devices.get(heatKey(hit))):'')+(isFreight(hit.id)||isControl(hit.id)||rotary(hit.id)||isMotion(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([GEO_GEN,WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   if(holdingJack()&&!onTitle&&!vessel?.flying)drawHull(g,hit);

@@ -178,7 +178,7 @@ function useFishery(d){
     const n=d.binCount,item=d.binId;inventory[item]+=n;d.binCount=d.binId=0;
     return materials[item][0]+' ＋'+n;
   }
-  if(id===NET&&d.spawnId){
+  if(isFishNet(id)&&heldTool()===id&&d.spawnId){
     inventory[d.spawnId]++;if(d.fed)inventory[FISH_FEED]++;
     d.spawnId=d.grow=0;d.fed=false;
     return '種苗と投入済みの飼料を戻しました';
@@ -231,27 +231,32 @@ function loadFishery(rows){
 // Casting does not reserve fish. Revalidate the line and water at retrieval
 // before debiting the same stock used by fish farms, nets and fishing boats.
 let bobber=null;
+function biteWait(rod){
+  return rod.min+Math.random()*(rod.max-rod.min);
+}
 function rodReady(){
-  return bobber&&bobber.age>=bobber.wait&&bobber.age<bobber.wait+2.5;
+  return bobber&&bobber.age>=bobber.wait&&bobber.age<bobber.wait+catchTools[bobber.id].window;
 }
 function lineIntact(){
-  if(!bobber||heldTool()!==ROD||vessel?.flying||sailing)return false;
+  if(!bobber||heldTool()!==bobber.id||vessel?.flying||sailing)return false;
   const {x,y,z}=bobber,eye=eyePos(),p=[x+.5,y+1.04,z+.5];
   return waterWell(x,y,z)&&get(x,y+1,z)===AIR&&
-    Math.hypot(...p.map((v,i)=>v-eye[i]))<=20&&clearSight(eye,p);
+    Math.hypot(...p.map((v,i)=>v-eye[i]))<=catchTools[bobber.id].range+4&&clearSight(eye,p);
 }
 function useRod(){
-  if(heldTool()!==ROD)return '釣り竿を手に持ってください';
+  const id=heldTool(),rod=catchTools[id];
+  if(!isRod(id))return '釣り竿を手に持ってください';
+  if(bobber&&bobber.id!==id)bobber=null;
   if(bobber){
     const a=bobber,hooked=lineIntact()&&rodReady();
     bobber=null;
-    return hooked?catchFish(ROD,a):'糸を巻き取りました';
+    return hooked?catchFish(id,a):'糸を巻き取りました';
   }
   if(fishDelay>0)return '次の一投まで '+Math.ceil(fishDelay)+'秒';
-  const w=waterAim(16);
+  const w=waterAim(rod.range);
   if(!w||get(w.x,w.top+1,w.z)!==AIR)return '開けた水面に照準を合わせてください';
   if(!waterCount(w))return 'この漁場は休ませよう';
-  bobber={x:w.x,y:w.top,z:w.z,age:0,wait:1.8+Math.random()*2.2};
+  bobber={id,x:w.x,y:w.top,z:w.z,age:0,wait:biteWait(rod)};
   if(!lineIntact()){bobber=null;return '水面まで糸が届きません';}
   return '浮きが沈んだら、もう一度使って引こう';
 }
@@ -261,8 +266,8 @@ function tickRod(dt){
   const before=rodReady();
   bobber.age+=dt;
   if(!before&&rodReady())return 'ヒット！　今すぐ引く';
-  if(bobber.age>=bobber.wait+2.5){
-    bobber.age=0;bobber.wait=2+Math.random()*2;
+  if(bobber.age>=bobber.wait+catchTools[bobber.id].window){
+    bobber.age=0;bobber.wait=biteWait(catchTools[bobber.id]);
     return '逃げられた…　次の当たりを待とう';
   }
   return '';

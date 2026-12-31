@@ -16,11 +16,12 @@ function equipmentArt(id,set){
   const shape=forms[id].split(':').pop(),c=materials[id][1],dark='#623724',gold='#ffcd67',light='#f6edd0';
   const box=(x,y,w,h,col)=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++)set(x+i,y+j,col);};
   const slash=(n,col)=>{for(let x=0;x<n;x++)set(x+2,13-x,col);};
-  if(id===nature.net){
+  if(isBugNet(id)){
     for(let i=0;i<8;i++)box(i+1,14-i,2,2,'#ae7846');
+    for(const x of [2,4,6])box(x,15-x,2,1,c);
     for(let x=0;x<9;x++)for(let y=0;y<9;y++){
       const r=(x-4)**2+(y-4)**2;
-      if(r>=12&&r<=19)set(7+x,1+y,'#efffff');
+      if(r>=12&&r<=19)set(7+x,1+y,y<4?'#efffff':c);
       else if(r<12&&(x+y)%2===0)set(7+x,1+y,c);
     }
     return;
@@ -59,7 +60,12 @@ function equipmentArt(id,set){
       const w=1+Math.floor(i*.37);box(7-w,i+2,w*2+1,1,c);set(7-w,i+2,light);set(7+w,i+2,'#405674');
     }
   }else if(shape==='rod'){
-    slash(11,gold);box(12,3,1,10,light);box(10,11,3,2,c);set(10,10,c);
+    // Wrapped grip, reel, coloured line and a red/white float.
+    slash(11,gold);
+    for(let x=2;x<=6;x++)box(x,14-x,1,2,dark);
+    for(const x of [3,5,8,10])box(x,13-x,1,2,c);
+    box(5,10,4,4,dark);box(5,10,3,3,c);set(6,11,light);
+    box(12,2,1,10,c);box(11,9,3,2,'#ff6843');box(11,11,3,2,light);set(12,13,c);
   }else{
     slash(10,'#c57937');
     for(let x=2;x<11;x++)set(x,14-x,dark);
@@ -721,12 +727,15 @@ function paintTool(id,rect){
   const ink='#192436',wood='#a14a23',gold='#ffc74a',light='#fff7bd',
     metal='#7199ac',silver='#e6fbff',steel='#405377';
   if(standardTools[id])drawToolHead(id,set);
-  else if(id===NET){
+  else if(isFishNet(id)){
+    const fibre=materials[id][1];
     for(let x=1;x<=14;x++)for(let y=2;y<=13;y++){
       if(y===2||y===13)set(x,y,y===2?'#ecc185':'#526777');
-      else if(x===1||x===14||(x+y)%4===1||(x-y+16)%4===1)set(x,y,'#8ed0d7');
+      else if(x===1||x===14||(x+y)%4===1||(x-y+16)%4===1)set(x,y,fibre);
     }
-    for(const x of [1,6,11])for(let i=0;i<3;i++)set(x+i,1,'#ff8150');
+    for(const x of [1,6,11])for(let i=0;i<3;i++){
+      set(x+i,1,'#ff8150');set(x+i,13,fibre);set(x+i,14,'#a9c4ce');
+    }
   }
   else if(equipment[id])kitArt(id,set);
   else if(isGear(id)||isArrow(id)){equipmentArt(id,set);

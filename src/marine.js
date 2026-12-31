@@ -182,18 +182,25 @@ function helmTick(dt,forward,right){
 }
 // A hand net samples the actual water under the boat. Respect bin capacity
 // and reserves, including during a single-batch ship-to-shore transfer.
+function boatNet(){
+  const held=heldTool();
+  if(isFishNet(held))return held;
+  // Keep the original backpack shortcut. Prefer the largest net on board.
+  return catchSets.fishNet.ids.findLast(id=>free||inventory[id]>0);
+}
 function boatCatch(b){
   if(!b.boxes?.length)return '収納箱を甲板に置いてください';
-  if(!inventory[NET]&&!free)return '漁網をかばんに入れてください';
+  const net=boatNet();
+  if(!net)return '漁網をかばんに入れてください';
   const [x,,z]=cabinCell(),w=wetColumn(x,b.lo[1]-1,z);
   if(!w||!waterLife(w).fish||!waterCount(w))return '魚群が戻るのを待ってください';
   const id=catchIds[waterLife(w).fish];
   const box=b.boxes.find(c=>stockRoom(chests.get(c.key),id)>0);
   if(!box||b.cargo>=b.cap)return '積載量か収納上限に達しました';
   if(!chests.has(box.key))chests.set(box.key,Array(materials.length).fill(0));
-  const n=Math.min(3,waterCount(w),stockRoom(chests.get(box.key),id),b.cap-b.cargo);
+  const n=Math.min(catchTools[net].limit,waterCount(w),stockRoom(chests.get(box.key),id),b.cap-b.cargo);
   chests.get(box.key)[id]+=n;changeShoal(w,n);
-  return materials[id][0]+' ×'+n+' を船倉へ';
+  return catchReport(net,materials[id][0]+' ×'+n+' を船倉へ');
 }
 function landCatch(b){
   let total=0;

@@ -47,15 +47,16 @@ function loadField(data){
 }
 function specimenTarget(hit,onlyBugs=false){
   if(!planet?.wild)return null;
-  const p=eyePos(),dir=look(player.yaw,player.pitch),net=heldTool()===nature.net;
+  const p=eyePos(),dir=look(player.yaw,player.pitch),net=isBugNet(heldTool())?catchTools[heldTool()]:null;
   let best=null,score=Infinity;
   for(const a of [...field.patches,...field.walkers]){
     if(onlyBugs&&!a.bug||field.rest.has(a.key))continue;
     const target=[a.x,a.y+(a.animal?.form==='deer' ? .65 : a.animal ? .32 : 0),a.z];
     const v=target.map((x,i)=>x-p[i]),d=v.reduce((n,x,i)=>n+x*dir[i],0);
-    if(d<=0||d>(hit?.distance??reach)+.04||Math.hypot(...v)>(a.animal?6:4.5))continue;
+    const range=a.bug&&net?net.range:a.animal?6:4.5;
+    if(d<=0||d>(hit?.distance??reach)+.04||Math.hypot(...v)>range)continue;
     const error=Math.hypot(...v.map((x,i)=>x-d*dir[i]));
-    if(error>(a.bug&&net ? .74 : a.animal ? .48 : .34)||!clearSight(p,target))continue;
+    if(error>(a.bug&&net ? net.radius : a.animal ? .48 : .34)||!clearSight(p,target))continue;
     const rank=error+.08*d-(a.bug&&net?1:0);
     if(rank<score){best=a;score=rank;}
   }
@@ -64,13 +65,14 @@ function specimenTarget(hit,onlyBugs=false){
 function sampleCommand(a){return a.animal||a.bug?'観察':'採集';}
 function collectSample(a,tool=AIR){
   if(a.animal){field.observed.add(a.animal.i);return a.animal.name+'　'+a.zone+'で観察　'+field.observed.size+' / '+wildAnimals.length;}
-  if(a.bug&&(tool!==nature.net||heldTool()!==nature.net))return materials[a.id][0]+'　虫取り網を手に持って使うと捕獲できます';
+  if(a.bug&&(!isBugNet(tool)||heldTool()!==tool))return materials[a.id][0]+'　虫取り網を手に持って使うと捕獲できます';
   if(field.rest.has(a.key)||!field.patches.includes(a))return '採集済みです';
   if(!free&&!stockRoom(inventory,a.id))return '持ち物がいっぱいです';
   if(a.bug)field.seen.add(a.id);
   if(!free)inventory[a.id]++;
   field.rest.set(a.key,a.bug?45:90);
-  return materials[a.id][0]+(a.bug?'　捕獲 '+field.seen.size+' / '+nature.bugs.length:'　採集しました');
+  if(a.bug)return catchReport(tool,materials[a.id][0]+'　捕獲 '+field.seen.size+' / '+nature.bugs.length);
+  return materials[a.id][0]+'　採集しました';
 }
 function surveyField(){
   const w=planet.wild,cx=Math.floor(player.x),cz=Math.floor(player.z);
