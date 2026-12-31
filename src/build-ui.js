@@ -88,11 +88,11 @@ const buildStudio=(()=>{
     edit.hidden=!['house','door','bridge','wall','rig'].includes(kind);
     edit.textContent=kind==='rig'?(plan.automatic?'手回しに戻す':'自動制御に切替'):house?'開き戸 '+(plan.door?'あり':'なし'):kind==='door'?(plan.flip?'右吊り':'左吊り'):kind==='bridge'?'手すり '+(rail?'あり':'なし'):'入口 '+(opening?'あり':'なし');
     edit.setAttribute('aria-pressed',kind==='rig'?plan.automatic:house?plan.door:kind==='door'?plan.flip:kind==='bridge'?rail:opening);
-    $('bStock').textContent=free?'自由建築 ・ 消費なし':'必要数 / 手持ち';
+    $('bStock').textContent=free?'クリエイト ・ 消費なし':'必要数 / 手持ち';
     const costs=p.cost;
     $('bCosts').innerHTML=[...costs].map(([id,n])=>'<div class="'+(!placed&&!free&&inventory[id]<n?'danger':'')+
       '"><img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+'</span><b>'+n+(free?'':(placed?' 使用':' / '+inventory[id]))+'</b></div>').join('');
-    if(placed)$('bStock').textContent=free?'自由建築 ・ 消費なし':'設置した材料';
+    if(placed)$('bStock').textContent=free?'クリエイト ・ 消費なし':'設置した材料';
     const notes=[];
     if(plan.factory)notes.push('左上の箱に木板を4枚入れると右端に収納箱が1個届きます。木板以外は左奥の箱へ。');
     else if(plan.automatic)notes.push('人感センサーの半径6マス以内で2秒運転・2秒停止。左上のレバーを切ると止まります。');

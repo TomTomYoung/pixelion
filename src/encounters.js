@@ -155,7 +155,7 @@ function fieldTarget(hit){
 function barter(a){
   const job=villagers[a.role];
   if(!job||a.gone||!expedition.active.includes(a)||foodDistance(a)>5||!foodVisible(a))return '村人の近くで話してください';
-  if(free)return '自由建築では手持ちを交換しません';
+  if(free)return 'クリエイトでは手持ちを交換しません';
   if(inventory[job.cost]<job.n)return materials[job.cost][0]+'が足りません';
   inventory[job.cost]-=job.n;inventory[job.give]+=job.count;
   return materials[job.give][0]+'を'+job.count+'個受け取りました';
@@ -163,13 +163,13 @@ function barter(a){
 function repelBeast(a,amount){
   if(a.gone||!a.beast||!(amount>0))return '';
   const e=expedition,b=a.beast;
-  e.seen.add(a.species);a.hp-=amount;a.flash=.23;
+  e.seen.add(a.species);a.hp-=attackPower(amount);a.flash=.23;
   if(a.hp>0){
     e.health.set(a.key,a.hp);
     return b.name+'　残り '+a.hp+' / '+b.hp;
   }
   a.gone=true;e.defeated.add(a.key);e.health.delete(a.key);
-  if(!free)inventory[b.loot]++;
+  if(!free){inventory[b.loot]++;awardXP(4+2*b.hp);}
   return b.name+'を退けた'+(free?'':'　'+materials[b.loot][0]+' × 1');
 }
 function tickExpedition(dt){
@@ -197,7 +197,9 @@ function tickExpedition(dt){
       if(!a.wind){
         a.rest=2.4;
         if(hunting&&dist<1.95&&!e.stun){
-          const push=(6+b.hp)*absorbImpact(a)/(Math.hypot(dx,dz)||1);
+          const force=(6+b.hp)*absorbImpact(a);
+          hurtPlayer(Math.ceil(force));
+          const push=force/(Math.hypot(dx,dz)||1);
           knockX=dx*push;knockZ=dz*push;e.stun=1.3;
           note=b.name+'に押し戻された';
         }

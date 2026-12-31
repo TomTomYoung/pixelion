@@ -135,6 +135,10 @@ function interact(which,finished=false){
   if(vessel?.flying)return;
   const hit=aim();
   const hand=belt[chosen];
+  if(which==='dig'&&!free&&!finished){
+    const a=handTarget(hit);
+    if(a){action=null;return hitCreature(a,hit);}
+  }
   if(which==='place'&&(!hand||!free&&!inventory[hand])){
     if(hit||foodTarget(hit)||specimenTarget(hit)||fieldTarget(hit)||stockTarget(hit))activateTarget();
     return;
@@ -183,7 +187,6 @@ function interact(which,finished=false){
   if(which==='place'&&isTool(belt[chosen])){useHandTool(hit,finished);return;}
   if(!hit){toast('照準を近くのブロックに合わせよう',1150);return;}
   if(hit.panel){openEditor(hit);return;}
-  const hadFlight=earned;
   if(which==='dig'&&hit.y===BOTTOM){toast('岩盤　ここが最下層です');return;}
   if(which==='dig'&&furnaceBusy(index(hit.x,hit.y,hit.z))){
     toast('炉から材料・工具・完成品を取り出してください');return;
@@ -212,10 +215,6 @@ function interact(which,finished=false){
     const cmd=actionName(belt[chosen]);
     if(cmd)toast(touch?'照準を合わせて「'+cmd+'」':'照準を合わせて R で'+cmd);
   }
-  if(!hadFlight && earned) {
-    toast('星灯りが3つ点灯！　空を飛べるようになりました',5000);
-    sfx('fly');
-  }
   swingTime=elapsed;updateHud();
 }
 function hold(which){
@@ -233,8 +232,7 @@ function hold(which){
 }
 function flight(){
   if(vessel?.flying)return openShip();
-  if(!free && !earned){toast('星灯りを3つ置くと飛行できます');return;}
-  player.fly=!player.fly;player.vy=0;
+  if(!toggleFlight()){toast('自由飛行はクリエイトモードで使えます');return;}
   sfx('fly');updateHud();
   if(player.fly)toast(touch?'上昇・下降で高さを変えられます':'Space で上昇　C で下降');
 }
@@ -257,6 +255,9 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     if(mode==='playing')showPage('pause');else back();
     return;
+  }
+  if(k==='KeyU'&&(mode==='playing'||mode==='status')){
+    e.preventDefault();return mode==='status'?back():openStatus();
   }
   if(sailing&&mode==='playing'){
     if(k==='KeyH'||k==='KeyR'||k==='Space'){e.preventDefault();return dropAnchor(k!=='Space');}
@@ -442,6 +443,10 @@ function tick(dt,now) {
     if(notice)toast(notice,2600);
     updateHud();saveFoodNow=true;
   }
+  if(advanceSurvival(dt)){
+    resetInput();updateHud();saveFoodNow=true;
+    toast('HP が尽きました　持ち物とレベルを保って出発地点に復帰',3500);
+  }
   if(saveFoodNow&&!storeGame())toast('保存できませんでした');
   for(const sound of foodSounds)sfx(sound);
   foodSounds.length=0;
@@ -454,6 +459,7 @@ function tick(dt,now) {
     if(rangedBase(heldTool())!==REPEATER||!selectRound())action=null;
     else if(!locks.get(heldTool()).delay)interact('place');
   }else if(action && now>=nextHit){nextHit=now+(action==='dig'?215:185);interact(action);}
+  updateVitals();
   advanceSky(dt);
   tickAmbience(dt);
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
@@ -509,6 +515,10 @@ function draw(t,dt=0){
     const bedCatch=bottomCatch();
     const cmd=inChair()?'立つ':holdingJack()?hullCommand():visitor?(visitor.beast?'退ける':'話す'):pet?'世話':specimen?sampleCommand(specimen):panel?.hinge?hingeCommand(panel.hinge):panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
       ready?'スイッチ':bedCatch?bedCatch.label:fishWorks(hit?.id)?'漁場を調べる':cropUnderAim(hit)?(cropUnderAim(hit).age>=plant[cropUnderAim(hit).id].seconds?'収穫':'生育状況'):isBurning(hit)?'消火':hit?.id===PIPE?(devices.get(heatKey(hit))?.outlet==null?'開栓':'止水'):foraging(hit)?.label||actionName(hit?.id,hit);
+    if(touch){
+      const label=!free&&!focus&&handTarget(hit)?'攻撃':'掘る';
+      if($('mine').textContent!==label)$('mine').textContent=label;
+    }
     foodHud(focus);
     $('useSwitch').hidden=!!focus&&!holdingJack()||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;

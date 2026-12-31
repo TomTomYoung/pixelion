@@ -7,7 +7,9 @@ function visitorLabel(a,cmd){
 }
 function contactVisitor(a){
   if(a.beast){
-    if(expedition.cooldown)return;
+    if(expedition.cooldown||meleeDelay>0)return;
+    const hit=aim();
+    if(handTarget(hit)===a)return hitCreature(a,hit);
     expedition.cooldown=.46;
     toast(repelBeast(a,1),1200);swingTime=elapsed;sfx('tap');
     updateHud();storeGame();return;
@@ -37,7 +39,7 @@ function contactVisitor(a){
   const offer=add('button','交換する'),msg=add('p','');
   offer.className='primary';msg.setAttribute('role','status');
   function refresh(text){
-    msg.textContent=(text?text+'　':'')+(free?'自由建築中':materials[job.cost][0]+'の手持ち '+inventory[job.cost]);
+    msg.textContent=(text?text+'　':'')+(free?'クリエイト中':materials[job.cost][0]+'の手持ち '+inventory[job.cost]);
     offer.disabled=free||inventory[job.cost]<job.n;
   }
   offer.onclick=()=>{
@@ -177,7 +179,7 @@ function attachSurvey(root,map,g,body,home,base,select,sites,pin,refresh){
   });
   root.insertBefore(details,$('chronicle'));
   const jump=document.createElement('button');
-  jump.id='siteVisit';jump.hidden=true;jump.textContent='自由建築で入口へ移動';
+  jump.id='siteVisit';jump.hidden=true;jump.textContent='クリエイトで入口へ移動';
   $('geoGo').after(jump);
   const notes=document.createElement('p');
   notes.id='siteNote';$('geoInfo').before(notes);
@@ -188,7 +190,7 @@ function attachSurvey(root,map,g,body,home,base,select,sites,pin,refresh){
     pin(s.x,s.z);
     if(!s.group){
       if(wild&&free&&home===body&&s.visit&&!sailing&&!vessel?.flying){
-        jump.hidden=false;jump.textContent='自由建築で観測地点へ移動';
+        jump.hidden=false;jump.textContent='クリエイトで観測地点へ移動';
         jump.onclick=()=>{
           const x=s.x+.5,z=s.z+.5,y=surface(s.x,s.z,true)+5;
           if(collides(x,y,z))return toast('観測地点がふさがっています');
@@ -199,7 +201,7 @@ function attachSurvey(root,map,g,body,home,base,select,sites,pin,refresh){
       }
       return;
     }
-    jump.textContent=s.sample?'自由建築で近くへ移動':'自由建築で入口へ移動';
+    jump.textContent=s.sample?'クリエイトで近くへ移動':'クリエイトで入口へ移動';
     if(s.sample){
       const id=s.sample.log||s.sample.id;
       notes.textContent=s.sample.name+'　'+itemInfo(id)+'　生成時の位置 Y '+geologicalY(s.y);

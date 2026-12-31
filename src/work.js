@@ -33,18 +33,45 @@ for(const tree of nature.species){
 }
 for(const rock of nature.rocks)surfaceGroup('stone',rock.hard,[rock.id]);
 const workBase={stone:630,wood:465,earth:280,green:180,other:330};
+// The same action has independent effectiveness against living targets
+// and blocks. Material resistance is a percentage of the incoming power.
+const workActions={axe:'切断',pick:'破砕',spade:'掘削',hoe:'刈取',hammer:'打撃',chip:'切削',hand:'素手'};
+const blockResistance={
+  stone:{hand:45,axe:85,pick:0,spade:86,hoe:90,chip:78,hammer:0},
+  wood: {hand:20,axe:0,pick:72,spade:82,hoe:78,chip:48,hammer:59},
+  earth:{hand:5,axe:71,pick:56,spade:0,hoe:48,chip:61,hammer:65},
+  green:{hand:0,axe:35,pick:74,spade:60,hoe:0,chip:0,hammer:65},
+  other:{hand:10,axe:62,pick:62,spade:65,hoe:75,chip:48,hammer:42}
+};
+function handAttack(id){
+  if(weapon(id))return equipment[id].damage;
+  const tool=workTools[id];
+  return tool?1+Math.ceil(tool.edge/2):1;
+}
+function attackPower(base){
+  return base>0?base+Math.floor(Math.sqrt(player.level-1)):0;
+}
+function blockPower(id){
+  const tool=workTools[id];
+  const shape=tool?.shape||(weapon(id)?'chip':'hand');
+  const base=tool?Math.round(tool.speed*10):weapon(id)?12:10;
+  return {shape,power:base+Math.floor(2*Math.sqrt(player.level-1))};
+}
 function workCost(id,material,till=false){
   const tool=workTools[id],{kind,grade}=workSurfaces.get(material)||{kind:'other',grade:2};
   const fit=!!tool&&(kind===tool.kind||isHoe(id)&&material===GRASS||id===CHOPPER&&miningMaterials[CHOPPER].includes(material));
-  const speed=fit?tool.speed:1;
+  const {shape,power}=blockPower(id);
+  // Fit includes specialised tools such as the antler pick on earth.
+  const resist=fit?0:blockResistance[kind][shape]??0;
+  const effective=power*(100-resist)/100;
   // Apply the minimum workload before the speed multiplier. A flat time
   // floor would make different shovels equally fast on loose sand.
   const effort=till?820:workBase[kind]*(1+.48*(grade-1));
-  const ms=free?0:Math.round(Math.max(320,effort)/speed);
+  const ms=free?0:Math.round(Math.max(320,effort)*10/effective);
   const chipping=tool?Math.max(0,grade-tool.edge):0;
   const normal=tool?.edge===5?Math.max(1,grade-1):grade;
   const wear=free||!tool?0:chipping+(fit?normal:grade+2);
-  return {ms,wear,fit};
+  return {ms,wear,fit,shape,power,resist,effective,grade};
 }
 
 // Keep only partially worn copies. All remaining items in the stack are new.
@@ -207,6 +234,7 @@ function sameWork(a,b){
 // pay wear, only after a successful change.
 function workCell(id,hit,till=false){
   if(!hit||hit.panel||id!==heldTool()||get(hit.x,hit.y,hit.z)!==hit.id||!toolReach([hit.x,hit.y,hit.z]))return null;
+  const natural=!changes.has(index(hit.x,hit.y,hit.z));
   if(till){
     const {x,y,z}=hit;
     if(!isHoe(id)||!tillable([x,y,z]))return null;
@@ -215,5 +243,6 @@ function workCell(id,hit,till=false){
     if(!free)inventory[HEMP]++;
   }else if(!dig(hit))return null;
   const cost=workCost(id,hit.id,till);
+  if(natural)awardXP(cost.grade);
   return {broken:wearHeld(id,cost.wear)};
 }

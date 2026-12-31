@@ -59,11 +59,11 @@ const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0
 document.body.classList.toggle('touch',touch);
 const controlRows=touch?[
   ['移動・視点','左スティック・画面をなぞる'],['採掘・設置','「掘る」長押し・「置く」'],
-  ['素材を選ぶ','下の枠をタップ'],['道具の一覧','右上の「道具」'],['部品の一覧','右上の「部品」'],['部品を取り付ける','右の「取付」'],['取付先を切り替える','左上の「取付先」'],['手に持つ道具を使う','右の「使う」'],['持ち物・工作','かばん'],['一人称・三人称','右上の FPS ／ TPS'],['使う','照準を合わせて表示ボタンをタップ'],['細部編集','右上の「細部」'],['飛行中','上昇・下降ボタン']
+  ['素材を選ぶ','下の枠をタップ'],['道具の一覧','右上の「道具」'],['部品の一覧','右上の「部品」'],['部品を取り付ける','右の「取付」'],['取付先を切り替える','左上の「取付先」'],['手に持つ道具を使う','右の「使う」'],['持ち物・工作','かばん'],['一人称・三人称','右上の FPS ／ TPS'],['使う','照準を合わせて表示ボタンをタップ'],['細部編集','右上の「細部」'],['ステータス・補給','左上のゲージ'],['飛行中（クリエイト）','上昇・下降ボタン']
 ]:[
   ['移動・ダッシュ','W A S D ・ Shift'],['視点','マウス移動／ドラッグ'],['足場の端で止まる','C を押しながら移動'],
   ['掘る・置く','左長押し・右クリック'],['ジャンプ・水面へ','Space'],
-  ['素材を選ぶ','1〜9 ／ ホイール'],['持ち物・工作','E'],['道具の一覧','T'],['部品の一覧','G'],['部品を取り付ける','右クリック'],['取付先を切り替える','Q'],['手に持つ道具を使う','右クリック'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['飛行の切り替え','F'],
+  ['素材を選ぶ','1〜9 ／ ホイール'],['持ち物・工作','E'],['道具の一覧','T'],['部品の一覧','G'],['部品を取り付ける','右クリック'],['取付先を切り替える','Q'],['手に持つ道具を使う','右クリック'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['ステータス・補給','U'],['自由飛行（クリエイト）','F'],
   ['飛行中の上昇・下降','Space ・ C'],['メニュー','Esc ／ P']
 ];
 $('controls').innerHTML=controlRows.map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
@@ -112,7 +112,7 @@ function slots(which) {
 function updateHud(){
   if(bobber&&heldTool()!==bobber.id)bobber=null;
   slots('belt');
-  const id=belt[chosen],fly=free||earned;
+  const id=belt[chosen];
   $('itemTitle').textContent=id&&(free||inventory[id])?materials[id][0]+lifeText(id):'素手';
   const tool=heldTool();
   if(tool!==SCOPE)zoomed=false;
@@ -127,23 +127,18 @@ function updateHud(){
     label.classList.toggle('low',left<=d.life*.2);
     status.append(label);
   }
-  $('build').textContent=!id||!free&&!inventory[id]?'調べる':weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isGun(id)?'撃つ':isBow(id)?'射る':isDish(id)?'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
+  $('build').textContent=!id||!free&&!inventory[id]?'調べる':weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isGun(id)?'撃つ':isBow(id)?'射る':isDish(id)?forms[id]==='cup'?'飲む':'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
   $('mount').hidden=!isGun(tool)&&!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
   $('mountName').textContent=isGun(tool)?'弾を替える':isBow(tool)?'矢を替える':'取付先　'+mountNames[mountMode];
   $('toolAction').hidden=!free&&!inventory[id]||!isTool(id)&&!isPart(id)&&!isDish(id)&&!isCookware(id);
   $('task').hidden=tool===COMPASS;
   $('bearing').hidden=tool!==COMPASS;
   if(tool||isPart(id))$('heldSprite').src=cubeIcon(id);
-  $('mission').textContent=fly?(free?'自由建築':'星灯りの浮島')+(player.fly?' ・ 飛行中':''):'星灯りを置く　'+lights.size+' / 3';
-  let text='',sample=LIGHT;
-  if(fly)text=(touch?'「飛行」で': 'F で')+(player.fly?'着地':'飛行')+(player.fly&&!touch?'　Space ↑　C ↓':'');
-  else if(inventory[LIGHT])text=(touch?'星灯りを選んで置く':'星灯りを選んで右クリック');
-  else if(!inventory[ORE]) {text='水色の星晶石を掘ろう';sample=ORE;}
-  else if(!inventory[LOG]) {text='木の幹を掘って原木を集めよう';sample=LOG;}
-  else text=(touch?'かばん':'E')+' → 工作で星灯りを作ろう';
-  $('taskIcon').src=cubeIcon(sample);
-  $('hint').textContent=text;
-  $('fly').hidden=!fly;$('up').textContent=player.fly?'上昇':'跳ぶ';$('down').hidden=!player.fly;
+  $('mission').textContent=modeName()+(player.fly?' ・ 飛行中':'');
+  $('taskIcon').src=cubeIcon(WOOD);
+  $('hint').textContent=free?(touch?'「飛行」で':'F で')+(player.fly?'着地':'飛行')+(player.fly&&!touch?'　Space ↑　C ↓':''):'';
+  $('fly').hidden=!free;$('up').textContent=player.fly?'上昇':'跳ぶ';$('down').hidden=!player.fly;
+  updateVitals();
   pilotHud();depthHud();
 }
 let group=-1,openBox=null,wholeStack=false;
@@ -392,9 +387,9 @@ $('thirdPerson').onchange=e=>{setCameraMode(e.target.value);syncOptions();if(loa
 function itemInfo(id,preview=false){
   if(touch&&id===SPRING)return '上に乗ると約5段分跳ねる';
   const tool=durableItems[id];
-  if(!tool)return itemHelp[id]||'';
+  if(!tool)return (itemHelp[id]||'')+nutritionLabel(id);
   const life=preview?tool.life:lifeNumbers(id)||tool.life;
-  return (itemHelp[id]||'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life+
+  return (itemHelp[id]||'')+(workTools[id]||weapon(id)?'　攻撃力 '+attackPower(handAttack(id))+'　破壊力 '+blockPower(id).power+'（'+workActions[blockPower(id).shape]+'）':'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life+
     (tool.fabric||(catchTools[id]||rangedItems[id])&&!preview?'　修理用素材　'+materials[tool.repair][0]:'');
 }
 function workLabel(id,plan,hit){
@@ -406,7 +401,7 @@ function workLabel(id,plan,hit){
     return (which==='dig'?'採掘中':isHoe(id)?'耕作中':p.cells.length+'マス作業中')+
       price(p.ms,p.wear)+(p.wear>=toolLife(id)?' 破損注意':'');
   }
-  const left=(touch?'掘る':'左長押し')+price(cost.ms,cost.wear);
+  const left=(touch?'掘る':'左長押し')+price(cost.ms,cost.wear)+(free?'':'　'+workActions[cost.shape]+'耐性 '+cost.resist+'%');
   if(!count)return left+(cost.fit||free?'':' 不向き')+(isHoe(id)?' ／ '+plan.hint:'');
   const right=(touch?'使う':'右')+' '+(isHoe(id)?count+'マス耕す':count+'マス')+price(plan.ms,plan.wear);
   return left+' ／ '+right+(plan.breaks?' 破損注意':'');
@@ -454,7 +449,7 @@ function showToolState(cam,plan,t,part,hit){
   }
   else if(weapon(id)){
     const d=equipment[id],hits=meleeTargets(id);
-    const names=hits.map(({a})=>gameSpecies[a.species][0]+' '+a.hp).join('・');
+    const names=hits.map(({a})=>(a.beast?.name||gameSpecies[a.species][0])+' '+a.hp).join('・');
     const msg=(touch?'':'右クリック　')+(d.style==='spear'?'突く':'斬る')+'　'+d.range+'マス'+(names?'　'+names:'');
     if($('toolAction').textContent!==msg)$('toolAction').textContent=msg;
     return;
@@ -503,7 +498,7 @@ function refreshPack(message=''){
     gunTab?(touch?'銃を持って「撃つ」。弾は「弾を替える」で切り替えます。':'銃を持ち右クリックで発射。Q で弾を切替。的は命中で弾を返します。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
-    toolsSelected&&rangedSets[toolFilter]?(free?'自由建築中は耐久を消費しません。':
+    toolsSelected&&rangedSets[toolFilter]?(free?'クリエイト中は耐久を消費しません。':
       toolFilter==='cannon'?'設置後も耐久を保持。砲の画面か回収後の修理欄で直せます。':'発射ごとに耐久 −1。かばんの「修理」で素材を確認できます。'):
     toolsSelected&&catchSets[toolFilter]?(touch?'「使う」で':'右クリックで')+
       (toolFilter==='rod'?'水面に投げ、当たりでもう一度引きます。':toolFilter==='fishNet'?'近くの水面に投げます。船上でも使えます。':'虫を捕獲します。')+(free?'':'成功で耐久 −1。'):
@@ -522,6 +517,7 @@ function refreshPack(message=''){
   function match(id,recipe){
     if(!matchesStockName(id))return false;
     if(group===-2)return inBackpack(id);
+    if(group===-3)return solid(id)&&!isTool(id)&&!wearable(id)&&!isDish(id);
     if(group<0)return true;
     if(farming&&plant[id])return true;
     if(cooking&&(isDish(id)||id===POT))return true;
@@ -588,7 +584,7 @@ function syncOptions(){
   $('sound').checked=settings.audio;$('audio').innerHTML=icon(settings.audio?'sound':'mute');
   $('audio').setAttribute('aria-label',settings.audio?'効果音を切る':'効果音を入れる');
   $('speed').value=settings.sensitivity;$('cycle').checked=settings.cycle;$('spread').checked=settings.spread;
-  $('quality').value=settings.quality;$('free').checked=free;
+  $('quality').value=settings.quality;syncGameMode();
 }
 function showPage(next,filterItem=0){
   if(sailing)sailing=null;
@@ -600,7 +596,7 @@ function showPage(next,filterItem=0){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={status:'ステータス',visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
@@ -615,7 +611,8 @@ function showPage(next,filterItem=0){
     $('buildPause').disabled=!!vessel?.flying;
     $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島 ・ '+localRegion();
     $('mapButton').textContent=planet?'地図 ・ 地質年表':'群島図 ・ 海と地底';
-    $('progress').textContent=free?'自由建築':earned?'飛行を習得しました':'星灯りを置く　'+lights.size+' / 3';
+    $('progress').textContent=modeName()+'　Lv.'+player.level;
+    $('statusButton').textContent=free?'ステータス　U':'ステータスと補給　U';
     $('saveState').textContent=storeGame()?'このブラウザに保存しました':'保存できません。ブラウザの保存設定をご確認ください。';
     $('quit').disabled=!saveOK;
   }
@@ -623,6 +620,7 @@ function showPage(next,filterItem=0){
 }
 function start(){
   const fromTitle=mode==='title',fromShip=mode==='ship';
+  if(fromTitle)lastShownLevel=player.level;
   mode='playing';$('home').hidden=$('shade').hidden=$('corner').hidden=$('overlay').hidden=true;
   $('hud').hidden=false;
   updateHud();resetInput(fromShip);lockMouse();syncEffects();playScore();
@@ -645,7 +643,7 @@ function back(){
   if(mode==='hobby')storeGame();
   if(mode==='geo')return planet?.zone(player.x)?(previous==='pause'?showPage('pause'):start()):openAtlas();
   if(mode==='worlds')return title();
-  if((mode==='ship'||mode==='atlas'||mode==='sky')&&previous==='pause')return showPage('pause');
+  if((mode==='status'||mode==='ship'||mode==='atlas'||mode==='sky')&&previous==='pause')return showPage('pause');
   if(mode==='editor'){closeEditor();return;}
   sfx('tap');
   if(mode==='guide'||mode==='prefsPage'){
@@ -683,11 +681,7 @@ $('soundVolume').oninput=e=>{
   settings.soundVolume=+e.target.value;$('soundLevel').value=settings.soundVolume+'%';syncEffects();
 };
 $('soundVolume').onchange=()=>{sfx('hit',WOOD);if(loaded)storeGame();};
-$('free').onchange=e=>{
-  free=e.target.checked;if(!free)calendar.override='';
-  if(!free && !earned)player.fly=false;
-  if(loaded)storeGame();
-};
+
 for(const k of ['items','craft','repair'])$(k+'Tab').onclick=()=>{
   tab=k;
   if(!ammoFilter||k==='repair')group=k==='items'&&!free?-2:-1;

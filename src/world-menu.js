@@ -24,7 +24,9 @@ function chooseWorld(w,quick=false){
       $('seedNote').textContent='今の世界を保存できませんでした。空き容量をご確認ください。';return;
     }
     hullSelection=null;movingGates.clear();dust.length=0;destination=0;zoomed=false;
+    const creative=free;
     restoreGame(w);firstRun=!loaded;
+    if(!loaded)setGameMode(creative);
     if(!loaded)player.pitch=-.5;
     if(quick&&!loaded){
       // A first survey can begin without returning to the island workbench.
