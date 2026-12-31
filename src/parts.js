@@ -39,10 +39,11 @@ function standingPanel(hit,u,v){
   }
   return gridSide(hit.adj,axis,sign>0);
 }
-function changePass(key,channel){
+function changePass(key,channel,sound=true){
   const f=details.panels.get(key);
   if(channel==='person'&&f.pass.person&&blocksBody(key))return bodyError;
   f.pass[channel]=!f.pass[channel];details.rev++;
+  if(sound&&channel==='person'&&f.kind==='slider')playCabinHatch([key],f.pass.person);
   return '';
 }
 

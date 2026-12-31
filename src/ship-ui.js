@@ -90,6 +90,7 @@ function lifePanel(){
   }
   const supply=airSupply();
   shipLine('div','空気　'+Math.floor(vessel.oxygen)+'%　'+(supply.error||'循環中 ・ 電力 −1/秒'),supply.error?'bad':'good');
+  shipLine('p','船内警告　空気20％以下で高い音が2回、電力10％以下で低く下がる音が1回。補充中・充電中は該当する警告が止まります。','note');
   shipAction('pump',vessel.pump?'循環を止める':'循環を再開',()=>{
     vessel.pump=!vessel.pump;storeGame();shipPanel();
   });

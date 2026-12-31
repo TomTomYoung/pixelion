@@ -42,8 +42,8 @@ function releaseDig(){
   if(handWork?.which==='dig')cancelWork();
   action=null;
 }
-function resetInput(){
-  quietWorld();cancelWork();
+function resetInput(keepHatch=false){
+  quietWorld(keepHatch);cancelWork();
   clearBite();keys.clear();stick.fill(0);stickId=null;
   $('stick').firstElementChild.style.transform='';action=null;drag=null;
 }

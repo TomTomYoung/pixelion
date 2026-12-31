@@ -107,7 +107,7 @@ function effectContext(){
   return ctx;
 }
 function syncEffects(){
-  if(!settings.audio||!settings.soundVolume){stopAmbience();stopCreatures();stopWorkshop();stopVehicles();}
+  if(!settings.audio||!settings.soundVolume)quietWorld();
   if(effectsGain)effectsGain.gain.setTargetAtTime(settings.audio?settings.soundVolume/100:0,audioContext.currentTime,.008);
 }
 function stopAirSounds(){
@@ -115,8 +115,8 @@ function stopAirSounds(){
   for(const source of worldVoices)source.stop();
   worldVoices.clear();
 }
-function quietWorld(){
-  stopAirSounds();stopVehicles();
+function quietWorld(keepHatch=false){
+  stopAirSounds();stopVehicles();stopCabinSounds(keepHatch);
   soundTravel=0;shoreWait=0;strokeWait=0;
 }
 function sfx(name,id,level=1){
@@ -262,7 +262,7 @@ function placeSound(v,mix,initial=false){
 }
 function tickSpatialSounds(dt,yaw){
   if(!settings.audio||!settings.soundVolume||!effectsGain||document.hidden){
-    stopAirSounds();stopVehicles();
+    quietWorld();
     if(flightMotion)flightMotion.cue='';
     return;
   }
@@ -273,4 +273,6 @@ function tickSpatialSounds(dt,yaw){
     tickWorkshop(dt,yaw,ear,wet);
   }
   tickVehicles(yaw,ear,wet,flightSounds(dt,ear,vacuum),vacuum);
+  // Cabin air and onboard warnings remain audible above the atmosphere.
+  tickCabinSounds(dt,ear,yaw,wet);
 }
