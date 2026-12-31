@@ -510,7 +510,11 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 @media(max-width:359px),(max-height:580px){#artillery{gap:5px;font-size:13px}#artillery img{width:32px}#artillery button{font-size:13px;padding:5px}#artillery canvas{height:60px}}
 #works>button[id^="shift"]{flex:1 0 30%}
 #works>#clearHull{flex-basis:100%}
-#worldButton{grid-column:1/-1;justify-content:space-between;gap:6px;padding-inline:15px}
+#worldButton,#quickExplore{grid-column:1/-1;justify-content:space-between;gap:6px;padding-inline:15px}
+#quickExplore{background:linear-gradient(#19766e,#115651);border-color:#092e32}
+#quickExplore small{color:#ccfff1;font-size:13px}
+#worldButton>span,#quickExplore>span{white-space:nowrap}
+#worldName{text-align:right;line-height:1.25}
 #worldButton small,#mapInfo{color:#91efde;font-variant-numeric:tabular-nums;font-size:13px}
 #mapInfo{text-align:center}
 #worlds{gap:11px}
@@ -522,7 +526,10 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #openSeed:disabled{opacity:.55}
 #savedSeeds{display:grid;gap:10px}
 @media(max-height:470px){#title{width:min(53vw,84vh)}.menu{margin-top:12px;gap:7px}.menu .primary{margin-bottom:1px}}
-@media(max-width:370px){#worldButton{font-size:14px;padding-inline:10px}#worldButton small{font-size:12px}}
+@media(max-width:370px),(max-height:530px){
+  #worldButton,#quickExplore{font-size:14px;padding-inline:10px}
+  #worldButton small,#quickExplore small{font-size:12px}
+}
 #atlas{gap:9px}
 #seaGuide{min-height:36px;font-size:13px;padding:4px 11px;color:#83fff1}
 #hud.diving #hint{color:#8bf8e9}

@@ -18,6 +18,7 @@
     <div class="subtitle"><i></i>星灯りの浮島<i></i></div>
     <div class="menu">
       <button id="start" class="primary"><span data-icon="play"></span><span id="startLabel">冒険をはじめる</span></button>
+      <button id="quickExplore" title="大局32・局所100％の新しい世界をランダムに生成して、村から始めます"><span>ドパ最大で試す</span><small>毎回新規・村から</small></button>
       <button id="worldButton"><span>世界を選ぶ</span><small id="worldName"></small></button>
       <button id="guideButton"><span data-icon="book"></span>遊び方</button>
       <button id="configButton"><span data-icon="gear"></span>設定</button>
@@ -96,7 +97,7 @@
         <strong>ランダム生成</strong>
         <label>生成方式　<select id="worldMode"><option value="planet">惑星・大陸（基準 v12）</option><option value="13">大局＋局所</option><option value="2">従来の群島</option><option value="1">旧群島</option></select></label>
         <div id="biomeOptions" hidden>
-          <label>探索の傾向<select id="pace"><option value="sparse">荒涼惑星</option><option value="medium" selected>中間</option><option value="rich">発見重視（ドパ）</option><option value="custom">手動調整</option></select></label>
+          <label>探索の傾向<select id="pace"><option value="sparse">荒涼惑星</option><option value="medium" selected>中間</option><option value="rich">発見重視（ドパ）</option><option value="max">ドパ最大</option><option value="custom">手動調整</option></select></label>
           <label>大局の格子間隔<select id="landSpan"><option value="0">単一の基調</option><option>512</option><option>256</option><option selected>128</option><option>64</option><option>32</option></select></label>
           <label for="localRate">局所の密度 <output id="rateLabel">50%</output></label>
           <input id="localRate" type="range" min="0" max="100" step="1" value="50">

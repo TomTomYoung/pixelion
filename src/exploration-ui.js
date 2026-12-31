@@ -55,6 +55,10 @@ function guideToSite(s){
 }
 function visitSite(s){
   if(!free||vessel?.flying||sailing||s.body!==planet.zone(player.x))return;
+  if(arriveAtSite(s))start();
+  else toast('入口がふさがっています');
+}
+function arriveAtSite(s){
   const gate=s.type==='dungeon'||s.type==='village';
   const x=s.x+.5,z=s.z+(gate?11.5:8.5);
   const high=['tree','bloom','grove','needle','arch','spire','ice','prism'].includes(s.type);
@@ -64,10 +68,10 @@ function visitSite(s){
     if(!collides(x,y,z)){
       seated=null;knockX=knockZ=0;
       Object.assign(player,{x,y,z,vy:0,grounded:false,fly:false,yaw:0,pitch});
-      scoutSites();start();return;
+      scoutSites();return true;
     }
   }
-  toast('入口がふさがっています');
+  return false;
 }
 function attachSurvey(root,map,g,body,home,base,select,sites,pin,refresh){
   const plan=planet.exploration;
