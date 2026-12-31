@@ -27,7 +27,7 @@ function equipmentArt(id,set){
     return;
   }
   if(isGun(id)){
-    const star=id===REPEATER;
+    const star=rangedBase(id)===REPEATER;
     for(let j=0;j<12;j++){
       box(2+j,12-j,2,2,j<6?'#a65c30':'#778a95');
       if(j>=3)set(j+2,11-j,star?'#69f8ff':'#e6faf4');
@@ -44,7 +44,7 @@ function equipmentArt(id,set){
       set(2,i,light);box(x,i,2,1,c);set(x+2,i,dark);
       if(i===1||i===14)box(2,i,3,1,gold);
     }
-    box(10,6,3,4,id===BOW?dark:gold);
+    box(10,6,3,4,rangedBase(id)===BOW?dark:gold);
     box(1,7,14,1,'#d9985d');box(12,6,2,3,light);
   }else if(shape==='arrow'){
     slash(12,'#ffdc89');
@@ -124,9 +124,9 @@ function materialArt(id,rect,edge){
     return;
   }
   if(isCannon(id)){
-    const trim=id===MORTAR?'#76e4ed':'#edba66';
+    const trim=rangedBase(id)===MORTAR?'#76e4ed':'#edba66';
     r(1,11,14,3,'#86452d');r(2,13,3,2,ink);r(11,13,3,2,ink);
-    if(id===MORTAR){for(let i=0;i<5;i++)r(3+i,8-i*2,6,3,i%3?c:trim);r(6,1,8,2,trim);}
+    if(rangedBase(id)===MORTAR){for(let i=0;i<5;i++)r(3+i,8-i*2,6,3,i%3?c:trim);r(6,1,8,2,trim);}
     else{r(1,5,14,4);r(1,5,14,1,h);for(const x of [2,8,13])r(x,4,2,6,trim);
       r(3,9,6,6,ink);r(4,10,4,4,trim);r(5,11,2,2,c);}
     return;

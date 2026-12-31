@@ -14,6 +14,12 @@ function openPiece(d){
   icon.alt='';icon.src=cubeIcon(d.id);
   const readout=add('strong',header);
   button(header,'followYaw','視線に合わせる',()=>{a.yaw=bearing(player.yaw*360/TAU);refresh();});
+  const wear=add('div',root);wear.id='pieceWear';wear.hidden=free;
+  const life=add('strong',wear);life.setAttribute('aria-live','polite');
+  const repair=button(wear,'repairPiece','修理',()=>{
+    if(!repairPiece(d))return refresh();
+    sfx('craft');updateHud();refresh();
+  });
   const plot=add('canvas',root);plot.width=920;plot.height=160;
   plot.setAttribute('role','img');plot.setAttribute('aria-label','予想弾道の断面。左右が水平距離、上下が高さ');
   const aimInfo=add('p',root);aimInfo.setAttribute('aria-live','polite');
@@ -35,7 +41,7 @@ function openPiece(d){
   button(foot,'closeSight','戻る',back);
   const fire=button(foot,'firePiece','発射',()=>{
     if(!firePiece(d))return;
-    storeGame();back();sfx('salvo');updateHud();toast(materials[a.round][0]+'を発射');
+    storeGame();back();sfx('salvo');updateHud();toast(!free&&!pieceLife(d)?'砲が破損しました　設置したまま修理できます':materials[a.round][0]+'を発射');
   });
   fire.className='primary';
   function refresh(){
@@ -56,8 +62,12 @@ function openPiece(d){
     aimInfo.textContent='予測　'+name+' ・ 水平 '+range.toFixed(1)+'マス';
     ammo.forEach((b,i)=>b.setAttribute('aria-pressed',a.round===[CANNON_BALL,QUARRY_BALL][i]));
     const empty=!free&&!inventory[a.round];
-    fire.disabled=empty||a.wait>0;
-    status.textContent=a.wait>0?'装填中 ・ 戻ってあと'+(Math.ceil(a.wait*10)/10).toFixed(1)+'秒':empty?'弾切れ ・ かばんの「銃・砲」で工作':a.round===QUARRY_BALL?'天然の岩や鉱石を最大7マス採掘':'着弾点から半径2.5マス ・ 地形は残ります';
+    const quote=pieceRepairQuote(d),broken=!!quote&&!quote.left;
+    life.textContent=(broken?'破損　':'')+'耐久 '+pieceLife(d)+'/'+rangedItems[d.id].life;
+    repair.hidden=!quote;repair.disabled=!quote?.ready;
+    if(quote)repair.textContent='修理　'+quote.parts.map(m=>materials[m][0]+' '+inventory[m]+'/1').join('　');
+    fire.disabled=empty||a.wait>0||broken;
+    status.textContent=broken?'破損しています。修理すると再び使えます。':a.wait>0?'装填中 ・ 戻ってあと'+(Math.ceil(a.wait*10)/10).toFixed(1)+'秒':empty?'弾切れ ・ かばんの「銃・砲」で工作':a.round===QUARRY_BALL?'天然の岩や鉱石を最大7マス採掘':'着弾点から半径2.5マス ・ 地形は残ります';
     storeGame();
   }
   refresh();

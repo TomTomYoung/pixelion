@@ -236,7 +236,7 @@ function hold(which){
   if(sailing)return;
   if(resumeRear())return;
   if(vessel?.flying)return;
-  if(which==='place'&&heldTool()===REPEATER){
+  if(which==='place'&&rangedBase(heldTool())===REPEATER){
     interact(which);action=selectRound()?'rapid':null;return;
   }
   action=which==='place'&&(!solid(belt[chosen])||isTool(belt[chosen])||isDish(belt[chosen]))?null:which;
@@ -458,8 +458,8 @@ function tick(dt,now) {
   if(action==='place'&&(!solid(belt[chosen])||isTool(belt[chosen])||!free&&!inventory[belt[chosen]]))action=null;
   if(handWork)advanceWork(now);
   else if(action==='rapid'){
-    if(heldTool()!==REPEATER||!selectRound())action=null;
-    else if(!locks.get(REPEATER).delay)interact('place');
+    if(rangedBase(heldTool())!==REPEATER||!selectRound())action=null;
+    else if(!locks.get(heldTool()).delay)interact('place');
   }else if(action && now>=nextHit){nextHit=now+(action==='dig'?215:185);interact(action);}
   advanceSky(dt);
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
@@ -513,7 +513,7 @@ function draw(t){
     const visitor=!focus&&fieldTarget(hit),pet=stockTarget(hit),specimen=!focus&&!visitor&&!pet&&specimenTarget(hit);
     const bedCatch=bottomCatch();
     const cmd=inChair()?'立つ':holdingJack()?hullCommand():visitor?(visitor.beast?'退ける':'話す'):pet?'世話':specimen?sampleCommand(specimen):panel?.hinge?hingeCommand(panel.hinge):panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
-      ready?'スイッチ':bedCatch?bedCatch.label:fishWorks(hit?.id)?'漁場を調べる':cropUnderAim(hit)?(cropUnderAim(hit).age>=plant[cropUnderAim(hit).id].seconds?'収穫':'生育状況'):isBurning(hit)?'消火':hit?.id===PIPE?(devices.get(heatKey(hit))?.outlet==null?'開栓':'止水'):foraging(hit)?.label||actionName(hit?.id);
+      ready?'スイッチ':bedCatch?bedCatch.label:fishWorks(hit?.id)?'漁場を調べる':cropUnderAim(hit)?(cropUnderAim(hit).age>=plant[cropUnderAim(hit).id].seconds?'収穫':'生育状況'):isBurning(hit)?'消火':hit?.id===PIPE?(devices.get(heatKey(hit))?.outlet==null?'開栓':'止水'):foraging(hit)?.label||actionName(hit?.id,hit);
     foodHud(focus);
     $('useSwitch').hidden=!!focus&&!holdingJack()||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;

@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('782 items in 38 groups, with 558 blocks (including legacy nets), 74 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('794 items in 38 groups, with 562 blocks (including legacy nets), 82 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,38);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,782);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,558);assert.equal(ids.filter(isTool).length,74);
+  assert.equal(ids.length,794);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,562);assert.equal(ids.filter(isTool).length,82);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,568);
+  assert.equal(recipes.length,580);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -4787,12 +4787,12 @@ testGame('Catch tools: 18 recipes, matching repairs, spare copies, creative mode
       assert(workOrders.get(id).materials.some(([m])=>m===repair));
       inventory.fill(0);inventory[id]=2;equip(id);
       assert.equal(toolLife(id),life);assert(!repairQuote(id));
-      free=true;catchReport(id,'');assert.equal(toolLife(id),life);free=false;
-      catchReport(id,'');assert.equal(toolLife(id),life-1);assert(!repairTool(id));
+      free=true;useReport(id,'');assert.equal(toolLife(id),life);free=false;
+      useReport(id,'');assert.equal(toolLife(id),life-1);assert(!repairTool(id));
       inventory[repair]=2;
       assert(repairTool(id));assert(!repairTool(id));assert.equal(toolLife(id),life);
       assert.equal(inventory[repair],1);
-      wearHeld(id,life-1);assert.match(catchReport(id,''),/予備/);
+      wearHeld(id,life-1);assert.match(useReport(id,''),/予備/);
       assert.equal(heldTool(),id);assert.equal(toolLife(id),life);assert.equal(inventory[id],1);
       assert(!repairTool(id,true));assert.equal(inventory[repair],1);
       wearHeld(id,life);assert(!heldTool());assert.equal(brokenTools.get(id),2);
@@ -4894,4 +4894,140 @@ testGame('Catch tools: ship prefers held net, obeys cargo limits and can use a b
   assert(setStockRule(box,item,0,7));assert.match(boatCatch(surveyBoat()),/×4.*破損/);
   assert.equal(heldTool(),ROD);assert.equal(boatNet(),NET);assert.equal(waterCount(w),1);
   assert.equal(chests.get(box)[item],7);assert.equal(brokenTools.get(age.synthFishNet),1);
+});
+
+testGame('Ranged items: 18 recipes, material costs, copies, spares and damaged or broken repairs',()=>{
+  assert.equal(Object.keys(rangedItems).length,18);
+  for(const [shape,set] of Object.entries(rangedSets)){
+    assert.equal(new Set(set.ids).size,6);
+    assert.equal(new Set(set.life).size,6);
+    for(const [i,id] of set.ids.entries()){
+      const {base,repair,life}=rangedItems[id];
+      assert.equal(base,set.bases[Math.floor(i/3)]);
+      assert.equal(isTool(id),shape!=='cannon');assert.equal(solid(id),shape==='cannon');
+      assert(!workTools[id]);assert.equal(durableItems[id].life,life);
+      if(base!==id)assert.deepEqual(workOrders.get(id).materials,[[base,1],[repair,2]]);
+      inventory.fill(0);inventory[id]=2;equip(id);
+      assert.equal(toolLife(id),life);assert(!repairTool(id));
+      wearStock(id,1);assert(!repairTool(id));inventory[repair]=2;
+      assert(repairTool(id));assert(!repairTool(id));assert.equal(toolLife(id),life);
+      assert.equal(inventory[repair],1);
+      assert(wearStock(id,life));assert.equal(inventory[id],1);assert.equal(toolLife(id),life);
+      assert.equal(belt[chosen],id);assert(!repairTool(id,true));assert.equal(inventory[repair],1);
+      const extra=shape==='bow'?STICK:ORE;
+      inventory[extra]=1;assert(repairTool(id,true));assert(!repairTool(id,true));
+      assert.equal(inventory[id],2);assert.equal(inventory[repair]+inventory[extra],0);
+    }
+  }
+});
+
+testGame('Ranged items: accepted bow actions debit one point, keep their delay and honour the last use',()=>{
+  for(const id of rangedSets.bow.ids){
+    inventory.fill(0);inventory[id]=1;shotDelay=0;equip(AIR);armArrow(WOOD_ARROW);
+    assert.equal(heldTool(),id);assert.match(launch(),/矢がありません/);assert(!repairQuote(id));
+    inventory[WOOD_ARROW]=3;const {life,delay}=rangedItems[id];
+    launch();assert.equal(shotDelay,delay);assert.equal(launch(),'');assert.equal(inventory[WOOD_ARROW],2);
+    assert.equal(toolLife(id),life-1);assert(storeGame());restoreGame();
+    assert.equal(shotDelay,delay);assert.equal(toolLife(id),life-1);assert(!launch());
+    shotDelay=0;free=true;launch();free=false;assert.equal(toolLife(id),life-1);assert.equal(inventory[WOOD_ARROW],2);
+    shotDelay=0;wearHeld(id,life-2);const n=flights.length;
+    assert.match(launch(),/破損/);assert.equal(flights.length,n+1);assert(!heldTool());
+    assert.equal(inventory[WOOD_ARROW],1);assert.equal(brokenTools.get(id),1);
+  }
+});
+
+testGame('Ranged items: each gun preserves its timer, debits only accepted actions and switches to a spare',()=>{
+  for(const id of rangedSets.gun.ids){
+    const spec=gunSpecs[id],{life,delay}=rangedItems[id];
+    inventory.fill(0);inventory[id]=2;equip(id);
+    assert.match(fireGun(id),/弾切れ/);assert(!repairQuote(id));
+    inventory[SPARK_SHOT]=spec.count+2;
+    for(let i=0;i<spec.count;i++){
+      if(i)tickShots(.25);
+      assert(fireGun(id));assert(!fireGun(id));assert.equal(toolLife(id),life-1-i);
+    }
+    assert.equal(inventory[SPARK_SHOT],2);assert.equal(locks.get(id).delay,delay);
+    assert(storeGame());restoreGame();assert.equal(locks.get(id).delay,delay);
+    assert.equal(toolLife(id),life-spec.count);assert(!fireGun(id));
+    tickShots(delay);free=true;assert(fireGun(id));free=false;assert.equal(inventory[SPARK_SHOT],2);
+    assert.equal(toolLife(id),life-spec.count);
+    tickShots(delay);wearHeld(id,life-spec.count-1);
+    assert.match(fireGun(id),/予備/);assert.equal(heldTool(),id);
+    assert.equal(inventory[id],1);assert.equal(toolLife(id),life);assert.equal(inventory[SPARK_SHOT],1);
+  }
+});
+
+testGame('Ranged items: each mounted copy retains wear across moves, save, pickup and reinstallation',()=>{
+  const p=[64,45,84],q=[65,45,84],key=index(...p),dest=index(...q);
+  for(const id of rangedSets.cannon.ids){
+    const {life,delay,repair}=rangedItems[id];
+    inventory.fill(0);inventory[id]=2;wearStock(id,3);
+    assert.equal(installBlock(p,id),'');const d=devices.get(key);
+    assert.equal(pieceLife(d),life-3);assert.equal(toolLife(id),life);
+    assert(installBlock(p,id));assert.equal(inventory[id],1);
+    assert(!firePiece(d));assert.equal(pieceLife(d),life-3);
+    inventory[CANNON_BALL]=3;assert(firePiece(d));assert(!firePiece(d));
+    assert.equal(pieceLife(d),life-4);assert.equal(train(d).wait,delay);
+    assert.equal(inventory[CANNON_BALL],2);assert(!repairPiece(d));
+    assert.equal(shiftHull(p,p,0,1),'');assert.equal(devices.get(dest),d);
+    assert(storeGame());restoreGame();const moved=devices.get(dest);
+    assert.equal(pieceLife(moved),life-4);assert.equal(train(moved).wait,delay);
+    inventory[repair]=1;assert(!repairPiece(d));assert.equal(inventory[repair],1);
+    assert(dig({x:q[0],y:q[1],z:q[2]}));assert.equal(inventory[id],2);
+    assert.equal(toolLife(id),life-4);assert.equal(installBlock(p,id),'');
+    const again=devices.get(key);assert.equal(pieceLife(again),life-4);
+    assert(repairPiece(again));assert.equal(pieceLife(again),life);
+    assert.equal(inventory[repair],0);assert(!repairPiece(again));
+    assert(dig({x:p[0],y:p[1],z:p[2]}));
+  }
+});
+
+testGame('Ranged items: a broken placed copy remains in the world, charges once and can be retrieved broken',()=>{
+  const pos=[64,45,84],key=index(...pos),id=age.lunarCannon,life=rangedItems[id].life;
+  setBlock(...pos,id);inventory[CANNON_BALL]=2;
+  const d=devices.get(key);d.condition=1;assert(firePiece(d));
+  assert.equal(pieceLife(d),0);assert.equal(flights.length,1);
+  assert(storeGame());restoreGame();const item=devices.get(key);train(item).wait=0;
+  assert.equal(pieceLife(item),0);assert(!firePiece(item));assert.equal(inventory[CANNON_BALL],1);
+  assert.equal(brokenTools.size,0);assert.equal(inventory[id],0);
+  inventory[REGOLITH]=2;assert(!repairPiece(item));assert.equal(inventory[REGOLITH],2);
+  inventory[ORE]=2;free=true;assert(!repairPiece(item));assert(firePiece(item));free=false;
+  assert.equal(pieceLife(item),0);assert.equal(inventory[CANNON_BALL],1);
+  assert(repairPiece(item));assert(!repairPiece(item));assert.equal(pieceLife(item),life);
+  assert.equal(inventory[ORE]+inventory[REGOLITH],2);
+  item.condition=0;assert(dig({x:64,y:45,z:84}));assert(!repairPiece(item));
+  assert(!inventory[id]);assert.equal(brokenTools.get(id),1);assert(storeGame());restoreGame();
+  assert(repairTool(id,true));assert.equal(inventory[id],1);assert.equal(toolLife(id),life);
+  assert.equal(inventory[ORE]+inventory[REGOLITH],0);
+});
+
+testGame('Ranged items: legacy saves retain numeric IDs and default to full durability',()=>{
+  const pos=[64,45,84],key=index(...pos);setBlock(...pos,FIELD_GUN);
+  for(const set of Object.values(rangedSets))for(const id of set.bases)inventory[id]=1;
+  assert(storeGame());const old=JSON.parse(localStorage.getItem(worldKey()));
+  old.inventory.length=age.glowBow;delete old.wear;delete old.frontier.shotDelay;
+  old.frontier.pieces[0].length=3;delete old.frontier.shots.locks[age.glowGun];
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  for(const set of Object.values(rangedSets))for(const id of set.bases)assert.equal(toolLife(id),rangedItems[id].life);
+  assert.equal(pieceLife(devices.get(key)),rangedItems[FIELD_GUN].life);
+  assert.equal(shotDelay,0);assert.equal(locks.get(age.glowGun).delay,0);
+  assert(!inventory[age.glowBow]);
+});
+
+testGame('Ranged items: box transfers and material upgrades preserve untouched copies',()=>{
+  const box=index(60,45,80);setBlock(60,45,80,CHEST);
+  for(const id of [BOW,MATCH_GUN,FIELD_GUN]){
+    inventory[id]=2;wearStock(id,9);
+    assert.equal(transferStack(box,id,true,false),1);
+    assert.equal(toolLife(id),rangedItems[id].life);
+    wearStock(id,3);
+    assert(storeGame());restoreGame();
+    assert.equal(transferStack(box,id,false,false),1);
+    inventory[GLOWSTONE]=2;
+    const next=rangedSets[rangedItems[id].shape].ids[1];
+    assert(make(recipes.find(r=>r[0]===next)));
+    assert.equal(toolLife(id),rangedItems[id].life-9);
+    assert.equal(toolLife(next),rangedItems[next].life);
+    assert.equal(inventory[GLOWSTONE],0);
+  }
 });

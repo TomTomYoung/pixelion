@@ -350,7 +350,7 @@ function hunt(a,damage){
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
 function saveFrontier(){
-  return {nature:saveNature(),water:saveWater(),interior:saveInterior(),leisure:saveLeisure(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,oil:saveOil(),stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
+  return {nature:saveNature(),water:saveWater(),interior:saveInterior(),leisure:saveLeisure(),pieces:savePieces(),shots:saveShots(),heat:saveHeat(),drive:saveDrive(),signals:saveSignals(),freight:saveFreight(),cart:hauling,oil:saveOil(),stumps:[...stumps.values()],crops:[...crops.values()],burning:[...burning.values()],selectedArrow,shotDelay,bestScore,fires:[...fires],fuel:[...fuelSeconds],herd:herd.map(stockRecord),landed};
 }
 function resetFrontier(){
   resetWater();resetFreight();circuit=null;
@@ -365,6 +365,7 @@ function loadFrontier(saved){
     if(h&&[h.x,h.y,h.z].every(Number.isInteger)&&inside(h.x,h.y,h.z)&&get(h.x,h.y,h.z)===h.id&&Number.isFinite(h.life)&&h.life>0)
       kindle(h,Math.min(burnTime(h.id),h.life));
   }
+  if(Number.isFinite(saved?.shotDelay))shotDelay=clamp(saved.shotDelay,0,Math.max(...rangedSets.bow.delay));
   if(isArrow(saved?.selectedArrow)&&Number.isInteger(saved.selectedArrow))selectedArrow=saved.selectedArrow;
   if(Number.isInteger(saved?.bestScore))bestScore=clamp(saved.bestScore,0,10);
   if(Array.isArray(saved?.fuel))for(const pair of saved.fuel){
@@ -394,8 +395,8 @@ function armArrow(id){
   selectedArrow=id;
   const bow=heldTool();
   if(isBow(bow))return;
-  if(!free&&inventory[LAMINATED])equip(LAMINATED);
-  else if(free||inventory[BOW])equip(BOW);
+  const next=free?BOW:rangedSets.bow.ids.findLast(i=>inventory[i]>0);
+  if(next)equip(next);
 }
 function signalSushi(point){
   let count=0;
@@ -410,11 +411,11 @@ function launch(){
   if(shotDelay>0)return '';
   const id=chooseAmmo();
   if(!id)return '矢がありません。工作の「弓矢」で矢を作ろう';
-  const speed=arrows[id].speed*(bow===LAMINATED?1.3:1);
+  const speed=arrows[id].speed*(rangedBase(bow)===LAMINATED?1.3:1);
   if(!free)inventory[id]--;
   flights.push({id,p:eyePos(),v:look(player.yaw,player.pitch).map(x=>x*speed),life:6,paid:!free});
-  shotDelay=.32;
-  return materials[id][0]+'　'+(free?'∞':'残り '+inventory[id]+'本');
+  shotDelay=rangedItems[bow].delay;
+  return useReport(bow,materials[id][0]+'　'+(free?'∞':'残り '+inventory[id]+'本'));
 }
 // Continuous testing of every crossed voxel/face plus segment vs creature spheres.
 function lineTarget(p,dir,limit,animalsOnly=false){
@@ -559,12 +560,6 @@ function useNewTool(id,h){
   }
   return '';
 }
-// One successful haul costs one point, irrespective of its size. The
-// final catch is credited before the tool is retired from the stack.
-function catchReport(id,message){
-  if(!wearStock(id,1))return message;
-  return message+'　'+materials[id][0]+'が破損'+(inventory[id]?'（予備に交代）':'　かばん → 修理');
-}
 function catchFish(id,water){
   const tool=catchTools[id];
   if(tool&&(heldTool()!==id||isBugNet(id)))return '漁具を手に持ってください';
@@ -580,5 +575,5 @@ function catchFish(id,water){
   if(weapon(id))wearKit(id);
   fishDelay=tool?.recovery||4;
   const message=materials[item][0]+(free?'を獲りました':' ＋'+count);
-  return tool?catchReport(id,message):message;
+  return tool?useReport(id,message):message;
 }

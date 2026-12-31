@@ -524,6 +524,9 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #artillery button[id^=shell],#artillery>div:last-child button{flex:1}
 #artillery button[aria-pressed=true]{background:#ffcd79;color:#243040;border-color:#ffe6a3}
 #artillery [role=status]{color:#9deed7}
+#pieceWear{background:#122f41;border-radius:8px;padding:4px 8px;color:#b6f5e0;flex-wrap:wrap}
+#pieceWear strong{flex:1 0 auto}
+#pieceWear button{font-size:12px;min-height:34px;color:#ffdc89}
 #artillery button:disabled{opacity:.58}
 @media(max-width:359px),(max-height:580px){#artillery{gap:5px;font-size:13px}#artillery img{width:32px}#artillery button{font-size:13px;padding:5px}#artillery canvas{height:60px}}
 #works>button[id^="shift"]{flex:1 0 30%}
@@ -784,7 +787,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
  .lifeBar{height:3px}
 }
 
-#toolTypes{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+#toolTypes{display:grid;grid-template-columns:1fr .7fr 1.32fr 1.32fr .7fr 1fr .8fr 1.32fr repeat(3,.7fr);gap:4px}
 #toolTypes button{min-height:32px;padding:4px 0;border:1px solid #6889a0;box-shadow:none;border-radius:7px;font-size:13px}
 #toolTypes button[aria-pressed=true]{background:#255855;color:var(--teal);border-color:#7ce3c2}
 #repairList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;color:#c4dbe4;font-size:14px;line-height:1.6}
@@ -793,8 +796,9 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 @media(max-width:650px){
  #repairList{grid-template-columns:minmax(0,1fr)}
  #packBar .tabs button{gap:3px;font-size:12px}
- #toolTypes{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
- #toolTypes button{font-size:11px}
+ #toolTypes{display:flex;flex-wrap:wrap;gap:3px}
+ #toolTypes button{flex:1 0 15%;min-width:max-content;font-size:11px}
+ #toolTypes button:nth-child(-n+5){flex-basis:18%}
 }
 @media(min-width:540px) and (max-height:420px){
  #panel:has(#pack:not([hidden]) #toolTypes:not([hidden])) #packBar{
@@ -803,7 +807,7 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
  #packBar:has(+.scroll #toolTypes:not([hidden])) :is(.tabs,#groups){margin:0}
  #packBar #packMessage{grid-column:1/-1}
  #packBar:has(+.scroll #toolTypes:not([hidden])) #groups button{padding-inline:1px;font-size:11px}
- #toolTypes{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+ #toolTypes{display:grid;gap:3px}
  #toolTypes button{min-height:29px;font-size:11px}
  #pack:has(#toolTypes:not([hidden])){gap:6px}
  #panel.wide:not(.fitting):has(#pack:not([hidden]) #toolTypes:not([hidden])) .scroll{padding-block:5px}

@@ -230,7 +230,7 @@ function hearthArt(g,d,t){
   }else box(0,.929,0,.279,.069,.276,'#7b3726');
 }
 function pieceArt(g,d){
-  const a=train(d),heavy=d.id===MORTAR,c=materials[d.id][1],phi=a.angle*TAU/360;
+  const a=train(d),heavy=rangedBase(d.id)===MORTAR,c=materials[d.id][1],phi=a.angle*TAU/360;
   const flashTime=pieces[d.id].wait-a.wait,kick=Math.max(0,1-flashTime*3.4);
   atYaw(g,[d.x+.5,d.y,d.z+.5],Math.PI/2-a.yaw*TAU/360,()=>{
     const box=(...p)=>g.cuboid(...p);
