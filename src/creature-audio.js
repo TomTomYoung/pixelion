@@ -116,32 +116,12 @@ function creatureEvents(dt,emit){
   }
 }
 
-// Ears stay with the avatar, including in tight spaces. Heading comes from
-// the actual rendered view, including the front camera and its FPS fallback.
-function creatureMix(ear,yaw,point,range,wet){
-  const dx=point[0]-ear[0],dy=point[1]-ear[1],dz=point[2]-ear[2];
-  const d=Math.hypot(dx,dy,dz),r=d/range;
-  if(r>=1)return {level:0,pan:0,cutoff:500};
-  const scale=Math.max(.8,d),sin=Math.sin(yaw),cos=Math.cos(yaw);
-  const pan=.94*(dx*cos+dz*sin)/scale;
-  const behind=Math.max(0,(dz*cos-dx*sin)/scale);
-  const blocked=!clearSight(ear,point,'camera');
-  const level=(1-r*r)**2/Math.hypot(1,d/5)*(1-.23*behind)*(blocked?.34:1)*(wet?.21:1);
-  const cutoff=wet?520:blocked?1250:(13000-7800*behind)*(1-.65*r);
-  return {level,pan,cutoff};
-}
 function placeCreatureVoice(v,ear,yaw,wet,initial=false){
   const {a,range}=v;
   const point=[a.x,a.y+v.height,a.z];
-  const mix=creatureMix(ear,yaw,point,range,wet);
+  const mix=spatialMix(ear,yaw,point,range,wet);
   v.placedAt=creatureTime;
-  const tune=(param,value)=>{
-    if(initial)param.value=value;
-    else param.setTargetAtTime(value,audioContext.currentTime,.025);
-  };
-  tune(v.gain.gain,v.volume*mix.level);
-  tune(v.filter.frequency,mix.cutoff);
-  if(v.pan)tune(v.pan.pan,mix.pan);
+  placeSound(v,mix,initial);
 }
 function creatureSample(ctx,name,material){
   const key=material?'foot'+material:'creature/'+name;
@@ -151,38 +131,30 @@ function creatureSample(ctx,name,material){
 }
 function playCreature(a,p,step,ear,yaw,wet){
   if(creatureVoices.size>=12)return;
-  const ctx=audioContext,source=ctx.createBufferSource(),gain=ctx.createGain();
-  const filter=ctx.createBiquadFilter(),pan=ctx.createStereoPanner?.();
+  const ctx=audioContext,source=ctx.createBufferSource(),bus=spatialBus(ctx);
   const air=p.gait==='flap'||p.gait==='drift';
-  const v={a,profile:p,source,gain,filter,pan,range:step?gaitRange(p):p.range,
+  const v={a,profile:p,source,...bus,range:step?gaitRange(p):p.range,
     height:air?.8:step?.14:(a.animal||a.kind)?.36:.65,
     volume:step?.054*p.weight:p.level};
   const rate=creaturePitch(a,p)*(.94+Math.random()*.12);
   source.buffer=creatureSample(ctx,step?p.gait:p.call);
   source.playbackRate.value=rate;
-  source.connect(filter);
+  source.connect(bus.filter);
   // Mix the contact sound of the actual surface underneath the gait.
   if(step&&!air){
     const [x,y,z]=a.to&&a.progress>.5?a.to:a.node;
     const floor=ctx.createBufferSource(),blend=ctx.createGain();
     floor.buffer=creatureSample(ctx,null,soundSurface(get(x,y-1,z)));
     floor.playbackRate.value=rate/Math.sqrt(p.weight);
-    blend.gain.value=.82;floor.connect(blend).connect(filter);
+    blend.gain.value=.82;floor.connect(blend).connect(bus.filter);
     v.floor=floor;
   }
-  filter.Q.value=-3;filter.connect(gain);gain.connect(pan||effectsGain);
-  if(pan)pan.connect(effectsGain);
   placeCreatureVoice(v,ear,yaw,wet,true);
   creatureVoices.add(v);
   (v.floor||source).onended=()=>creatureVoices.delete(v);
   source.start();v.floor?.start();
 }
-function tickCreatureSounds(dt,yaw){
-  if(!settings.audio||!settings.soundVolume||!effectsGain||document.hidden||
-     player.y>=SPACE_Y||planet?.zone(Math.floor(player.x))===1){
-    stopCreatures();return;
-  }
-  const ear=eyePos(),wet=get(...ear.map(Math.floor))===WATER;
+function tickCreatureSounds(dt,yaw,ear,wet){
   creatureEvents(dt,(a,p,step)=>playCreature(a,p,step,ear,yaw,wet));
   for(const v of creatureVoices){
     if(creatureTracks.get(v.a)?.profile!==v.profile)fadeCreature(v);

@@ -60,9 +60,12 @@ function pipeBoxes(d){
     return chests.get(k);
   });
 }
+function machineRate(d,p){
+  const rpm=Math.abs(d.rpm);
+  return d.id===SETTLER?settlingRate(d):d.jam||rpm<p.min||rpm>p.max||!heatForHammer(d)?0:rpm/60;
+}
 function runMachine(d,dt){
-  const p=millRecipe(d),b=bins(d),rpm=Math.abs(d.rpm);
-  const rate=d.id===SETTLER?settlingRate(d):d.jam||rpm<p.min||rpm>p.max||!heatForHammer(d)?0:rpm/60;
+  const p=millRecipe(d),b=bins(d),rate=machineRate(d,p);
   if(!rate)return;
   const [source,dest]=b.auto?pipeBoxes(d):[];
   if(dest&&b.ready)unloadMachine(d,false,dest);

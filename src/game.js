@@ -470,7 +470,7 @@ function draw(t,dt=0){
   const cam=onTitle?{eye:[67.1,31.5+.12*Math.sin(t*.43),91.5],
     yaw:(narrow?.125:-.125)+.013*Math.sin(.18*t),pitch:-.135}:sailing?boatCamera():vessel?.flying?pilotCamera():trackingCamera(sight,innerWidth/innerHeight,t);
   const {eye,yaw,pitch}=cam;
-  if(dt>0&&mode==='playing')tickCreatureSounds(dt,yaw);
+  if(dt>0&&mode==='playing')tickSpatialSounds(dt,yaw);
   $('hud').classList.toggle('faceView',!!cam.front);
   const g=new Geometry();
   if(!onTitle)precipitation(g,t,eye);

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -5524,7 +5524,7 @@ testGame('Creature audio: livestock, wildlife, food walkers and all 50 monsters 
 });
 testGame('Creature audio: stereo follows view heading, depth, height, walls, open gates and water',()=>{
   const ear=[62.5,46.5,90.5];
-  const listen=(x,z,yaw=0,y=0,wet=false)=>creatureMix(ear,yaw,[ear[0]+x,ear[1]+y,ear[2]+z],20,wet);
+  const listen=(x,z,yaw=0,y=0,wet=false)=>spatialMix(ear,yaw,[ear[0]+x,ear[1]+y,ear[2]+z],20,wet);
   const right=listen(4,0),left=listen(-4,0),front=listen(0,-4),rear=listen(0,4);
   assert(right.pan>.9&&left.pan<-.9&&left.level===right.level);
   assert(listen(4,0,Math.PI).pan<-.9&&Math.abs(listen(4,0,Math.PI/2).pan)<.001);
@@ -5609,4 +5609,128 @@ testGame('Creature audio: a fast follower finishing a single step has one landin
   for(let i=0;i<4;i++){tickHerd(.05);creatureEvents(.05,record);}
   assert.equal(horse.x,64.5);assert(horse.phase<Math.PI);
   assert.deepEqual(steps,['hoof']);
+});
+testGame('Workshop audio: fire, heat, hand and driven bellows, independent electric heat and fuel cutoff',()=>{
+  const add=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
+  free=true;calendar.override='clear';
+  const camp=add(59,87,CAMP),forge=add(62,86,BLAST),engine=add(65,86,STEAM);
+  const fan=add(62,85,BLOWER),arc=add(67,86,EAF);
+  for(const d of [camp,forge,engine]){
+    feedFire(d);assert.equal(workshopProfile(d),null);
+    assert(fireState(d,true));
+  }
+  assert.equal(workshopProfile(camp).bed,'embers');
+  assert.equal(workshopProfile(engine).cycle,'steam');
+  assert.equal(workshopProfile(engine).rate,1.5);
+  assert.equal(workshopProfile(arc),null);
+  poweredLoads.add(arc.key);assert.equal(workshopProfile(arc).bed,'arc');
+  poweredLoads.delete(arc.key);assert.equal(workshopProfile(arc),null);
+  const start=workshopProfile(forge);assert(!forge.heat);
+  tickHeat(8);const hotter=workshopProfile(forge);
+  assert(hotter.speed>start.speed&&hotter.volume>start.volume);
+  forge.heat.air=4;const blown=workshopProfile(forge);
+  assert(blown.volume>hotter.volume);forge.heat.air=0;
+  add(61,85,WIND);solveDrive();
+  assert.equal(workshopProfile(fan).cycle,'bellows');
+  assert.equal(workshopProfile(forge).volume,blown.volume);
+  fan.axis=2;solveDrive();assert.equal(workshopProfile(fan),null);
+  assert.deepEqual(workshopProfile(forge),hotter);
+  fireState(forge,false);assert.equal(workshopProfile(forge),null);
+  tickFuel(60);assert.equal(workshopProfile(camp),null);assert.equal(workshopProfile(engine),null);
+  const log={x:60,y:45,z:90};add(60,90,WOOD);assert(kindle(log));
+  const nearby=()=>audibleWorkshops([60.5,46,90]).filter(v=>v.s.bed==='embers');
+  assert.equal(nearby().length,1);putOut(log);assert.equal(nearby().length,0);
+  add(60,90,FIREPLACE);assert.equal(nearby().length,1);add(60,90,AIR);assert.equal(nearby().length,0);
+});
+testGame('Workshop audio: gear pitch follows speed, tooth cadence matches both sides in reverse and stops on a jam',()=>{
+  const part=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
+  const contacts=d=>{
+    const s=workshopProfile(d);
+    return s.rate*Number(s.cycle.slice(5));
+  };
+  part(60,85,WIND);
+  let a=part(61,85,PINION),b=part(61,86,BULL_GEAR);
+  turnDrive(.1);
+  assert.equal(a.rpm,60);assert.equal(b.rpm,-30);
+  assert.equal(contacts(a),12);assert.equal(contacts(b),12);
+  const normal=workshopProfile(a);
+  a=part(61,85,BULL_GEAR);b=part(61,86,PINION);solveDrive();
+  assert.equal(b.rpm,-120);assert.equal(contacts(a),24);assert.equal(contacts(b),24);
+  assert(workshopProfile(b).speed>normal.speed);
+  part(60,86,WIND);solveDrive();assert(a.jam);assert(!workshopProfile(a)&&!workshopProfile(b));
+  for(const rpm of [2.5,5,15,30,45,60,90,120,180,360])for(const id of [PINION,BULL_GEAR]){
+    assert.equal(contacts({id,rpm:-rpm}),gearTeeth(id)*rpm/60);
+  }
+});
+testGame('Workshop audio: processing requires input, output room, drive speed and furnace heat',()=>{
+  const add=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
+  const wheel=add(61,85,WHEEL),mill=add(62,85,MILL);
+  wheel.hand=20;turnDrive(.1);
+  assert(!workshopProfile(mill));inventory[WHEAT]=2;feedMachine(mill);
+  assert.equal(workshopProfile(mill).bed,'grind');
+  mill.bin.ready=128;assert(!workshopProfile(mill));mill.bin.ready=0;
+  add(61,85,WIND);turnDrive(.1);assert.equal(mill.rpm,60);assert(!workshopProfile(mill));
+  const saw=add(62,85,SAWMILL);inventory[LOG]=1;feedMachine(saw);turnDrive(.1);
+  assert.equal(workshopProfile(saw).bed,'saw');turnDrive(6);assert(!workshopProfile(saw));
+  const press=add(62,85,POWER_HAMMER),forge=add(62,86,FORGE);
+  inventory[FE]=2;feedMachine(press);solveDrive();
+  assert.equal(press.rpm,60);assert(!workshopProfile(press));
+  free=true;fireState(forge,true);assert.equal(workshopProfile(press).cycle,'hammer');
+  fireState(forge,false);assert(!workshopProfile(press));
+});
+testGame('Workshop audio: piston, belt and freight follow links, movement, controls and disconnects',()=>{
+  const add=(x,z,id)=>{setBlock(x,45,z,id);return devices.get(index(x,45,z));};
+  const wheel=add(60,85,WHEEL);wheel.hand=20;
+  add(61,85,CRANK);const piston=add(61,86,PISTON);
+  const a=add(62,85,PULLEY),belt=add(62,86,DRIVE_BELT);add(62,87,PULLEY);
+  solveDrive();assert.equal(workshopProfile(piston).rate,.5);
+  assert.equal(workshopProfile(belt).rate,.5);a.large=true;solveDrive();
+  assert.equal(workshopProfile(belt).rate,1);
+  setBlock(61,45,85,AIR);solveDrive();
+  assert(!workshopProfile(piston)&&!workshopProfile(belt));
+  const line=add(64,87,CONVEYOR);add(64,86,WIND);solveDrive();assert(!workshopProfile(line));
+  inventory[WOOD]=1;assert(loadParcel(line,WOOD));turnDrive(.1);assert(workshopProfile(line));
+  line.paused=true;assert(!workshopProfile(line));line.paused=false;
+  turnDrive(.5);assert(line.blocked&&!workshopProfile(line));
+});
+testGame('Workshop audio: solid source does not occlude itself, walls do, and nearby voices are bounded',()=>{
+  const ear=[60.5,45.65,90.5],point=[64.5,45.65,90.5];
+  const hear=()=>spatialMix(ear,0,point,18,false,true);
+  const open=hear();setBlock(64,45,90,FORGE);assert.deepEqual(hear(),open);
+  setBlock(62,45,90,ROCK);assert(hear().level<open.level*.5);
+  setBlock(62,45,90,AIR);const wall=gridKey(0,[64,45,90]);
+  details.attach(wall,panelKit('board'),loose);assert(hear().cutoff<open.cutoff);
+  details.take(wall);assert.deepEqual(hear(),open);
+  free=true;
+  for(let x=61;x<=73;x++){
+    setBlock(x,45,90,CAMP);assert(fireState(devices.get(index(x,45,90)),true));
+  }
+  const group=audibleWorkshops(ear);
+  assert.equal(group.length,workshopLimit);
+  assert.equal(group[0].d.x,61);assert(!group.find(v=>v.d.x===73));
+  assert.equal(audibleWorkshops([100,45,90]).length,0);
+});
+testGame('Workshop audio: loops are bounded and cached, hammer hits once per bottom crossing in either direction',()=>{
+  let count=0;
+  const ctx=audioContext={createBufferSource:()=>({connect(){},start(){count++;},playbackRate:{}}),
+    createBuffer:(c,n,r)=>{
+      assert.equal(c,1);assert.equal(r,24000);
+      const data=new Float32Array(n);return {getChannelData:()=>data};
+    }};
+  for(const name of ['embers','draft','arc','bearing','motor','saw','grind','fan','water','steam',
+    'bellows','piston','loom','hammer',...[1,3,6,12,24,48,96].map(n=>'teeth'+n)]){
+    const buffer=workshopSample(ctx,name),wave=buffer.getChannelData(0);
+    assert.equal(workshopSample(ctx,name),buffer);
+    assert(wave.every(x=>Number.isFinite(x)&&Math.abs(x)<=1),name);
+    assert(wave.some(x=>Math.abs(x)>.8),name);
+  }
+  for(const rpm of [30,60,-60,90,-90]){
+    count=0;
+    const d={angle:0,rpm},v={};
+    for(let i=0;i<=80;i++){
+      d.angle=i/20*rpm*TAU/60%TAU;
+      hammerStroke(d,v);hammerStroke(d,v);
+    }
+    assert.equal(count,Math.abs(rpm)/15);
+  }
 });
