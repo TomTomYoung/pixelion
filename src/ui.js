@@ -622,10 +622,10 @@ function showPage(next,filterItem=0){
   document.querySelector('.scroll').scrollTop=0;
 }
 function start(){
-  const fromTitle=mode==='title';
+  const fromTitle=mode==='title',fromShip=mode==='ship';
   mode='playing';$('home').hidden=$('shade').hidden=$('corner').hidden=$('overlay').hidden=true;
   $('hud').hidden=false;
-  updateHud();resetInput();lockMouse();syncEffects();playScore();
+  updateHud();resetInput(fromShip);lockMouse();syncEffects();playScore();
   if(fromTitle){
     sfx('craft');
     if(firstRun && !touch)tip('WASD 移動　左長押し 掘る　右 使う・置く　E かばん　T 道具　V 視点　R 調べる　Esc メニュー',11000);

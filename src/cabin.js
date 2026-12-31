@@ -178,20 +178,41 @@ function ventsInto(d,room){
   }
   return false;
 }
+// Reuse the hull scan for the life-support and monitor circuits. Charge
+// and air levels remain live while the layout is unchanged.
+function cabinEquipment(s){
+  if(s.equipment)return s.equipment;
+  const gear={units:[],helms:[],cells:[]};
+  if(s.plan?.cells)for(const {device:d} of s.plan.cells.values()){
+    if(d?.id===AIR_UNIT)gear.units.push(d);
+    if(d?.id===HELM)gear.helms.push(d);
+    if(d?.id===SHIP_CELL)gear.cells.push(d);
+  }
+  return s.equipment=gear;
+}
+// A device may be on the ship without venting into the occupied room.
+function cabinVents(s){
+  return s.vents??=cabinEquipment(s).units.filter(d=>ventsInto(d,s.room));
+}
 function airSupply(s=shipSystems()){
   if(s.error)return {error:s.error};
   if(!vessel.pump)return {error:'循環停止中'};
-  const pumps=shipDevices(AIR_UNIT).filter(d=>ventsInto(d,s.room));
+  const pumps=cabinVents(s);
   if(!pumps.length)return {error:'室内に面した循環器が必要です'};
   const nets=s.nets.filter(r=>r.parts.some(d=>pumps.includes(d)));
   if(!nets.length)return {error:'循環器と船内電源の配線を確認してください'};
   const net=nets.find(r=>storedEnergy(r.cells)>0);
   return net||{error:'船内電源の残量がありません'};
 }
+function loseCabinAir(room){
+  const remaining=vessel.oxygen;
+  vessel.oxygen=0;
+  if(remaining>0&&room?.opening)playAirLeak(room.opening,remaining);
+}
 function lifeStep(dt){
   if(!inVessel(cabinCell()))return;
   const s=shipSystems();
-  if(!s.room.sealed){vessel.oxygen=0;return;}
+  if(!s.room.sealed){loseCabinAir(s.room);return;}
   const supply=airSupply(s);
   // While occupied the recycler draws one unit per second, even when full.
   const powered=supply.cells?Math.min(dt,storedEnergy(supply.cells)):0;

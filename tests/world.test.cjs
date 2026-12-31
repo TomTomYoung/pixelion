@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -6001,4 +6001,108 @@ testGame('Flight audio: the underside of a custom hull cannot trigger repeated l
   assert.equal(step(-1),'');assert.equal(step(-1),'');assert.equal(step(-1),'touchdown');
   setBlock(65,43,86,ROCK);assert.equal(step(-1),'touchdown');
   assert(onLandingSurface());assert.equal(step(1),'liftoff');
+});
+
+testGame('Cabin audio: circulation follows the room, power supply and live alarm thresholds',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
+  const fan=shipDevices(AIR_UNIT)[0],cell=shipDevices(SHIP_CELL)[0];
+  const read=()=>cabinLevels(shipSystems());
+  assert.deepEqual(read().fans,[fan]);
+  const vent=gridSide(cabinCell(),0,true);
+  assert.equal(details.attach(vent,panelKit('board')),'');
+  assert.equal(read().fans.length,0);details.take(vent);
+  assert.deepEqual(read().fans,[fan]);
+  vessel.pump=false;
+  for(const [air,energy,level] of [[20.1,60.1,0],[20,60,1],[10,30,2],[0,0,2]]){
+    vessel.oxygen=air;cell.charge=energy;
+    const s=read();assert.equal(s.oxygen,level);assert.equal(s.power,level);assert.equal(s.fans.length,0);
+  }
+  vessel.pump=true;
+  assert.equal(read().fans.length,0);assert.equal(read().oxygen,2);
+  cell.charge=1;
+  assert.deepEqual(read().fans,[fan]);assert.equal(read().oxygen,0);assert.equal(read().power,2);
+  vessel.isolated=false;poweredLoads.add(cell.key);
+  assert.equal(read().power,0);
+  vessel.isolated=true;assert.equal(read().power,2);
+});
+
+testGame('Cabin audio: simultaneous warnings take turns, accelerate and reset after recovery',()=>{
+  const timer={gap:0,oxygen:0,power:0};
+  const advance=(level,n)=>{
+    const cues=[];
+    for(let i=0;i<n;i++){
+      const name=nextCabinAlarm(timer,{oxygen:level,power:level},.05);
+      if(name)cues.push([i,name]);
+    }
+    for(let i=1;i<cues.length;i++)assert(cues[i][0]-cues[i-1][0]>=17);
+    return cues.map(c=>c[1]);
+  };
+  const pair=['oxygen','power'];
+  assert.deepEqual(advance(1,100),pair);
+  assert.deepEqual(advance(0,20),[]);
+  assert.deepEqual(advance(2,120),[...pair,...pair,...pair]);
+  assert.deepEqual(advance(0,150),[]);
+  assert.equal(nextCabinAlarm(timer,{oxygen:0,power:1},.05),'power');
+});
+
+testGame('Cabin audio: a single moving blower, paired and blocked hatches, one leak per pressure loss',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
+  const param=()=>({setTargetAtTime(x){this.value=x;}});
+  const node=()=>({gain:param(),pan:param(),frequency:param(),Q:{},connect(){}});
+  const starts=[];
+  audioContext={currentTime:0,createGain:node,createBiquadFilter:node,createStereoPanner:node,
+    createBufferSource:()=>({...node(),playbackRate:param(),start(){
+      starts.push([...effectBuffers].find(([k,b])=>b===this.buffer)[0]);
+    },stop(){}}),
+    createBuffer:(c,n,r)=>{const w=new Float32Array(n);return {duration:n/r,getChannelData:()=>w};}};
+  effectsGain=node();settings.audio=true;settings.soundVolume=80;
+  const hear=()=>tickCabinSounds(.05,eyePos(),player.yaw,false);
+  const fan=shipDevices(AIR_UNIT)[0];
+  hear();const spin=cabinVoices.get(fan);
+  assert.equal(beginPilot(),'');assert.equal(steerVessel(.3,0,0,1),'');hear();
+  assert.equal(spin,cabinVoices.get(fan));assert.deepEqual(starts,['cabin/blower']);
+  const pair=cabinHatches()[0];
+  assert(toggleHatch(pair));assert.equal(starts.length,1);
+  endPilot();assert.equal(toggleHatch(pair),'');hear();lifeStep(.1);lifeStep(.1);
+  const plume=cabinVoices.get('leak');
+  assert.equal(vessel.oxygen,0);assert(!cabinVoices.has(fan));
+  assert.deepEqual(starts,['cabin/blower','cabin/hatchOpen','cabin/leak']);
+  player.z=87;assert.equal(toggleHatch(pair),bodyError);assert.equal(starts.length,3);
+  player.z=86.5;assert.equal(toggleHatch(pair),'');assert.equal(starts.at(-1),'cabin/hatchClose');
+  assert(!cabinVoices.has('leak'));
+  assert.equal(toggleHatch(pair),'');assert.equal(starts.at(-1),'cabin/hatchOpen');
+  assert.equal(toggleHatch(pair),'');lifeStep(1);hear();
+  assert(cabinVoices.get(fan).speed>spin.speed);
+  assert.equal(changePass(pair[0],'person'),'');assert.equal(starts.at(-1),'cabin/hatchOpen');
+  lifeStep(.1);hear();
+  assert.equal(starts.filter(k=>k==='cabin/leak').length,2);
+  assert(cabinVoices.get('leak').volume<plume.volume);
+  assert(cabinVoices.get('leak').speed>plume.speed);
+  player.x+=6;hear();assert.equal(cabinVoices.size,0);
+});
+
+testGame('Cabin audio: opening an interior hatch preserves the supply of a sealed room',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);
+  const [x,y,z]=cabinCell();
+  for(const dy of [0,1])setBlock(x,y+dy,z+1,PANE);
+  assert.equal(toggleHatch(cabinHatches()[0]),'');
+  assert(shipSystems().room.sealed);assert.equal(vessel.oxygen,100);
+});
+
+testGame('Cabin audio: six distinct finite samples are cached and bounded',()=>{
+  const ctx={createBuffer:(c,n,r)=>{
+    assert.equal(c,1);assert.equal(r,24000);
+    const wave=new Float32Array(n);return {getChannelData:()=>wave};
+  }};
+  const waves=new Set();
+  for(const name of ['blower','leak','hatchOpen','hatchClose','oxygen','power']){
+    const b=cabinSample(ctx,name),w=b.getChannelData(0);
+    assert.equal(b,cabinSample(ctx,name));
+    assert(w.every(x=>Number.isFinite(x)&&Math.abs(x)<=1)&&w.some(x=>Math.abs(x)>.8),name);
+    waves.add(Buffer.from(w.buffer).toString('base64'));
+  }
+  assert.equal(waves.size,6);
 });

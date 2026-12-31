@@ -272,8 +272,13 @@ function toggleHatch(pair){
   if(vessel.flying)return '操縦を終えてください';
   const open=!pair.some(k=>details.panels.get(k).pass.person);
   if(!open&&pair.some(blocksBody))return bodyError;
-  for(const k of pair)if(details.panels.get(k).pass.person!==open)changePass(k,'person');
-  if(open)vessel.oxygen=0;
+  // Both halves move together. An internal hatch may still leave a sealed room.
+  for(const k of pair)if(details.panels.get(k).pass.person!==open)changePass(k,'person',false);
+  playCabinHatch(pair,open);
+  if(open){
+    const room=shipSystems().room;
+    if(!room?.sealed)loseCabinAir(room);
+  }
   return '';
 }
 
