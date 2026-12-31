@@ -10,7 +10,7 @@ const workTools={
   [MALLET]:   {shape:'hammer',kind:'stone',speed:2,edge:2,life:80,range:3,repair:ROCK}
 };
 // Share stock and repair logic without classifying equipment as digging tools.
-const durableItems={...workTools,...catchTools};
+const durableItems={...workTools,...catchTools,...rangedItems};
 for(const [id,d] of Object.entries(equipment))if(d.life)durableItems[id]=d;
 const isHoe=id=>workTools[id]?.shape==='hoe';
 const workSurfaces=new Map();
@@ -121,6 +121,11 @@ function wearStock(id,amount){
   }
   return true;
 }
+// Debit after an accepted action, so the final use still takes effect.
+function useReport(id,message){
+  if(!wearStock(id,1))return message;
+  return message+'　'+materials[id][0]+'が破損'+(inventory[id]?'（予備に交代）':'　かばん → 修理');
+}
 // Broken copies are unavailable for use or crafting until restored.
 const brokenTools=new Map();
 function loadBroken(rows){
@@ -131,6 +136,11 @@ function loadBroken(rows){
     const [id,n]=entry;
     if(Number.isInteger(id)&&durableItems[id]&&Number.isSafeInteger(n)&&n>0)brokenTools.set(id,n);
   }
+}
+function repairParts(id,broken){
+  const parts=[durableItems[id].repair];
+  if(broken)parts.push(wearable(id)?CORD:isGun(id)||isCannon(id)?ORE:STICK);
+  return parts;
 }
 function repairQuote(id,broken=false){
   const tool=durableItems[id];
@@ -147,8 +157,7 @@ function repairQuote(id,broken=false){
     left=Math.ceil(list[offset]);count=list.filter(damaged).length;
   }
   if(!count)return null;
-  const parts=[tool.repair];
-  if(broken)parts.push(wearable(id)?CORD:STICK);
+  const parts=repairParts(id,broken);
   return {id,broken,left,count,offset,parts,life:tool.life,ready:parts.every(m=>inventory[m]>0)};
 }
 function repairTool(id,broken=false){

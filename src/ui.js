@@ -158,13 +158,13 @@ function switchView(){
   toast({first:'一人称視点（FPS）',back:'背面視点（TPS）',front:'正面視点'}[cameraMode()],1200);
   if(loaded)storeGame();
 }
-function actionName(id){
+function actionName(id,hit){
   if(hobbyStations.includes(id))return hobbyLabels[id];
   if(id===CHAIR)return '座る';
   if(id===BED)return '朝まで休む';
   if(id===TABLE)return isDish(belt[chosen])?'食べる':'料理';
   if(isShipDevice(id))return '船室';
-  if(isCannon(id))return '照準';
+  if(isCannon(id))return !free&&hit&&devices.get(heatKey(hit))?.condition===0?'修理':'照準';
   if(isFurnace(id))return '炉を開く';
   if(isFreight(id))return '物流';
   if(isControl(id))return '制御';
@@ -395,7 +395,7 @@ function itemInfo(id,preview=false){
   if(!tool)return itemHelp[id]||'';
   const life=preview?tool.life:lifeNumbers(id)||tool.life;
   return (itemHelp[id]||'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life+
-    (tool.fabric||catchTools[id]&&!preview?'　修理用素材　'+materials[tool.repair][0]:'');
+    (tool.fabric||(catchTools[id]||rangedItems[id])&&!preview?'　修理用素材　'+materials[tool.repair][0]:'');
 }
 function workLabel(id,plan,hit){
   if(!hit||hit.panel||hit.y===BOTTOM)return plan.hint;
@@ -463,6 +463,7 @@ function showToolState(cam,plan,t,part,hit){
   else if(isBow(id)){
     const ammo=chooseAmmo();
     desc=ammo?materials[ammo][0]+' × '+(free?'∞':inventory[ammo]):'矢がありません';
+    if(shotDelay>0)desc+='　あと'+(Math.ceil(shotDelay*100)/100).toFixed(2)+'秒';
   }
   else if(plan){
     const n=plan.cells.length;
@@ -498,6 +499,8 @@ function refreshPack(message=''){
     itemGroups[group]?.[1].includes(MATCH_GUN)?(touch?'銃を持って「撃つ」。弾は「弾を替える」で切り替えます。':'銃を持ち右クリックで発射。Q で弾を切替。的は命中で弾を返します。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
+    toolsSelected&&rangedSets[toolFilter]?(free?'自由建築中は耐久を消費しません。':
+      toolFilter==='cannon'?'設置後も耐久を保持。砲の画面か回収後の修理欄で直せます。':'発射ごとに耐久 −1。かばんの「修理」で素材を確認できます。'):
     toolsSelected&&catchSets[toolFilter]?(touch?'「使う」で':'右クリックで')+
       (toolFilter==='rod'?'水面に投げ、当たりでもう一度引きます。':toolFilter==='fishNet'?'近くの水面に投げます。船上でも使えます。':'虫を捕獲します。')+(free?'':'成功で耐久 −1。'):
     toolsSelected?(touch?'「掘る」長押しで1マス。「使う」で範囲作業や耕作。':'左長押しで1マス。右クリックで範囲作業や耕作。')+(free?'':'適した道具ほど速く長持ちします。'):
@@ -551,7 +554,7 @@ function refreshPack(message=''){
     };
     items.append(button);
   }
-  const order=toolsSelected?(catchSets[toolFilter]?catalog:[STICK,...catalog]):cooking?[IRON_POT,PAN,FRIED_EGG,HOTPOT,POT,SOUP,...itemIds.filter(i=>(isDish(i)||itemGroups[group][1].includes(i))&&![IRON_POT,PAN,POT,SOUP,FRIED_EGG,HOTPOT].includes(i))]:arrowTab?[CORD,BOW,STICK,SHAFT,WOOD_ARROW,FLETCH,TARGET,LAMINATED,...ammoIds.slice(1)]:null;
+  const order=toolsSelected?(catchSets[toolFilter]||rangedSets[toolFilter]?catalog:[STICK,...catalog]):cooking?[IRON_POT,PAN,FRIED_EGG,HOTPOT,POT,SOUP,...itemIds.filter(i=>(isDish(i)||itemGroups[group][1].includes(i))&&![IRON_POT,PAN,POT,SOUP,FRIED_EGG,HOTPOT].includes(i))]:arrowTab?[CORD,BOW,STICK,SHAFT,WOOD_ARROW,FLETCH,TARGET,...rangedSets.bow.ids.slice(1),...ammoIds.slice(1)]:null;
   if(crafting)for(const r of order?order.map(i=>recipes.find(r=>r[0]===i)).filter(Boolean):recipes){
     if(order?!matchesStockName(r[0]):!match(r[0],r))continue;
     const [id,n,cost]=r,button=document.createElement('button');

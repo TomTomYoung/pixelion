@@ -200,7 +200,7 @@ function boatCatch(b){
   if(!chests.has(box.key))chests.set(box.key,Array(materials.length).fill(0));
   const n=Math.min(catchTools[net].limit,waterCount(w),stockRoom(chests.get(box.key),id),b.cap-b.cargo);
   chests.get(box.key)[id]+=n;changeShoal(w,n);
-  return catchReport(net,materials[id][0]+' ×'+n+' を船倉へ');
+  return useReport(net,materials[id][0]+' ×'+n+' を船倉へ');
 }
 function landCatch(b){
   let total=0;

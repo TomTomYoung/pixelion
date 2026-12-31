@@ -1,16 +1,20 @@
 'use strict';
 // The counter measures how many shots remain before the next rest.
 // Round items are only debited at the moment of firing.
-const gunSpecs={
-  [MATCH_GUN]:{speed:42,damage:8,count:1,delay:1.8},
-  [REPEATER]:{speed:48,damage:5,count:5,delay:2}
+const gunStyles={
+  [MATCH_GUN]:{speed:42,damage:8,count:1},
+  [REPEATER]:{speed:48,damage:5,count:5}
 };
+const gunSpecs={};
+for(const id of rangedSets.gun.ids){
+  gunSpecs[id]={...gunStyles[rangedBase(id)],delay:rangedItems[id].delay};
+}
 let chosenRound=SPARK_SHOT;
 const locks=new Map(),sparks=[];
 function loadShots(state){
   chosenRound=gunRound(state?.ammo)?state.ammo:SPARK_SHOT;
   locks.clear();sparks.length=0;
-  for(const id of [MATCH_GUN,REPEATER]){
+  for(const id of rangedSets.gun.ids){
     const p=gunSpecs[id],q=state?.locks?.[id];
     locks.set(id,{fired:Number.isInteger(q?.fired)?clamp(q.fired,0,p.count-1):0,
       delay:Number.isFinite(q?.delay)?clamp(q.delay,0,p.delay):0});
@@ -48,7 +52,7 @@ function fireGun(id){
   const shot={id:ammo,p,v:dir.map(n=>n*spec.speed),life:3,paid:!free,gun:id};
   flights.push(shot);flash(p.map((x,i)=>x+dir[i]*.48),ammo,.09);
   q.fired=(q.fired+1)%spec.count;q.delay=q.fired?.25:spec.delay;
-  return materials[id][0]+' ・ '+materials[ammo][0]+'　'+(free?'∞':'残り '+inventory[ammo]+'発');
+  return useReport(id,materials[id][0]+' ・ '+materials[ammo][0]+'　'+(free?'∞':'残り '+inventory[ammo]+'発'));
 }
 function scoreShot(a,h){
   const coords=[h.x,h.y,h.z],axis=coords.findIndex((x,i)=>x!==h.adj[i]);

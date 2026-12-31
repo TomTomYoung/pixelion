@@ -336,7 +336,10 @@ function dig(hit) {
     const sample=planet.zone(x)*materials.length+rock;
     if(!planet.samples.has(sample))planet.samples.set(sample,key);
   }
-  if(!free)inventory[rock]++;
+  if(!free){
+    if(isCannon(rock))packPiece(devices.get(key));
+    else inventory[rock]++;
+  }
   details.removeCell([x,y,z]);
   setBlock(x,y,z,AIR);
   if(grassOrFlower(get(x,y+1,z)))setBlock(x,y+1,z,AIR);
@@ -357,10 +360,10 @@ function installBlock(cell,t,trim=null,skin=null) {
     const error=details.fitBlock(cell,trim,skin);
     if(error)return error;
   }
-  if(!free)inventory[t]--;
   setBlock(x,y,z,t);
   if(isFurniture(t))devices.get(index(x,y,z)).turn=buildBearing();
-  if(isCannon(t))train(devices.get(index(x,y,z))).yaw=bearing(player.yaw*360/TAU);
+  if(isCannon(t))mountPiece(devices.get(index(x,y,z)));
+  if(!free)inventory[t]--;
   if(t===LIGHT && lights.size>=3 && !free)earned=true;
   return '';
 }

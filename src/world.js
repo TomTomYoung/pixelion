@@ -916,6 +916,40 @@ for(const [shape,set] of Object.entries(catchSets)){
 const isFishNet=id=>catchTools[id]?.shape==='fishNet';
 const isBugNet=id=>catchTools[id]?.shape==='bugNet';
 const isRod=id=>catchTools[id]?.shape==='rod';
+// Keep both existing items in each family. A variant inherits its base's
+// game actions and sprite, with its own cooldown, condition and colour.
+const rangedSets={
+  bow:{label:'弓',group:'弓矢',bases:[BOW,LAMINATED],repair:[WOOD,ANTLER],
+    life:[48,84,152,192,264,416],delay:[.32,.22,.28,.32,.18,.24]},
+  gun:{label:'銃',group:'銃・砲',bases:[MATCH_GUN,REPEATER],repair:[IRON,STAR_CORE],
+    life:[72,116,200,240,320,512],delay:[1.8,1.15,1.5,2,1.25,1.65]},
+  cannon:{label:'砲',group:'銃・砲',bases:[FIELD_GUN,MORTAR],repair:[PIG_IRON,STAR_CORE],
+    life:[96,144,240,288,384,600],delay:[3,2,2.6,4,2.5,3.3]}
+};
+const rangedInlays=[
+  null,['glow','蓄光',GLOWSTONE,'a3df53'],['nacre','螺鈿',NACRE,'ff96bc'],
+  null,['lunar','月砂',REGOLITH,'d5deff'],['meteor','隕鉄',METEOR,'a57afb']
+];
+const rangedItems={};
+for(const [shape,set] of Object.entries(rangedSets)){
+  set.ids=rangedInlays.map((inlay,i)=>{
+    const tier=Math.floor(i/3),base=set.bases[tier],delay=set.delay[i];
+    let id=base,repair=set.repair[tier];
+    if(inlay){
+      const [key,prefix,part,color]=inlay;
+      const suffix=tier?({bow:'合成弓',gun:'連発銃',cannon:'臼砲'})[shape]:set.label;
+      id=register(key+shape[0].toUpperCase()+shape.slice(1),prefix+'の'+suffix,color,
+        forms[base],set.group,1,[[base,1],[part,2]]);
+      repair=part;
+    }
+    rangedItems[id]={shape,base,life:set.life[i],delay,repair};
+    if(shape==='bow')ageHelp[id]=(tier?'合成弓':'弓')+'　間隔 '+delay+'秒';
+    if(shape==='gun')ageHelp[id]=(tier?'5連発後 ':'単発　間隔 ')+delay+'秒';
+    if(shape==='cannon')ageHelp[id]=(tier?'臼砲':'砲')+'　間隔 '+delay+'秒';
+    return id;
+  });
+}
+const rangedBase=id=>rangedItems[id]?.base;
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -925,17 +959,17 @@ const isFreight=id=>id>=CONVEYOR&&id<=ASSEMBLER||isGatherer(id)||isPlant(id);
 const isControl=id=>id>=LEVER&&id<=MAG_CLUTCH;
 const isMotion=id=>id>=PULLEY&&id<=MAINSPRING;
 const isShipDevice=id=>id===SHIP_CELL||id===AIR_UNIT||id===HELM||id===THRUSTER;
-const isCannon=id=>id===FIELD_GUN||id===MORTAR;
+const isCannon=id=>rangedItems[id]?.shape==='cannon';
 const shellRound=id=>id===CANNON_BALL||id===QUARRY_BALL;
 const gunRound=id=>id===SPARK_SHOT||id===FROST_SHOT;
-const isGun=id=>id===MATCH_GUN||id===REPEATER;
+const isGun=id=>rangedItems[id]?.shape==='gun';
 const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id===CONVERTER;
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>id===MAG_CLUTCH||id===PULLEY||id===CRANK||id===CLUTCH||id===MAINSPRING||screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
 const mobileModel=id=>isFreight(id)||isControl(id)||id===PISTON||id===DRIVE_BELT||id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
 const isBox=id=>id===DRESSER||id===SHELF||id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
-const isArrow=id=>!!arrows[id],isBow=id=>id===BOW||id===LAMINATED;
+const isArrow=id=>!!arrows[id],isBow=id=>rangedItems[id]?.shape==='bow';
 const isGear=id=>forms[id]?.startsWith('tool:')||false;
 const resourceIds=Object.keys(sources).map(Number);
 // Groups added after the legacy categories. Preserve numerical IDs across saves.
@@ -1646,4 +1680,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={rangedSets,rangedItems,catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

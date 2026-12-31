@@ -1,23 +1,61 @@
 'use strict';
 // The sight and the actual round share the same swept-segment collision test.
-const pieces={
-  [FIELD_GUN]:{low:-10,high:40,angle:8,speed:23,wait:3},
-  [MORTAR]:{low:45,high:85,angle:60,speed:18,wait:4}
+const pieceStyles={
+  [FIELD_GUN]:{low:-10,high:40,angle:8,speed:23},
+  [MORTAR]:{low:45,high:85,angle:60,speed:18}
 };
+const pieces={};
+for(const id of rangedSets.cannon.ids){
+  pieces[id]={...pieceStyles[rangedBase(id)],wait:rangedItems[id].delay};
+}
+// A placed copy belongs to the device, including when its hull moves.
+// Missing condition in an old save means full life. Zero is a broken copy.
+function pieceLife(d){
+  return d.condition??rangedItems[d.id].life;
+}
+function mountPiece(d){
+  d.condition=free?rangedItems[d.id].life:toolLife(d.id);
+  if(!free)moveWear(inventory,null,d.id,1);
+  train(d).yaw=bearing(player.yaw*360/TAU);
+}
+function packPiece(d){
+  const id=d.id,left=pieceLife(d);
+  if(!left){
+    brokenTools.set(id,(brokenTools.get(id)||0)+1);
+    return;
+  }
+  inventory[id]++;
+  if(left<rangedItems[id].life)addWorn(inventory,id,[left]);
+}
+function pieceRepairQuote(d){
+  if(free||!isCannon(d?.id)||devices.get(d.key)!==d)return null;
+  const left=pieceLife(d),life=rangedItems[d.id].life;
+  if(left===life)return null;
+  const parts=repairParts(d.id,!left);
+  return {left,life,parts,ready:parts.every(m=>inventory[m]>0)};
+}
+function repairPiece(d){
+  const quote=pieceRepairQuote(d);
+  if(!quote?.ready)return false;
+  for(const m of quote.parts)inventory[m]--;
+  d.condition=quote.life;
+  return true;
+}
 const compassNames=['北','北東','東','南東','南','南西','西','北西'];
 function bearing(v){return (Math.round(v)%360+360)%360;}
 function train(d){
   return d.aim??={yaw:0,angle:pieces[d.id].angle,round:CANNON_BALL,wait:0};
 }
 function savePieces(){
-  return [...devices.values()].filter(d=>isCannon(d.id)).map(d=>[d.key,d.id,train(d)]);
+  return [...devices.values()].filter(d=>isCannon(d.id)).map(d=>[d.key,d.id,train(d),pieceLife(d)]);
 }
 function loadPieces(data){
   if(!Array.isArray(data))return;
   for(const row of data){
     if(!Array.isArray(row))continue;
-    const [key,id,s]=row,d=devices.get(key),p=pieces[id];
+    const [key,id,s,left]=row,d=devices.get(key),p=pieces[id];
     if(!s||!p||!d||d.id!==id)continue;
+    if(Number.isInteger(left)&&left>=0&&left<=rangedItems[id].life)d.condition=left;
     const a=train(d);
     if(Number.isFinite(s.yaw))a.yaw=bearing(s.yaw);
     if(Number.isFinite(s.angle))a.angle=clamp(Math.round(s.angle),p.low,p.high);
@@ -47,9 +85,9 @@ function previewShell(d){
 function firePiece(d){
   if(!isCannon(d?.id)||d!==devices.get(d.key))return false;
   const a=train(d);
-  if(a.wait>0||(!free&&!inventory[a.round]))return false;
+  if(a.wait>0||(!free&&(!pieceLife(d)||!inventory[a.round])))return false;
   const b=shell(d);
-  if(!free)inventory[a.round]--;
+  if(!free){inventory[a.round]--;d.condition=pieceLife(d)-1;}
   flights.push(b);a.wait=pieces[d.id].wait;
   flash(b.p.map((x,i)=>x+b.v[i]*.62/pieces[d.id].speed),b.id,.45);
   return true;

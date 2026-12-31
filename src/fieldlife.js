@@ -71,7 +71,7 @@ function collectSample(a,tool=AIR){
   if(a.bug)field.seen.add(a.id);
   if(!free)inventory[a.id]++;
   field.rest.set(a.key,a.bug?45:90);
-  if(a.bug)return catchReport(tool,materials[a.id][0]+'　捕獲 '+field.seen.size+' / '+nature.bugs.length);
+  if(a.bug)return useReport(tool,materials[a.id][0]+'　捕獲 '+field.seen.size+' / '+nature.bugs.length);
   return materials[a.id][0]+'　採集しました';
 }
 function surveyField(){
