@@ -106,11 +106,11 @@ function effectContext(){
   return ctx;
 }
 function syncEffects(){
-  if(!settings.audio||!settings.soundVolume){stopAmbience();stopCreatures();}
+  if(!settings.audio||!settings.soundVolume){stopAmbience();stopCreatures();stopWorkshop();}
   if(effectsGain)effectsGain.gain.setTargetAtTime(settings.audio?settings.soundVolume/100:0,audioContext.currentTime,.008);
 }
 function quietWorld(){
-  stopAmbience();stopCreatures();
+  stopAmbience();stopCreatures();stopWorkshop();
   for(const source of worldVoices)source.stop();
   worldVoices.clear();
   soundTravel=0;shoreWait=0;strokeWait=0;
@@ -218,4 +218,47 @@ function travelSounds(dt,travel,before,emit=sfx){
     if(before.ground&&now.vy>0)emit('jump');
     soundTravel=0;
   }
+}
+
+// Ears stay with the avatar, including in tight spaces. Heading comes from
+// the actual rendered view, including the front camera and its FPS fallback.
+function spatialMix(ear,yaw,point,range,wet,cell=false){
+  const dx=point[0]-ear[0],dy=point[1]-ear[1],dz=point[2]-ear[2];
+  const d=Math.hypot(dx,dy,dz),r=d/range;
+  if(r>=1)return {level:0,pan:0,cutoff:500};
+  const scale=Math.max(.8,d),sin=Math.sin(yaw),cos=Math.cos(yaw);
+  const pan=.94*(dx*cos+dz*sin)/scale;
+  const behind=Math.max(0,(dz*cos-dx*sin)/scale);
+  // A solid machine emits from its own cell. Only an intervening block
+  // or closed panel should muffle it, never the casing of the source.
+  const hit=d>.01&&raycast(ear,[dx/d,dy/d,dz/d],d-.005,'camera');
+  const blocked=hit&&(!cell||hit.panel||hit.x!==Math.floor(point[0])||
+    hit.y!==Math.floor(point[1])||hit.z!==Math.floor(point[2]));
+  const level=(1-r*r)**2/Math.hypot(1,d/5)*(1-.23*behind)*(blocked?.34:1)*(wet?.21:1);
+  const cutoff=wet?520:blocked?1250:(13000-7800*behind)*(1-.65*r);
+  return {level,pan,cutoff};
+}
+function spatialBus(ctx){
+  const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.();
+  filter.Q.value=-3;filter.connect(gain);gain.connect(pan||effectsGain);
+  if(pan)pan.connect(effectsGain);
+  return {filter,gain,pan};
+}
+function placeSound(v,mix,initial=false){
+  const tune=(param,value)=>{
+    if(initial)param.value=value;
+    else param.setTargetAtTime(value,audioContext.currentTime,.025);
+  };
+  tune(v.gain.gain,v.volume*mix.level);
+  tune(v.filter.frequency,mix.cutoff);
+  if(v.pan)tune(v.pan.pan,mix.pan);
+}
+function tickSpatialSounds(dt,yaw){
+  if(!settings.audio||!settings.soundVolume||!effectsGain||document.hidden||
+     player.y>=SPACE_Y||planet?.zone(Math.floor(player.x))===1){
+    stopCreatures();stopWorkshop();return;
+  }
+  const ear=eyePos(),wet=get(...ear.map(Math.floor))===WATER;
+  tickCreatureSounds(dt,yaw,ear,wet);
+  tickWorkshop(dt,yaw,ear,wet);
 }
