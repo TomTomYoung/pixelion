@@ -22,7 +22,7 @@ function openCare(a){
       return;
     }
     if(to)label('餌やり・放牧・繁殖だけなら、ずっと'+name+'のままです。家畜化は成体でなつき度 3 から。');
-    label('なつき度 '+a.bond+' / 3　'+need+' × '+count+(free?'　自由建築':''));
+    label('なつき度 '+a.bond+' / 3　'+need+' × '+count+(free?'　クリエイト':''));
     button('feed','餌を与える ・ '+need+' 1',()=>feedStock(a)?name+'が食べました':'餌が足りません',!free&&!inventory[feed]);
     if(a.bond){
       for(const [k,v] of Object.entries(orders))button('order-'+k,v,()=>orderStock(a,k)&&v,a.order===k);

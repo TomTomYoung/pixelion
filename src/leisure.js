@@ -12,6 +12,7 @@ function serveTea(drink,treat){
   const menu=cafeMenu(drink,treat);
   if(!menu||!free&&(!inventory[drink]||!inventory[treat]))return false;
   if(!free){inventory[drink]--;inventory[treat]--;}
+  replenish(nutrition(drink));replenish(nutrition(treat));
   tasted.add(menu.key);
   beginMeal(menu.a,menu.seconds,menu.b);
   return true;

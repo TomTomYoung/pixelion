@@ -33,7 +33,7 @@ function openSky(at=player){
   if(typeof fieldGuide==='function')fieldGuide(root,s);
   if(free&&!s.body&&at.y<SPACE_Y){
     const tools=document.createElement('div');tools.id='skyLab';
-    tools.innerHTML='<b>自由建築の環境設定</b><label>季節<select id="setSeason"></select></label>'+
+    tools.innerHTML='<b>クリエイトの環境設定</b><label>季節<select id="setSeason"></select></label>'+
       '<label>時刻<select id="setHour"></select></label><label>天気<select id="setWeather"></select></label>'+
       '<button class="primary" id="applySky">この条件で遊ぶ</button>';
     root.append(tools);

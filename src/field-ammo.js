@@ -63,7 +63,7 @@ function feedShoal(h,amount){
 }
 function gatherArrows(p,radius){
   let count=0;
-  if(free)return '自由建築では矢を回収しません';
+  if(free)return 'クリエイトでは矢を回収しません';
   for(let i=landed.length-1;i>=0;i--){
     const a=landed[i];
     if(!a.paid||a.life<=0||!recoverableArrow(a.id)||Math.hypot(...a.p.map((v,j)=>v-p[j]))>radius||
@@ -77,7 +77,7 @@ function applyCropSpell(spec,centre,origin){
   const reaches=(x,y,z,dy=1.25)=>Math.hypot(x-centre[0],y-centre[1],z-centre[2])<=radius&&
     clearSight(origin,[x+.5,y+dy,z+.5]);
   let count=0,extra=0;
-  if(spell==='silk'&&free)return '自由建築では収穫しません';
+  if(spell==='silk'&&free)return 'クリエイトでは収穫しません';
   for(const c of crops.values()){
     const seconds=plant[c.id].seconds;
     if(!reaches(c.x,c.y,c.z))continue;

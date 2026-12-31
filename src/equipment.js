@@ -106,7 +106,7 @@ function swingWeapon(id,h){
   meleeDelay=d.delay;
   if(hits.length){
     const messages=hits.map(({a})=>{
-      const report=hunt(a,d.damage);
+      const report=hunt(a,handAttack(id));
       // Wounded boars warn before countering, never chase the player.
       if(!a.beast&&a.species===1&&!a.gone&&foodDistance(a)<2.5&&!a.counter){
         a.counter=.85;a.yaw=Math.atan2(player.x-a.x,player.z-a.z);
@@ -137,9 +137,30 @@ function tickCounters(dt){
     const dx=player.x-a.x,dz=player.z-a.z;
     const guarded=facingImpact(a)&&wearing('shield');
     const strength=absorbImpact(a),force=12*strength/(Math.hypot(dx,dz)||1);
+    hurtPlayer(Math.ceil(12*strength));
     knockX=dx*force;knockZ=dz*force;
     if(!player.fly){player.vy=Math.max(player.vy,6*strength);player.grounded=false;}
     text=guarded?'楯で猪の反撃を受けた':'猪の反撃！';
   }
   return text;
+}
+
+// Left click has a short, aimed reach. A creature behind a block or a tame
+// animal cannot be hit by a mining stroke. Dedicated actions keep their reach.
+function handTarget(hit){
+  const eye=eyePos(),dir=look(player.yaw,player.pitch);
+  const limit=Math.min(hit?.distance??Infinity,2.8);
+  const a=lineTarget(eye,dir,limit)?.actor;
+  if(a)return a.species!==undefined&&!a.bond&&clearSight(eye,foodCentre(a))?a:null;
+  const visitor=fieldTarget(hit);
+  return visitor?.beast&&foodDistance(visitor)<=limit?visitor:null;
+}
+function handStrike(a,hit){
+  const id=heldTool();
+  if(!a||a.gone||a.bond||meleeDelay>0||expedition.cooldown>0)return '';
+  if(weapon(id))return swingWeapon(id,hit);
+  meleeDelay=.46;
+  const msg=hunt(a,handAttack(id));
+  if(!a.beast&&a.species===1&&!a.gone&&!a.counter)a.counter=.85;
+  return workTools[id]?useReport(id,msg):msg;
 }

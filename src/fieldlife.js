@@ -69,7 +69,7 @@ function collectSample(a,tool=AIR){
   if(field.rest.has(a.key)||!field.patches.includes(a))return '採集済みです';
   if(!free&&!stockRoom(inventory,a.id))return '持ち物がいっぱいです';
   if(a.bug)field.seen.add(a.id);
-  if(!free)inventory[a.id]++;
+  if(!free){inventory[a.id]++;awardXP(a.bug?4:2);}
   field.rest.set(a.key,a.bug?45:90);
   if(a.bug)return useReport(tool,materials[a.id][0]+'　捕獲 '+field.seen.size+' / '+nature.bugs.length);
   return materials[a.id][0]+'　採集しました';

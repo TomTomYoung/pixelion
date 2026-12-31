@@ -304,7 +304,7 @@ function lineTools(key,point) {
 function blockTools(){
   const cell=edit.cell,filled=solidAt(cell);
   choice(filled?'このブロックに枠を付ける':'枠や外板を備えたブロックを置く','b');
-  choice(filled?'同じ種類の辺は結合します。違う種類が1本でもあれば変更しません。':'通常モードでは表示した本体を1個使います。枠や面などの細部は素材を消費しません。');
+  choice(filled?'同じ種類の辺は結合します。違う種類が1本でもあれば変更しません。':'サバイバルでは表示した本体を1個使います。枠や面などの細部は素材を消費しません。');
   for(const [id,trim,skin] of [[WOOD,'wood',null],[BRICK,'iron',null],[WOOD,null,'board']]){
     const name=trim?kindLabels[trim]+'枠・12辺':'外板・6面';
     const text=(filled?'':materials[id][0]+' ＋ ')+name;

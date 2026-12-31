@@ -77,7 +77,7 @@ function swapSlots(a,b){
 }
 function vacantSlot(){return belt.findIndex(id=>id===AIR||!free&&!inventory[id]);}
 function inBackpack(id){return inventory[id]>0&&!belt.includes(id);}
-let chosen=0,day=.051,free=false,earned=false;
+let chosen=0,day=.051,free=false;
 let settings={audio:true,soundVolume:80,music:true,musicVolume:35,spread:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false,frontView:false};
 const changes=new Map(),lights=new Map(),litBlocks=new Map(),chests=new Map();
 let dashTime=0;
@@ -121,7 +121,7 @@ function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
       world:currentWorld,vessel:saveVessel(),berths:saveBerths(),
-      player,inventory,wear:saveWear(inventory),brokenTools:[...brokenTools],belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers().map(([key,items])=>[key,items,saveWear(items)]),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
+      player,inventory,wear:saveWear(inventory),brokenTools:[...brokenTools],belt,chosen,outfits,day,calendar,free,gameMode:free?'creative':'survival',alternateBelt,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers().map(([key,items])=>[key,items,saveWear(items)]),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
     }));
     loaded=true;saveOK=true;
     localStorage.setItem(LAST_WORLD,worldKey());
@@ -133,7 +133,7 @@ function restoreGame(world=currentWorld){
   seated=null;
   if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
   if(typeof movingTimber!=='undefined')movingTimber.clear();
-  sailing=null;berths.length=0;resetVessel();lastBoom=null;currentWorld=world;loaded=false;saveOK=true;chosen=0;earned=free=false;day=.051;
+  sailing=null;berths.length=0;resetVessel();lastBoom=null;currentWorld=world;loaded=false;saveOK=true;chosen=0;free=false;day=.051;loadSurvival(null);
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,belt.length,...defaultBelt);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
@@ -144,6 +144,7 @@ function restoreGame(world=currentWorld){
   let save;
   try { save=JSON.parse(localStorage.getItem(worldKey())); } catch {saveOK=false;}
   if(!save || (world&&(!validWorld(save.world)||worldKey(save.world)!==worldKey())) || !Array.isArray(save.changes) || !Array.isArray(save.inventory) || !Array.isArray(save.belt)||![8,belt.length].includes(save.belt.length)){
+    inventory[age.bread]=inventory[age.teaCup]=2;
     loadFood(null);loadFrontier(null);return;
   }
   for(const [key,t] of save.changes){
@@ -159,7 +160,7 @@ function restoreGame(world=currentWorld){
   settings.music=typeof save.settings?.music==='boolean'?save.settings.music:settings.audio!==false;
   settings.musicVolume=Number.isFinite(save.settings?.musicVolume)?clamp(Math.round(save.settings.musicVolume),0,100):35;
   settings.frontView=!!(settings.thirdPerson&&save.settings?.frontView===true);
-  free=!!save.free;day=Number.isFinite(save.day)&&save.day>=0&&save.day<1?save.day:.051;
+  free=save.gameMode===undefined?save.free===true:save.gameMode==='creative';day=Number.isFinite(save.day)&&save.day>=0&&save.day<1?save.day:.051;
   loadClimate(save.calendar);
   details.restore(save.details);loadFood(save.food);loadFrontier(save.frontier);
   if(Array.isArray(save.chests))for(const entry of save.chests){
@@ -179,8 +180,7 @@ function restoreGame(world=currentWorld){
   loadOutfits(save.outfits);
   chosen=clamp(save.chosen|0,0,save.belt.length-1);
 
-  earned=!!save.earned;
-  Object.assign(player,save.player);
+  Object.assign(player,save.player);loadSurvival(save);
   if(![player.x,player.y,player.z,player.yaw,player.pitch].every(Number.isFinite) ||
     !inside(player.x,player.y,player.z) || collides(player.x,player.y,player.z)) goHome();
   loadVessel(save.vessel);loadBerths(save.berths);loaded=true;
@@ -204,7 +204,7 @@ function make(recipe) {
   if(!canMake(recipe) || free) return false;
   for(const [t,n] of recipe[2]){moveWear(inventory,null,t,n);inventory[t]-=n;}
   inventory[recipe[0]]+=recipe[1];
-  equip(recipe[0]);
+  equip(recipe[0]);awardXP(3);
   return true;
 }
 function overlaps(x,y,z) {
@@ -238,7 +238,7 @@ function goHome() {
     const x=spawn.x+i,z=spawn.z+k,y=surface(Math.floor(x),Math.floor(z));
     if(y && y+bodyHeight<H && !collides(x,y,z)){Object.assign(player,{x,y,z});return;}
   }
-  player.fly=true;
+  player.fly=free;
 }
 function moveSide(axis,step,careful){
   if(!step)return;
@@ -270,6 +270,7 @@ function swimming(){
   return get(Math.floor(player.x),Math.floor(player.y+.15),Math.floor(player.z))===WATER;
 }
 function move(dt,forward,right,up,fast,careful=false){
+  if(!free&&player.fly){player.fly=false;player.vy=0;player.grounded=false;}
   mealTime=Math.max(0,mealTime-dt);
   const previousHeight=stepHeight();
   moveBlast(dt);
@@ -300,12 +301,7 @@ function move(dt,forward,right,up,fast,careful=false){
   }
   const startY=p.y;
   let jump=false,swimVertical=false;
-  if(p.fly){
-    p.vy=up*7;
-    // Star lamps carry a person around the islands. The ship takes over
-    // above the original flight ceiling. Creative flight remains unrestricted.
-    if(!free&&p.y<BAND&&up>0)p.vy=Math.min(p.vy,Math.max(0,(BAND-2-p.y)/Math.max(dt,.0001)));
-  }
+  if(p.fly)p.vy=up*7;
   else if(up>0&&facesAround.some(([dx,dy,dz])=>!dy&&get(Math.floor(p.x+dx*.7),Math.floor(p.y+.2),Math.floor(p.z+dz*.7))===LADDER))p.vy=4;
   else if(wet){
     // Float with the head above water. At diving depth, hold position so
@@ -407,6 +403,5 @@ function installBlock(cell,t,trim=null,skin=null) {
   if(isFurniture(t))devices.get(index(x,y,z)).turn=buildBearing();
   if(isCannon(t))mountPiece(devices.get(index(x,y,z)));
   if(!free)inventory[t]--;
-  if(t===LIGHT && lights.size>=3 && !free)earned=true;
   return '';
 }

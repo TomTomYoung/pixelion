@@ -95,6 +95,7 @@ function stockFilters(crafting){
   };
   if(!free)filter(crafting?'作れる':'所持品',crafting?0:-2);
   filter('すべて',-1);
+  if(free)filter('ブロック',-3);
   filter('道具',itemGroups.findIndex(([,ids])=>ids.includes(PICK)));
   const list=document.createElement('select');
   list.setAttribute('aria-label','アイテムの分類');

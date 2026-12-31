@@ -30,7 +30,7 @@ function servedNearby(id){
 }
 function eatDish(id){
   if(!isDish(id)||(!free&&!inventory[id]))return false;
-  if(!free)inventory[id]--;
+  if(!free){inventory[id]--;replenish(nutrition(id));}
   beginMeal(dishes[id].effect,dishes[id].seconds*(servedNearby(id)?1.5:byTable()?1.25:1));
   return true;
 }
@@ -232,6 +232,7 @@ function advanceBite(dt,target){
   bite.age+=dt;
   if(bite.age<biteSeconds)return false;
   clearBite();foodEffect(o,'crumbs');foodSounds.push('eat');
+  replenish({food:25,water:5});
   o.gone=35;o.bond=0;o.stay=false;o.to=null;beginMeal('speed',30);
   return true;
 }
@@ -242,6 +243,7 @@ function tofuBlast(o){
   const hit=d<tofuRadius&&foodVisible(o);
   if(hit){
     const power=1-d/tofuRadius,armor=absorbImpact(o);
+    hurtPlayer(Math.ceil(24*power*armor));
     let dx=player.x-o.x,dz=player.z-o.z;
     if(Math.hypot(dx,dz)<.02){dx=-Math.sin(player.yaw);dz=Math.cos(player.yaw);}
     const scale=armor*(4+12*power)/Math.hypot(dx,dz);

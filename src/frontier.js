@@ -55,7 +55,7 @@ function harvest(h){
   if(c.age<plant[c.id].seconds)return cropLabel(h);
   crops.delete(heatKey(h));
   const count=cropYield(c);
-  if(!free&&c.paid)inventory[c.id]+=count;
+  if(!free&&c.paid){inventory[c.id]+=count;awardXP(4);}
   return materials[c.id][0]+'を収穫'+(free||!c.paid?'':'　＋'+count);
 }
 function restoreCrops(data){
@@ -344,9 +344,10 @@ function hunt(a,damage){
   const [name,max,,items]=gameSpecies[a.species];
   if(a.bond)return name+'は飼育中です';
   if(!damage)return name+'が振り向いた';
-  a.hp-=damage;
+  if(a.gone)return '';
+  a.hp-=attackPower(damage);
   if(a.hp>0){a.wait=0;return name+'　残り '+a.hp+' / '+max;}
-  a.gone=55;a.hp=max;a.counter=0;
+  a.gone=55;a.hp=max;a.counter=0;awardXP(max);
   if(!free)for(const id of items)inventory[id]++;
   return name+'　'+(free?'命中':items.map(id=>materials[id][0]).join('・'));
 }
@@ -573,7 +574,7 @@ function catchFish(id,water){
   const count=Math.min(waterCount(w),tool?.limit||1,free?Infinity:stockRoom(inventory,item));
   if(!count)return '持ち物がいっぱいです';
   changeShoal(w,count);
-  if(!free)inventory[item]+=count;
+  if(!free){inventory[item]+=count;awardXP(4);}
   if(weapon(id))wearKit(id);
   fishDelay=tool?.recovery||4;
   const message=materials[item][0]+(free?'を獲りました':' ＋'+count);

@@ -57,7 +57,7 @@ function chooseKitSlot(slot,style){
 function showFittings(message){
   const search=$('findItem').value.trim().replaceAll('盾','楯');
   const active=wearing(kitSlot);
-  const apparelHint=free?'自由建築では耐久が減りません。':
+  const apparelHint=free?'クリエイトでは耐久が減りません。':
     wearSlots[kitSlot]+'は移動'+apparelStride[kitSlot]+'マスで耐久 −1。水泳向けの品は水中で長持ちします。';
   $('packMessage').textContent=message||(search?'全部位を検索中':kitSlot==='hand'?'剣は横斬り、槍は突き。右クリックか「斬る」「突く」。':
     kitSlot==='shield'?'猪の反撃と豆腐の爆風は、正面を向けると自動で防御。':

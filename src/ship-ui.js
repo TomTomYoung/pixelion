@@ -139,7 +139,7 @@ function propellantPanel(tanks,aboard){
   if(!tanks.length)return;
   const total=tanks.reduce((n,d)=>n+(d.propellant||0),0),capacity=tanks.length*tankSize;
   shipLine('div','ロケット燃料　'+total+' / '+capacity+'　手元 '+inventory[PROPELLANT],'good');
-  if(free&&total<capacity)shipAction('testFuel','自由建築で推進器を満タンにする',()=>{
+  if(free&&total<capacity)shipAction('testFuel','クリエイトで推進器を満タンにする',()=>{
     for(const d of tanks)addPropellant(d,tankSize);
     storeGame();shipPanel('推進器に燃料を補給しました');
   });

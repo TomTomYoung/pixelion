@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','survival','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -50,7 +50,7 @@ testGame('Mine and replace, including reload with the same selected slot',()=>{
   assert.equal(get(64,25,88),WOOD);
   assert.equal(inventory[WOOD],31);
 });
-testGame('Spend only owned ingredients. Three distinct lights unlock permanent flight',()=>{
+testGame('Spend only owned ingredients. Star lights are lighting only, even in a legacy save',()=>{
   assert(!make(recipes[0]));
   for(const [x,y,z] of [[61,26,83],[61,27,83],[68,24,81],[55,26,84],[55,27,84],[55,28,84]])
     assert(dig({x,y,z}));
@@ -58,7 +58,7 @@ testGame('Spend only owned ingredients. Three distinct lights unlock permanent f
     assert(make(recipes[0]));
     assert.equal(belt[chosen],LIGHT);
     assert.equal(place({adj:[63+i,26,86]}),'');
-    assert.equal(earned,i===2);
+    assert(!toggleFlight());
   }
   assert.equal(inventory[LOG]+inventory[ORE]+inventory[LIGHT],0);
   assert.equal(lights.size,3);
@@ -66,9 +66,12 @@ testGame('Spend only owned ingredients. Three distinct lights unlock permanent f
   assert(dig({x:64,y:26,z:86}));
   assert.equal(lights.size,2);
   assert(storeGame());
-  earned=false;lights.clear();restoreGame();
-  assert.equal(lights.size,2);assert(earned);
-  player.fly=true;
+  const old=JSON.parse(localStorage.getItem(worldKey()));
+  old.earned=true;old.player.fly=true;delete old.gameMode;
+  localStorage.setItem(worldKey(),JSON.stringify(old));
+  lights.clear();restoreGame();
+  assert.equal(lights.size,2);assert(!player.fly&&!toggleFlight());
+  setGameMode(true);assert(toggleFlight());
   for(let i=0;i<100;i++)move(1/120,0,0,1,false);
   assert(player.y>31);
 });
@@ -233,7 +236,7 @@ testGame('Step down: careful edging, jumping, missing floors, deep drops and wat
 testGame('Free build preserves inventory and does not unlock adventure flight',()=>{
   free=true;equip(LIGHT);
   for(let x=62;x<66;x++)assert.equal(place({adj:[x,26,86]}),'');
-  assert.equal(lights.size,4);assert(!earned);
+  assert.equal(lights.size,4);assert(!player.fly);
   dig({x:62,y:26,z:86});assert.equal(inventory[LIGHT],0);
 });
 testGame('Six faces, twelve edges, eight points. Opposite face slots have identical keys',()=>{
@@ -464,13 +467,13 @@ testGame('Spring launches about five blocks, crouching suppresses bounce, dash e
   for(let i=0;i<241;i++)step(false);
   assert.equal(dashTime,0);
 });
-testGame('Clock phases and colored lamps are separate from the flight objective',()=>{
+testGame('Clock phases and colored lamps never enable flight',()=>{
   assert.deepEqual([nextSkyTime(),nextSkyTime(),nextSkyTime(),nextSkyTime()],[12,18,22,7]);
   [BLUE_LAMP,LANTERN,FIREPLACE,LIGHT].forEach((id,i)=>{
     inventory[id]=1;assert.equal(installBlock([42+i,50,60],id),'');
   });
   assert(storeGame());restoreGame();
-  assert.equal(litBlocks.size,4);assert.equal(lights.size,1);assert.equal(earned,false);
+  assert.equal(litBlocks.size,4);assert.equal(lights.size,1);assert(!toggleFlight());
   assert(dig({x:42,y:50,z:60}));assert.equal(litBlocks.size,3);
 });
 testGame('Both cameras converge at the original hit without extending reach, including portrait',()=>{
@@ -1251,7 +1254,10 @@ testGame('Footwear changes ground speed, jump and swimming. Walking modifiers do
   assert(probe(age.flippers)[0]<probe(0)[0]);
   assert(probe(age.springBoots)[1]>probe(0)[1]);
   assert(probe(age.clothShoes)[0]>probe(0)[0]);
-  assert.deepEqual(probe(age.clothShoes,false,true),probe(0,false,true));
+  setGameMode(true);
+  const airborne=probe(age.clothShoes,false,true);
+  assert(player.fly);assert.equal(airborne[1],7);
+  assert.deepEqual(airborne,probe(0,false,true));
 });
 testGame('Husbandry preserves wild lineage through feeding, birth, time and saves until explicit conversion',()=>{
   for(let x=61;x<=69;x++)for(let z=83;z<=88;z++)setBlock(x,44,z,ROCK);
@@ -1688,8 +1694,8 @@ testGame('Existing save and generated worlds retain separate edits, inventory, p
   restoreGame(a);assert(!loaded&&!free&&!inventory[MUD]);assert.equal(get(64,44,88),AIR);
   setBlock(64,44,88,LIGHT);inventory[MUD]=4;details.attach('1:64:45:88',panelKit('glass'));
   assert(storeGame());assert.deepEqual(initialWorld(),a);
-  restoreGame(b);assert(!details.panels.size&&!lights.size);earned=true;storeGame();
-  restoreGame(a);assert.equal(get(64,44,88),LIGHT);assert.equal(inventory[MUD],4);assert(!earned);assert.equal(details.panels.size,1);
+  restoreGame(b);assert(!details.panels.size&&!lights.size);setGameMode(true);storeGame();
+  restoreGame(a);assert.equal(get(64,44,88),LIGHT);assert.equal(inventory[MUD],4);assert(!free);assert.equal(details.panels.size,1);
   restoreGame(null);assert(free);assert.equal(get(64,44,88),CHEST);assert.equal(inventory[MUD],16);
   assert(!validWorld({version:1,seed:-1}));assert(!validWorld({version:1,seed:2**32}));
   assert.equal(parseWorldKey(WORLD_PREFIX+'1.0001'),undefined);
@@ -1988,13 +1994,14 @@ testGame('In survival a skiff built from inventory flies from spawn and can make
   assert.match(steerVessel(.25,0,0,0),/帰着/);
   assert.equal(player.y,80);assert(!vessel.flying);assert.equal(vessel.route.length,0);
 });
-testGame('Personal flight up from the islands respects the earlier ceiling except in free build',()=>{
+testGame('Survival never allows personal flight, creative flight reaches space',()=>{
   Object.assign(player,{fly:true,y:69.98,vy:0});
   for(let i=0;i<50;i++)move(.01,0,0,1,false);
-  assert.equal(player.y,70);
-  free=true;
-  for(let i=0;i<180;i++)move(.01,0,0,1,false);
-  assert(inSpace(player.y));
+  assert(!player.fly&&player.y<69.98);
+  setGameMode(true);assert(toggleFlight());
+  const y=player.y;
+  for(let i=0;i<200;i++)move(.01,0,0,1,false);
+  assert(Math.abs(player.y-y-14)<1e-6);assert(inSpace(player.y));
 });
 testGame('127 blocks of relief from the water surface to an immutable bottom share the original save',()=>{
   assert.equal(geologicalY(0),63);assert.equal(geologicalY(BOTTOM),-64);
@@ -4854,8 +4861,8 @@ testGame('Clothing: ground displacement excludes blocked input, idle, flight, kn
   for(let i=0;i<30;i++)move(dt,1,0,0,false);
   assert.equal(player.z,52.31);
   knockZ=1;move(.05,0,0,0,false);assert(player.z>52.31);knockZ=0;
-  player.fly=true;move(.04,0,1,1,false);
-  free=true;player.fly=false;player.grounded=true;assert(wearLook(ids));move(.02,-1,0,0,false);
+  free=true;player.fly=true;move(.04,0,1,1,false);
+  player.fly=false;player.grounded=true;assert(wearLook(ids));move(.02,-1,0,0,false);
   free=false;
   assert.deepEqual(ids.map(i=>itemCondition(i)),before);
 });
@@ -6105,4 +6112,133 @@ testGame('Cabin audio: six distinct finite samples are cached and bounded',()=>{
     waves.add(Buffer.from(w.buffer).toString('base64'));
   }
   assert.equal(waves.size,6);
+});
+
+testGame('Survival: one dry meter costs 1 HP/s from the crossing, two cost 2, and meals enable recovery',()=>{
+  assert.deepEqual([player.hp,player.water,player.food,player.level,player.xp],[100,100,100,1,0]);
+  advanceSurvival(600);
+  assert.equal(player.hp,100);assert.equal(player.water,0);assert(Math.abs(player.food-100/3)<1e-8);
+  advanceSurvival(2);assert.equal(player.hp,98);
+  player.food=1;advanceSurvival(10);assert.equal(player.hp,87);
+  advanceSurvival(5);assert.equal(player.hp,77);
+  replenish({water:120,food:105});assert.equal(player.food,100);assert.equal(player.water,100);
+  advanceSurvival(4);assert.equal(player.hp,78);
+  player.hp=50;player.water=1;player.food=1;
+  for(let i=0;i<1200;i++)advanceSurvival(.01);
+  assert(Math.abs(player.hp-41)<1e-7);
+  assert(storeGame());restoreGame();assert(Math.abs(player.hp-41)<1e-7);
+  assert.equal(player.water,0);assert.equal(player.food,0);
+});
+
+testGame('Survival: exhaustion returns home once, retaining inventory and advancement, even in flight',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
+  assert.equal(beginPilot(),'');free=false;
+  awardXP(47);const inv=inventory.slice();
+  Object.assign(player,{water:0,food:60,hp:1});
+  assert(advanceSurvival(1));assert(!vessel.flying&&!player.fly);
+  assert.deepEqual([player.hp,player.water,player.food,player.level,player.xp],[100,50,50,2,7]);
+  assert.deepEqual(inventory,inv);assert.equal(player.x,spawn.x);
+  assert(!advanceSurvival(.1));assert(player.water<50);
+});
+
+testGame('Survival: water, drinks, tea sets, berries and sushi use real stock or nearby fresh water',()=>{
+  Object.assign(player,{water:0,food:0,x:65.5,y:45,z:86.5,pitch:-.55,yaw:0});
+  assert(!drinkFromWorld());put(65,45,84,WATER);
+  assert(drinkFromWorld());assert.equal(player.water,40);
+  put(65,45,85,ROCK);assert(!drinkFromWorld());put(65,45,85,AIR);
+  setBlock(65,45,84,WATER);assert(!drinkFromWorld());
+  inventory[RAIN_JAR]=1;assert(consumeSupply(RAIN_JAR));assert(!consumeSupply(RAIN_JAR));
+  assert.equal(player.water,90);assert(!inventory[RAIN_JAR]);
+  assert(consumeSupply(age.bread));assert.equal(player.food,35);assert(mealActive('speed'));
+  inventory[BERRY]=1;assert(consumeSupply(BERRY));
+  assert.equal(player.food,47);assert.equal(player.water,98);
+  inventory[COOKIE]=1;assert(serveTea(age.teaCup,COOKIE));
+  assert.equal(player.water,100);assert.equal(player.food,72);
+  const o=foodActors.find(o=>!o.tofu);assert(beginBite(o));
+  assert(advanceBite(biteSeconds,o));assert.equal(player.food,97);
+  assert(Object.keys(dishes).every(k=>nutrition(+k)));
+  player.food=0;player.water=0;inventory[SOUP]=1;
+  assert(eatDish(SOUP));assert.equal(player.food,32);assert.equal(player.water,28);
+});
+
+testGame('Survival: creative mode freezes needs, HP, XP, and restores separate hotbars across reloads',()=>{
+  equip(WOOD);const slots=belt.slice(),active=chosen,stock=inventory.slice();
+  advanceSurvival(180);hurtPlayer(14);awardXP(6);
+  setGameMode(true);assert(toggleFlight());equip(LIGHT);assert.equal(place({adj:[63,26,86]}),'');
+  advanceSurvival(3600);hurtPlayer(999);awardXP(500);assert(!consumeSupply(age.bread));
+  assert.deepEqual([player.hp,player.water,player.food,player.xp],[86,70,80,6]);
+  assert.deepEqual(inventory,stock);
+  assert(storeGame());restoreGame();assert(free&&player.fly);assert.equal(belt[chosen],LIGHT);
+  setGameMode(false);assert(!player.fly);assert(!toggleFlight());
+  assert.deepEqual(belt,slots);assert.equal(chosen,active);assert.equal(get(63,26,86),LIGHT);
+  assert(storeGame());restoreGame();assert(!free&&!player.fly);
+  setGameMode(true);assert.equal(belt[chosen],LIGHT);
+  for(const id of itemIds.filter(i=>solid(i)&&!isTool(i)&&!wearable(i)&&!isDish(i))){
+    assert(bindSlot(id,chosen));assert.equal(place({adj:[63,46,86]}),'',materials[id][0]);
+    setBlock(63,46,86,AIR);
+  }
+  assert.deepEqual(inventory,stock);
+});
+
+testGame('Survival: old and malformed save fields are normalized and worlds never share vitals',()=>{
+  assert(storeGame());
+  const old=JSON.parse(localStorage.getItem(worldKey()));
+  delete old.gameMode;old.free=false;old.earned=true;old.player.fly=true;
+  for(const k of ['hp','water','food','level','xp'])delete old.player[k];
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  assert.deepEqual([free,player.fly,player.hp,player.water,player.food,player.level,player.xp],[false,false,100,100,100,1,0]);
+  old.free=true;Object.assign(old.player,{hp:420,food:2,water:-1,level:10001,xp:8000});
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  assert.deepEqual([free,player.fly,player.hp,player.water,player.food,player.level,player.xp],[true,true,100,0,2,9999,0]);
+  restoreGame({version:2,seed:365});
+  assert.deepEqual([player.water,player.food,player.level,free,player.fly],[100,100,1,false,false]);
+});
+
+testGame('Survival: earned levels improve two independent powers, stop at 9999 and never reward re-mining a placed block',()=>{
+  const h={x:64,y:25,z:88,id:get(64,25,88)};
+  const price=workCost(AIR,h.id);
+  assert(workCell(AIR,h));assert.equal(player.xp,price.grade);
+  assert.equal(installBlock([h.x,h.y,h.z],h.id),'');
+  assert(workCell(AIR,h));assert.equal(player.xp,price.grade);
+  assert(!workCell(AIR,h));assert.equal(player.xp,price.grade);
+  assert.equal(attackPower(1),1);awardXP(nextLevel(1)+nextLevel(2)-price.grade+7);
+  assert.equal(player.level,3);assert.equal(player.xp,7);
+  assert(attackPower(1)>1);assert(workCost(AIR,h.id).ms<price.ms);
+  player.level=9998;awardXP(90000);awardXP(3000);
+  assert.equal(player.level,9999);assert.equal(player.xp,0);assert(storeGame());
+  restoreGame();assert.equal(player.level,9999);assert.equal(player.xp,0);
+});
+
+testGame('Survival: identical power produces different times through target resistances and action attributes',()=>{
+  const pick=workCost(PICK,ROCK),shovel=workCost(SPADE,ROCK);
+  assert.equal(pick.power,40);assert.equal(pick.power,shovel.power);
+  assert.notEqual(pick.shape,shovel.shape);assert.equal(pick.resist,0);assert.equal(shovel.resist,86);
+  assert.equal(shovel.effective,5.6);assert(pick.ms<shovel.ms);
+  assert(workCost(PICK,SOIL).ms>workCost(SPADE,SOIL).ms);
+  assert(workCost(AIR,ROCK).resist>workCost(AIR,LEAF).resist);
+  assert(blockPower(PICK).power>blockPower(AIR).power);
+  assert(handAttack(age.stoneSword)>handAttack(AIR));
+  for(const id of Object.keys(workTools).map(Number)){
+    for(const m of [LOG,SOIL,ROCK,LEAF,PANE]){
+      const cost=workCost(id,m);assert(cost.effective>0&&cost.ms>0&&cost.wear>0);
+    }
+  }
+});
+
+testGame('Survival: aimed hand attacks obey cover, cooldown, wear and animal bonds',()=>{
+  foodActors.length=herd.length=0;
+  Object.assign(player,{x:65.5,y:45,z:86.5,pitch:-.55,yaw:0});
+  const a=stockAnimal(0,[65,45,84]);herd.push(a);
+  assert.equal(handTarget(aim()),a);
+  put(65,46,85,ROCK);assert(!handTarget(aim()));put(65,46,85,AIR);
+  a.bond=1;assert(!handTarget(aim()));assert(!handStrike(a));a.bond=0;
+  const hp=a.hp;assert(handStrike(a));assert.equal(a.hp,hp-1);assert(!handStrike(a));
+  tickCounters(1);inventory[PICK]=1;equip(PICK);
+  const life=toolLife(PICK);assert(handStrike(a));assert.equal(toolLife(PICK),life-1);
+  assert(a.gone);assert.equal(player.xp,hp);
+  const boar=stockAnimal(1,[65,45,84]);herd.push(boar);boar.counter=.1;
+  tickCounters(.2);assert.equal(player.hp,88);
+  inventory[LEATHER_COAT]=1;equip(LEATHER_COAT);boar.counter=.1;tickCounters(.2);
+  assert(player.hp>76&&player.hp<88);
 });
