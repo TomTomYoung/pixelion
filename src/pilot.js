@@ -1,4 +1,19 @@
 'use strict';
+// The powered circuit also locates the emitters on a custom ship. Cache
+// only the wiring. Charge and propellant can change between steps.
+function pilotCircuits(s){
+  if(s.controls)return s.controls;
+  const helms=shipDevices(HELM).filter(d=>facesAround.some(off=>{
+    const p=off.map((v,i)=>v+[d.x,d.y,d.z][i]);
+    return inVessel(p)&&s.room.cells.has(index(...p));
+  }));
+  const buses=s.nets.filter(r=>r.parts.some(d=>helms.includes(d))&&r.parts.some(d=>d.id===THRUSTER)
+    &&r.parts.some(d=>d.id===AIR_UNIT&&ventsInto(d,s.room)));
+  return s.controls={helms,buses};
+}
+function pilotBus(buses){
+  return buses.reduce((best,r)=>!best||storedEnergy(r.cells)>storedEnergy(best.cells)?r:best,null);
+}
 // One grid step is one transaction. Each outbound step also purchases the
 // exact reverse step, so waiting under life support cannot spend the return.
 function flightPlan(preview=false){
@@ -9,18 +24,13 @@ function flightPlan(preview=false){
   if(Math.abs(player.y-feet[1])>=.025||!(
     s.plan.cells.has(index(...shiftCell(feet,1,-1)))||
     s.plan.panels.get(gridKey(1,feet))?.pass.person===false))return {error:'船の床に立ってください'};
-  const helms=shipDevices(HELM).filter(d=>facesAround.some(off=>{
-    const p=off.map((v,i)=>v+[d.x,d.y,d.z][i]);
-    return inVessel(p)&&s.room.cells.has(index(...p));
-  }));
+  const {helms,buses}=pilotCircuits(s);
   if(!helms.length)return {error:'船室に面した操縦盤が必要です'};
   if(!shipDevices(THRUSTER).length)return {error:'星晶推進器を設置してください'};
   const ready=airSupply(s);
   if(ready.error)return ready;
-  const parts=s.nets.filter(r=>r.parts.some(d=>helms.includes(d))&&r.parts.some(d=>d.id===THRUSTER)
-    &&r.parts.some(d=>d.id===AIR_UNIT&&ventsInto(d,s.room)));
-  if(!parts.length)return {error:'電源・循環器・操縦盤・推進器の4台を同じ船内配線に接続してください'};
-  const bus=parts.sort((a,b)=>storedEnergy(b.cells)-storedEnergy(a.cells))[0];
+  const bus=pilotBus(buses);
+  if(!bus)return {error:'電源・循環器・操縦盤・推進器の4台を同じ船内配線に接続してください'};
   let cargo=0;
   for(const c of s.plan.cells.values())cargo+=(c.box?.reduce((sum,n)=>sum+n,0)||0)+freightMass(c.device);
   const mass=s.plan.cells.size+Math.ceil(cargo/8);
@@ -36,9 +46,45 @@ function flightPlan(preview=false){
   const error=vessel.oxygen<20?'空気が20%以上になるまで循環させてください':!range?'往復できる電力がありません':'';
   return {bus,cost,dryCost,range,mass,cargo,error,tanks,loaded,fuel};
 }
+// Transient motion is deliberately outside the saved vessel and route.
+// A rejected step also has a cooldown, but never produces thrust.
+let flightMotion=null;
+const pilotInterval=()=>vessel?.ascending||vessel?.returning&&inSpace(cabinCell()[1]) ? .16 : .24;
+// The pilot moves one cell per committed command. There is no continuous
+// throttle: estimate drive effort from the manoeuvre, mass and fuel used.
+function flightOutput(step,mass){
+  if(!step?.period)return {speed:0,power:.14};
+  const speed=1/step.period;
+  const thrust=step.axis===1?(step.sign>0?.62:.28):.44;
+  const load=Math.min(.14,mass/720);
+  return {speed,power:Math.min(1,thrust+.024*speed+load+(step.assisted?.14:0))};
+}
+// Use the same drive state for exhaust light and sound. A prepaid
+// reverse step works even when the ordinary battery is empty.
+function flightDrive(s=shipSystems()){
+  if(!vessel?.flying||s.error)return null;
+  const bus=pilotBus(pilotCircuits(s).buses);
+  const step=vessel.cooldown>0&&flightMotion?.v===vessel&&flightMotion.period?flightMotion:null;
+  if(!bus||!step&&(!vessel.pump||!storedEnergy(bus.cells)))return null;
+  const tanks=step?.tanks??bus.parts.filter(d=>d.id===THRUSTER);
+  return {step,tanks,...flightOutput(step,step?.mass??s.plan.cells.size)};
+}
+function onLandingSurface(){
+  const {lo,hi}=vessel,y=lo[1];
+  for(let x=lo[0];x<=hi[0];x++)for(let z=lo[2];z<=hi[2];z++){
+    if(!solid(get(x,y,z)))continue;
+    const below=get(x,y-1,z);
+    if(solid(below)||below===WATER)return true;
+    // A panel fixed to the belly travels with the ship, not the pad.
+    const face=gridKey(1,[x,y,z]);
+    if(details.panels.get(face)?.pass.person===false&&!shipSystems().plan?.panels.has(face))return true;
+  }
+  return false;
+}
 function beginPilot(){
   if(vessel?.flying)return '操縦中です';
   const {error}=flightPlan();if(error)return error;
+  flightMotion=null;
   const route=vessel.moored?vessel.route:[];
   Object.assign(vessel,{flying:true,returning:false,moored:false,ascending:false,external:true,route,cooldown:0});
   Object.assign(player,{fly:false,vy:0,grounded:true});
@@ -68,17 +114,21 @@ function resumeReturn(){
   if(s.error)return s.error;
   if(!s.nets.some(net=>[SHIP_CELL,AIR_UNIT,HELM,THRUSTER].every(id=>net.parts.some(d=>d.id===id))))
     return '船内の機器と配線を復旧してください';
+  flightMotion=null;
   Object.assign(vessel,{moored:false,flying:true,returning:true,isolated:true,ascending:false,external:true,cooldown:0});
   Object.assign(player,{fly:false,vy:0});
   return '';
 }
-function pilotStep(axis,sign){
+function pilotStep(axis,sign,period=pilotInterval()){
   if(!vessel?.flying||!axes.includes(axis)||![1,-1].includes(sign))return '操縦を開始してください';
   const r=vessel.route,code=(axis+1)*sign,reverse=r.at(-1)===-code;
   if(vessel.returning&&!reverse)return '帰航中です';
   const plan=reverse?null:flightPlan();
   if(plan?.error)return plan.error;
   if(!reverse&&r.length>=512)return '航路上限です。帰航してください';
+  // The skiff starts one block above its pad. Its original berth also
+  // counts as a landing when retracing the final descent.
+  const lift=axis===1&&sign>0&&((!r.length&&!inSpace(player.y))||onLandingSurface());
   const msg=shiftHull(vessel.lo,vessel.hi,axis,sign,true);
   if(msg)return msg;
   if(reverse)r.pop();
@@ -87,6 +137,9 @@ function pilotStep(axis,sign){
     if(plan.fuel)plan.tanks.find(d=>d.propellant>0).propellant--;
     r.push(code);
   }
+  const land=axis===1&&sign<0&&((reverse&&!r.length&&!inSpace(player.y))||onLandingSurface());
+  flightMotion={v:vessel,axis,sign,period,assisted:!!plan?.fuel,tanks:plan?.tanks,mass:plan?.mass,
+    cue:lift?'liftoff':land?'touchdown':''};
   return '';
 }
 // Voluntary, interruptible climb. This only controls the normal pilot inputs.
@@ -124,12 +177,16 @@ function jumpWorld(target){
     if(n){d.propellant-=n;left-=n;}
   }
   vessel.route.push({jump,land});vessel.ascending=false;
+  flightMotion={v:vessel,cue:'touchdown',tanks:plan.tanks,assisted:true,mass:plan.mass};
   return '';
 }
 function reverseLeg(k){
   if(!k.land.every((n,i)=>n===vessel.lo[i]))return '記録された着陸地点に戻ってください';
   const error=shiftHull(vessel.lo,vessel.hi,1,1,true,k.jump.map((n,i)=>n-k.land[i]));
-  if(!error)vessel.route.pop();
+  if(!error){
+    vessel.route.pop();
+    flightMotion={v:vessel,cue:'liftoff',assisted:true};
+  }
   return error;
 }
 // Include a margin for life support through the longest frame-limited ascent.
@@ -183,10 +240,10 @@ function steerVessel(dt,forward,right,vertical){
     if(Math.max(Math.abs(x),Math.abs(z))<.25)return '';
     axis=Math.abs(x)>Math.abs(z)?0:2;sign=Math.sign(axis===0?x:z);
   }
-  const space=inSpace(cabinCell()[1]);
-  const error=leg?reverseLeg(leg):pilotStep(axis,sign);
-  v.cooldown=error ? .5 : v.ascending||v.returning&&space ? .16 : .24;
-  if(error){v.returning=v.ascending=false;return error;}
+  const space=inSpace(cabinCell()[1]),period=pilotInterval();
+  const error=leg?reverseLeg(leg):pilotStep(axis,sign,period);
+  v.cooldown=error ? .5 : period;
+  if(error){flightMotion=null;v.returning=v.ascending=false;return error;}
   if(v.returning&&!v.route.length){endPilot();return '出発地点に帰着しました';}
   if(!space&&inSpace(cabinCell()[1])){
     v.ascending=false;

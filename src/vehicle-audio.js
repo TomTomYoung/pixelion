@@ -65,8 +65,8 @@ function cartSounds(h){
   ];
 }
 
-// There is one active helm and one cart. Keep their voices across cell
-// changes, but re-trigger the non-looping pair of blades once per stroke.
+// Keep loops across cell changes. A new stroke or landing replaces its
+// one-shot voice, even when the previous sample has not finished.
 const vehicleVoices=new Map();
 function fadeVehicle(key,v){
   const now=audioContext.currentTime;
@@ -75,15 +75,20 @@ function fadeVehicle(key,v){
   vehicleVoices.delete(key);
 }
 function stopVehicles(){
+  flightTail=null;
   for(const [key,v] of vehicleVoices)fadeVehicle(key,v);
 }
-function tickVehicles(yaw,ear,wet){
-  if(!boatMoving(sailing)&&!hauling?.delay){stopVehicles();return;}
+function tickVehicles(yaw,ear,wet,layers=[],vacuum=false){
+  if(!vacuum){
+    if(boatMoving(sailing))layers.push(...boatSounds(sailing));
+    if(hauling?.delay)layers.push(...cartSounds(hauling));
+  }
+  if(!layers.length){stopVehicles();return;}
   const active=new Set(),ctx=audioContext;
-  for(const s of [...boatSounds(sailing),...cartSounds(hauling)]){
-    const mix=spatialMix(ear,yaw,s.point,s.range,wet,s.cell??true);
+  for(const s of layers){
+    const mix=spatialMix(ear,yaw,s.point,s.range,wet,s.cell??true,s.structure);
     if(!mix.level)continue;
-    const key=s.side?s.name+s.side:s.name;
+    const key=s.key??(s.side?s.name+s.side:s.name);
     active.add(key);
     let v=vehicleVoices.get(key);
     if(v&&v.stroke!==s.stroke){fadeVehicle(key,v);v=null;}

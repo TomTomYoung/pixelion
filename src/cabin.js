@@ -2,7 +2,7 @@
 // A registered volume moves with the assembly. A room can also be inspected
 // without one. In that case stop at the scan limit rather than claim a seal.
 let vessel=null,leakTrace=null,hullRevision=0,systemCache=null;
-function resetVessel(){vessel=null;leakTrace=null;systemCache=null;}
+function resetVessel(){flightMotion=null;vessel=null;leakTrace=null;systemCache=null;}
 function registerVessel(a,b){
   if(vessel?.flying)return '操縦中です';
   const hull=inspectHull(a,b);

@@ -2,6 +2,7 @@
 // SFX share Web Audio with the score, but have their own output and mute.
 let audioContext,effectsGain;
 const effectBuffers=new Map(),worldVoices=new Set();
+const listenerVacuum=()=>inSpace(player.y)||planet?.zone(Math.floor(player.x))===1;
 const impactLevels={hit:.175,dig:.26,place:.185,foot:.085,land:.17};
 // Two resonances, noise bandwidth, ring time and proportion of pitched sound.
 const surfaceVoices={
@@ -109,16 +110,20 @@ function syncEffects(){
   if(!settings.audio||!settings.soundVolume){stopAmbience();stopCreatures();stopWorkshop();stopVehicles();}
   if(effectsGain)effectsGain.gain.setTargetAtTime(settings.audio?settings.soundVolume/100:0,audioContext.currentTime,.008);
 }
-function quietWorld(){
-  stopAmbience();stopCreatures();stopWorkshop();stopVehicles();
+function stopAirSounds(){
+  stopAmbience();stopCreatures();stopWorkshop();
   for(const source of worldVoices)source.stop();
   worldVoices.clear();
+}
+function quietWorld(){
+  stopAirSounds();stopVehicles();
   soundTravel=0;shoreWait=0;strokeWait=0;
 }
 function sfx(name,id,level=1){
   if(!settings.audio||!settings.soundVolume||!window.AudioContext||document.hidden)return;
   try{
     const ctx=effectContext();
+    if(listenerVacuum())return;
     const gain=ctx.createGain(),now=ctx.currentTime;
     gain.connect(effectsGain);
     const volume=impactLevels[name]||waterLevels[name];
@@ -144,6 +149,7 @@ function sfx(name,id,level=1){
     osc.frequency.setValueAtTime(f,now);
     osc.frequency.exponentialRampToValueAtTime(to,now+duration);
     gain.gain.setValueAtTime(amplitude,now);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+    osc.onended=()=>worldVoices.delete(osc);worldVoices.add(osc);
     osc.connect(gain);osc.start();osc.stop(now+duration);
   }catch{settings.audio=false;syncOptions();}
 }
@@ -218,12 +224,15 @@ function travelSounds(dt,travel,before,emit=sfx){
 
 // Ears stay with the avatar, including in tight spaces. Heading comes from
 // the actual rendered view, including the front camera and its FPS fallback.
-function spatialMix(ear,yaw,point,range,wet,cell=false){
+function spatialMix(ear,yaw,point,range,wet,cell=false,structure=false){
   const dx=point[0]-ear[0],dy=point[1]-ear[1],dz=point[2]-ear[2];
   const d=Math.hypot(dx,dy,dz),r=d/range;
   if(r>=1)return {level:0,pan:0,cutoff:500};
   const scale=Math.max(.8,d),sin=Math.sin(yaw),cos=Math.cos(yaw);
   const pan=.94*(dx*cos+dz*sin)/scale;
+  // Vibrations propagate through the ship, so interior walls do not
+  // shadow them. Low frequencies have a narrower stereo image.
+  if(structure)return {level:(1-r*r)**2/Math.hypot(1,d/9),pan:pan*.46,cutoff:270};
   const behind=Math.max(0,(dz*cos-dx*sin)/scale);
   // A solid machine emits from its own cell. Only an intervening block
   // or closed panel should muffle it, never the casing of the source.
@@ -252,12 +261,16 @@ function placeSound(v,mix,initial=false){
   if(v.pan)tune(v.pan.pan,mix.pan);
 }
 function tickSpatialSounds(dt,yaw){
-  if(!settings.audio||!settings.soundVolume||!effectsGain||document.hidden||
-     player.y>=SPACE_Y||planet?.zone(Math.floor(player.x))===1){
-    stopCreatures();stopWorkshop();stopVehicles();return;
+  if(!settings.audio||!settings.soundVolume||!effectsGain||document.hidden){
+    stopAirSounds();stopVehicles();
+    if(flightMotion)flightMotion.cue='';
+    return;
   }
-  const ear=eyePos(),wet=get(...ear.map(Math.floor))===WATER;
-  tickCreatureSounds(dt,yaw,ear,wet);
-  tickWorkshop(dt,yaw,ear,wet);
-  tickVehicles(yaw,ear,wet);
+  const ear=eyePos(),wet=get(...ear.map(Math.floor))===WATER,vacuum=listenerVacuum();
+  if(vacuum)stopAirSounds();
+  else{
+    tickCreatureSounds(dt,yaw,ear,wet);
+    tickWorkshop(dt,yaw,ear,wet);
+  }
+  tickVehicles(yaw,ear,wet,flightSounds(dt,ear,vacuum),vacuum);
 }

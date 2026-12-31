@@ -4,7 +4,7 @@
 function vehicleSample(ctx,name){
   const key='vehicle/'+name;
   if(!effectBuffers.has(key)){
-    const seconds=name==='canvas'?5:name==='wake'||name==='road'||name==='trail'||name==='boards'?3:1;
+    const seconds=name==='canvas'?5:['wake','road','trail','boards','slipstream','jet','hull'].includes(name)?3:1;
     effectBuffers.set(key,renderLoop(ctx,name,seconds,vehicleTimbre));
   }
   return effectBuffers.get(key);
@@ -19,6 +19,39 @@ function vehicleTimbre(name,{bed,hum,burst,knock,noise,seconds}){
     }
   }
   switch(name){
+    case 'hull':
+      // Engine mounts transmit the low fundamental and a few resonances.
+      hum(49,.129,.27);hum(98,.068,.41);hum(147,.052,.53);hum(196,.038,.24);
+      bed(1.15,25,152,7,.27);bed(.38,63,245,17,.34);
+      for(let i=0;i<seconds*11;i++)burst(Math.random()*seconds,.28,.157,67+32*noise(),false,.014);
+      break;
+    case 'jet':
+      bed(1.46,28,308,11,.27);bed(.26,334,1600,23,.17);bed(.068,1450,6900);
+      hum(75,.096,.9);hum(224,.059,.7);hum(448,.024,.53);hum(895,.011,.35);
+      for(let i=0;i<seconds*36;i++){
+        const t=Math.random()*seconds;
+        burst(t,.18,.79,295+420*Math.random(),true,.007);
+        burst(t,.094,.121,79+noise()*23,false,.002,43);
+      }break;
+    case 'slipstream':
+      bed(.87,132,680,2,.26);bed(.29,720,3900,1,.18);bed(.053,1720,6200);
+      for(let i=0;i<12;i++)burst(Math.random()*seconds,.73,.61,1510,true,.065);
+      break;
+    case 'liftoff':
+      burst(.012,.91,1.04,48,false,.018,161);
+      burst(.054,.9,.84,91,false,.048,272);
+      burst(.18,.81,.53,116,false,.073,228);
+      burst(.04,.83,2.4,214,true,.045);
+      for(const t of [.06,.102,.17,.31])burst(t,.175,.53,108+noise()*36);
+      break;
+    case 'touchdown':
+      burst(.012,.49,1.12,105,false,.003,31);burst(.016,.47,1.75,290,true,.003);
+      for(const [t,k] of [[.086,.77],[.157,.42],[.32,.24]]){
+        burst(t,.29,k,78,false,.002,42);burst(t,.127,k*.72,185);
+        burst(t,.144,k*.94,480,true);
+      }
+      burst(.12,.81,.29,65,false,.027,43);burst(.18,.62,.185,187,false,.017,78);
+      burst(.41,.21,.25,137,false,.002,91);break;
     case 'wake':
       bed(.61,45,445,2,.12);bed(.164,460,3300,3,.16);
       for(let i=0;i<19;i++)burst(Math.random()*seconds,.87,.72,870,true,.043);

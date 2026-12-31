@@ -15,13 +15,17 @@ function connectScore(){
 }
 function mixScore(){
   if(!adventuring||document.hidden||!settings.music)return;
+  // Keep the transport and the saved music setting intact across re-entry.
+  // Muting the element also covers native playback of the file: version.
+  const vacuum=listenerVacuum();
+  if(score.muted!==vacuum)score.muted=vacuum;
   const wet=get(...eyePos().map(Math.floor))===WATER;
-  const level=settings.musicVolume/100*(mode==='playing'?1:mode==='prefsPage'?.82:.42)
+  const level=vacuum?0:settings.musicVolume/100*(mode==='playing'?1:mode==='prefsPage'?.82:.42)
     *(daylight()?1:.72)*(wet?.55:1);
   const cutoff=wet?720:daylight()?18500:6700;
   if(level!==scoreLevel){
     scoreLevel=level;
-    if(scoreGain)scoreGain.gain.setTargetAtTime(level,audioContext.currentTime,.15);
+    if(scoreGain)scoreGain.gain.setTargetAtTime(level,audioContext.currentTime,vacuum?.008:.15);
     else score.volume=level;
   }
   if(scoreFilter&&cutoff!==scoreCutoff){
