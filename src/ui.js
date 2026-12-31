@@ -119,10 +119,11 @@ function updateHud(){
   const shield=wearing('shield');
   if(shield)$('wornShield').src=cubeIcon(shield);
   const status=$('kitCondition');status.replaceChildren();
-  if(!free)for(const piece of [shield,wearing('armor')]){
+  if(!free)for(const piece of [shield,wearing('armor'),...fashionSlots.map(wearing)]){
     if(!piece)continue;
     const d=equipment[piece],left=toolLife(piece),label=document.createElement('span');
-    label.textContent=wearSlots[d.slot]+' '+lifeNumbers(piece);
+    label.setAttribute('aria-label',materials[piece][0]+lifeText(piece));
+    label.innerHTML='<img alt="" src="'+cubeIcon(piece)+'"><span>'+wearSlots[d.slot]+' </span>'+left+'<span>/'+d.life+'</span>';
     label.classList.toggle('low',left<=d.life*.2);
     status.append(label);
   }
@@ -393,7 +394,8 @@ function itemInfo(id,preview=false){
   const tool=durableItems[id];
   if(!tool)return itemHelp[id]||'';
   const life=preview?tool.life:lifeNumbers(id)||tool.life;
-  return (itemHelp[id]||'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life;
+  return (itemHelp[id]||'')+(tool.speed?'　速度 ×'+tool.speed:'')+'　耐久 '+life+
+    (tool.fabric?'　修理用素材　'+materials[tool.repair][0]:'');
 }
 function workLabel(id,plan,hit){
   if(!hit||hit.panel||hit.y===BOTTOM)return plan.hint;

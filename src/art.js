@@ -617,6 +617,9 @@ function kitArt(id,set){
     if(style==='geta'){bar(4,14,2,1,ink);bar(10,14,2,1,ink);}
     if(style==='spring')for(let x=3;x<12;x+=3)bar(x,12,1,2,rim);
     for(let j=0;j<h;j+=3)bar(7,10-j,4,1,rim);
+    if(style==='braid')for(const x of [4,6,8]){bar(x,10,1,2,shine);bar(x+1,11,1,2,lo);}
+    if(style==='felt'){bar(7,5,7,3,'#ffebc5');bar(8,7,2,1,shine);}
+    if(style==='silk'){bar(3,10,6,1,'#ebafde');bar(5,9,2,2,rim);}
     if(style==='deck')bar(2,13,11,1,shine);
     if(style==='tabi'){bar(2,13,11,1,'#aa6632');bar(5,9,2,4,'#cd332c');}
     if(style==='orbit'){bar(8,2,5,6,base);bar(8,3,5,2,'#56f8f7');bar(2,12,10,1,'#56f8f7');}
@@ -627,6 +630,7 @@ function kitArt(id,set){
     for(const x of [3,9]){
       bar(x,3,4,h,base);bar(x,3,1,h,hi);bar(x,3+h,4,1,lo);
       if(style==='wide'||style==='wrap')bar(x-1,7,6,6,base);
+      if(style==='wool')for(const y of [10,12])bar(x,y,4,1,'#e4b097');
       if(style==='navy')bar(x,11,4,1,shine);
       if(style==='cargo'){bar(x,6,4,3,hi);bar(x,6,4,1,'#50eeee');}
       if(style==='festival')bar(x+2,6,1,7,'#c4add0');
@@ -644,6 +648,11 @@ function kitArt(id,set){
   if(style==='sailor'){bar(4,3,8,2,'#244677');bar(7,4,2,5,'#df3b27');bar(4,9,8,1,'#244677');}
   if(style==='happi'){for(const x of [5,9])bar(x,2,2,9,ink);bar(4,10,8,2,shine);}
   if(style==='pilot'){bar(4,5,8,2,'#3cdce7');bar(7,2,1,9,lo);bar(9,7,2,2,rim);}
+  if(style==='jacket'){
+    bar(4,3,8,2,'#e3a659');bar(8,5,1,6,ink);
+    for(const y of [5,7,9])bar(8,y,1,1,rim);
+    for(const x of [5,10])bar(x,8,2,1,lo);
+  }
   if(style==='coat'||style==='shirt')bar(7,5,1,7,lo);
   bar(4,11,8,2,ink);bar(7,11,2,2,rim);
   if(armor){bar(6,6,4,2,rim);bar(7,5,2,4,rim);bar(7,6,2,2,shine);}

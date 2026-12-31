@@ -342,6 +342,7 @@ function kitLeg(box,x,leg,foot){
   if(cut==='wrap')box(x,.536,0,.252,.29,.321,pants);
   if(cut==='short'||cut==='wrap')box(x,.285,0,.216,.16,.23,'#ffaf77');
   if(cut==='wide'||cut==='chaps'||cut==='pants')box(x*1.84,.48,0,.021,.305,.18,cut==='chaps'?'#eaa65f':'#394371');
+  if(cut==='wool')for(const y of [.302,.356])box(x,y,0,.223,.026,.235,'#e4b097');
   if(cut==='navy')for(const y of [.33,.385])box(x,y,0,.222,.023,.234,'#fff4d3');
   if(cut==='festival')for(const dx of [-.061,.048])box(x+dx,.46,0,.018,.39,.229,'#9d99c0');
   if(cut==='cargo'){
@@ -354,6 +355,12 @@ function kitLeg(box,x,leg,foot){
   const thin=style==='geta'||style==='sandal',fin=style==='fins';
   box(x,.118,-.035,.231,.155,.305,thin?'#ffb784':shoe);
   box(x,.053,-.042,.236,.072,.33,foot?shoe:'#352638');
+  if(style==='braid')for(const z of [-.125,-.075])box(x,.193,z,.216,.028,.029,'#fff1bd');
+  if(style==='felt')box(x,.208,0,.237,.068,.261,'#ffebc5');
+  if(style==='silk'){
+    box(x,.117,-.171,.201,.049,.055,'#ebafde');
+    box(x,.15,-.184,.062,.067,.047,'#ffdd7e');
+  }
   if(style==='deck')box(x,.06,-.04,.24,.053,.339,'#fff4cd');
   if(style==='tabi'){
     box(x,.069,-.04,.24,.078,.34,'#a96b36');
@@ -371,7 +378,12 @@ function dressedTorso(box,top,armor){
   box(0,.94,0,.493,.61,.309,shirt);
   box(0,1.18,0,.501,.18,.32,top?shirt:'#fff3cb');
   box(0,.654,0,.544,.155,.352,top?shirt:'#155166');
-  if(style==='sailor'){
+  if(style==='jacket'){
+    box(0,1.207,0,.509,.08,.334,'#e3a659');
+    box(.052,.963,-.162,.031,.432,.025,'#4d2922');
+    for(const y of [.84,.964,1.088])box(.052,y,-.18,.037,.037,.018,'#ffcf75');
+    for(const s of [-1,1])box(s*.154,.843,-.166,.112,.042,.022,'#502821');
+  }else if(style==='sailor'){
     box(0,1.164,0,.506,.158,.34,'#27457c');
     box(0,.871,0,.504,.045,.319,'#27457c');
     box(0,1.069,-.179,.083,.187,.031,'#dc3a2c');

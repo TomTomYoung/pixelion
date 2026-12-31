@@ -80,7 +80,6 @@ function playStones(n){
 }
 
 // The mirror stores combinations, never items or an alternate inventory.
-const fashionSlots=['top','bottom','feet'];
 const fashionSets={
   '水兵服':[age.sailor,age.navy,age.deck],
   '祭り装束':[age.happi,age.festival,age.tabi],

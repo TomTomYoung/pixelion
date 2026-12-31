@@ -51,9 +51,14 @@ function workCost(id,material,till=false){
 // The front copy is used, moved or consumed first. Storage follows the stock
 // array through a cart or ship move, not the original block coordinates.
 const wornTools=new WeakMap();
-function toolLife(id,stock=inventory){
+// A fraction of a point records travel on that particular garment, even
+// when it changes stacks. Other items still have integral condition.
+function itemCondition(id,stock=inventory){
   if(!durableItems[id]||!stock[id])return 0;
   return wornTools.get(stock)?.get(id)?.[0]??durableItems[id].life;
+}
+function toolLife(id,stock=inventory){
+  return Math.ceil(itemCondition(id,stock));
 }
 function addWorn(stock,id,values){
   if(!values.length)return;
@@ -61,10 +66,10 @@ function addWorn(stock,id,values){
   const stacks=wornTools.get(stock);
   stacks.set(id,(stacks.get(id)||[]).concat(values));
 }
-function moveWear(from,to,id,n){
+function moveWear(from,to,id,n,offset=0){
   const stacks=wornTools.get(from),list=stacks?.get(id);
   if(!list)return;
-  const moved=list.splice(0,n);
+  const moved=list.splice(offset,n);
   if(!list.length)stacks.delete(id);
   if(to)addWorn(to,id,moved);
 }
@@ -82,14 +87,18 @@ function loadWear(stock,rows,parcel=false){
     if(!Number.isInteger(id)||!durableItems[id]||seen.has(id)||!Array.isArray(list))continue;
     const count=parcel?Number(stock.parcel===id):stock[id]||0;
     seen.add(id);
-    addWorn(stock,id,list.slice(0,count).filter(v=>Number.isInteger(v)&&v>0&&v<durableItems[id].life));
+    const validNumber=equipment[id]?.fabric?Number.isFinite:Number.isInteger;
+    addWorn(stock,id,list.slice(0,count).filter(v=>validNumber(v)&&v>0&&v<durableItems[id].life));
   }
 }
 function wearHeld(id,amount){
-  if(free||!Number.isInteger(amount)||amount<=0||!durableItems[id])return false;
-  const slot=equipment[id]?.slot;
-  if((slot?wearing(slot):heldTool())!==id)return false;
-  const left=toolLife(id)-amount;
+  if(free||!Number.isFinite(amount)||amount<=0||!durableItems[id])return false;
+  const d=equipment[id];
+  if(!Number.isInteger(amount)&&!d?.fabric)return false;
+  if((d?wearing(d.slot):heldTool())!==id)return false;
+  let left=itemCondition(id)-amount;
+  // Snap round-off at a travel boundary, independent of frame subdivision.
+  if(Math.abs(left-Math.round(left))<1e-9)left=Math.round(left);
   const list=wornTools.get(inventory)?.get(id);
   if(left>0){
     if(list)list[0]=left;
@@ -100,7 +109,7 @@ function wearHeld(id,amount){
   brokenTools.set(id,(brokenTools.get(id)||0)+1);
   inventory[id]--;
   if(!inventory[id]){
-    if(slot&&slot!=='hand')takeOff(slot);
+    if(d&&d.slot!=='hand')takeOff(d.slot);
     const bound=belt.indexOf(id);
     if(bound>=0)belt[bound]=AIR;
   }
@@ -120,12 +129,21 @@ function loadBroken(rows){
 function repairQuote(id,broken=false){
   const tool=durableItems[id];
   if(free||!tool||!Number.isInteger(id))return null;
-  const left=broken?0:toolLife(id);
-  const count=broken?brokenTools.get(id):wornTools.get(inventory)?.get(id)?.length;
-  if(!count||!broken&&(!left||left>=tool.life))return null;
+  // A partly travelled first copy can still display full durability.
+  // Skip it without hiding a damaged copy retrieved from a box behind it.
+  let offset=0,left=0,count=brokenTools.get(id);
+  if(!broken){
+    const list=wornTools.get(inventory)?.get(id);
+    if(!inventory[id]||!list)return null;
+    const damaged=value=>Math.ceil(value)<tool.life;
+    offset=list.findIndex(damaged);
+    if(offset<0)return null;
+    left=Math.ceil(list[offset]);count=list.filter(damaged).length;
+  }
+  if(!count)return null;
   const parts=[tool.repair];
   if(broken)parts.push(wearable(id)?CORD:STICK);
-  return {id,broken,left,count,parts,life:tool.life,ready:parts.every(m=>inventory[m]>0)};
+  return {id,broken,left,count,offset,parts,life:tool.life,ready:parts.every(m=>inventory[m]>0)};
 }
 function repairTool(id,broken=false){
   // Recheck the actual inventory. A stale button never pays for a missing tool.
@@ -138,7 +156,7 @@ function repairTool(id,broken=false){
     inventory[id]++;
   }else{
     // A fully repaired copy rejoins the implicit stack of unused copies.
-    moveWear(inventory,null,id,1);
+    moveWear(inventory,null,id,1,quote.offset);
   }
   return true;
 }

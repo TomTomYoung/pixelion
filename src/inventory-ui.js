@@ -114,6 +114,10 @@ function matchesStockName(id){
   const d=equipment[id],tier=d?.tier;
   // Also find named variants like 鉄張りの大楯 by their material and slot.
   const compact=query.replaceAll('の','');
+  if(d?.fabric){
+    const alias={top:'トップス',bottom:'ボトムス',feet:'靴'}[d.slot];
+    if([d.fabric,materials[d.repair][0]].some(s=>(s+wearSlots[d.slot]).includes(compact)||(s+alias).includes(compact)))return true;
+  }
   if(tier!=null){
     const label=d.slot==='hand'?(d.style==='spear'?'槍':'剣'):wearSlots[d.slot];
     if((toolHeads[tier].name+label).includes(compact))return true;
@@ -152,14 +156,14 @@ function showRepairs(message){
   quotes.sort((a,b)=>Number(b.id===held)-Number(a.id===held)||Number(b.ready)-Number(a.ready));
   const n=quotes.reduce((sum,q)=>sum+q.count,0);
   $('packMessage').textContent=message||(n?'修理待ち '+n+'点　素材は所持数 / 必要数':'傷んだ道具・装備はありません。');
-  for(const {id,broken,ready,left,count,life,parts} of quotes){
+  for(const {id,broken,ready,left,count,offset,life,parts} of quotes){
     const name=materials[id][0];
     if(!matchesStockName(id))continue;
     const card=document.createElement('button');
     card.className='recipe repairCard';card.disabled=!ready;
     card.dataset.repair=id;card.dataset.broken=broken;
     const cost=parts.map(m=>materials[m][0]+' '+inventory[m]+'/1').join('　');
-    const equipped=!broken&&equipment[id]&&wearing(equipment[id].slot)===id;
+    const equipped=!broken&&!offset&&equipment[id]&&wearing(equipment[id].slot)===id;
     const condition=(equipped?'装備中　':'')+(broken?'破損':'耐久 '+left)+' → '+life;
     card.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+name+(count>1?' × '+count:'')+
       '<small class="'+(broken?'gear':'effect')+'">'+condition+'</small><small>'+cost+
@@ -172,5 +176,5 @@ function showRepairs(message){
     list.append(card);
   }
   if(!list.children.length)list.textContent=quotes.length?'該当する道具・装備がありません。':
-    '作業道具・剣・槍・楯・鎧の耐久が減ると、ここに並びます。収納箱の品は先に取り出してください。';
+    '作業道具や装備（上衣・下衣・履物を含む）の耐久が減ると、ここに並びます。収納箱の品は先に取り出してください。';
 }
