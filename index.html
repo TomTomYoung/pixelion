@@ -95,7 +95,7 @@
     <div class="scroll">
       <div id="worlds" class="page" hidden>
         <strong>ランダム生成</strong>
-        <label>生成方式　<select id="worldMode"><option value="planet">惑星・大陸（基準 v12）</option><option value="13">大局＋局所</option><option value="2">従来の群島</option><option value="1">旧群島</option></select></label>
+        <label>生成方式　<select id="worldMode"><option value="planet">惑星・大陸（基準 v12）</option><option value="14">大局＋局所・生態系 v14</option><option value="13">大局＋局所 v13</option><option value="2">従来の群島</option><option value="1">旧群島</option></select></label>
         <div id="biomeOptions" hidden>
           <label>探索の傾向<select id="pace"><option value="sparse">荒涼惑星</option><option value="medium" selected>中間</option><option value="rich">発見重視（ドパ）</option><option value="max">ドパ最大</option><option value="custom">手動調整</option></select></label>
           <label>大局の格子間隔<select id="landSpan"><option value="0">単一の基調</option><option>512</option><option>256</option><option selected>128</option><option>64</option><option>32</option></select></label>
@@ -139,6 +139,8 @@
       <div id="guide" class="page">
         <div class="guideGoal"><img id="sample" alt=""><div><b>星灯りを3つ置いて、空を飛ぼう</b>
           <p>水色の星晶石と木の幹を掘ると、星晶石と原木が手に入ります。かばんの「工作」で1個ずつ組み合わせ、星灯りを作って地面に置きましょう。</p></div></div>
+        <p class="note"><b>生態系 v14</b>　M → 大陸地図 → 表示で「樹種別の自生地」「岩塊の分布」「生息域の分布」。花・果実・蔦・低木・苔に向けて R で採集、動物は R で観察。虫取り網で虫を狙って右クリック。かばんで素材を選ぶと共通素材にも加工できます。</p>
+        <p class="note"><b>ドパ最大の初期装備</b>　7 は虫取り網、8 は釣り竿。村の花壇で虫を捕まえたり、東の深海溝で釣りを試したりできます。地図の野外手帳に捕獲と観察を記録します。</p>
         <p class="note"><b>大局＋局所</b>　「世界を選ぶ」で生成方式を切り替えます。M → 大陸地図 → 表示で村やダンジョンを探せます。自由建築なら同じ天体の入口へ直接移動できます。</p>
         <p class="note"><b>探索</b>　村人に R で話し、品物を交換できます。地下へは南の門から。魔物は視界に入ると図鑑に載り、R で追い払えます。赤い印は体当たりの予兆です。</p>
         <p class="note"><b>牧畜</b>　動物を狙い R か「世話」。猪・羊・牛は葉、狼は魚、馬・野鳥は小麦。餌を1回与えれば飼えます。3回与えても「家畜化」を選んで確定するまで猪や狼のままです。</p>
@@ -305,6 +307,8 @@
   </div>
 </section>
 <div id="fatal" hidden>3D表示を開始できませんでした。WebGL 2 が使える Chrome または Edge で、グラフィック アクセラレーションを有効にして開いてください。</div>
+<script src="src/nature-catalog.js"></script>
+<script src="src/biomes.js"></script>
 <script src="src/locations.js"></script>
 <script src="src/geology.js"></script>
 <script src="src/world.js"></script>
@@ -369,6 +373,8 @@
 <script src="src/marine.js"></script>
 <script src="src/marine-ui.js"></script>
 <script src="src/encounters.js"></script>
+<script src="src/fieldlife.js"></script>
+<script src="src/field-art.js"></script>
 <script src="src/encounter-art.js"></script>
 <script src="src/exploration-ui.js"></script>
 <script src="src/game.js"></script>

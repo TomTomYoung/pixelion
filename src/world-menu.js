@@ -1,9 +1,9 @@
 'use strict';
 const explorationPresets={sparse:[512,5],medium:[128,50],rich:[64,100],max:[32,100]};
 function worldName(w){
-  if(w?.version===13){
+  if(w?.version>=13){
     const {span,density}=terrainOptions(w);
-    return '大局 '+(span||'単一')+'・局所 '+density+'%　'+w.seed;
+    return 'v'+w.version+' 大局 '+(span||'単一')+'・局所 '+density+'%　'+w.seed;
   }
   return w?(w.version===1?'旧群島':w.version===2?'群島':'惑星 v'+w.version)+'　'+w.seed:'固定の14島';}
 function savedWorlds(){
@@ -27,6 +27,9 @@ function chooseWorld(w,quick=false){
     restoreGame(w);firstRun=!loaded;
     if(!loaded)player.pitch=-.5;
     if(quick&&!loaded){
+      // A first survey can begin without returning to the island workbench.
+      belt[6]=nature.net;belt[7]=ROD;
+      inventory[nature.net]=inventory[ROD]=1;
       // Start on the mainland so the new terrain is visible on the first frame.
       village=planet.exploration.places.find(s=>s.body===0&&s.group==='village'&&arriveAtSite(s));
     }
@@ -34,7 +37,7 @@ function chooseWorld(w,quick=false){
   }
   if(quick){
     start();
-    if(saveOK)toast('ドパ最大　'+(village?.name||'出発群島')+'　シード '+w.seed,4200);
+    if(saveOK)toast('ドパ最大　'+(village?.name||'出発群島')+'　7 虫取り網　8 釣り竿　シード '+w.seed,5200);
   }else{title();draw(0);}
 }
 $('quickExplore').onclick=()=>{
@@ -44,16 +47,16 @@ $('quickExplore').onclick=()=>{
   if(currentWorld)used.add(currentWorld.seed);
   let {seed}=randomWorld();
   while(used.has(seed))seed=(seed+1)>>>0;
-  chooseWorld({version:13,seed,span,density},true);
+  chooseWorld({version:newestWorld,seed,span,density},true);
 };
 function seedCandidate(){
   const value=$('seedBox').value.trim();
   const version=+$('worldMode').value||standardWorld,seed=Number(value);
   if(!/^\d{1,10}$/.test(value)||seed>4294967295)return null;
-  return version===13?{version,seed,span:+$('landSpan').value,density:+$('localRate').value}:{version,seed};
+  return version>=13?{version,seed,span:+$('landSpan').value,density:+$('localRate').value}:{version,seed};
 }
 function checkSeed(){
-  $('biomeOptions').hidden=$('worldMode').value!=='13';
+  $('biomeOptions').hidden=!(+$('worldMode').value>=13);
   $('rateLabel').textContent=$('localRate').value+'%';
   const w=seedCandidate(),exists=w&&savedWorlds().some(o=>worldKey(o)===worldKey(w));
   $('openSeed').disabled=!w;

@@ -682,8 +682,9 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #siteNote,#siteCounts,#visitor p{margin:0;line-height:1.65}
 #siteCounts{color:#aed6df;margin-top:6px}
 #visitor button,#siteVisit{height:auto;min-height:42px;font-size:14px}
-#beastIndex summary{cursor:pointer;padding:9px 0}
-#beastIndex p{font-size:13px;border-bottom:1px solid #ffffff24;padding:7px 0;margin:0}
+#natureIndex summary{color:#a4f0c6}
+#natureIndex summary,#beastIndex summary{cursor:pointer;padding:9px 0}
+#natureIndex p,#beastIndex p{font-size:13px;border-bottom:1px solid #ffffff24;padding:7px 0;margin:0}
 #geo label select{min-width:0;max-width:75%}
 #biomeKey:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
 #biomeKey span{padding-left:5px}

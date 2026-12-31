@@ -749,6 +749,26 @@ catchDish('urchinRice','ウニ丼','ffa529','riceSea',[[catchIds.urchin,1],[RICE
 catchDish('greenSoup','カワノリのお吸い物','689447','stew',[[catchIds.green,1],[FISH_FLAKE,1],[RAIN_JAR,1]],IRON_POT,'speed',100,3);
 // Append only. Earlier inventories and building blueprints use numeric IDs.
 const PIT_COAL=forageItem('pitCoal','石炭','292634','大局＋局所の炭鉱の黒い鉱層。炉や蒸気機関で1個240秒','speckle');
+// Never insert IDs in the older catalogues. Save data and blueprints store these numbers.
+const nature=(typeof natureCatalog==='function'?natureCatalog:require('./nature-catalog.js'))({
+  register,groups:byCategory,wildSources,STICK,CORD,SAWMILL,processing
+});
+categories.push(...nature.titles);
+const isTrunk=id=>id===LOG||!!nature.timber[id];
+const isPlank=id=>id===WOOD||!!nature.lumber[id];
+const woodType=id=>nature.timber[id]||nature.lumber[id];
+const treeIds=nature.species.map(t=>t.log),boardIds=nature.species.map(t=>t.board);
+const rockIds=nature.rocks.map(t=>t.id);
+const hardGrade=id=>woodType(id)?.hard||nature.stone[id]?.hard||1;
+const deepFish={angler:['チョウチンアンコウ','#6d639f','trench'],oarfish:['リュウグウノツカイ','#bbd7eb','trench']};
+habitatNames.trench='海溝';
+for(const [kind,[name,color]] of Object.entries(deepFish)){
+  const id=register('water_'+kind,name,color.slice(1),'shoal',null,0,null,'東の海溝で釣る');
+  byCategory['魚介・海藻'].push(id);wildSources[id]=ageHelp[id];catchIds[kind]=id;catchKinds[id]=kind;
+  fauna[kind]=deepFish[kind];schoolFish.push(kind);
+}
+catchDish('anglerStew','深海魚の味噌鍋','bf864d','stew',[[catchIds.angler,1],[MISO_PASTE,1],[BROTH_BASE,1]],IRON_POT,'swim',160);
+catchDish('ribbonRice','銀帯魚の海苔巻き','a8c4c2','riceSea',[[catchIds.oarfish,1],[NORI_SHEET,1],[RICE,1]],PAN,'glow',120);
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -780,7 +800,7 @@ const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FA
 const collectible = id => processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ICE_GLASS && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
-const lightSource = id => id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
+const lightSource = id => id===nature.leaves[11]||id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
@@ -909,14 +929,14 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const standardWorld=12,newestWorld=13;
+const standardWorld=12,newestWorld=14;
 function terrainOptions(w){
   return {span:w.span??128,density:w.density??50};
 }
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
     Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295&&
-    (w.version===13?
+    (w.version>=13?
       (w.span===undefined||[0,32,64,128,256,512].includes(w.span))&&
       (w.density===undefined||Number.isInteger(w.density)&&w.density>=0&&w.density<=100):
       w.span===undefined&&w.density===undefined);
@@ -1460,11 +1480,12 @@ function generate(world=null) {
     buildOcean();surveyFields();
     if(world?.version>=3){
       const create=typeof makeGeology==='function'?makeGeology:require('./geology.js');
-      const ids={ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,LOG,LEAF,GOLD,BLOOM,COPPER_ORE,IRON_ORE,GOLD_ORE,
+      const ids={nature,ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,LOG,LEAF,GOLD,BLOOM,COPPER_ORE,IRON_ORE,GOLD_ORE,
         WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT,MOSS,DARK,CYAN,AZURE,MARBLE,STAINED,SAKURA,BOOKS,CHEST,BLUE_LAMP,
         LANTERN,ROAD,CLAY,CELADON,STARRY,PIT_COAL,BONE,HIVE,EGG,FEATHER,ROPE,COMPASS,SILK,HONEY,FLINT};
       const build=world.version>=13?(typeof planExploration==='function'?planExploration:require('./locations.js')):null;
-      planet=create(world.seed,world.version,ids,terrainOptions(world),build);
+      const woods=world.version>=14?(typeof createBiomes==='function'?createBiomes:require('./biomes.js')):null;
+      planet=create(world.seed,world.version,ids,terrainOptions(world),build,woods);
       for(const {x,z,capacity} of planet.wells){
         const key=fieldKey(x,z),y=planet.profile(x,z).h+1;
         oilFields.set(key,{key,x,y,z,capacity,left:capacity});
@@ -1479,4 +1500,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

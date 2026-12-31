@@ -58,7 +58,37 @@ function visitSite(s){
   if(arriveAtSite(s))start();
   else toast('入口がふさがっています');
 }
+// Creative surveys use a free camera position with a clear sightline to the
+// chosen specimen. Do not put the player inside a crown or above cave roofs.
+function surveyView(s){
+  const cave=s.habitat==='地底',wet=s.habitat==='海溝',tree=!!s.sample.log;
+  const size=cave?3:tree?s.sample.h:4;
+  const ty=s.y+(cave?2.4:tree?size*.57:2.3);
+  const r=cave?6:wet?7:Math.max(9,Math.round(size*.98));
+  const choices=[r,r-2,r+2];
+  let best=null;
+  for(const d of choices)for(let n=0;n<12;n++){
+    const yaw=n*TAU/12,x=s.x+.5-Math.sin(yaw)*d,z=s.z+.5+Math.cos(yaw)*d;
+    if(!planet.contains(Math.floor(x),Math.floor(z)))continue;
+    for(const lift of (cave?[.55,1.5]:[0,3,6])){
+      const y=ty-1.25+lift;
+      if(collides(x,y,z)||wet&&get(Math.floor(x),Math.floor(y),Math.floor(z))!==WATER)continue;
+      const pitch=Math.atan2(ty-y-1.62,d);
+      const hit=raycast([x,y+1.62,z],look(yaw,pitch),d+.65);
+      const match=hit&&[s.sample.id,s.sample.log,s.sample.crown].some(id=>id&&id===hit.id);
+      const clearance=hit?.distance??d;
+      const score=Math.min(clearance,r)+(match?4:0)-lift*.18;
+      if(!best||score>best.score)best={x,y,z,yaw,pitch,score};
+    }
+  }
+  if(!best)return false;
+  const {x,y,z,yaw,pitch}=best;
+  seated=null;knockX=knockZ=0;
+  Object.assign(player,{x,y,z,vy:0,grounded:false,fly:!wet,yaw,pitch});
+  scoutSites();tickField(0);return true;
+}
 function arriveAtSite(s){
+  if(s.sample)return free&&surveyView(s);
   const gate=s.type==='dungeon'||s.type==='village';
   const x=s.x+.5,z=s.z+(gate?11.5:8.5);
   const high=['tree','bloom','grove','needle','arch','spire','ice','prism'].includes(s.type);
@@ -77,36 +107,64 @@ function attachSurvey(root,map,g,body,home,base,select,sites,pin,refresh){
   const plan=planet.exploration;
   if(!plan)return;
   const e=expedition,all=plan.places.filter(s=>s.body===body);
+  const wild=planet.wild,places=all.length;
+  if(wild){
+    const nearest=new Map();
+    for(const a of wild.anchors){
+      if(a.body!==body)continue;
+      const dist=Math.hypot(a.x-player.x,a.z-player.z);
+      if(nearest.has(a.type)&&nearest.get(a.type).dist<=dist)continue;
+      const group=a.kind==='tree'?'trees':'stones';
+      nearest.set(a.type,{...a,dist,group,sample:a.type,name:a.type.name+' ・ '+a.habitat});
+    }
+    all.push(...nearest.values());
+    const book=document.createElement('details');book.id='natureIndex';
+    const title=document.createElement('summary');
+    title.textContent='野外手帳　虫 '+field.seen.size+' / '+nature.bugs.length+'　動物 '+field.observed.size+' / '+wildAnimals.length;
+    book.append(title);
+    for(const [zone,[,bugs,animals]] of Object.entries(wildCommunity)){
+      const row=document.createElement('p');
+      const mark=(name,found)=>found?'✓ '+name:name;
+      row.textContent=zone+'　'+bugs.map(n=>mark(materials[nature.bugs[n]][0],field.seen.has(nature.bugs[n]))).join('、')+
+        '　｜　'+animals.map(n=>mark(wildAnimals[n].name,field.observed.has(n))).join('、');
+      book.append(row);
+    }
+    root.insertBefore(book,$('chronicle'));
+  }
   const original=sites.slice(),relief=g.getImageData(0,0,512,512);
   // Mapped from profiles only. Never populate 4096 terrain chunks to draw a map.
   const regionColors={'岩石荒野':'#8f8c85','草原':'#80a556','赤砂原':'#db794c','玄武岩原':'#434154','月砂原':'#a6a4bb',
     '砂岩台地':'#e2b277','氷原':'#b2e3f2','青氷原':'#588ec3','火山灰原':'#a38a85','溶岩原':'#643934','岩塩原':'#f4e1df'};
   const legend=document.createElement('div');
   legend.id='biomeKey';legend.hidden=true;map.after(legend);
-  let biomes;
-  function drawBiomes(){
-    if(biomes)return g.putImageData(biomes,0,0);
+  function drawBiomes(ecosystem){
+    legend.replaceChildren();
     const colors=new Map();
     for(let i=0;i<1024;i+=4)for(let z=0;z<1024;z+=4){
       const x=base+i,p=planet.profile(x,z);
-      if(!outer(x,z)||p.h<=p.water)continue;
-      const label=p.local||p.biome,color=p.local?p.color:regionColors[label];
+      if(!outer(x,z)||p.h<=p.water&&!(ecosystem&&(p.trench||p.tidal||p.h===p.water)))continue;
+      const label=ecosystem?wild.zone(p):p.local||p.biome;
+      const color=ecosystem?'#'+wild.habitats[label]:p.local?p.color:regionColors[label];
       colors.set(label,color);g.fillStyle=color;g.fillRect(i/2,z/2,2,2);
     }
     for(const [label,color] of colors){
       const tag=document.createElement('span');
       tag.style.borderLeft='10px solid '+color;tag.textContent=label;legend.append(tag);
     }
-    biomes=g.getImageData(0,0,512,512);
+
   }
   const filters=document.createElement('div');
   filters.className='surveyFilters';
   filters.innerHTML='<label>表示<select id="siteFilter"></select></label><p id="siteCounts"></p>';
   root.insertBefore(filters,map);
   const filter=$('siteFilter'),groups={geo:'地質・観測点',biomes:'大局・局所の分布',seen:'発見済み',...siteGroups};
+  if(wild){
+    if(!body){groups.habitats='生息域の分布';groups.trees='樹種別の自生地';}
+    groups.stones='岩塊の分布';
+  }
   for(const [k,title] of Object.entries(groups)){
     const count=all.filter(s=>k==='seen'?e.found.has(s.id):s.group===k).length;
-    filter.add(new Option(title+(k==='geo'||k==='biomes'?'':'　'+count),k));
+    filter.add(new Option(title+(k==='geo'||k==='biomes'||k==='habitats'?'':'　'+count),k));
   }
   const details=document.createElement('details');
   details.id='beastIndex';
@@ -128,8 +186,24 @@ function attachSurvey(root,map,g,body,home,base,select,sites,pin,refresh){
     notes.textContent='';jump.hidden=true;
     if(!s)return;
     pin(s.x,s.z);
-    if(!s.group)return;
-    notes.textContent=(e.found.has(s.id)?'発見済み':'未踏')+'　'+s.name+'　'+
+    if(!s.group){
+      if(wild&&free&&home===body&&s.visit&&!sailing&&!vessel?.flying){
+        jump.hidden=false;jump.textContent='自由建築で観測地点へ移動';
+        jump.onclick=()=>{
+          const x=s.x+.5,z=s.z+.5,y=surface(s.x,s.z,true)+5;
+          if(collides(x,y,z))return toast('観測地点がふさがっています');
+          seated=null;knockX=knockZ=0;
+          Object.assign(player,{x,y,z,vy:0,grounded:false,fly:true,yaw:0,pitch:-1.1});
+          scoutSites();tickField(0);start();
+        };
+      }
+      return;
+    }
+    jump.textContent=s.sample?'自由建築で近くへ移動':'自由建築で入口へ移動';
+    if(s.sample){
+      const id=s.sample.log||s.sample.id;
+      notes.textContent=s.sample.name+'　'+itemInfo(id)+'　生成時の位置 Y '+geologicalY(s.y);
+    }else notes.textContent=(e.found.has(s.id)?'発見済み':'未踏')+'　'+s.name+'　'+
       ({village:'南門から入って住民に話しかける',dungeon:'南側の門から地下へ',seabed:'水中を探す',landmark:'周囲を調べる'})[s.group];
     if(body===home){
       $('geoGo').onclick=()=>guideToSite(s);
@@ -147,27 +221,27 @@ function attachSurvey(root,map,g,body,home,base,select,sites,pin,refresh){
     }else{mark(null);originalClick(event);}
   };
   function display(){
-    const key=filter.value;
-    const list=key==='geo'?original:key==='biomes'?original.slice(0,1):all.filter(s=>key==='seen'?e.found.has(s.id):s.group===key);
+    const key=filter.value,distribution=key==='biomes'||key==='habitats';
+    const list=key==='geo'?original:distribution?original.slice(0,1):all.filter(s=>key==='seen'?e.found.has(s.id):s.group===key);
     if(key!=='geo'&&home===body){
       const d=s=>Math.hypot(player.x-s.x,player.z-s.z);
       list.sort((a,b)=>d(a)-d(b));
     }
     sites.splice(0,sites.length,...list);select.replaceChildren();
     g.putImageData(relief,0,0);
-    legend.hidden=key!=='biomes';
-    if(!legend.hidden)drawBiomes();
+    legend.hidden=!distribution;
+    if(distribution)drawBiomes(key==='habitats');
     sites.forEach((s,i)=>{
       const found=e.found.has(s.id);
       const tail=s.group?'　'+(body===home?Math.round(Math.hypot(s.x-player.x,s.z-player.z))+'マス':'X '+s.x+' Z '+s.z):'';
       select.add(new Option((found?'✓ ':'')+s.name+tail,i));
-      if(key==='biomes'||!s.group&&!i&&body===home)return;
+      if(distribution||!s.group&&!i&&body===home)return;
       const x=(s.x-base)/2,z=s.z/2;
       g.fillStyle='#142131';g.fillRect(x-5,z-5,10,10);
       g.fillStyle=found?'#89ffb3':'#ffca6a';g.fillRect(x-3,z-3,6,6);
     });
     refresh(g.getImageData(0,0,512,512));
-    $('siteCounts').textContent='大局 '+(plan.options.span||'単一')+' ・ 局所 '+plan.options.density+'%　探訪 '+all.filter(s=>e.found.has(s.id)).length+' / '+all.length;
+    $('siteCounts').textContent='大局 '+(plan.options.span||'単一')+' ・ 局所 '+plan.options.density+'%　探訪 '+all.filter(s=>e.found.has(s.id)).length+' / '+places;
     if(list.length)select.onchange();
     else{
       mark(null);$('geoGo').hidden=true;$('geoInfo').textContent='この分類の地点はまだありません';

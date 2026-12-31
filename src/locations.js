@@ -59,7 +59,7 @@ function planExploration({options,profile,bodies,wells,sites,rand,size,stride,id
       if(!body&&[...sites,...wells].some(s=>Math.hypot(s.x-x,s.z-z)<25))continue;
       const p=profile(x,z),wet=!body&&p.h<=-8&&p.kind==='海底';
       if(!wet&&(p.h<2||p.h>54||p.h<=p.water))continue;
-      if(p.kind==='硫黄噴気孔'||p.vent||p.river||p.cave||p.arch||p.basin)continue;
+      if(p.crater||p.tidal||p.trench||p.kind==='硫黄噴気孔'||p.vent||p.river||p.cave||p.arch||p.basin)continue;
       const around=[[-9,-9],[9,9],[-9,9],[9,-9],[0,11],[0,-11],[11,0],[-11,0]].map(([u,v])=>profile(x+u,z+v));
       if(around.some(q=>Math.abs(q.h-p.h)>5||q.river||q.cave||q.arch||q.h<=q.water&&!wet||wet&&q.h>-5))continue;
       return {x,y:p.h,z,body,wet,rank:rand(i+base,j,1241),flat:Math.max(...around.map(q=>Math.abs(q.h-p.h)))};

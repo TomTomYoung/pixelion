@@ -49,6 +49,15 @@ function motionControls(d,label,action){
 }
 function machinePanel(d,label,action){
   const p=millRecipe(d),b=bins(d),raw=materials[p.raw][0],out=materials[p.out][0];
+  if(d.id===SAWMILL){
+    label('原木の樹種　材料・完成品を空にすると変更できます');
+    const select=freightChoice(label,'原木の樹種',[LOG,...treeIds],p.raw);
+    select.disabled=machineBusy(d.key);
+    select.onchange=()=>{
+      if(!machineBusy(d.key)&&isTrunk(+select.value)){d.sawLog=+select.value;storeGame();}
+      openDrive(d);
+    };
+  }
   if(d.id===POWER_HAMMER)action('hammerMode',d.billet?'鉄板に切替':'鋼に切替',()=>{
     switchHammer(d);return '材料と回転数を確認してから始めてください。';
   },machineBusy(d.key));

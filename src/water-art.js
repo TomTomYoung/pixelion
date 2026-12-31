@@ -6,7 +6,7 @@ function waterGuide(add,note){
   const w=hit||cells[0];if(!w)return;
   const life=waterLife(w);
   if(!life.fish){note('人工水路　自然の魚群はありません。');return;}
-  const sea=['reef','sea','mouth'].includes(w.zone);
+  const sea=['reef','sea','mouth','trench'].includes(w.zone);
   add('b',(hit?'照準の水域':'近くの水域')+'　'+waterNames[w.zone]+' ・ 水深'+w.depth+'マス'+(sea?' ・ '+life.tide:''));
   note(fauna[life.fish][0]+'　魚群 '+waterCount(w)+' / 8　X '+w.x+'　Z '+w.z);
   const found=new Map();
@@ -23,6 +23,21 @@ function drawFish(g,t,kind,pos,yaw,k){
   const tall=kind==='bream'||kind==='carp',h=tall?.31:eel?.12:.205;
   atYaw(g,pos,yaw,()=>{
     const block=(x,y,z,a,b,c,col,r=0)=>g.cuboid(x*k,y*k,z*k,a*k,b*k,c*k,col,r,1);
+    if(kind==='angler'){
+      block(0,0,0,.6,.45,.39,color);block(.3,.086,0,.09,.11,.42,'#85ffed');
+      block(.3,-.074,0,.09,.097,.36,'#170e26');
+      block(.18,.31,0,.033,.24,.03,'#dbc5aa');block(.29,.42,0,.25,.03,.03,'#dbc5aa');
+      block(.42,.39,0,.119,.117,.12,'#fcff89');
+      block(-.38,0,.074*Math.sin(t*6),.21,.28,.058,'#9855bb');return;
+    }
+    if(kind==='oarfish'){
+      for(let i=0;i<13;i++){
+        const x=.68-i*.123,z=.13*Math.sin(t*4-i*.43),h=.19-i*.009;
+        block(x,0,z,.141,h,.108,color);block(x,h/2,z,.14,i?.045:.27,.05,'#fe5055');
+        if(!i)block(x-.02,.02,z,.058,.064,.12,'#143b52');
+      }
+      return;
+    }
     block(.09,0,0,.4,h,.17,color);
     block(.13,-h*.41,0,.29,.052,.167,'#ffefcf');
     block(.21,h*.16,0,.055,.058,.18,'#102d42');
@@ -93,7 +108,8 @@ function shoals(g,t,eye){
     const n=waterCount(w);
     if(!n||!life.fish||seen.has(w.key)||weatherHash(x,z,237)>.14)continue;
     const seed=weatherHash(x>>3,z>>3,838),r=depth<3?.92:1.84;
-    const cy=top+.49-Math.min(depth-1,life.fish==='tuna'?4:life.fish==='eel'?depth-1:1);
+    const band=w.zone==='trench'?Math.max(1,Math.round((top-eye[1])/15)):0;
+    const cy=top+.49-Math.min(depth-1,band?band*15+seed*5-2:life.fish==='tuna'?4:life.fish==='eel'?depth-1:1);
     if(Math.abs(eye[1]-cy)>12)continue;
     seen.add(w.key);
     for(let i=0;i<Math.ceil(n*.6);i++){
@@ -101,7 +117,7 @@ function shoals(g,t,eye){
       const u=x+.5+r*co,v=z+.5+r*sn,h=cy+.082*Math.sin(a*5+i);
       const wet=q=>waterWell(Math.floor(u-q*sn),Math.floor(h),Math.floor(v+q*co));
       if(wet(-.53)&&wet(0)&&wet(.38))drawFish(g,t+i,life.fish,[u,h,v],-a-Math.PI/2,
-        (life.fish==='tuna'?1.24:life.fish==='sardine'?.59:.79)*(1-i*.055));
+        (band?1.02:life.fish==='tuna'?1.24:life.fish==='sardine'?.59:.79)*(1-i*.055));
     }
   }
 }

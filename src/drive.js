@@ -4,8 +4,8 @@
 const axisNames=['X 東西','Y 上下','Z 南北'];
 function saveDrive(){
   return [...devices.values()].filter(d=>rotary(d.id)||d.id===PISTON)
-    .map(({key,id,axis,angle,hand,bin,billet,feed,large,disengaged,charge,release,load})=>
-      ({key,id,axis,angle,hand,bin,billet,feed,large,disengaged,charge,release,load}));
+    .map(({key,id,axis,angle,hand,bin,billet,sawLog,feed,large,disengaged,charge,release,load})=>
+      ({key,id,axis,angle,hand,bin,billet,sawLog,feed,large,disengaged,charge,release,load}));
 }
 function restoreDrive(records){
   if(!Array.isArray(records))return;
@@ -24,6 +24,7 @@ function restoreDrive(records){
     if(Number.isFinite(r.angle))d.angle=r.angle%(2*Math.PI);
     restoreScrew(d,r.feed);
     if(d.id===POWER_HAMMER)d.billet=r.billet===true;
+    if(d.id===SAWMILL&&isTrunk(r.sawLog))d.sawLog=r.sawLog;
     if(processing[d.id]&&r.bin){
       const config=millRecipe(d),{stock,ready,work,auto}=r.bin;
       const count=(n,unit)=>Number.isInteger(n)?clamp(n,0,unit*32):0;

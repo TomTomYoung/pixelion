@@ -6,7 +6,7 @@ let currentWorld=null;
 function worldKey(w=currentWorld){
   if(!w)return SAVE_KEY;
   const key=WORLD_PREFIX+w.version+'.'+w.seed;
-  if(w.version!==13)return key;
+  if(w.version<13)return key;
   const {span,density}=terrainOptions(w);
   return key+'.'+span+'.'+density;
 }
@@ -14,7 +14,7 @@ function parseWorldKey(key){
   if(key===SAVE_KEY)return null;
   if(!key?.startsWith(WORLD_PREFIX))return undefined;
   const [version,seed,span,density]=key.slice(WORLD_PREFIX.length).split('.').map(Number);
-  const w=version===13?{version,seed,span,density}:{version,seed};
+  const w=version>=13?{version,seed,span,density}:{version,seed};
   return validWorld(w)&&worldKey(w)===key?w:undefined;
 }
 function randomWorld(){return {version:standardWorld,seed:Math.floor(Math.random()*4294967296)};}
@@ -73,7 +73,7 @@ function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
       world:currentWorld,vessel:saveVessel(),berths:saveBerths(),
-      player,inventory,belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers(),exploration:saveExpedition(),limits:saveLimits()
+      player,inventory,belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers(),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
     }));
     loaded=true;saveOK=true;
     localStorage.setItem(LAST_WORLD,worldKey());
@@ -89,7 +89,7 @@ function restoreGame(world=currentWorld){
   belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);loadOutfits(null);
-  generate(world);resetExpedition();
+  generate(world);resetExpedition();loadField();
   resetDestinations();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
@@ -102,7 +102,7 @@ function restoreGame(world=currentWorld){
     setBlock(...cellAt(key),t);
   }
   if(planet&&Array.isArray(save.samples))for(const r of save.samples){
-    if(!Array.isArray(r)||!validKey(r[1])||!byCategory['地質・加工'].includes(r[0]))continue;
+    if(!Array.isArray(r)||!validKey(r[1])||!sampleMaterial(r[0]))continue;
     planet.samples.set(planet.zone(cellAt(r[1])[0])*materials.length+r[0],r[1]);
   }
   settings={...settings,...save.settings};
@@ -118,7 +118,7 @@ function restoreGame(world=currentWorld){
     if(!Number.isInteger(key)||!isBox(blockAt(key))||!Array.isArray(items))continue;
     chests.set(key,materials.map((_,id)=>collectible(id)?Math.max(0,items[id]|0):0));
   }
-  loadLimits(save.limits);loadExpedition(save.exploration);
+  loadLimits(save.limits);loadExpedition(save.exploration);loadField(save.field);
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
   belt.forEach((_,i)=>belt[i]=collectible(save.belt[i]|0)?save.belt[i]|0:GRASS);
   loadOutfits(save.outfits);
@@ -285,6 +285,7 @@ function raycast(origin,dir,range=reach,channel="edit"){
     if(solid(id)||(channel==='fishing'&&id===WATER)) return {x:pos[0],y:pos[1],z:pos[2],adj,id,distance};
   }
 }
+const sampleMaterial=id=>byCategory['地質・加工'].includes(id)||!!nature.stone[id]||!!nature.timber[id];
 function dig(hit) {
   if(!hit || hit.panel || hit.y===BOTTOM || !solid(get(hit.x,hit.y,hit.z)))return false;
   const {x,y,z}=hit;
@@ -294,7 +295,7 @@ function dig(hit) {
   const crop=crops.get(index(x,y,z));
   if(crop?.paid&&!free)inventory[crop.id]++;
   const rock=get(x,y,z),key=index(x,y,z);
-  if(planet&&!changes.has(key)&&byCategory['地質・加工'].includes(rock)){
+  if(planet&&!changes.has(key)&&sampleMaterial(rock)){
     const sample=planet.zone(x)*materials.length+rock;
     if(!planet.samples.has(sample))planet.samples.set(sample,key);
   }

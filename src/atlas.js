@@ -2,10 +2,15 @@
 // Island boundaries come from the same per-column terrain mask as the deposits.
 let lastIsland=-1,atlasSelection=0;
 const regionTitle=i=>habitats[regions[i]]?.name||(i===0?'風車の島':'浮島 '+(i+1));
+function habitatText(p){
+  if(!planet?.wild||p.body||p.h<p.water&&!p.trench&&!p.tidal)return '';
+  return ' ・ '+(p.cave&&player.y<p.h-2?'地底':planet.wild.zone(p));
+}
 function localRegion(){
   if(planet&&outer(player.x,player.z)){
     const b=planet.bodies[planet.zone(player.x)];
-    return b.name+' ・ '+(inSpace(player.y)?'宇宙空間':planet.profile(Math.floor(player.x),Math.floor(player.z)).kind);
+    const p=planet.profile(Math.floor(player.x),Math.floor(player.z));
+    return b.name+' ・ '+(inSpace(player.y)?'宇宙空間':p.kind+habitatText(p));
   }
   if(player.y<4)return depthName();
   if(inSpace(player.y))return '宇宙空間 ・ '+closestRock().name+' 周辺';
@@ -143,7 +148,7 @@ function depthHud(){
     note=(w?waterNames[w.zone]+' ・ 水深 '+w.depth+'　':'')+(touch?'浮上・潜水':'Space 浮上　C 潜水');
   }else if(planet&&outer(player.x,player.z)){
     const p=planet.profile(Math.floor(player.x),Math.floor(player.z));
-    note=p.kind+(p.biome?' ・ '+p.biome+(p.local?' ・ '+p.local:''):'　地質年表は地図から');
+    note=p.kind+habitatText(p)+(p.biome?' ・ '+p.biome+(p.local?' ・ '+p.local:''):'　地質年表は地図から');
   }else if(player.y>=-1.5||wet&&player.y>-41){
     const x=mineMouth.x-player.x,z=mineMouth.z-player.z,d=Math.hypot(x,z);
     const angle=Math.atan2(x,-z)-player.yaw;
@@ -196,7 +201,7 @@ function openGeology(selected){
     g.lineWidth=3;g.strokeStyle='#ffe379';
     g.beginPath();g.arc((x-base)/2,z/2,10,0,TAU);g.stroke();
     g.fillStyle='white';g.beginPath();g.arc((player.x-base)/2,player.z/2,5,0,TAU);g.fill();
-    $('geoInfo').textContent=(outer(x,z)?p.kind+(p.biome?' ・ '+p.biome:'')+(p.local?' ・ '+p.local:'')+' ・ 地表 Y '+geologicalY(p.h):'出発群島')+'　X '+x+'　Z '+z+(home===body?'　距離 '+Math.round(Math.hypot(x-player.x,z-player.z)):'');
+    $('geoInfo').textContent=(outer(x,z)?p.kind+(p.biome?' ・ '+p.biome:'')+(p.local?' ・ '+p.local:'')+habitatText(p)+' ・ 地表 Y '+geologicalY(p.h):'出発群島')+'　X '+x+'　Z '+z+(home===body?'　距離 '+Math.round(Math.hypot(x-player.x,z-player.z)):'');
     if(body===home&&outer(x,z)&&(inventory[SURVEYOR]||free)){
       const core=[];let prev=-1;
       for(let y=60;y>BOTTOM;y--){

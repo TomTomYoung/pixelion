@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('571 items in 33 groups, with 393 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,33);
+testGame('738 items in 38 groups, with 557 blocks, 40 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,38);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,571);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,393);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,738);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,40);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,471);
+  assert.equal(recipes.length,524);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -3632,6 +3632,10 @@ testGame('Water: real pond, reef, open ocean, an estuary and a mountain stream h
     const p=planet.profile(x,z);if(p.river)sample(x,p.water,z);
   }
   assert(zones.has('mouth')&&zones.has('run'));
+  restoreGame({version:14,seed:173,span:32,density:100});
+  const trench=planet.sites.find(s=>s.name==='東の深海溝');
+  for(let z=trench.z-60;z<trench.z+60;z++)for(let dx=-4;dx<=4;dx+=4)sample(trench.x+dx,-1,z);
+  assert(zones.has('trench'));
   assert.deepEqual(Object.keys(fauna).filter(k=>!all.has(k)),[]);
   const w=zones.get('mouth')[0];assert.equal(waterLife(w,{rain:true,light:true}).fish,'eel');
   assert.equal(waterLife(w,{date:0,hour:12,light:true}).fish,'bass');
@@ -3719,7 +3723,7 @@ testGame('Seafood: every species has a use, catches feed legacy recipes, board c
     assert.equal(inventory[id],out?0:1);if(out)assert.equal(inventory[out],n+1);
     assert.equal(get(60,45,80),FISH_BOARD);
   }
-  assert.equal(aquaticMeals.length,16);assert.equal(Object.keys(dishes).length,47);
+  assert.equal(aquaticMeals.length,18);assert.equal(Object.keys(dishes).length,49);
   for(const id of aquaticMeals){
     inventory[id]=1;assert(eatDish(id));assert.equal(inventory[id],0);
     assert.equal(mealTime,dishes[id].seconds);assert.equal(mealEffect,dishes[id].effect);
@@ -3728,7 +3732,8 @@ testGame('Seafood: every species has a use, catches feed legacy recipes, board c
   setBlock(60,45,80,SOIL);inventory[FISH_MANURE]=1;belt[chosen]=FISH_MANURE;gatherNature(h);
   assert.equal(get(60,45,80),SOIL_RICH);assert.equal(inventory[FISH_MANURE],0);
   setBlock(60,46,80,NACRE_LAMP);assert(litBlocks.has(index(60,46,80)));
-  assert(storeGame());restoreGame();assert.equal(mealEffect,'speed');assert.equal(mealTime,100);
+  const last=dishes[aquaticMeals.at(-1)];
+  assert(storeGame());restoreGame();assert.equal(mealEffect,last.effect);assert.equal(mealTime,last.seconds);
 });
 
 testGame('Camera: exact rear centering, frontal framing and view persistence at arbitrary yaw',()=>{
@@ -4117,4 +4122,159 @@ testGame('Expedition: shy beasts flee, ambushers wait, contact warns before push
   assert(knockZ>0&&e.stun>0);
   free=true;reset(1,1);tickExpedition(.03);
   assert.equal(a.wind,0);assert.equal(knockZ,0);
+});
+
+testGame('Wilds: all 50 distinct timbers and 32 outcrops exist as real blocks, stable across chunk eviction and saves',()=>{
+  const config={version:14,seed:173,span:32,density:100};
+  restoreGame(config);
+  const {anchors}=planet.wild;
+  assert.equal(new Set([...treeIds,...boardIds]).size,100);
+  assert.equal(new Set(rockIds).size,32);
+  const examples=[];
+  for(const type of [...nature.species,...nature.rocks]){
+    const s=anchors.find(a=>a.type===type);
+    assert(s,type.name);assert.equal(type.zone,s.habitat);
+    const id=type.log||type.id;
+    let found=false;
+    for(let y=s.y;y<=s.y+14;y++)if(get(s.x,y,s.z)===id){found=true;examples.push([s.x,y,s.z,id]);break;}
+    assert(found,type.name);
+    assert(solid(id)&&buildMaterials.includes(id));
+    assert(miningMaterials[type.log?AXE:PICK].includes(id));
+    if(type.log){
+      inventory[type.log]=1;
+      assert(make(recipes.find(r=>r[0]===type.board)));
+      assert.equal(inventory[type.log],0);
+      assert.equal(inventory[type.board],type.yield);
+      assert.equal(commonMaterial(type.board),WOOD);
+      assert.equal(millRecipe({id:SAWMILL,sawLog:id}).out,type.board);
+      assert.equal(woodType(type.board),type);
+    }else assert.equal(commonMaterial(id),ROCK);
+  }
+  assert(anchors.some(a=>a.habitat==='汽水林'&&a.type.form==='prop'&&a.y< -1));
+  const root=anchors.find(a=>a.type.form==='pendant');
+  assert.equal(get(root.x,root.y+1,root.z),root.type.crown);
+  for(const a of anchors.slice(0,400))get(a.x,a.y,a.z);
+  assert(planet.resident<=planet.limit);
+  for(const [x,y,z,id] of examples.reverse())assert.equal(get(x,y,z),id);
+  for(const [x,y,z,id] of [examples[0],examples.at(-1)]){
+    assert(dig({x,y,z,id}));assert.equal(inventory[id],1);
+    assert.equal(get(x,y,z),AIR);assert(convertSample(id));
+  }
+  assert(storeGame());restoreGame(config);
+  for(const [x,y,z] of [examples[0],examples.at(-1)])assert.equal(get(x,y,z),AIR);
+  assert.equal(planet.samples.size,2);
+  restoreGame({...config,density:0});
+  assert.equal(planet.wild.anchors.length,0);
+  restoreGame({...config,version:13});
+  assert(!planet.wild);assert.notEqual(worldKey(config),worldKey());
+});
+
+testGame('Wilds: hardness, endurance, sawmill output and hull loading depend on species',()=>{
+  const balsa=nature.species.find(t=>t.name==='バルサ'),ebony=nature.species.find(t=>t.name==='コクタン');
+  assert(hardGrade(balsa.log)<hardGrade(ebony.log));
+  assert(burnTime(balsa.board)<burnTime(ebony.board));
+  assert(nature.mill[balsa.log].turns<nature.mill[ebony.log].turns);
+  setBlock(62,45,84,SAWMILL);const key=index(62,45,84),saw=devices.get(key);
+  saw.sawLog=ebony.log;inventory[balsa.log]=2;assert.equal(feedMachine(saw),0);
+  inventory[ebony.log]=1;assert.equal(feedMachine(saw),1);assert(machineBusy(key));
+  assert(storeGame());restoreGame();
+  const d=devices.get(key),p=millRecipe(d);
+  assert.equal(p.raw,ebony.log);d.rpm=60;runMachine(d,p.turns);
+  assert.equal(unloadMachine(d),p.give);assert.equal(inventory[ebony.board],p.give);
+  const plan={lo:[60,45,84],cells:new Map(),edges:new Map(),panels:new Map(),points:new Map()};
+  for(const x of [60,61]){
+    for(const y of [43,44])put(x,y,84,WATER);
+    plan.cells.set(x,{pos:[x,45,84],key:index(x,45,84),id:balsa.log});
+  }
+  const light=floatTest(plan);assert(!light.error);
+  for(const c of plan.cells.values())c.id=ebony.log;
+  const dense=floatTest(plan);assert(dense.error&&dense.lift<light.lift);
+});
+
+testGame('Wilds: village flowers, observation, line of sight, net, support removal and respawn persist',()=>{
+  const world={seed:173,version:14,span:32,density:100};restoreGame(world);
+  const s=planet.exploration.places.find(s=>s.group==='village'&&!s.body);
+  Object.assign(player,{x:s.x+.5,y:s.y+1,z:s.z+11.5});tickField(.1);
+  const insect=field.patches.find(a=>a.bug&&a.key.startsWith('v'));
+  const plant=field.patches.find(a=>!a.bug&&a.key.startsWith('v'));
+  const walker=field.walkers.find(a=>a.key.startsWith('av'));
+  assert(insect&&plant&&walker);collectSample(walker);
+  const aimAt=a=>{
+    const [x,y,z]=eyePos(),dx=a.x-x,dy=a.y-y,dz=a.z-z;
+    player.yaw=Math.atan2(dx,-dz);player.pitch=Math.atan2(dy,Math.hypot(dx,dz));
+  };
+  aimAt(insect);collectSample(insect);assert.equal(inventory[insect.id],0);
+  belt[0]=nature.net;inventory[nature.net]=1;
+  const wall=[s.x+1,s.y+2,s.z+10];setBlock(...wall,ROCK);
+  assert(!specimenTarget(aim(),true));
+  setBlock(...wall,AIR);assert.equal(specimenTarget(aim(),true),insect);
+  useNewTool(nature.net,aim());assert.equal(inventory[insect.id],1);
+  useNewTool(nature.net,aim());assert.equal(inventory[insect.id],1);
+  belt[0]=WOOD;aimAt(plant);assert.equal(specimenTarget(aim()),plant);
+  collectSample(plant);assert(convertSample(plant.id));assert.equal(inventory[POLLEN],1);
+  assert(storeGame());restoreGame(world);tickField(.1);
+  assert(field.seen.has(insect.id)&&field.observed.has(walker.animal.i));
+  assert(field.rest.has(plant.key)&&field.rest.has(insect.key));
+  tickField(46);assert(!field.rest.has(insect.key)&&field.rest.has(plant.key));
+  tickField(46);assert(!field.rest.has(plant.key));
+  setBlock(Math.floor(plant.x),s.y,Math.floor(plant.z),AIR);tickField(.02);
+  assert(!field.patches.some(a=>a.key===plant.key));
+});
+
+testGame('Wilds: the volcanic crater holds water, the trench supports rod fishing and diving below 50 blocks',()=>{
+  restoreGame({seed:173,version:14,span:32,density:100});
+  const c=planet.sites.find(a=>a.name==='火山島の火口');
+  const p=planet.profile(c.x,c.z);
+  assert(p.volcanic&&p.crater&&get(c.x,p.h+1,c.z)===WATER);
+  const {x,z}=planet.sites.find(a=>a.name==='東の深海溝');
+  const w=wetColumn(x,-1,z);assert.equal(w.zone,'trench');assert(w.depth>=60);
+  Object.assign(player,{x:x+.5,y:-.8,z:z+.5,pitch:-1.4,grounded:false});assert(swimming());
+  const item=catchIds[waterLife(w).fish];belt[0]=ROD;inventory[ROD]=1;
+  assert(useNewTool(ROD,aim()).includes(materials[item][0]));assert.equal(inventory[item],2);
+  assert.equal(waterCount(w),6);
+  for(let n=0;n<550;n++)move(1/60,0,0,-1,false);
+  assert(player.y< -50&&swimming());assert(nearbyWater(eyePos()).some(a=>a.zone==='trench'));
+  const deep=player.y;move(1/60,0,0,1,false);assert(player.y>deep);
+});
+
+testGame('Wilds: outdoor, tidal and underground communities provide every plant form, bug, and animal',()=>{
+  restoreGame({version:14,seed:173,span:32,density:100});
+  const animals=new Set(),plants=new Set(),bugs=new Set(),habitats=new Map();
+  let hangingFruit=false,pendantVine=false;
+  for(const a of planet.wild.anchors){
+    if(!wildCommunity[a.habitat]||(habitats.get(a.habitat)||0)>=8)continue;
+    habitats.set(a.habitat,1+(habitats.get(a.habitat)||0));
+    Object.assign(player,{x:a.x+.5,y:a.y+1,z:a.z+.5});tickField(.03);
+    for(const q of field.patches){
+      if(q.bug)bugs.add(q.id);
+      else{
+        plants.add(q.id);
+        if(q.kind===2&&q.hanging&&q.length>1)pendantVine=true;
+        if(q.kind===1&&q.hanging)hangingFruit=true;
+        assert(commonMaterial(q.id));
+      }
+    }
+    for(const b of field.walkers){
+      assert(foodFloor(b.node));
+      assert(wildCommunity[b.zone][2].includes(b.animal.i));animals.add(b.animal.i);
+    }
+  }
+  assert.equal(animals.size,10);
+  assert.deepEqual(nature.bugs.filter(k=>!bugs.has(k)),[]);
+  assert.deepEqual(nature.flora.filter(k=>!plants.has(k)),[]);
+  assert(hangingFruit&&pendantVine);
+});
+
+testGame('Wilds: an automatic logger saves its species parcel and grows the same tall trunk back',()=>{
+  const world={version:14,seed:173,span:32,density:100};
+  restoreGame(world);
+  const s=planet.wild.anchors.find(a=>a.type.name==='スギ'&&get(a.x+1,a.y+1,a.z)===AIR);
+  const x=s.x+1,y=s.y+1,z=s.z,key=index(x,y,z);
+  setBlock(x,y,z,LOGGER);const logger=devices.get(key);
+  const t=treeTarget(logger);
+  assert(t.height>8&&t.id===s.type.log);cutTimber(logger);
+  assert.equal(logger.parcel,s.type.log);assert.equal(get(t.x,t.y,t.z),AIR);
+  assert(storeGame());restoreGame(world);
+  assert.equal(devices.get(key).parcel,s.type.log);
+  growStumps(61);assert.equal(get(t.x,t.y,t.z),s.type.log);
 });

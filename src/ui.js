@@ -160,6 +160,10 @@ function activateTarget(){
   const visitor=fieldTarget(hit);
   if(visitor)return contactVisitor(visitor);
   const pet=stockTarget(hit);if(pet)return openCare(pet);
+  const specimen=specimenTarget(hit);
+  if(specimen){
+    toast(collectSample(specimen),1700);sfx('tap');updateHud();storeGame();return;
+  }
   const bedCatch=bottomCatch();
   if(bedCatch||fishWorks(hit?.id)){
     toast(bedCatch?harvestBed(bedCatch):useFishery(devices.get(heatKey(hit))),2000);
@@ -430,6 +434,13 @@ function refreshPack(message=''){
     crafting?'素材は所持数 / 必要数。作ると手に持ちます。':'下の枠を選び、入れるアイテムを選びます。';
   const held=belt[chosen];
   $('packMessage').textContent=message||((chosen+1)+' 番　'+materials[held][0]+'　'+itemInfo(held));
+  const raw=commonMaterial(held);
+  if(raw&&inventory[held]&&!free){
+    const b=document.createElement('button');
+    b.textContent='1個を'+materials[raw][0]+'に加工';
+    b.onclick=()=>{if(convertSample(held)){refreshPack(materials[raw][0]+'を入手');updateHud();storeGame();}};
+    $('packMessage').append(' ',b);
+  }
   $('groups').replaceChildren();
   const labels=['すべて',...itemGroups.map(([name])=>name)];
   if(crafting)labels[1]='作れる';

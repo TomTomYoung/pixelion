@@ -46,8 +46,12 @@ const miningMaterials={
   [AXE]:[LOG],
   [SPADE]:[SOIL,GRASS,SAND]
 };
+miningMaterials[PICK].push(...rockIds);
+miningMaterials[CHOPPER].push(...nature.leaves);
+for(const id of [AXE,STONE_AXE,POLISHED,BRONZE_AXE])miningMaterials[id].push(...treeIds,...boardIds);
 miningMaterials[STONE_PICK]=miningMaterials[STEEL_PICK]=miningMaterials[PICK];
 const toolHint={...ageHelp,
+  [nature.net]:'飛ぶ虫を4.5マス以内で狙う',
   [SUSHI_BELL]:'寿司を呼ぶ（12マス）', [CHILLER]:'豆腐を冷やす（6マス）',
   [HAMMER]:'足場の端を狙う', [PICK]:'岩や鉱石を狙う', [AXE]:'原木を狙う',
   [SPADE]:'草地・土・砂を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'
@@ -116,6 +120,8 @@ function planTool(hit){
     if(axis>=0)extend(axis,Math.sign(start[axis]-hit.adj[axis]),id===STONE_PICK?1:id===STEEL_PICK?4:2);
   }
   if([SPADE,MALLET,CHOPPER].includes(id))for(const d of [-1,1])extend(2-forward,d,1);
+  const cost=Math.floor((hardGrade(get(...start))-1)/2);
+  if(cost)cells.length=Math.max(1,cells.length-cost);
   return result;
 }
 // Recompute on input. The last rendered preview may be stale after changing

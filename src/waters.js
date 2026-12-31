@@ -10,7 +10,7 @@ function wetColumn(x,y,z){
   while(bed>BOTTOM&&waterWell(x,bed-1,z))bed--;
   const depth=top-bed+1,artificial=changes.has(index(x,bed,z))||streams.has(index(x,bed,z));
   const river=planet&&outer(x,z)&&planet.profile(x,z).river;
-  const zone=artificial?'canal':river?(x<218?'mouth':'run'):top>=0?'pool':depth<=9?'reef':'sea';
+  const zone=artificial?'canal':planet?.wild&&top<0&&depth>=30&&planet.profile(x,z).trench?'trench':river?(x<218?'mouth':'run'):top>=0?'pool':depth<=9?'reef':'sea';
   const key=[zone,Math.floor(x/8),Math.floor(z/8)].join('/');
   return {x,y,z,top,bed,depth,zone,key};
 }
@@ -41,6 +41,7 @@ function waterLife(w,s=climateAt(w.x,w.top+1,w.z)){
       fish=night?'squid':s.rain?'bass':cold?'mackerel':j<.44||tide==='満潮'?'bream':'sardine';
       if(r<.5)floor=r<.14?'clam':r<.26?'oyster':r<.39?'shrimp':'urchin';
       else if(r<.9)weed=depth>5?'kelp':r<.65?'laver':'wakame';break;
+    case 'trench':fish=night||j<.5?'angler':'oarfish';break;
     case 'sea':
       fish=night?'squid':cold?'mackerel':j<.38?'tuna':j<.7?'mackerel':'sardine';
       if(depth<16&&r<.27)weed='kelp';break;
@@ -91,7 +92,7 @@ function loadWaters(rows){
 }
 function nearbyWater(eye){
   const [x,y,z]=eye.map(Math.floor),u=(x>>2)*4,v=(z>>2)*4;
-  if(y<-43||y>42||planet?.zone(x))return [];
+  if(y<(planet?.wild?-95:-43)||y>42||planet?.zone(x))return [];
   const stamp=[u,v,y>>3,hullRevision].join(':');
   if(wetCache?.stamp===stamp)return wetCache.cells;
   const cells=[];
