@@ -38,7 +38,7 @@ const materials = [
   ['角ランタン','#f09230'], ['石畳','#898897'], ['暖炉','#764c49'],
   ['寄せ木','#c47842'], ['焼きレンガ','#bc5241'], ['青磁タイル','#52b7a6'],
   ['格子ガラス','#6b999a'], ['星空タイル','#334589'], ['桜灯り','#ed89ae'],
-  ['鉄つるはし','#91b6ce'], ['木こり斧','#df6948'], ['シャベル','#86b5c7'],
+  ['鉄つるはし','#91b6ce'], ['木こり斧','#df6948'], ['石のシャベル','#86b5c7'],
   ['橋かけ槌','#cd7840'], ['遠めがね','#20becc'], ['島のコンパス','#f5b645'],
   ['木柵','#cc7837'], ['羽目板','#bb653d'], ['格子窓','#64dfe2'],
   ['鉄格子','#667e97'], ['伸縮門','#287d81'], ['木枠の格子窓','#b67139'],
@@ -769,6 +769,46 @@ for(const [kind,[name,color]] of Object.entries(deepFish)){
 }
 catchDish('anglerStew','深海魚の味噌鍋','bf864d','stew',[[catchIds.angler,1],[MISO_PASTE,1],[BROTH_BASE,1]],IRON_POT,'swim',160);
 catchDish('ribbonRice','銀帯魚の海苔巻き','a8c4c2','riceSea',[[catchIds.oarfish,1],[NORI_SHEET,1],[RICE,1]],PAN,'glow',120);
+// The seven existing items stay at their original IDs, with their
+// recipes intact. Append only missing heads, so saved stacks stay valid.
+const toolHeads=[
+  {key:'wood',  name:'木',  part:WOOD,  edge:1,color:'d49348'},
+  {key:'stone', name:'石',  part:ROCK,  edge:2,color:'9696a7'},
+  {key:'copper',name:'銅',  part:CU,    edge:3,color:'ee854b'},
+  {key:'bronze',name:'青銅',part:BRONZE,edge:4,color:'52b89c'},
+  {key:'iron',  name:'鉄',  part:IRON,  edge:4,color:'d1d8dd'},
+  {key:'steel', name:'鋼',  part:STEEL, edge:5,color:'75bcf0'}
+];
+// Rows follow toolHeads. Each entry specifies an existing ID (0 = new),
+// speed multiplier, maximum condition and maximum cells per use.
+const toolSets={
+  axe:{label:'斧',kind:'wood',units:2,rows:[
+    [0,1.6,32,2],[STONE_AXE,2.4,64,3],[0,3.1,108,4],
+    [BRONZE_AXE,4.5,208,6],[0,5,272,6],[0,6,420,7]]},
+  pick:{label:'つるはし',kind:'stone',units:2,rows:[
+    [0,1.5,28,1],[STONE_PICK,2.5,72,2],[0,3,108,2],
+    [0,3.6,168,3],[PICK,4,224,3],[STEEL_PICK,5.6,384,5]]},
+  spade:{label:'シャベル',kind:'earth',units:1,rows:[
+    [0,2.1,44,1],[SPADE,4,104,3],[0,4.5,144,3],
+    [0,5.1,216,3],[0,5.8,296,5],[0,6.5,448,5]]},
+  hoe:{label:'鍬',kind:'green',units:1,rows:[
+    [0,1.8,40,1],[HOE,3,88,1],[0,3.5,128,1],
+    [0,4,192,3],[0,4.8,264,3],[0,5.7,400,5]]}
+};
+const standardTools={};
+byCategory['道具']=[];
+for(const [shape,set] of Object.entries(toolSets)){
+  const action={axe:'原木・木板を上へ',pick:'岩・鉱石を奥へ',spade:'土砂を横に',hoe:'草地を耕して麻を採取　横に'}[shape];
+  set.ids=set.rows.map(([old,speed,life,range],tier)=>{
+    const head=toolHeads[tier],key=head.key+shape[0].toUpperCase()+shape.slice(1);
+    const id=old||register(key,head.name+'の'+set.label,head.color,'tool:'+shape,'道具',1,
+      [[head.part,set.units],[STICK,1]],'',head.part===BRONZE?[MOLD]:[]);
+    standardTools[id]={shape,kind:set.kind,tier,speed,life,range,edge:head.edge,repair:head.part};
+    ageHelp[id]=action+'最大'+range+'マス';
+    materials[id][1]='#'+head.color;
+    return id;
+  });
+}
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -807,7 +847,7 @@ const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
   ['建材',[WOOD,BRICK,TILE,WHITE,PANE,DARK,CYAN,IRON,COPPER,MARBLE,STAINED,SAKURA,ROAD,PARQUET,CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,FLOWER_BOX]],
   ['加工品',[REEL,GEARS,COIL,LENS,GOLD_PAPER,GLOWSTONE]],
-  ['道具',[HAMMER,SCOPE,SPADE,AXE,PICK,COMPASS,SUSHI_BELL,CHILLER]],
+  ['道具',[HAMMER,SCOPE,SPADE,AXE,PICK,COMPASS,SUSHI_BELL,CHILLER,...byCategory['道具']]],
   ['部品',[FENCE,SLIDER,BOARD,WINDOW,BARS,OAK_RAIL,STEEL_RAIL,OAK_PIN,STEEL_PIN,OAK_WINDOW,STEEL_WINDOW,SWITCH,CANVAS_FACE,WEB_FACE,BONE_FACE,MIRROR_FACE,ROPE_EDGE,BONE_EDGE,CU_EDGE,ROPE_PIN,BONE_PIN,CU_PIN]],
   ['家具・仕掛け',[...furnitureGroup,LIGHT,BOOKS,CHEST,CLOCK,SPRING,DASH,GATE,BLUE_LAMP,LANTERN,FIREPLACE,BLOSSOM_LAMP,PAPER_LAMP,STAR_LAMP]]
 ];
@@ -835,9 +875,7 @@ const itemHelp={...ageHelp,
   [STARRY]:'金の星をあしらった紺色のタイル', [BLOSSOM_LAMP]:'周囲を桜色に照らす',
   [HAMMER]:'足場の端から前に木板を最大5枚敷く',
   [SCOPE]:'遠くの景色を3倍に拡大。もう一度で解除',
-  [SPADE]:'草地・土・砂を横に最大3マス掘る',
   [AXE]:'狙った原木から上へ最大5本切る',
-  [PICK]:'岩や鉱石を奥に最大3マス掘る',
   [COMPASS]:'出発地点・西の洞窟・風車へ案内',
   [IRON_ORE]:'洞窟や地下の銀色の鉱脈。製錬炉で鉄塊にする',
   [COPPER_ORE]:'洞窟や地下の橙色の鉱脈。銅板の材料',
@@ -1501,4 +1539,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

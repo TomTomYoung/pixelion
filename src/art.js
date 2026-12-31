@@ -648,12 +648,71 @@ function kitArt(id,set){
   bar(4,11,8,2,ink);bar(7,11,2,2,rim);
   if(armor){bar(6,6,4,2,rim);bar(7,5,2,4,rim);bar(7,6,2,2,shine);}
 }
+// These four heads share a grip point for the first-person sprite and
+// the extruded third-person model. Each palette is shadow, face and bevel.
+const headArt={
+  axe:[
+    '  hhd    ',
+    ' hcccd   ',
+    ' hccccc  ',
+    '  dc*cccd',
+    '  dccccch',
+    '   dcccch',
+    '   dccch ',
+    '  dccch  ',
+    '  dhhh   '],
+  pick:[
+    ' hhhh     ',
+    'ddccchh   ',
+    '  ddccch  ',
+    '   dc*ch  ',
+    '   ddccch ',
+    '     dcch ',
+    '      dcch',
+    '       dch',
+    '       dh ',
+    '       d  '],
+  spade:[
+    '     hhh ',
+    '   hhccch',
+    '  hccccch',
+    ' hccddcch',
+    ' hcdccch ',
+    '  dccch  ',
+    '  dddh   '],
+  hoe:[
+    '   hh    ',
+    '  hcch   ',
+    '  dccch  ',
+    '   d*chh ',
+    '    dccch',
+    '      dch',
+    '      dh ',
+    '     dh  ',
+    '     h   ']
+};
+function drawToolHead(id,set){
+  const {shape,tier}=standardTools[id];
+  const colors={d:['#82401c','#505470','#993d26','#24645d','#728395','#35588b'][tier],
+    c:materials[id][1],h:['#ffd181','#cccdd5','#ffc677','#afffce','#ffffff','#bff6ff'][tier],
+    '*':tier<2?'#77401e':'#ffe08a'};
+  for(let i=1;i<12;i++){
+    const grip=i===2||i===6;
+    set(i,14-i,grip?'#8c3b23':'#be6937');
+    set(i+1,14-i,grip?'#582e25':'#743f30');
+    set(i,13-i,grip?'#df7543':'#f6b962');
+  }
+  const mask=headArt[shape],x0=shape==='pick'?5:6;
+  for(const [y,row] of mask.entries())for(let x=0;x<row.length;x++)
+    if(row[x]!==' ')set(x0+x,1+y,colors[row[x]]);
+}
 function paintTool(id,rect){
   const pixels=Array.from({length:16},()=>Array(16).fill(''));
   const set=(x,y,c)=>{if(pixels[y]&&x>=0&&x<16)pixels[y][x]=c;};
   const ink='#192436',wood='#a14a23',gold='#ffc74a',light='#fff7bd',
     metal='#7199ac',silver='#e6fbff',steel='#405377';
-  if(id===NET){
+  if(standardTools[id])drawToolHead(id,set);
+  else if(id===NET){
     for(let x=1;x<=14;x++)for(let y=2;y<=13;y++){
       if(y===2||y===13)set(x,y,y===2?'#ecc185':'#526777');
       else if(x===1||x===14||(x+y)%4===1||(x-y+16)%4===1)set(x,y,'#8ed0d7');
@@ -716,18 +775,10 @@ function paintTool(id,rect){
     }
     for(let y=1;y<=11;y++)for(let x=3;x<=14;x++){
       const a=x-y-5,b=x+y-15,w=Math.abs(b);
-      if(id===PICK){
-        const d=a+Math.floor(b*b/11);
-        if(d>=0&&d<=3&&w<=6)set(x,y,d===3?silver:d===0?steel:metal);
-        if(w<2&&a>=-1&&a<=2)set(x,y,a>0?gold:wood);
-      }
       if(id===AXE){
         if(b>=-3&&b<=4&&a>=-2&&a<=2)set(x,y,a>0?'#ff9635':'#d55527');
         if(b>=1&&b<=5&&Math.abs(a)<=b-1)set(x,y,b===5?silver:metal);
         if(a===0&&b===0)set(x,y,gold);
-      }
-      if(id===SPADE&&w<=3&&a>=-2&&a<=6-w){
-        set(x,y,w>=3||a===6-w?silver:w===0?steel:metal);
       }
       if(id===HAMMER&&a>=-2&&a<=3&&w<=5)
         set(x,y,w===5?silver:w===4?steel:a>0?'#efac4f':'#9b4621');

@@ -95,7 +95,7 @@ function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
       world:currentWorld,vessel:saveVessel(),berths:saveBerths(),
-      player,inventory,wear:saveWear(inventory),belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers().map(([key,items])=>[key,items,saveWear(items)]),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
+      player,inventory,wear:saveWear(inventory),brokenTools:[...brokenTools],belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers().map(([key,items])=>[key,items,saveWear(items)]),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
     }));
     loaded=true;saveOK=true;
     localStorage.setItem(LAST_WORLD,worldKey());
@@ -110,7 +110,7 @@ function restoreGame(world=currentWorld){
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,belt.length,...defaultBelt);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
-  dashTime=0;inventory.fill(0);wornTools.delete(inventory);loadOutfits(null);
+  dashTime=0;inventory.fill(0);wornTools.delete(inventory);brokenTools.clear();loadOutfits(null);
   generate(world);resetExpedition();loadField();
   resetDestinations();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
@@ -143,7 +143,7 @@ function restoreGame(world=currentWorld){
   }
   loadLimits(save.limits);loadExpedition(save.exploration);loadField(save.field);
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
-  loadWear(inventory,save.wear);
+  loadWear(inventory,save.wear);loadBroken(save.brokenTools);
   belt.forEach((_,i)=>{
     const item=save.belt[i]|0;
     belt[i]=collectible(item)&&!belt.slice(0,i).includes(item)?item:AIR;
