@@ -169,8 +169,8 @@ const ROPE=product('rope','ロープ','deae62','rope',2,[[CORD,3]]),
   COTTON_YARN=product('cottonYarn','綿糸','f7ebcb','rope',4,[[COTTON,1]]),
   CLOTH=product('cloth','綿布','eae8d6','cloth',2,[[COTTON_YARN,3]]),
   SILK=product('silk','絹糸','ffdfed','rope',3,[[COCOON,1]]),
-  NET=product('net','漁網','699bab','net',1,[[HEMP_YARN,2],[WEB,1]],'手に持って近くの水に使うと最大3尾。船の漁にも使える'),
-  ROD=implement('rod','釣り竿','76d6e0','rod',[[BAMBOO,1],[HOOK,1],[HEMP_YARN,1]],'水面に投げ、浮きが沈んだらもう一度使って引く。最大2尾。Lで水域を調査'),
+  NET=product('net','麻糸の漁網','699bab','net',1,[[HEMP_YARN,2],[WEB,1]]),
+  ROD=implement('rod','麻糸の釣り竿','76d6e0','rod',[[BAMBOO,1],[HOOK,1],[HEMP_YARN,1]]),
   BASKET=product('basket','竹籠','dfac6a','net',2,[[BAMBOO,1],[CORD,1]]),
   FISH_OIL=product('fishOil','魚油','daaa34','jar',2,[[FISH,1]],'', [SHELL_KNIFE]),
   HONEY=product('honey','蜂蜜','f8b730','jar',3,[[HIVE,1]]),
@@ -873,6 +873,49 @@ for(const [id,fabric,repair,life] of [
   [age.pilotJacket,'合成樹脂',RESIN,260],[age.pilotLeg,'合成樹脂',RESIN,232],
   [age.orbit,'合成ゴム',SYNTH_RUBBER,288]
 ])Object.assign(equipment[id],{fabric,repair,life});
+// Preserve the original three IDs and their recipe dependencies. The
+// other variants share the same fibre order for crafting and comparison.
+family='石油・化学';
+const SYNTH_LINE=product('synthLine','合成糸','49c7ec','rope',4,[[RESIN,1]],'合成樹脂を糸に加工。漁具と虫取り網の工作・修理に使う');
+const catchFibres=[
+  ['grass',CORD,'a3c55d'],['hemp',HEMP_YARN,'dfae60'],['cotton',COTTON_YARN,'f7eee0'],
+  ['silk',SILK,'f082bd'],['web',WEB,'b59af7'],['synth',SYNTH_LINE,'42dcf5']
+];
+const catchSets={
+  rod:{label:'釣り竿',group:'漁業・養殖',legacy:ROD,tier:1,
+    // life, cast range, capacity, earliest/latest bite, retrieval window (seconds)
+    rows:[[24,10,1,2.4,4.6,2],[56,16,2,1.8,4,2.5],[80,14,2,1.6,3.4,3.5],
+      [112,22,2,1,2.4,3],[148,19,3,1.4,3,4],[224,26,3,.9,2,3.8]],
+    stats:([life,range,limit,min,max,window])=>({life,range,limit,min,max,window}),
+    cost:part=>[[part===CORD?STICK:BAMBOO,1],[HOOK,1],[part,1]]},
+  fishNet:{label:'漁網',group:'漁業・養殖',legacy:NET,tier:1,
+    // life, reach, capacity, recovery (seconds)
+    rows:[[20,2.8,2,4],[48,3.5,3,4],[72,4,3,3],[96,5.5,4,2.5],[144,4.5,5,3.5],[208,6,6,2]],
+    stats:([life,range,limit,recovery])=>({life,range,limit,recovery}),
+    cost:part=>[[part,3]]},
+  bugNet:{label:'虫取り網',group:'林床と昆虫',legacy:nature.net,tier:0,
+    // life, reach, capture radius (blocks)
+    rows:[[32,4.5,.74],[60,5,.8],[84,4.8,.95],[120,6,.9],[156,5.5,1.2],[240,6.5,1.1]],
+    stats:([life,range,radius])=>({life,range,radius}),
+    cost:part=>[[STICK,2],[part,2]]}
+};
+const catchTools={};
+for(const [shape,set] of Object.entries(catchSets)){
+  family=set.group;
+  set.ids=catchFibres.map(([key,part,color],i)=>{
+    const name=materials[part][0]+'の'+set.label;
+    const id=i===set.tier?set.legacy:implement(key+shape[0].toUpperCase()+shape.slice(1),name,color,shape,set.cost(part));
+    materials[id][1]='#'+color;
+    const d=catchTools[id]={shape,repair:part,...set.stats(set.rows[i])};
+    const range=d.range+'マス';
+    ageHelp[id]=shape==='bugNet'?range+'　捕獲半径 '+d.radius+'マス':
+      range+'　最大'+d.limit+'尾　'+(shape==='rod'?'当たり '+d.min+'〜'+d.max+'秒　引き上げ '+d.window+'秒':'次の漁まで '+d.recovery+'秒');
+    return id;
+  });
+}
+const isFishNet=id=>catchTools[id]?.shape==='fishNet';
+const isBugNet=id=>catchTools[id]?.shape==='bugNet';
+const isRod=id=>catchTools[id]?.shape==='rod';
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -1603,4 +1646,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

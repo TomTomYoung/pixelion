@@ -10,7 +10,7 @@ const workTools={
   [MALLET]:   {shape:'hammer',kind:'stone',speed:2,edge:2,life:80,range:3,repair:ROCK}
 };
 // Share stock and repair logic without classifying equipment as digging tools.
-const durableItems={...workTools};
+const durableItems={...workTools,...catchTools};
 for(const [id,d] of Object.entries(equipment))if(d.life)durableItems[id]=d;
 const isHoe=id=>workTools[id]?.shape==='hoe';
 const workSurfaces=new Map();
@@ -92,10 +92,16 @@ function loadWear(stock,rows,parcel=false){
   }
 }
 function wearHeld(id,amount){
-  if(free||!Number.isFinite(amount)||amount<=0||!durableItems[id])return false;
+  const d=equipment[id];
+  if((d?wearing(d.slot):heldTool())!==id)return false;
+  return wearStock(id,amount);
+}
+// Shipboard fishing also uses a real net from the backpack without changing
+// the selected hotbar slot. All callers debit the same leading copy.
+function wearStock(id,amount){
+  if(free||!inventory[id]||!Number.isFinite(amount)||amount<=0||!durableItems[id])return false;
   const d=equipment[id];
   if(!Number.isInteger(amount)&&!d?.fabric)return false;
-  if((d?wearing(d.slot):heldTool())!==id)return false;
   let left=itemCondition(id)-amount;
   // Snap round-off at a travel boundary, independent of frame subdivision.
   if(Math.abs(left-Math.round(left))<1e-9)left=Math.round(left);

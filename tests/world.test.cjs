@@ -238,12 +238,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('766 items in 38 groups, with 557 blocks (including legacy nets), 59 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('782 items in 38 groups, with 558 blocks (including legacy nets), 74 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,38);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,766);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,557);assert.equal(ids.filter(isTool).length,59);
+  assert.equal(ids.length,782);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,558);assert.equal(ids.filter(isTool).length,74);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,552);
+  assert.equal(recipes.length,568);
   assert.equal(ids.filter(isArrow).length,14);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -3701,6 +3701,7 @@ testGame('Fishery: net stops on a species change, respects a floor panel and a f
   tickNature(37);assert(storeGame());restoreGame();d=devices.get(k);assert.equal(d.grow,37);
   tickNature(23);assert.equal(d.binCount,3);useFishery(d);assert.equal(inventory[catchIds.squid],8);
   belt[chosen]=catchIds.squid;useFishery(d);belt[chosen]=NET;useFishery(d);
+  assert(d.spawnId);inventory[NET]=1;useFishery(d);assert(!repairQuote(NET));
   assert.equal(inventory[catchIds.squid],8);assert.equal(freightMass(d),0);
   for(const [gear,seed,n] of [[SHELL_BED,catchIds.oyster,3],[ALGA_LINE,catchIds.kelp,4]]){
     setBlock(x,0,z,gear);d=devices.get(k);assert(addFarmInput(d,seed));tickNature(75);
@@ -4769,4 +4770,128 @@ testGame('Clothing: fractions persist by copy through mirror, chest and save. Re
   const old=JSON.parse(localStorage.getItem(worldKey()));delete old.wear;old.inventory.length=age.leatherJacket;
   localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
   assert.equal(wearing('feet'),id);assert.equal(toolLife(id),max);assert.equal(inventory[age.leatherJacket],0);
+});
+
+testGame('Catch tools: 18 recipes, matching repairs, spare copies, creative mode and old inventory IDs',()=>{
+  assert.equal(Object.keys(catchTools).length,18);
+  assert.equal(catchSets.rod.ids[1],ROD);assert.equal(catchSets.fishNet.ids[1],NET);
+  assert.equal(catchSets.bugNet.ids[0],nature.net);
+  assert.deepEqual(catchFibres.map(f=>f[1]),[CORD,HEMP_YARN,COTTON_YARN,SILK,WEB,SYNTH_LINE]);
+  assert(workOrders.get(SYNTH_LINE).materials.some(([m])=>m===RESIN));
+  for(const [shape,set] of Object.entries(catchSets)){
+    assert.equal(new Set(set.ids.map(id=>catchTools[id].life)).size,6);
+    for(const [i,id] of set.ids.entries()){
+      const {life,repair}=catchTools[id];
+      assert(isTool(id)&&durableItems[id]&&!workTools[id]);assert.equal(catchTools[id].shape,shape);
+      assert.equal(repair,catchFibres[i][1]);
+      assert(workOrders.get(id).materials.some(([m])=>m===repair));
+      inventory.fill(0);inventory[id]=2;equip(id);
+      assert.equal(toolLife(id),life);assert(!repairQuote(id));
+      free=true;catchReport(id,'');assert.equal(toolLife(id),life);free=false;
+      catchReport(id,'');assert.equal(toolLife(id),life-1);assert(!repairTool(id));
+      inventory[repair]=2;
+      assert(repairTool(id));assert(!repairTool(id));assert.equal(toolLife(id),life);
+      assert.equal(inventory[repair],1);
+      wearHeld(id,life-1);assert.match(catchReport(id,''),/予備/);
+      assert.equal(heldTool(),id);assert.equal(toolLife(id),life);assert.equal(inventory[id],1);
+      assert(!repairTool(id,true));assert.equal(inventory[repair],1);
+      wearHeld(id,life);assert(!heldTool());assert.equal(brokenTools.get(id),2);
+    }
+  }
+  assert(storeGame());restoreGame();assert.equal(brokenTools.size,18);
+  for(const id of [...brokenTools.keys()]){
+    const d=catchTools[id];inventory[d.repair]=inventory[STICK]=2;
+    assert.deepEqual(repairQuote(id,true).parts,[d.repair,STICK]);
+    assert(repairTool(id,true));assert(repairTool(id,true));assert(!repairTool(id,true));
+    assert.equal(inventory[d.repair]+inventory[STICK],0);assert.equal(inventory[id],2);
+    assert.equal(toolLife(id),d.life);
+  }
+  assert(storeGame());
+  const old=JSON.parse(localStorage.getItem(worldKey()));old.inventory.length=SYNTH_LINE;delete old.wear;
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  for(const id of [ROD,NET,nature.net])assert.equal(toolLife(id),catchTools[id].life);
+  assert(!inventory[age.synthRod]);
+});
+
+testGame('Catch tools: cast range, bite window, rod substitution, water stock and last-point award',()=>{
+  Object.assign(player,{x:64.5,y:45,z:88.5,pitch:-.05,yaw:0});
+  setBlock(64,45,76,WATER);
+  for(const id of catchSets.rod.ids)inventory[id]=1;
+  equip(age.grassRod);useRod();assert(!bobber);assert(!repairQuote(age.grassRod));
+  equip(ROD);useRod();assert(bobber);tickRod(bobber.wait+.1);assert(rodReady());
+  equip(age.synthRod);tickRod(.01);assert(!bobber);assert.equal(inventory[FISH],0);
+  assert(!repairQuote(ROD)&&!repairQuote(age.synthRod));
+  player.pitch=-.5;setBlock(64,45,86,WATER);
+  for(const id of catchSets.rod.ids){
+    const d=catchTools[id],start=inventory[FISH];
+    fishDelay=0;equip(id);useRod();assert.equal(bobber.id,id);
+    assert(bobber.wait>=d.min&&bobber.wait<=d.max);
+    tickRod(bobber.wait-.01);useRod();assert(!bobber);assert.equal(toolLife(id),d.life);
+    useRod();tickRod(bobber.wait+d.window+.01);assert(!rodReady());assert(!repairQuote(id));
+    tickRod(bobber.wait+d.window-.01);assert(rodReady());useRod();
+    assert.equal(inventory[FISH],start+d.limit);assert.equal(toolLife(id),d.life-1);
+    assert(!bobber);useRod();assert(!bobber);assert.equal(toolLife(id),d.life-1);
+  }
+  Object.assign(player,{x:8.5,y:0,z:8.5,pitch:-1.56});
+  const w=wetColumn(8,-1,8),item=catchIds[waterLife(w).fish];
+  fishDelay=0;equip(age.synthRod);useRod();assert(bobber);changeShoal(w,8);
+  tickRod(bobber.wait+.1);useRod();assert(!inventory[item]);assert.equal(toolLife(age.synthRod),223);
+  waterStocks.clear();changeShoal(w,7);wearHeld(age.synthRod,222);
+  useRod();tickRod(bobber.wait+.05);assert.match(useRod(),/破損/);
+  assert.equal(inventory[item],1);assert.equal(waterCount(w),0);
+  assert.equal(brokenTools.get(age.synthRod),1);assert(!heldTool());
+});
+
+testGame('Catch tools: net range and yield, failed casts, real shoal depletion and recovery delay',()=>{
+  Object.assign(player,{x:64.5,y:45,z:88.5,pitch:-.14,yaw:0});
+  setBlock(64,45,84,WATER);
+  inventory[age.grassFishNet]=1;equip(age.grassFishNet);useNewTool(heldTool());
+  assert(!inventory[FISH]);assert(!repairQuote(heldTool()));
+  inventory[age.synthFishNet]=1;equip(age.synthFishNet);useNewTool(heldTool());
+  assert.equal(inventory[FISH],6);assert.equal(fishDelay,2);
+  Object.assign(player,{x:8.5,y:0,z:8.5,pitch:-1.56});
+  const w=wetColumn(8,-1,8),item=catchIds[waterLife(w).fish];
+  for(const id of catchSets.fishNet.ids){
+    const d=catchTools[id],start=inventory[item];inventory[id]=1;equip(id);
+    const before=toolLife(id);
+    fishDelay=0;waterStocks.clear();useNewTool(id);
+    assert.equal(inventory[item],start+d.limit);assert.equal(waterCount(w),8-d.limit);
+    assert.equal(fishDelay,d.recovery);useNewTool(id);
+    assert.equal(toolLife(id),before-1);assert.equal(inventory[item],start+d.limit);
+    fishDelay=0;changeShoal(w,8);useNewTool(id);assert.equal(toolLife(id),before-1);
+  }
+  assert(storeGame());restoreGame();assert.equal(toolLife(age.synthFishNet),206);
+});
+
+testGame('Catch tools: insect range and radius vary, obstructions and failed captures never debit',()=>{
+  restoreGame({seed:173,version:14,span:32,density:100});
+  Object.assign(player,{x:64.5,y:45,z:88.5,pitch:0,yaw:0});
+  const [x,y,z]=eyePos(),bug={key:'sample',id:nature.bugs[0],x,y,z:z-2,bug:true};
+  field.patches=[bug];
+  for(const id of catchSets.bugNet.ids){
+    const d=catchTools[id];inventory[id]=1;equip(id);field.rest.clear();
+    bug.x=x;bug.z=z-d.range-.01;assert(!specimenTarget(null,true));
+    bug.z=z-d.range+.01;assert.equal(specimenTarget(null,true),bug);
+    bug.z=z-2;bug.x=x+d.radius+.01;useNewTool(id);assert(!repairQuote(id));
+    bug.x=x+d.radius-.01;assert.equal(specimenTarget(null,true),bug);
+    assert(!specimenTarget({distance:1},true));collectSample(bug);assert(!field.rest.size);
+    const before=inventory[bug.id];useNewTool(id);useNewTool(id);
+    assert.equal(inventory[bug.id],before+1);assert.equal(toolLife(id),d.life-1);
+  }
+});
+
+testGame('Catch tools: ship prefers held net, obeys cargo limits and can use a backpack net without rebinding',()=>{
+  Object.assign(player,{x:8.5,y:1,z:10.5,yaw:0,fly:false,grounded:true});
+  const w=wetColumn(8,-1,8),item=catchIds[waterLife(w).fish],box=index(7,1,8);
+  inventory[WOOD]=6;assert.equal(layBoat(boatPlans[0],w),'');player.z=8.5;
+  setBlock(7,1,8,CHEST);inventory[age.synthFishNet]=1;inventory[NET]=1;
+  equip(NET);assert.equal(boatNet(),NET);assert.match(boatCatch(surveyBoat()),/×3/);
+  assert.equal(toolLife(NET),47);assert.equal(toolLife(age.synthFishNet),208);
+  assert(setStockRule(box,item,0,3));assert.match(boatCatch(surveyBoat()),/上限/);
+  assert.equal(toolLife(NET),47);assert.equal(waterCount(w),5);
+  equip(age.synthFishNet);wearHeld(age.synthFishNet,207);
+  inventory[ROD]=1;equip(ROD);assert.equal(boatNet(),age.synthFishNet);
+  assert(setStockRule(box,item,0,7));assert.match(boatCatch(surveyBoat()),/×4.*破損/);
+  assert.equal(heldTool(),ROD);assert.equal(boatNet(),NET);assert.equal(waterCount(w),1);
+  assert.equal(chests.get(box)[item],7);assert.equal(brokenTools.get(age.synthFishNet),1);
 });

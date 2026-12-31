@@ -531,15 +531,16 @@ function tickFrontier(dt){
   return {message,dirty};
 }
 function useNewTool(id,h){
-  if(id===ROD||id===NET||id===nature.net){
+  const tool=catchTools[id];
+  if(tool){
     if(heldTool()!==id)return '使う道具をホットバーで選んでください';
-    if(id===ROD)return useRod();
-    if(id===NET){
-      const water=waterAim(3.5);
-      return water?catchFish(NET,water):'近くの水面に漁網を使おう';
+    if(isRod(id))return useRod();
+    if(isFishNet(id)){
+      const water=waterAim(tool.range);
+      return water?catchFish(id,water):tool.range+'マス以内の水面に網を投げよう';
     }
     const bug=specimenTarget(h,true);
-    return bug?collectSample(bug,id):'花や水辺を飛ぶ虫を、4.5マス以内から狙います';
+    return bug?collectSample(bug,id):'花や水辺を飛ぶ虫を、'+tool.range+'マス以内から狙います';
   }
   if(weapon(id))return swingWeapon(id,h);
   if(isGun(id))return fireGun(id);
@@ -558,15 +559,26 @@ function useNewTool(id,h){
   }
   return '';
 }
+// One successful haul costs one point, irrespective of its size. The
+// final catch is credited before the tool is retired from the stack.
+function catchReport(id,message){
+  if(!wearStock(id,1))return message;
+  return message+'　'+materials[id][0]+'が破損'+(inventory[id]?'（予備に交代）':'　かばん → 修理');
+}
 function catchFish(id,water){
+  const tool=catchTools[id];
+  if(tool&&(heldTool()!==id||isBugNet(id)))return '漁具を手に持ってください';
   const w=wetColumn(water.x,water.y,water.z);
   if(!w)return 'ここには地球の魚がいません';
   if(fishDelay>0)return '魚が戻るまで '+Math.ceil(fishDelay)+'秒';
-  const count=Math.min(waterCount(w),id===ROD?2:id===NET?3:1);
-  if(!count)return 'この漁場は休ませよう';
-  changeShoal(w,count);
   const item=catchIds[waterLife(w).fish]||FISH;
+  if(!waterCount(w))return 'この漁場は休ませよう';
+  const count=Math.min(waterCount(w),tool?.limit||1,free?Infinity:stockRoom(inventory,item));
+  if(!count)return '持ち物がいっぱいです';
+  changeShoal(w,count);
   if(!free)inventory[item]+=count;
   if(weapon(id))wearKit(id);
-  fishDelay=4;return materials[item][0]+(free?'を獲りました':' ＋'+count);
+  fishDelay=tool?.recovery||4;
+  const message=materials[item][0]+(free?'を獲りました':' ＋'+count);
+  return tool?catchReport(id,message):message;
 }

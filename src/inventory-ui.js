@@ -6,7 +6,7 @@ const pageSize=27;
 function changeBinding(fn,slot=chosen){
   if(!fn())return;
   chosen=slot;
-  if(bobber&&heldTool()!==ROD)bobber=null;
+  if(bobber&&heldTool()!==bobber.id)bobber=null;
   sfx('tap');
   refreshPack(storeGame()?'':'保存できませんでした');
 }
@@ -122,18 +122,19 @@ function matchesStockName(id){
     const label=d.slot==='hand'?(d.style==='spear'?'槍':'剣'):wearSlots[d.slot];
     if((toolHeads[tier].name+label).includes(compact))return true;
   }
-  return !!(standardTools[id]||d)&&name.replaceAll('の','').includes(compact);
+  return !!(standardTools[id]||catchTools[id]||d)&&name.replaceAll('の','').includes(compact);
 }
+const handToolSets={...toolSets,...catchSets};
 let toolFilter='';
 function toolCatalog(){
-  if(toolFilter)return toolSets[toolFilter].ids;
-  return [...Object.values(toolSets).flatMap(s=>s.ids),...itemIds.filter(i=>isTool(i)&&!standardTools[i])];
+  if(toolFilter)return handToolSets[toolFilter].ids;
+  return [...Object.values(handToolSets).flatMap(s=>s.ids),...itemIds.filter(i=>isTool(i)&&!standardTools[i]&&!catchTools[i])];
 }
 function showToolTypes(){
   const root=$('toolTypes');root.replaceChildren();
-  for(const shape of ['',...Object.keys(toolSets)]){
+  for(const shape of ['',...Object.keys(handToolSets)]){
     const b=document.createElement('button');
-    b.textContent=toolSets[shape]?.label||'全道具';
+    b.textContent=handToolSets[shape]?.label||'全道具';
     b.setAttribute('aria-pressed',toolFilter===shape);
     b.onclick=()=>{
       toolFilter=shape;packPage=0;refreshPack();document.querySelector('.scroll').scrollTop=0;
@@ -176,5 +177,5 @@ function showRepairs(message){
     list.append(card);
   }
   if(!list.children.length)list.textContent=quotes.length?'該当する道具・装備がありません。':
-    '作業道具や装備（上衣・下衣・履物を含む）の耐久が減ると、ここに並びます。収納箱の品は先に取り出してください。';
+    '作業道具・釣り竿・漁網・虫取り網・装備の耐久が減ると、ここに並びます。収納箱の品は先に取り出してください。';
 }

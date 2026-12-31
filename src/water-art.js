@@ -125,12 +125,12 @@ function shoals(g,t,eye){
 // A ribbon hanging from the rod to a bobber at a fixed world coordinate.
 // Its endpoints follow the hand and the local surface, not the aim cursor.
 function drawRodLine(g,t,cam){
-  if(!bobber||heldTool()!==ROD)return;
+  if(!bobber||heldTool()!==bobber.id)return;
   const hit=rodReady(),{x,y,z}=bobber,angle=player.yaw;
   const tip=[x+.5,y+1+(hit?-.19:.07)+.047*Math.sin(t*(hit?23:4)),z+.5];
   const side=[Math.cos(angle),0,Math.sin(angle)],front=look(angle,player.pitch);
   const start=eyePos().map((v,i)=>v+side[i]*.32+front[i]*.59-(i===1?(cam.showAvatar ? .2 : .14):0));
-  const tone=rgb('#f3e7bc');
+  const tone=rgb(materials[bobber.id][1]);
   function path(u){
     return tip.map((v,i)=>mix(start[i],v,u)-(i===1?u*(1-u)*(hit ? .12 : .78):0));
   }

@@ -52,12 +52,15 @@ for(const [shape,base] of [['axe',AXE],['pick',PICK],['spade',SPADE]]){
   for(const id of toolSets[shape].ids)miningMaterials[id]=miningMaterials[base];
 }
 const toolHint={...ageHelp,
-  [nature.net]:'虫を狙って網を振る', [NET]:'近くの水に網を投げる', [ROD]:'水面に投げる',
   [SUSHI_BELL]:'寿司を呼ぶ（12マス）', [CHILLER]:'豆腐を冷やす（6マス）',
   [HAMMER]:'足場の端を狙う', [PICK]:'岩や鉱石を狙う', [AXE]:'原木を狙う',
   [HOE]:'上が空いた草地を狙う', [SPADE]:'草地・土・砂・粘土を狙う', [COMPASS]:'目的地を切替', [SCOPE]:'3倍に拡大'
 };
 for(const id of toolSets.hoe.ids)toolHint[id]=toolHint[HOE];
+for(const [id,d] of Object.entries(catchTools)){
+  const action=isRod(id)?'水面に投げる':isFishNet(id)?'水面に網を投げる':'虫を狙って網を振る';
+  toolHint[id]=action+'　'+d.range+'マス'+(d.limit?'・最大'+d.limit+'尾':'');
+}
 function toolReach(cell){
   const eye=eyePos();
   // Squared distance to the nearest point on the cell, from the player's eyes.
