@@ -212,7 +212,7 @@ function freightPanel(d,label,action){
       setFuelPort(d,!d.fuelMode);
     },!!d.parcel&&!fuelTime.has(d.parcel));
     toggle.setAttribute('aria-pressed',String(!!d.fuelMode));
-    label(d.fuelMode?'残り30秒以下で薪・木炭・精製油を1個補給。初回は手動で点火。':
+    label(d.fuelMode?'残り30秒以下で薪・木炭・石炭・精製油を1個補給。初回は手動で点火。':
       d.parcel&&!fuelTime.has(d.parcel)?'荷物を回収してから切り替えてください。':'燃料を送るときだけオンにします。');
   }
   label('搬送先 ・ '+(target?.id?materials[target.id][0]:'接続なし'));

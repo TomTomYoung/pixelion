@@ -157,6 +157,8 @@ function activateTarget(){
   if(holdingJack())return selectHull();
   const hit=aim(),animal=foodTarget(hit);
   if(animal){useFood(animal);return;}
+  const visitor=fieldTarget(hit);
+  if(visitor)return contactVisitor(visitor);
   const pet=stockTarget(hit);if(pet)return openCare(pet);
   const bedCatch=bottomCatch();
   if(bedCatch||fishWorks(hit?.id)){
@@ -512,7 +514,7 @@ function showPage(next,filterItem=0){
   $('panel').classList.toggle('wide',next==='pack');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';

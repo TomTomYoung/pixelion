@@ -49,7 +49,7 @@ function absorbImpact(o){
 function meleeTargets(id){
   const d=equipment[id],eye=eyePos(),dir=look(player.yaw,player.pitch);
   const hits=[];
-  for(const a of herd){
+  for(const a of localFoesAndHerd()){
     if(a.gone||a.bond)continue;
     const point=foodCentre(a),v=point.map((x,i)=>x-eye[i]);
     const length=Math.hypot(...v),depth=v.reduce((s,x,i)=>s+x*dir[i],0);
@@ -75,7 +75,7 @@ function swingWeapon(id,h){
     const messages=hits.map(({a})=>{
       const report=hunt(a,d.damage);
       // Wounded boars warn before countering, never chase the player.
-      if(a.species===1&&!a.gone&&foodDistance(a)<2.5&&!a.counter){
+      if(!a.beast&&a.species===1&&!a.gone&&foodDistance(a)<2.5&&!a.counter){
         a.counter=.85;a.yaw=Math.atan2(player.x-a.x,player.z-a.z);
         return report+'　反撃！ 離れるか楯を向けよう';
       }

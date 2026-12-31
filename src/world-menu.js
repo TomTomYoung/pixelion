@@ -1,5 +1,11 @@
 'use strict';
-function worldName(w){return w?(w.version===1?'旧群島':w.version===2?'群島':'惑星 v'+w.version)+'　'+w.seed:'固定の14島';}
+const explorationPresets={sparse:[512,5],medium:[128,50],rich:[64,100]};
+function worldName(w){
+  if(w?.version===13){
+    const {span,density}=terrainOptions(w);
+    return '大局 '+(span||'単一')+'・局所 '+density+'%　'+w.seed;
+  }
+  return w?(w.version===1?'旧群島':w.version===2?'群島':'惑星 v'+w.version)+'　'+w.seed:'固定の14島';}
 function savedWorlds(){
   const list=[];
   try{
@@ -24,9 +30,13 @@ function chooseWorld(w){
 }
 function seedCandidate(){
   const value=$('seedBox').value.trim();
-  return /^\d{1,10}$/.test(value)&&Number(value)<=4294967295?{version:+$('worldMode').value||newestWorld,seed:Number(value)}:null;
+  const version=+$('worldMode').value||standardWorld,seed=Number(value);
+  if(!/^\d{1,10}$/.test(value)||seed>4294967295)return null;
+  return version===13?{version,seed,span:+$('landSpan').value,density:+$('localRate').value}:{version,seed};
 }
 function checkSeed(){
+  $('biomeOptions').hidden=$('worldMode').value!=='13';
+  $('rateLabel').textContent=$('localRate').value+'%';
   const w=seedCandidate(),exists=w&&savedWorlds().some(o=>worldKey(o)===worldKey(w));
   $('openSeed').disabled=!w;
   $('openSeed').textContent=exists?'保存した世界を選ぶ':'このシードで生成';
@@ -50,6 +60,14 @@ $('worldButton').onclick=()=>{
 };
 $('rollSeed').onclick=rollSeed;
 $('worldMode').onchange=checkSeed;
+$('pace').onchange=()=>{
+  const preset=explorationPresets[$('pace').value];
+  if(preset)[$('landSpan').value,$('localRate').value]=preset;
+  checkSeed();
+};
+$('localRate').oninput=$('landSpan').onchange=()=>{
+  $('pace').value='custom';checkSeed();
+};
 $('seedBox').oninput=checkSeed;
 $('seedBox').onkeydown=e=>{if(e.key==='Enter')$('openSeed').click();};
 $('openSeed').onclick=()=>{const w=seedCandidate();if(w)chooseWorld(w);};

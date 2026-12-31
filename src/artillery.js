@@ -41,7 +41,7 @@ function previewShell(d){
     if(end)break;
   }
   const name=!h?'島の外':h.panel?panelKinds[details.panels.get(h.panel).kind]:
-    h.actor?h.actor.species!==undefined?gameSpecies[h.actor.species][0]:foodTypes[h.actor.kind]||'生き物':materials[h.id][0];
+    h.actor?h.actor.beast?h.actor.beast.name:h.actor.species!==undefined?gameSpecies[h.actor.species][0]:foodTypes[h.actor.kind]||'生き物':materials[h.id][0];
   return {path,range,h,name};
 }
 function firePiece(d){

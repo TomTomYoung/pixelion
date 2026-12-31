@@ -11,7 +11,7 @@ function trackDevice(x,y,z,id){
   if(isGatherer(id))devices.get(k).paused=true;
 }
 // Store seconds of heat separately from the flame. A cold furnace can be refilled.
-const fuelSeconds=new Map(),fuelTime=new Map([[FUEL,60],[COAL,180],[REFINED,240]]);
+const fuelSeconds=new Map(),fuelTime=new Map([[FUEL,60],[COAL,180],[PIT_COAL,240],[REFINED,240]]);
 // Only a direct hit can start a building fire. Enclosed hearths never seed one.
 const crops=new Map();
 function cropUnderAim(h){return h&&!h.panel?crops.get(heatKey(h)):null;}
@@ -119,8 +119,8 @@ function heatKey(h){return index(h.x,h.y,h.z);}
 function feedFire(h,auto=false){
   const k=heatKey(h),d=devices.get(k);
   if(!d||!hearths.includes(d.id))return '';
-  const id=!auto&&fuelTime.has(belt[chosen])?belt[chosen]:inventory[FUEL]||free?FUEL:inventory[COAL]?COAL:REFINED;
-  if(!free&&!inventory[id])return '薪・木炭・精製油を用意してください';
+  const id=!auto&&fuelTime.has(belt[chosen])?belt[chosen]:inventory[FUEL]||free?FUEL:inventory[COAL]?COAL:inventory[PIT_COAL]?PIT_COAL:REFINED;
+  if(!free&&!inventory[id])return '薪・木炭・石炭・精製油を用意してください';
   const next=(fuelSeconds.get(k)||0)+fuelTime.get(id);
   if(next>600)return '燃料は最大600秒分です';
   if(!free)inventory[id]--;
@@ -138,7 +138,7 @@ function tickFuel(dt){
     if(left>0){fuelSeconds.set(k,left);continue;}
     const d=devices.get(k);
     fuelSeconds.delete(k);fireState(d,false);
-    if(Math.hypot(d.x-player.x,d.y-player.y,d.z-player.z)<12)message=materials[d.id][0]+'の燃料切れ　薪・木炭・精製油を補給';
+    if(Math.hypot(d.x-player.x,d.y-player.y,d.z-player.z)<12)message=materials[d.id][0]+'の燃料切れ　薪・木炭・石炭・精製油を補給';
   }
   return message;
 }
@@ -334,7 +334,11 @@ function tickHerd(dt){
     }
   }
 }
+function localFoesAndHerd(){
+  return planet?.exploration?herd.concat(expedition.active.filter(a=>a.beast)):herd;
+}
 function hunt(a,damage){
+  if(a.beast)return repelBeast(a,damage);
   const [name,max,,items]=gameSpecies[a.species];
   if(a.bond)return name+'は飼育中です';
   if(!damage)return name+'が振り向いた';
@@ -414,7 +418,7 @@ function launch(){
 // Continuous testing of every crossed voxel/face plus segment vs creature spheres.
 function lineTarget(p,dir,limit,animalsOnly=false){
   let result=null;
-  for(const o of animalsOnly?herd:[...foodActors,...herd]){
+  for(const o of animalsOnly?herd:[...foodActors,...localFoesAndHerd()]){
     if(o.gone)continue;
     const v=foodCentre(o).map((x,i)=>x-p[i]);
     const b=v.reduce((s,n,i)=>s+n*dir[i],0);
@@ -453,7 +457,7 @@ function hitArrow(a,h){
       message=error||(f.hinge?'蝶番を動かしました':'スイッチ　'+(f.pass.person?'人を通す':'人を止める'));
     }else message=panelKinds[f.kind]+'で止まりました';
   }else if((effect==='fire'||effect==='ice')&&hearths.includes(h.id)){
-    message=!fireState(h,effect==='fire')?'燃料切れ　薪・木炭・精製油が必要です':materials[h.id][0]+(effect==='fire'?'に点火しました':'を消火しました');
+    message=!fireState(h,effect==='fire')?'燃料切れ　薪・木炭・石炭・精製油が必要です':materials[h.id][0]+(effect==='fire'?'に点火しました':'を消火しました');
   }
   if(!o&&!h.panel&&!hearths.includes(h.id)){
     if(effect==='fire'&&flammable.has(h.id))message=kindle(h)?'着火！　4秒後に延焼します':'ここには着火できません';
@@ -538,7 +542,7 @@ function useNewTool(id,h){
     }
     if(!hearths.includes(h?.id))return '焚き火台・焼成窯・炉・蒸気機関を狙おう';
     const on=!fires.has(index(h.x,h.y,h.z));
-    if(!fireState(h,on))return '点火には薪・木炭・精製油が必要です';
+    if(!fireState(h,on))return '点火には薪・木炭・石炭・精製油が必要です';
     return materials[h.id][0]+(on?'に点火　':'を消火　')+heatLabel(h);
   }
   if(id===HOE){

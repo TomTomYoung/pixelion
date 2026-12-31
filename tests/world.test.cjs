@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','parts','camera','food','artillery','shots','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -238,10 +238,10 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('570 items in 33 groups, with 392 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
+testGame('571 items in 33 groups, with 393 blocks, 39 tools, 14 arrows and 25 parts. All recipes debit correctly',()=>{
   assert.equal(itemGroups.length,33);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,570);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,392);assert.equal(ids.filter(isTool).length,39);
+  assert.equal(ids.length,571);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,393);assert.equal(ids.filter(isTool).length,39);
   assert.deepEqual(ids,itemIds);
   assert.equal(recipes.length,471);
   assert.equal(ids.filter(isArrow).length,14);
@@ -3954,4 +3954,167 @@ testGame('Marine: all five layouts launch in all four directions; a blocked cons
     if(i===4){inventory[REFINED]=1;loadMarineOil(b);}
     assert.equal(launchBoat(i),'');sailing=null;
   }
+});
+testGame('Expedition: legacy keys and terrain, independent scale, density and saves',()=>{
+  const old={version:12,seed:173},rich={version:13,seed:173,span:64,density:100};
+  assert.equal(randomWorld().version,12);
+  assert.equal(worldKey(old),'pixelion.archipelago.12.173');
+  assert.deepEqual(parseWorldKey(worldKey(rich)),rich);
+  assert(!validWorld({...old,density:50}));
+  assert(!validWorld({...rich,span:1}));
+  assert(!validWorld({...rich,density:100.1}));
+  assert.equal(parseWorldKey(worldKey(rich)+'.4'),undefined);
+  restoreGame(old);
+  assert(!planet.exploration);
+  const heights=()=>Array.from({length:6},(_,b)=>Array.from({length:42},(_,i)=>planet.profile(1280*b+i*23,208).h));
+  function run(){
+    let last,now=0,max=0;
+    for(let x=1280;x<2304;x++){
+      const t=planet.profile(x,208).top;
+      now=t===last?now+1:1;last=t;max=Math.max(max,now);
+    }
+    return max;
+  }
+  const relief=heights(),island=get(64,25,88);
+  assert.equal(run(),706);
+  setBlock(64,25,88,BRICK);assert(storeGame());
+  restoreGame({...rich,span:0,density:0});
+  assert.equal(get(64,25,88),island);assert.deepEqual(heights(),relief);
+  assert.equal(planet.exploration.places.length,0);assert.equal(run(),1024);
+  restoreGame({...rich,span:512,density:5});
+  const sparse=planet.exploration.places;
+  assert.equal(run(),1024);assert.equal(sparse.length,70);
+  restoreGame(rich);
+  assert.deepEqual(heights(),relief);assert.equal(run(),300);
+  assert.equal(planet.exploration.places.length,1325);
+  for(const s of sparse)assert.equal(planet.exploration.byId.get(s.id)?.name,s.name);
+  for(const [span,density] of [[32,100],[64,0]])assert.notEqual(worldKey({...rich,span,density}),worldKey());
+  restoreGame(old);
+  assert.equal(get(64,25,88),BRICK);
+  assert.equal(expedition.active.length+expedition.camps.size+chests.size,0);
+});
+testGame('Expedition: sites, regional pockets, valid voxels, boundaries and all 50 live species',()=>{
+  restoreGame({version:13,seed:173,span:64,density:100});
+  const plan=planet.exploration,seen=new Set(),painted=new Set(),pockets=new Set();
+  assert.equal(new Set(bestiary.map(b=>b.name)).size,50);
+  assert.equal(plan.byId.size,plan.places.length);
+  for(const b of bestiary)assert(collectible(b.loot));
+  for(const t of plan.treasures)assert(collectible(t.item));
+  for(let b=0;b<6;b++)for(let x=0;x<1024;x+=8)for(let z=0;z<1024;z+=8){
+    const p=planet.profile(x+b*planet.stride,z);
+    if(p.local)pockets.add(p.local);
+  }
+  assert.equal(pockets.size,7);
+  for(const s of plan.places){
+    assert(s.x-s.radius>=N||s.z-s.radius>=N);
+    for(const d of [-1,1])assert(planet.contains(s.x+d*s.radius,s.z+d*s.radius));
+    if(!painted.has(s.name)){
+      painted.add(s.name);
+      for(let x=(s.x-s.radius)&~15;x<=s.x+s.radius;x+=16)
+        for(let z=(s.z-s.radius)&~15;z<=s.z+s.radius;z+=16)
+          plan.paint(x,z,(u,h,v,id)=>{
+            assert(u>=x&&u<x+16&&v>=z&&v<z+16&&h>BOTTOM&&h<H);
+            assert(id===AIR||id===WATER||solid(id),s.name);
+          });
+    }
+    if(s.locals.some(t=>Number.isInteger(t.species)&&!seen.has(t.species))){
+      expedition.active.length=0;wakeSite(s);
+      for(const a of expedition.active){assert(a.beast);assert(foodFloor(a.node));seen.add(a.species);}
+    }
+  }
+  assert.equal(painted.size,40+3+5);assert.equal(seen.size,50);
+  const wreck=plan.places.find(s=>s.type==='wreck');
+  assert.equal(get(wreck.x,wreck.y+1,wreck.z),CHEST);
+  assert.equal(get(wreck.x,wreck.y+2,wreck.z),WATER);
+  assert.equal(get(wreck.x-3,wreck.y+6,wreck.z),LOG);
+});
+testGame('Expedition: all five dungeons have a clear two-block route to the loot and back',()=>{
+  restoreGame({version:13,seed:173,span:64,density:100});
+  for(let v=0;v<5;v++){
+    const s=planet.exploration.places.find(p=>p.type==='dungeon'&&p.variant===v);
+    const {x,y,z}=s;
+    const key=index(x+9,y-9,z-6);
+    assert.equal(blockAt(key),CHEST);
+    assert.equal(chests.get(key)[s.box[3]],s.box[4]);
+    const entrance=[x,y+1,z+11],queue=[entrance],visited=new Set([index(...entrance)]);
+    let reached=false;
+    for(const node of queue){
+      const [u,h,w]=node;
+      if(h===y-9&&Math.abs(u-x-9)+Math.abs(w-z+6)===1){reached=true;break;}
+      for(const n of foodNeighbors(node)){
+        const [i,j,k]=n,cell=index(...n);
+        if(Math.abs(i-x)>12||Math.abs(k-z)>12||visited.has(cell)||!foodStep(n,node))continue;
+        if(collides(i+.5,j,k+.5)||collides(i+.5,Math.max(j,h),k+.5)||collides(u+.5,Math.max(j,h),w+.5))continue;
+        visited.add(cell);queue.push(n);
+      }
+    }
+    assert(reached,s.name);
+    Object.assign(player,{x:x+.5,y:y+1,z:z+11.5,yaw:0,fly:false,grounded:true,vy:0});
+    for(let i=0;i<750&&player.z>z-5.5;i++)move(1/120,1,0,0,false);
+    assert(player.z<z-5&&player.y===y-9,s.name);
+    for(let i=0;i<750&&player.z<z+11.5;i++)move(1/120,-1,0,0,false);
+    assert(player.z>z+11&&player.y===y+1,s.name);
+    if(v===1){
+      assert.equal(get(x+6,y-8,z+2),PIT_COAL);
+      assert.equal(fuelTime.get(PIT_COAL),240);
+    }
+  }
+});
+testGame('Expedition: villagers exchange once, discovery, spent loot, damaged and defeated monsters survive reload',()=>{
+  const world={version:13,seed:173,span:64,density:100};
+  restoreGame(world);
+  const plan=planet.exploration,v=plan.places.find(s=>s.type==='village'),d=plan.places.find(s=>s.type==='dungeon');
+  const e=expedition,key=index(d.x+9,d.y-9,d.z-6),item=d.box[3];
+  assert.equal(stockReport(0,item).total,0);
+  assert.equal(savedContainers().length,0);
+  Object.assign(player,{x:v.x-2.5,y:v.y+1,z:v.z+5.5});
+  scoutSites();
+  const guests=e.active.filter(a=>a.site===v);
+  assert.equal(guests.length,4);
+  const guide=guests[0];inventory[WOOD]=4;inventory[COMPASS]=0;
+  free=true;barter(guide);assert.equal(inventory[WOOD],4);
+  free=false;barter(guide);barter(guide);
+  assert.equal(inventory[WOOD],0);assert.equal(inventory[COMPASS],1);
+  Object.assign(player,{x:d.x+.5,y:d.y-9,z:d.z+.5});scoutSites();
+  const beasts=e.active.filter(a=>a.site===d);
+  assert.equal(beasts.length,3);
+  assert(siteLights().length>=3);
+  const [a,b]=beasts;
+  repelBeast(a,100);repelBeast(b,1);
+  assert(transferStack(key,item,false,true)>0);
+  assert.equal(savedContainers().length,1);
+  const wall=[d.x-2,d.y-9,d.z-3];
+  assert.equal(get(...wall),MARBLE);setBlock(...wall,AIR);
+  for(let i=0;i<180;i++)get(1280+(i%64)*16,0,Math.floor(i/64)*16);
+  assert.equal(get(...wall),AIR);
+  assert(storeGame());restoreGame(world);scoutSites();
+  assert(e.found.has(v.id)&&e.found.has(d.id));assert(e.seen.has(a.species));
+  assert(!e.active.some(o=>o.key===a.key));assert.equal(e.active.find(o=>o.key===b.key).hp,b.hp);
+  assert.equal(get(...wall),AIR);assert.equal(boxTotal(key),0);
+  assert.equal(inventory[COMPASS],1);
+  setBlock(...cellAt(key),AIR);assert(storeGame());restoreGame(world);
+  assert.equal(blockAt(key),AIR);assert(!chests.has(key));
+});
+testGame('Expedition: shy beasts flee, ambushers wait, contact warns before pushing and creative mode is safe',()=>{
+  restoreGame({version:13,seed:173,span:64,density:100});
+  const e=expedition;
+  const site=planet.exploration.places.find(s=>s.type==='dungeon');
+  wakeSite(site);
+  const a=e.active[0];
+  e.active=[a];e.pulse=20;
+  function reset(id,dist){
+    positionFood(a,a.home);
+    Object.assign(a,{beast:bestiary[id],species:id,wait:0,rest:0,wind:0});
+    Object.assign(player,{x:a.x,y:a.y,z:a.z+dist});
+    e.stun=0;knockX=knockZ=0;
+  }
+  free=false;
+  reset(2,2);tickExpedition(.03);
+  assert(a.to&&a.to[2]<a.node[2]);
+  reset(3,5);tickExpedition(.03);assert(!a.to);
+  reset(1,1);tickExpedition(.03);assert(a.wind>0);assert.equal(knockZ,0);
+  for(let i=0;i<30;i++)tickExpedition(.03);
+  assert(knockZ>0&&e.stun>0);
+  free=true;reset(1,1);tickExpedition(.03);
+  assert.equal(a.wind,0);assert.equal(knockZ,0);
 });

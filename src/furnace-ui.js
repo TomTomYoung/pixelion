@@ -27,7 +27,7 @@ function openFurnace(d){
       const fire=el('div','');
       button(fire,'heatToggle',hot?'消火':'点火',()=>{
         if(!hot&&!free&&!inventory[IGNITER])return '火打ち具を用意してください';
-        return fireState(d,!hot)?(hot?'火を止めました':'点火しました'):'薪・木炭・精製油が必要です';
+        return fireState(d,!hot)?(hot?'火を止めました':'点火しました'):'薪・木炭・石炭・精製油が必要です';
       });
       button(fire,'heatFuel','燃料追加',()=>feedFire(d));
       if(d.id!==KILN)button(fire,'heatAir',airSource(d)?'動力送風中':h.air?'送風 '+Math.ceil(h.air)+'秒':d.id===CONVERTER?'吹錬する':'ふいごを踏む',()=>{

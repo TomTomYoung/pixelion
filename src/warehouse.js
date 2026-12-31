@@ -43,6 +43,8 @@ function stockReport(key,id){
   const rows=[];
   let total=0,available=0;
   for(const [k,box] of chests){
+    // Unexplored caches are not part of the player's warehouse.
+    if(k!==key&&expedition.loot.has(k)&&!changes.has(k)&&!expedition.found.has(expedition.loot.get(k).site))continue;
     const rule=stockRules.get(box)?.get(id);
     if(!box[id]&&!rule&&k!==key)continue;
     const count=box[id]||0,out=stockOut(box,id);
