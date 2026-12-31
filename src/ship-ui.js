@@ -8,7 +8,11 @@ function shipAction(id,label,fn,off=false){
 let inspectedThruster=null;
 function openShip(device){
   if(sailing)return dropAnchor();
-  if(!vessel?.flying&&!device?.id&&!vessel?.moored&&(waterAim()||swimming()||!deckBounds().error))return marinePanel();
+  // A registered hull also satisfies deckBounds on dry land. Give an
+  // onboard pilot the launch controls; the boat panel is still one tap away.
+  const aboardShip=inVessel(cabinCell())&&shipDevices(THRUSTER).length>0;
+  if(!aboardShip&&!vessel?.flying&&!device?.id&&!vessel?.moored&&
+    (waterAim()||swimming()||!deckBounds().error))return marinePanel();
   inspectedThruster=device?.id===THRUSTER?device:null;
   if(mode!=='ship')showPage('ship');
   leakTrace=null;shipPanel();
@@ -264,12 +268,13 @@ function pilotCamera(){
   return eye?{eye,yaw,pitch,showAvatar:false}:first;
 }
 function engineGlow(g,t){
-  if(!vessel.returning&&!airSupply().cells)return;
-  for(const d of shipDevices(THRUSTER)){
-    const assisted=!vessel.returning&&vessel.boost!==false&&d.propellant>0;
+  const drive=flightDrive();
+  if(!drive)return;
+  for(const d of drive.tanks){
+    const assisted=drive.step?.assisted;
     if(d.y<1||get(d.x,d.y-1,d.z)!==AIR)continue;
     const x=d.x+.5,y=d.y,z=d.z+.5;
-    const flame=.42+.08*Math.sin(t*30)+(vessel.cooldown>0 ? .40 : 0);
+    const flame=.32+.08*Math.sin(t*30)+.58*drive.power;
     g.cuboid(x,y-.09,z,.84,.18,.84,'#27374e',0);
     g.cuboid(x,y-.22,z,.70,.1,.70,'#8eeeff',0,1);
     const colors=assisted?['#fffcd5','#ffed96','#ffaf49','#ff662f']:['#edfff4','#a9ffff','#36c9ff','#297cdb'];

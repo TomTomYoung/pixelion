@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -5862,4 +5862,143 @@ testGame('Vehicle audio: cached mono samples, one blade pair per step, continuou
   assert.equal(wake,vehicleVoices.get('wake'));
   tickVehicles(0,[50,1,50],false);assert.equal(stops,5);assert.equal(vehicleVoices.size,0);
   tick(.01);quietWorld();assert.equal(starts,8);assert.equal(starts,stops);assert(!vehicleVoices.size);
+});
+
+testGame('Flight audio: blocked climb is idle, lift and landing fire once, and a prepaid return survives loss of power',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
+  const hear=(dt=.05)=>flightSounds(dt,eyePos(),listenerVacuum());
+  assert.deepEqual(hear(),[]);assert.equal(beginPilot(),'');
+  assert.deepEqual(hear().map(s=>s.name),['hull']);
+  setBlock(65,49,86,WOOD);assert.match(steerVessel(.25,0,0,1),/塞が/);
+  assert(vessel.cooldown>0);assert.deepEqual(hear().map(s=>s.name),['hull']);
+  setBlock(65,49,86,AIR);assert.equal(steerVessel(.55,0,0,1),'');
+  const first=hear();
+  assert.deepEqual(first.map(s=>s.name),['liftoff','hull','jet','slipstream']);
+  assert.equal(hear()[0].stroke,first[0].stroke);
+  assert.equal(steerVessel(.25,0,0,1),'');
+  assert.equal(hear()[0].stroke,first[0].stroke);
+  steerVessel(1,0,0,0);assert.deepEqual(hear(1).map(s=>s.name),['hull']);
+  tickVessel(700);assert.deepEqual(hear(),[]);
+  vessel.returning=true;assert.equal(steerVessel(.25,0,0,0),'');
+  assert(hear().some(s=>s.name==='jet'));
+  assert.match(steerVessel(.25,0,0,0),/帰着/);assert(!vessel.flying);
+  quietWorld();assert.deepEqual(hear().map(s=>s.name),['touchdown']);
+  assert.deepEqual(hear(1.1),[]);assert.deepEqual(hear(),[]);
+});
+
+testGame('Flight audio: speed, direction, payload and the last canister affect drive effort and airflow',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
+  const tank=shipDevices(THRUSTER)[0];addPropellant(tank,1);vessel.boost=false;
+  assert.equal(beginPilot(),'');
+  const sample=(right,vertical)=>{
+    assert.equal(steerVessel(.3,0,right,vertical),'');
+    return Object.fromEntries(flightSounds(.3,eyePos(),false).map(s=>[s.name,s]));
+  };
+  const up=sample(0,1);
+  assert.equal(tank.propellant,1);
+  const light=flightOutput(flightMotion,24);
+  assert(light.power<flightOutput(flightMotion,120).power);
+  vessel.boost=true;const boosted=sample(0,1);
+  assert.equal(tank.propellant,0);
+  assert(boosted.jet.volume>up.jet.volume&&boosted.hull.speed>up.hull.speed);
+  assert.equal(beginAscent(),'');
+  const auto=sample(0,0);
+  assert(auto.slipstream.volume>up.slipstream.volume&&auto.slipstream.speed>up.slipstream.speed);
+  const east=sample(1,0),west=sample(-1,0);
+  assert(east.slipstream.point[0]>player.x&&west.slipstream.point[0]<player.x);
+  const down=sample(0,-1);
+  assert(down.jet.speed<east.jet.speed&&east.jet.speed<up.jet.speed);
+  assert(!down.touchdown);assert(down.slipstream.point[1]<player.y);
+});
+
+testGame('Flight audio: only connected thrusters move with the hull and pan with the camera',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
+  const [x,y,z]=cabinCell();
+  setBlock(x-1,y-1,z,THRUSTER);setBlock(x,y-1,z,IRON);setBlock(x+1,y-1,z+1,THRUSTER);
+  assert.equal(shipDevices(THRUSTER).length,2);
+  assert.equal(beginPilot(),'');steerVessel(.1,0,0,1);
+  const jets=()=>flightSounds(.05,eyePos(),false).filter(s=>s.name==='jet');
+  const [a,...others]=jets();assert.equal(others.length,0);
+  assert.equal(a.point[0],x-.5);
+  const mix=(yaw,ear)=>spatialMix(ear,yaw,a.point,a.range,false,true);
+  assert(mix(0,eyePos()).pan<0&&mix(Math.PI,eyePos()).pan>0);
+  assert(mix(0,eyePos()).level>mix(0,shiftCell(eyePos(),0,18)).level);
+  assert.equal(mix(0,shiftCell(eyePos(),0,35)).level,0);
+  steerVessel(.25,0,1,0);const [b]=jets();
+  assert.equal(a.key,b.key);assert.equal(b.point[0],a.point[0]+1);
+});
+
+testGame('Flight audio: atmosphere thins before orbit, external view stays onboard and saves never replay takeoff',()=>{
+  free=true;assert.equal(buildSkiff(),'');tickVessel(20);assert.equal(beginAscent(),'');
+  const listen=()=>flightSounds(.2,eyePos(),listenerVacuum());
+  steerVessel(.2,0,0,0);const first=listen();
+  assert.equal(first[0].name,'liftoff');
+  assert(storeGame());restoreGame();assert(!flightMotion);
+  assert(!listen().some(s=>s.name==='liftoff'));
+  for(let i=0;i<70&&player.y<SPACE_Y-1;i++){steerVessel(.2,0,0,0);listen();}
+  assert.equal(player.y,SPACE_Y-1);
+  const thin=listen().find(s=>s.name==='jet');
+  assert(thin.volume>0&&thin.volume<first.find(s=>s.name==='jet').volume*.1);
+  assert.match(steerVessel(.2,0,0,0),/宇宙空間/);assert(listenerVacuum());
+  for(const external of [true,false]){
+    vessel.external=external;const layers=listen();
+    assert.deepEqual(layers.map(s=>s.name),['hull']);assert(layers[0].structure);
+    const mix=spatialMix(eyePos(),0,layers[0].point,32,false,true,true);
+    assert(mix.cutoff<300&&mix.level>0);
+  }
+  const x=player.x;player.x+=10;assert.deepEqual(listen(),[]);player.x=x;
+  assert.match(steerVessel(.25,0,0,-1),/大気圏/);assert(!listenerVacuum());
+  assert(listen().some(s=>s.name==='slipstream'));
+});
+
+testGame('Flight audio: interplanetary arrival, mooring and departure separate air from structural impulses',()=>{
+  for(const target of [1,2]){
+    restoreGame({version:11,seed:200+target});free=true;
+    assert.equal(buildSkiff(),'');tickVessel(20);assert.equal(beginAscent(),'');
+    for(let k=0;k<100&&vessel.ascending;k++)steerVessel(.3,0,0,0);
+    assert.equal(player.y,SPACE_Y);
+    const hear=()=>flightSounds(.1,eyePos(),listenerVacuum());
+    assert.match(jumpWorld(target),/燃料/);assert(!hear().some(s=>s.name==='touchdown'));
+    addPropellant(shipDevices(THRUSTER)[0],6);assert.equal(jumpWorld(target),'');
+    quietWorld();const arrival=hear();
+    assert.equal(listenerVacuum(),target===1);
+    assert.equal(arrival[0].name,'touchdown');assert(arrival.every(s=>s.structure));
+    endPilot(true);quietWorld();assert.deepEqual(hear(),[]);
+    assert.equal(resumeReturn(),'');steerVessel(.6,0,0,0);
+    assert(listenerVacuum());const departure=hear();
+    assert.equal(departure[0].name,'liftoff');assert(departure.every(s=>s.structure));
+  }
+});
+
+testGame('Flight audio: all flight timbres are finite and cached and remain distinct',()=>{
+  const ctx={createBuffer:(c,n,r)=>{
+    assert.equal(c,1);assert.equal(r,24000);
+    const wave=new Float32Array(n);return {getChannelData:()=>wave};
+  }};
+  const samples=new Set();
+  for(const name of ['jet','hull','slipstream','liftoff','touchdown']){
+    const b=vehicleSample(ctx,name),w=b.getChannelData(0);
+    assert.equal(b,vehicleSample(ctx,name));samples.add(b);
+    assert(w.every(x=>Number.isFinite(x)&&Math.abs(x)<=1)&&w.some(x=>Math.abs(x)>.8),name);
+  }
+  assert.equal(samples.size,5);
+});
+
+testGame('Flight audio: the underside of a custom hull cannot trigger repeated liftoffs or false landings',()=>{
+  free=true;Object.assign(player,{x:65.5,y:45,z:86.5});
+  assert.equal(buildSkiff(),'');tickVessel(20);vessel.isolated=true;
+  const p=[65,45,86];
+  assert.equal(details.attach(gridKey(1,p),panelKit('board'),cellParent(p)),'');
+  assert.equal(beginPilot(),'');assert(!onLandingSurface());
+  const step=sign=>{
+    assert.equal(steerVessel(.3,0,0,sign),'');
+    return flightMotion.cue;
+  };
+  assert.equal(step(1),'liftoff');assert.equal(step(1),'');assert.equal(step(1),'');
+  assert.equal(step(-1),'');assert.equal(step(-1),'');assert.equal(step(-1),'touchdown');
+  setBlock(65,43,86,ROCK);assert.equal(step(-1),'touchdown');
+  assert(onLandingSurface());assert.equal(step(1),'liftoff');
 });
