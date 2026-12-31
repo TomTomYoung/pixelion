@@ -664,3 +664,20 @@ background-color:#1b3c50;background-image:linear-gradient(0deg,#95bfd51c 1px,tra
 #anchorBoat{pointer-events:auto;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:9px 14px;color:#b1f6e6;background:#12334bee;border:1px solid #8bcabe;font-size:14px;z-index:4}
 #hud.sailing #toasts{top:18%}
 @media(max-width:520px){#anchorBoat{font-size:12px;padding:9px}}
+
+#biomeOptions:not([hidden]){display:grid;gap:9px;background:#102b40;border-radius:12px;padding:12px}
+#biomeOptions label{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#biomeOptions select{font-size:14px;max-width:100%;min-height:36px}
+#biomeOptions input{width:100%;accent-color:#f5bf55;margin:0}
+#rateLabel{color:#ffd481;font-weight:bold}
+#visitor strong,#siteNote,#beastIndex summary{color:#ffda79}
+#siteNote:empty{display:none}
+#siteNote,#siteCounts,#visitor p{margin:0;line-height:1.65}
+#siteCounts{color:#aed6df;margin-top:6px}
+#visitor button,#siteVisit{height:auto;min-height:42px;font-size:14px}
+#beastIndex summary{cursor:pointer;padding:9px 0}
+#beastIndex p{font-size:13px;border-bottom:1px solid #ffffff24;padding:7px 0;margin:0}
+#geo label select{min-width:0;max-width:75%}
+#biomeKey:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+#biomeKey span{padding-left:5px}
+#worlds select{min-width:0;max-width:100%}

@@ -3,14 +3,21 @@
 const SAVE_KEY='pixelion.isles.v1';
 const WORLD_PREFIX='pixelion.archipelago.',LAST_WORLD='pixelion.current';
 let currentWorld=null;
-function worldKey(w=currentWorld){return w?WORLD_PREFIX+w.version+'.'+w.seed:SAVE_KEY;}
+function worldKey(w=currentWorld){
+  if(!w)return SAVE_KEY;
+  const key=WORLD_PREFIX+w.version+'.'+w.seed;
+  if(w.version!==13)return key;
+  const {span,density}=terrainOptions(w);
+  return key+'.'+span+'.'+density;
+}
 function parseWorldKey(key){
   if(key===SAVE_KEY)return null;
   if(!key?.startsWith(WORLD_PREFIX))return undefined;
-  const [version,seed]=key.slice(WORLD_PREFIX.length).split('.').map(Number),w={version,seed};
+  const [version,seed,span,density]=key.slice(WORLD_PREFIX.length).split('.').map(Number);
+  const w=version===13?{version,seed,span,density}:{version,seed};
   return validWorld(w)&&worldKey(w)===key?w:undefined;
 }
-function randomWorld(){return {version:newestWorld,seed:Math.floor(Math.random()*4294967296)};}
+function randomWorld(){return {version:standardWorld,seed:Math.floor(Math.random()*4294967296)};}
 function initialWorld(){
   try{
     const w=parseWorldKey(localStorage.getItem(LAST_WORLD));
@@ -66,7 +73,7 @@ function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
       world:currentWorld,vessel:saveVessel(),berths:saveBerths(),
-      player,inventory,belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:[...chests],limits:saveLimits()
+      player,inventory,belt,chosen,outfits,day,calendar,free,earned,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers(),exploration:saveExpedition(),limits:saveLimits()
     }));
     loaded=true;saveOK=true;
     localStorage.setItem(LAST_WORLD,worldKey());
@@ -82,7 +89,7 @@ function restoreGame(world=currentWorld){
   belt.splice(0,8,GRASS,WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);loadOutfits(null);
-  generate(world);
+  generate(world);resetExpedition();
   resetDestinations();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
@@ -111,7 +118,7 @@ function restoreGame(world=currentWorld){
     if(!Number.isInteger(key)||!isBox(blockAt(key))||!Array.isArray(items))continue;
     chests.set(key,materials.map((_,id)=>collectible(id)?Math.max(0,items[id]|0):0));
   }
-  loadLimits(save.limits);
+  loadLimits(save.limits);loadExpedition(save.exploration);
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
   belt.forEach((_,i)=>belt[i]=collectible(save.belt[i]|0)?save.belt[i]|0:GRASS);
   loadOutfits(save.outfits);

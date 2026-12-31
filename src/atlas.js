@@ -84,6 +84,7 @@ function selectIsland(i){
 function openAtlas(){
   if(planet?.zone(player.x))return openGeology();
   $('geoOpen').hidden=!planet;
+  $('geoOpen').textContent=planet?.exploration?'大陸地図 ・ 村と探索地 ・ 魔物図鑑':'大陸地図と地質年表';
   showPage('atlas');selectIsland(player.y<4?islands.length:Math.max(0,islandAt(player.x,player.z)));
 }
 $('mapButton').onclick=openAtlas;
@@ -141,7 +142,8 @@ function depthHud(){
     const w=wetColumn(Math.floor(player.x),Math.floor(player.y+.15),Math.floor(player.z));
     note=(w?waterNames[w.zone]+' ・ 水深 '+w.depth+'　':'')+(touch?'浮上・潜水':'Space 浮上　C 潜水');
   }else if(planet&&outer(player.x,player.z)){
-    note=planet.profile(Math.floor(player.x),Math.floor(player.z)).kind+'　地質年表は地図から';
+    const p=planet.profile(Math.floor(player.x),Math.floor(player.z));
+    note=p.kind+(p.biome?' ・ '+p.biome+(p.local?' ・ '+p.local:''):'　地質年表は地図から');
   }else if(player.y>=-1.5||wet&&player.y>-41){
     const x=mineMouth.x-player.x,z=mineMouth.z-player.z,d=Math.hypot(x,z);
     const angle=Math.atan2(x,-z)-player.yaw;
@@ -182,19 +184,19 @@ function openGeology(selected){
   }
   g.font='17px "Noto Sans CJK JP", "Yu Gothic", sans-serif';g.fillStyle='white';
   if(!body)g.fillText('群島',15,28);g.fillText('N',486,23);
-  for(const s of sites.slice(body===home?1:0)){
+  if(!planet.exploration)for(const s of sites.slice(body===home?1:0)){
     const x=(s.x-base)/2,z=s.z/2;
     g.fillStyle='#173143';g.fillRect(x-5,z-5,10,10);
     g.fillStyle='#ffd67b';g.fillRect(x-3,z-3,6,6);
   }
-  const relief=g.getImageData(0,0,512,512);
+  let relief=g.getImageData(0,0,512,512);
   function pin(x,z){
     const p=planet.profile(x,z);
     g.putImageData(relief,0,0);
     g.lineWidth=3;g.strokeStyle='#ffe379';
     g.beginPath();g.arc((x-base)/2,z/2,10,0,TAU);g.stroke();
     g.fillStyle='white';g.beginPath();g.arc((player.x-base)/2,player.z/2,5,0,TAU);g.fill();
-    $('geoInfo').textContent=(outer(x,z)?p.kind+' ・ 地表 Y '+geologicalY(p.h):'出発群島')+'　X '+x+'　Z '+z+(home===body?'　距離 '+Math.round(Math.hypot(x-player.x,z-player.z)):'');
+    $('geoInfo').textContent=(outer(x,z)?p.kind+(p.biome?' ・ '+p.biome:'')+(p.local?' ・ '+p.local:'')+' ・ 地表 Y '+geologicalY(p.h):'出発群島')+'　X '+x+'　Z '+z+(home===body?'　距離 '+Math.round(Math.hypot(x-player.x,z-player.z)):'');
     if(body===home&&outer(x,z)&&(inventory[SURVEYOR]||free)){
       const core=[];let prev=-1;
       for(let y=60;y>BOTTOM;y--){
@@ -204,7 +206,7 @@ function openGeology(selected){
       }
       $('geoInfo').textContent+='　地層の上端 Y　'+core.join('、');
     }
-    const go=$('geoGo');if(body!==home){go.hidden=true;return;}go.disabled=!free&&!inventory[COMPASS];
+    const go=$('geoGo');go.hidden=body!==home;if(go.hidden)return;go.disabled=!free&&!inventory[COMPASS];
     go.textContent=go.disabled?'案内にはコンパスが必要':'コンパスで案内';
     go.onclick=()=>{
       if(destinations.at(-1).survey)destinations.pop();
@@ -217,7 +219,8 @@ function openGeology(selected){
     const r=map.getBoundingClientRect(),x=base+clamp(Math.floor((e.clientX-r.left)/r.width*1024),0,1023),z=clamp(Math.floor((e.clientY-r.top)/r.height*1024),0,1023);
     select.selectedIndex=-1;pin(x,z);
   };
-  select.onchange();
+  if(!planet.exploration)select.onchange();
+  else attachSurvey(root,map,g,body,home,base,select,sites,pin,image=>{relief=image;});
   for(const [id,k] of planet.samples){
     const [x,y,z]=cellAt(k),row=document.createElement('p');
     if(planet.zone(x)!==body)continue;

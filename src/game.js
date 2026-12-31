@@ -347,6 +347,8 @@ function tick(dt,now) {
   walking=mix(walking,!sailing&&travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   const target=foodTarget();
   const event=tickFrontier(dt);
+  const report=tickExpedition(dt);
+  if(report)toast(report,2200);
   if(vessel)pilotHud();
   depthHud();
   if(event.dirty)updateHud();
@@ -396,7 +398,7 @@ function draw(t){
     g.cuboid(p.x+p.vx*time,p.y+p.vy*time-6*time*time,p.z+p.vz*time,a,a,a,p.color,time*6);
   }
   $('hud').classList.toggle('sailing',!!sailing);
-  if(!onTitle)drawBerths(g,t,eye);
+  if(!onTitle){drawBerths(g,t,eye);drawEncounters(g,t,eye);}
   if(sailing)drawBoat(g,t);
   else if(mode==='playing'&&vessel?.flying){
     engineGlow(g,t);
@@ -418,15 +420,15 @@ function draw(t){
       outline(g,{x,y,z},plan.id===HAMMER?'#45ffc4':'#ffbf43');
     const ready=buttonUnderAim(hit);
     const panel=hit?.panel&&details.panels.get(hit.panel);
-    const pet=stockTarget(hit);
+    const visitor=!focus&&fieldTarget(hit),pet=stockTarget(hit);
     const bedCatch=bottomCatch();
-    const cmd=inChair()?'立つ':holdingJack()?hullCommand():pet?'世話':panel?.hinge?hingeCommand(panel.hinge):panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
+    const cmd=inChair()?'立つ':holdingJack()?hullCommand():visitor?(visitor.beast?'退ける':'話す'):pet?'世話':panel?.hinge?hingeCommand(panel.hinge):panel?.kind==='slider'?(panel.pass.person?'閉める':'開ける'):
       ready?'スイッチ':bedCatch?bedCatch.label:fishWorks(hit?.id)?'漁場を調べる':cropUnderAim(hit)?(cropUnderAim(hit).age>=plant[cropUnderAim(hit).id].seconds?'収穫':'生育状況'):isBurning(hit)?'消火':hit?.id===PIPE?(devices.get(heatKey(hit))?.outlet==null?'開栓':'止水'):foraging(hit)?.label||actionName(hit?.id);
     foodHud(focus);
     $('useSwitch').hidden=!!focus&&!holdingJack()||!cmd||!touch;
     if(cmd && $('useSwitch').textContent!==cmd)$('useSwitch').textContent=cmd;
     const warning=fishWorks(hit?.id)?'　'+farmStatus(devices.get(heatKey(hit))):cropUnderAim(hit)?'　'+cropLabel(hit):plant[belt[chosen]]&&soilReady(hit)?(touch?'　置く → 植える':'　右クリックで植える'):isBurning(hit)?'　燃焼中 '+Math.ceil(burning.get(heatKey(hit)).life)+'秒':settings.spread&&heldTool()===IGNITER&&flammable.has(hit?.id)?'　着火で延焼！':'';
-    const text=inChair()?(touch?'着席中':'着席中　R 立つ'):holdingJack()?hullPrompt(hit):focus?'':pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : bedCatch?(touch?'水底':'R '+bedCatch.label):hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(hit.id===PIPE?'　'+pipeLabel(devices.get(heatKey(hit))):'')+(isFreight(hit.id)||isControl(hit.id)||rotary(hit.id)||isMotion(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([GEO_GEN,WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
+    const text=inChair()?(touch?'着席中':'着席中　R 立つ'):holdingJack()?hullPrompt(hit):focus?'':visitor?visitorLabel(visitor,cmd):pet?gameSpecies[pet.species][0]+(pet.bond?' ・ '+orders[pet.order]:'')+(touch?'':'　R 世話'):hit?.panel ? (panel.hinge?leafNames[panel.hinge.style]:panelKinds[panel.kind])+(ready?(touch?'':'　R '+cmd):(touch?'　細部':'　B 細部')) : bedCatch?(touch?'水底':'R '+bedCatch.label):hit?.y===BOTTOM?'岩盤　Y −64':hit?materials[hit.id][0]+warning+(hit.id===PIPE?'　'+pipeLabel(devices.get(heatKey(hit))):'')+(isFreight(hit.id)||isControl(hit.id)||rotary(hit.id)||isMotion(hit.id)?'　'+driveLabel(devices.get(heatKey(hit))):'')+([GEO_GEN,WIND,WATERWHEEL,SENSOR,STEAM].includes(hit.id)?'　'+gridLabel(hit):'')+(isFurnace(hit.id)?'　'+heatStatus(devices.get(heatKey(hit)))+(hit.id===EAF?'':' '+Math.ceil(fuelSeconds.get(heatKey(hit))||0)+'秒'):hearths.includes(hit.id)?'　'+heatLabel(hit):'')+(cmd&&!touch?'　R '+cmd:''):'';
     if($('target').textContent!==text)$('target').textContent=text;
   }
   if(holdingJack()&&!onTitle&&!vessel?.flying)drawHull(g,hit);
@@ -435,7 +437,7 @@ function draw(t){
   drawMovingGates(g,t);
   if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
-  const sources=[...litBlocks.values(),...deviceLights(),...mineLights.filter(p=>eye[1]<8&&lightSource(get(...p.map(Math.floor)))&&!litBlocks.has(index(...p.map(Math.floor))))].filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
+  const sources=[...litBlocks.values(),...deviceLights(),...siteLights(),...mineLights.filter(p=>eye[1]<8&&lightSource(get(...p.map(Math.floor)))&&!litBlocks.has(index(...p.map(Math.floor))))].filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
   render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality,!onTitle&&magnified()?3:1,!!cam.showAvatar);
 }
 let prev=0,drawAt=0,stride=0,walking=0,swingTime=-1;

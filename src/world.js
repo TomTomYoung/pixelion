@@ -747,6 +747,8 @@ catchDish('oysterFry','カキフライ','d49833','fried',[[catchIds.oyster,1],[F
 catchDish('prawnRice','エビ天丼','ef9d47','riceSea',[[catchIds.shrimp,1],[RICE,1],[FLOUR,1],[SOY_OIL,1]],PAN,'jump',135);
 catchDish('urchinRice','ウニ丼','ffa529','riceSea',[[catchIds.urchin,1],[RICE,1],[NORI_SHEET,1]],POT,'glow',120);
 catchDish('greenSoup','カワノリのお吸い物','689447','stew',[[catchIds.green,1],[FISH_FLAKE,1],[RAIN_JAR,1]],IRON_POT,'speed',100,3);
+// Append only. Earlier inventories and building blueprints use numeric IDs.
+const PIT_COAL=forageItem('pitCoal','石炭','292634','大局＋局所の炭鉱の黒い鉱層。炉や蒸気機関で1個240秒','speckle');
 const richBed=id=>id===SOIL_RICH||id===HERBAL_SOIL;
 const sowable=id=>id===SOIL||richBed(id);
 const isPlant=id=>id===REFINERY||id===CHEM_PLANT||id===FUEL_PLANT;
@@ -907,10 +909,17 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const newestWorld=12;
+const standardWorld=12,newestWorld=13;
+function terrainOptions(w){
+  return {span:w.span??128,density:w.density??50};
+}
 function validWorld(w){
   return Number.isInteger(w?.version)&&w.version>=1&&w.version<=newestWorld&&
-    Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295;
+    Number.isInteger(w.seed)&&w.seed>=0&&w.seed<=4294967295&&
+    (w.version===13?
+      (w.span===undefined||[0,32,64,128,256,512].includes(w.span))&&
+      (w.density===undefined||Number.isInteger(w.density)&&w.density>=0&&w.density<=100):
+      w.span===undefined&&w.density===undefined);
 }
 // Place larger islands first, then fit smaller ones into the gaps. Leave the
 // windmill, pond and first landing in known places for the initial tutorial.
@@ -1451,7 +1460,11 @@ function generate(world=null) {
     buildOcean();surveyFields();
     if(world?.version>=3){
       const create=typeof makeGeology==='function'?makeGeology:require('./geology.js');
-      planet=create(world.seed,world.version,{ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,LOG,LEAF,GOLD,BLOOM,COPPER_ORE,IRON_ORE,GOLD_ORE});
+      const ids={ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,LOG,LEAF,GOLD,BLOOM,COPPER_ORE,IRON_ORE,GOLD_ORE,
+        WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT,MOSS,DARK,CYAN,AZURE,MARBLE,STAINED,SAKURA,BOOKS,CHEST,BLUE_LAMP,
+        LANTERN,ROAD,CLAY,CELADON,STARRY,PIT_COAL,BONE,HIVE,EGG,FEATHER,ROPE,COMPASS,SILK,HONEY,FLINT};
+      const build=world.version>=13?(typeof planExploration==='function'?planExploration:require('./locations.js')):null;
+      planet=create(world.seed,world.version,ids,terrainOptions(world),build);
       for(const {x,z,capacity} of planet.wells){
         const key=fieldKey(x,z),y=planet.profile(x,z).h+1;
         oilFields.set(key,{key,x,y,z,capacity,left:capacity});
