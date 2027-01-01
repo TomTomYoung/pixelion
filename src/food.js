@@ -17,7 +17,7 @@ let mealEffect='speed',secondEffect=null;
 function beginMeal(effect,seconds,second=null){
   mealEffect=effect;mealTime=seconds;secondEffect=second;
 }
-function mealActive(effect){return mealTime>0&&!!effect&&(mealEffect===effect||secondEffect===effect);}
+function mealActive(effect){return !!effect&&(mealTime>0&&(mealEffect===effect||secondEffect===effect)||blessingActive(effect));}
 function servingWare(id){
   if(forms[id]==='cup')return TEACUP;
   return id===SOUP||forms[id]==='riceSea'||forms[id]==='stew'||id===age.riceBall||id===age.friedRice?BOWL:PLATE;

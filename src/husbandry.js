@@ -46,10 +46,13 @@ function convertStock(a,to){
   if(!to||livestock[a.species]?.to!==to||a.bond!==3||a.gone||a.growth)return false;
   a.species=to;a.hp=gameSpecies[to][1];return true;
 }
-function collectStock(a){
+function collectStock(a,bottle=false){
   const d=livestock[a.species];
   if(!d?.task||!a.bond||a.gone||a.growth||a.produce)return false;
-  if(d.milk){beginMeal('guard',45);}
+  if(bottle){
+    if(!d.milk||free||!inventory[village.pail])return false;
+    inventory[village.milk]+=2;
+  }else if(d.milk){beginMeal('guard',45);}
   else if(!free)inventory[d.yield]++;
   a.produce=45;return true;
 }

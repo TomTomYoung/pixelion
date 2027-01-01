@@ -256,7 +256,7 @@ function orderPanel(d,label,action){
   label(p.seconds+'秒で'+materials[p.id][0]+p.count+'個　完成 '+j.ready+'個');
   for(const [m,n] of p.materials)label(materials[m][0]+'　投入 '+(j.stock[m]||0)+' / 1回 '+n+'　手元 '+inventory[m]);
   for(const t of p.tools)label('工具 ・ '+materials[t][0]+'　'+(j.stock[t]?'装着済み':'未装着'));
-  for(const id of p.stations)label(materials[id][0]+' ・ '+(workStation(d,id)?'点火中':'4マス以内で点火'));
+  for(const id of p.stations)label(materials[id][0]+' ・ '+(village.stations.has(id)?(workStation(d,id)?'設置済み':'4マス以内に設置'):workStation(d,id)?'点火中':'4マス以内で点火'));
   for(const n of [1,8]){
     const disabled=![...p.limits.keys()].some(m=>inventory[m]&&(j.stock[m]||0)<supplyLimit(p,m,n));
     action('supplyOrder'+n,n+'回分まで補充',()=>supplyOrder(d,n)+'個補充しました',disabled);

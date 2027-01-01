@@ -138,6 +138,7 @@ function interact(which,finished=false){
   if(vessel?.flying)return;
   const hit=aim();
   const hand=belt[chosen];
+  if(which==='place'&&skillBook.has(hand)){action=null;triggerSkill(hit);return;}
   if(which==='dig'&&!free&&!finished){
     const a=handTarget(hit);
     if(a){action=null;return hitCreature(a,hit);}
@@ -264,6 +265,9 @@ window.addEventListener('keydown',e=>{
     if(mode==='playing')showPage('pause');else back();
     return;
   }
+  if(k==='KeyO'&&['playing','pause','town'].includes(mode)&&atHome()){
+    e.preventDefault();return mode==='town'?back():openTown();
+  }
   if(k==='KeyI'&&(mode==='playing'||mode==='pause'||mode==='civil')&&planet?.realms&&!vessel?.flying&&!sailing){
     e.preventDefault();return mode==='civil'?back():openCivil();
   }
@@ -289,6 +293,10 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='editor' && k==='Escape'){e.preventDefault();closeEditor();return;}
+  if(k==='KeyZ'&&(mode==='playing'||mode==='pack')){
+    if(mode==='pack'&&tab==='skills')back();else showPage('pack','skills');
+    return;
+  }
   if(k==='KeyK'&&(mode==='playing'||mode==='pack')){
     if(mode==='pack'&&tab==='kit')back();else showPage('pack','kit');
     return;
@@ -466,8 +474,12 @@ function tick(dt,now) {
   if(saveFoodNow&&!storeGame())toast('保存できませんでした');
   for(const sound of foodSounds)sfx(sound);
   foodSounds.length=0;
-  $('boost').hidden=!(Math.max(dashTime,mealTime)>0&&!player.fly);
-  const boost=dashTime>0?'加速中':activeEffectLabel()+'　'+Math.ceil(mealTime)+'秒';
+  let boost=dashTime>0?'加速中':mealTime>0?activeEffectLabel()+'　'+Math.ceil(mealTime)+'秒':'';
+  for(const [key,time] of skillTimers[+free]){
+    const s=skillBook.get(key),left=time-s.delay+s.seconds;
+    if(left>0)boost=s.name+'　'+Math.ceil(left)+'秒';
+  }
+  $('boost').hidden=!boost||player.fly;
   if($('boost').textContent!==boost)$('boost').textContent=boost;
   if(action==='place'&&(!solid(belt[chosen])||isTool(belt[chosen])||!free&&!inventory[belt[chosen]]))action=null;
   if(handWork)advanceWork(now);

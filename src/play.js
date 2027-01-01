@@ -60,6 +60,7 @@ const defaultBelt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,AIR,AIR,AIR];
 const belt=defaultBelt.slice();
 const slotIndex=i=>(i%belt.length+belt.length)%belt.length;
 function canBind(id){
+  if(skillBook.has(id))return skillAllowed(id);
   return collectible(id)&&!packedGoods(id)&&!shellRound(id)&&!gunRound(id)&&!isArrow(id)&&(free||inventory[id]>0);
 }
 function bindSlot(id,slot){
@@ -75,7 +76,7 @@ function swapSlots(a,b){
   [belt[a],belt[b]]=[belt[b],belt[a]];
   return true;
 }
-function vacantSlot(){return belt.findIndex(id=>id===AIR||!free&&!inventory[id]);}
+function vacantSlot(){return belt.findIndex(id=>!bindingReady(id));}
 function inBackpack(id){return inventory[id]>0&&!belt.includes(id);}
 let chosen=0,day=.051,free=false;
 let settings={audio:true,soundVolume:80,music:true,musicVolume:35,spread:true,sensitivity:1,quality:1.25,cycle:true,thirdPerson:false,frontView:false};
@@ -115,12 +116,12 @@ function setBlock(x,y,z,t){
   if(t===LIGHT) lights.set(key,[x+.5,y+.5,z+.5]);
   else lights.delete(key);
   put(x,y,z,t);
-  changes.set(key,t);trackFixture(key,t);
+  changes.set(key,t);trackFixture(key,t);trackTown(key,t);
 }
 function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
-      world:currentWorld,growthVersion:2,practice,civil:saveRealms(),vessel:saveVessel(),berths:saveBerths(),
+      world:currentWorld,growthVersion:2,practice,skills:saveSkills(),town,civil:saveRealms(),vessel:saveVessel(),berths:saveBerths(),
       player,inventory,wear:saveWear(inventory),brokenTools:[...brokenTools],belt,chosen,outfits,day,calendar,free,gameMode:free?'creative':'survival',alternateBelt,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers().map(([key,items])=>[key,items,saveWear(items)]),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
     }));
     loaded=true;saveOK=true;
@@ -133,12 +134,12 @@ function restoreGame(world=currentWorld){
   seated=null;
   if(world!==null&&!validWorld(world))throw Error('ワールド番号が正しくありません');
   if(typeof movingTimber!=='undefined')movingTimber.clear();
-  sailing=null;berths.length=0;resetVessel();lastBoom=null;currentWorld=world;loaded=false;saveOK=true;chosen=0;free=false;day=.051;loadSurvival(null);
+  sailing=null;berths.length=0;resetVessel();lastBoom=null;currentWorld=world;loaded=false;saveOK=true;chosen=0;free=false;day=.051;loadSurvival(null);loadSkills(null);
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   belt.splice(0,belt.length,...defaultBelt);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);wornTools.delete(inventory);brokenTools.clear();loadOutfits(null);
-  realmFixtures.clear();magFixtures.clear();generate(world);loadRealms(null);resetExpedition();loadField();
+  townSites.clear();readTown(null);realmFixtures.clear();magFixtures.clear();generate(world);loadRealms(null);resetExpedition();loadField();
   resetDestinations();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
@@ -172,15 +173,15 @@ function restoreGame(world=currentWorld){
   }
   loadLimits(save.limits);loadExpedition(save.exploration);loadField(save.field);
   inventory.forEach((_,i)=>inventory[i]=Math.max(0,save.inventory[i]|0));
-  loadWear(inventory,save.wear);loadBroken(save.brokenTools);
+  loadWear(inventory,save.wear);loadBroken(save.brokenTools);loadSkills(save.skills);
   belt.forEach((_,i)=>{
-    const item=save.belt[i]|0;
-    belt[i]=collectible(item)&&!belt.slice(0,i).includes(item)?item:AIR;
+    const item=save.belt[i];
+    belt[i]=Number.isInteger(item)&&(skillAllowed(item)||collectible(item))&&!belt.slice(0,i).includes(item)?item:AIR;
   });
   loadOutfits(save.outfits);
   chosen=clamp(save.chosen|0,0,save.belt.length-1);
 
-  Object.assign(player,save.player);loadSurvival(save);loadRealms(save.civil);
+  Object.assign(player,save.player);loadSurvival(save);loadRealms(save.civil);readTown(save.town);
   if(![player.x,player.y,player.z,player.yaw,player.pitch].every(Number.isFinite) ||
     !inside(player.x,player.y,player.z) || collides(player.x,player.y,player.z)) goHome();
   loadVessel(save.vessel);loadBerths(save.berths);loaded=true;
@@ -298,7 +299,7 @@ function move(dt,forward,right,up,fast,careful=false){
   if(standing&&floor===BRAKE_MAT)dashTime=0;
   else if(standing&&(floor===DASH||floor===RAIL||civilItem(floor)?.slot===23))dashTime=2;
   else dashTime=Math.max(0,dashTime-dt);
-  const speed=(p.fly?8:wet?(mealActive('swim')?6:3)*kitMultiplier('swim'):4.75*kitMultiplier('walk')*(dashTime>0?1.65:mealActive('speed')?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
+  const speed=(p.fly?8:wet?(mealActive('swim')?6:3)*kitMultiplier('swim'):4.75*kitMultiplier('walk')*(dashTime>0?1.65:mealActive('speed')?1.4:standing&&floor===village.path?1.2:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   const beforeStep=p.y;
   moveSide('x',(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed,careful);
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);

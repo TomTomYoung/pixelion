@@ -63,7 +63,7 @@ const controlRows=touch?[
 ]:[
   ['移動・ダッシュ','W A S D ・ Shift'],['視点','マウス移動／ドラッグ'],['足場の端で止まる','C を押しながら移動'],
   ['掘る・置く','左長押し・右クリック'],['ジャンプ・水面へ','Space'],
-  ['素材を選ぶ','1〜9 ／ ホイール'],['持ち物・工作','E'],['道具の一覧','T'],['部品の一覧','G'],['部品を取り付ける','右クリック'],['取付先を切り替える','Q'],['手に持つ道具を使う','右クリック'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['ステータス・補給','U'],['自由飛行（クリエイト）','F'],
+  ['素材を選ぶ','1〜9 ／ ホイール'],['持ち物・工作','E'],['道具の一覧','T'],['スキルの一覧','Z'],['部品の一覧','G'],['部品を取り付ける','右クリック'],['取付先を切り替える','Q'],['手に持つ道具を使う','右クリック'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['ステータス・補給','U'],['自由飛行（クリエイト）','F'],
   ['飛行中の上昇・下降','Space ・ C'],['メニュー','Esc ／ P']
 ];
 $('controls').innerHTML=controlRows.map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
@@ -96,10 +96,14 @@ function slots(which) {
   const parent=$(which);parent.replaceChildren();
   belt.forEach((id,i)=>{
     const el=document.createElement('button');
-    const empty=!id||!free&&!inventory[id];
-    el.title=empty?'空き枠':materials[id][0]+lifeText(id);el.setAttribute('aria-label',(i+1)+' '+el.title);
+    const skill=skillBook.get(id),empty=!bindingReady(id);
+    el.title=empty?'空き枠':bindingName(id)+(skill?'　'+skillGearLabel(skill):lifeText(id));el.setAttribute('aria-label',(i+1)+' '+el.title);
     el.className='slot'+(i===chosen?' current':'')+(empty?' empty':'');
-    el.innerHTML='<kbd>'+(i+1)+'</kbd>'+(empty?'':'<img alt="" src="'+cubeIcon(id)+'"><b>'+(free?'∞':inventory[id])+'</b>');
+    el.innerHTML='<kbd>'+(i+1)+'</kbd>'+(empty?'':'<img alt="" src="'+cubeIcon(id)+'"><b>'+(skill?'技':free?'∞':inventory[id])+'</b>');
+    if(skill){
+      el.classList.add('skillSlot');el.style.setProperty('--accent',skillColors[skill.school]);
+    }
+    if(i===skillSource(skillBook.get(belt[chosen]))?.slot)el.classList.add('skillSource');
     showWear(el,id);
     el.onclick=e=>{if(panel&&e.shiftKey)return returnToBag(i);selectSlot(i);};
     if(panel){
@@ -110,13 +114,14 @@ function slots(which) {
   });
 }
 function updateHud(){
-  civilHud();
+  civilHud();skillDiscovery();
   if(bobber&&heldTool()!==bobber.id)bobber=null;
   slots('belt');
   const id=belt[chosen];
   const tool=heldTool();
   const rank=tool&&!free?'　熟練度 '+masteryRank(practiceKey(tool)):'';
-  $('itemTitle').textContent=id&&(free||inventory[id])?materials[id][0]+lifeText(id)+rank:'素手';
+  const skill=skillBook.get(id);
+  $('itemTitle').textContent=bindingReady(id)?bindingName(id)+lifeText(id)+rank:'素手';
   if(tool!==SCOPE)zoomed=false;
   const shield=wearing('shield');
   if(shield)$('wornShield').src=cubeIcon(shield);
@@ -129,13 +134,14 @@ function updateHud(){
     label.classList.toggle('low',left<=d.life*.2);
     status.append(label);
   }
-  $('build').textContent=!id||!free&&!inventory[id]?'調べる':weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isGun(id)?'撃つ':isBow(id)?'射る':isDish(id)?forms[id]==='cup'?'飲む':'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
+  $('build').textContent=skill?'発動':!id||!free&&!inventory[id]?'調べる':weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isGun(id)?'撃つ':isBow(id)?'射る':isDish(id)?forms[id]==='cup'?'飲む':'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
   $('mount').hidden=!isGun(tool)&&!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
   $('mountName').textContent=isGun(tool)?'弾を替える':isBow(tool)?'矢を替える':'取付先　'+mountNames[mountMode];
-  $('toolAction').hidden=!free&&!inventory[id]||!isTool(id)&&!isPart(id)&&!isDish(id)&&!isCookware(id);
+  $('toolAction').hidden=!skill&&(!free&&!inventory[id]||!isTool(id)&&!isPart(id)&&!isDish(id)&&!isCookware(id));
+  if(skill)skillActionLabel(skill);
   $('task').hidden=tool===COMPASS;
   $('bearing').hidden=tool!==COMPASS;
-  if(tool||isPart(id))$('heldSprite').src=cubeIcon(id);
+  if(tool||isPart(id)||selectedSkillWeapon())$('heldSprite').src=cubeIcon(selectedSkillWeapon()||id);
   $('mission').textContent=modeName()+(player.fly?' ・ 飛行中':'');
   $('taskIcon').src=cubeIcon(WOOD);
   $('hint').textContent=free?(touch?'「飛行」で':'F で')+(player.fly?'着地':'飛行')+(player.fly&&!touch?'　Space ↑　C ↓':''):'';
@@ -156,6 +162,7 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id,hit){
+  if(village.stations.has(id))return townActionName(id);
   if(magItem(id)?.block)return magItem(id).action;
   const d=civilItem(id);
   if(d&&!d.raw&&realmHere()?.body===d.body){
@@ -204,6 +211,7 @@ function activateTarget(){
   if(specimen){
     toast(collectSample(specimen),1700);sfx('tap');updateHud();storeGame();return;
   }
+  if(!hit?.panel&&village.stations.has(hit?.id))return openTown(hit.id);
   if(magHit(hit)){
     const m=magitech;
     if([m.bench,m.motor,m.lamp,m.gate].includes(hit.id))return openMagitech(hit.id,hit);
@@ -440,7 +448,7 @@ function workLabel(id,plan,hit){
   return left+' ／ '+right+(plan.breaks?' 破損注意':'');
 }
 function showToolState(cam,plan,t,part,hit){
-  const id=heldTool(),scoped=magnified();
+  const skill=skillBook.get(belt[chosen]),id=selectedSkillWeapon()||heldTool(),scoped=magnified();
   $('scopeMask').hidden=!scoped;
   const left=$('wornShield');
   left.hidden=!wearing('shield')||cam.showAvatar||scoped;
@@ -451,6 +459,7 @@ function showToolState(cam,plan,t,part,hit){
     const age=(t-swingTime)*useRate(id),swipe=age<.26?Math.sin(Math.PI*age/.26):0;
     sprite.style.transform=weapon(id)?(equipment[id].style==='spear'?'translate('+(-32*swipe)+'%,'+(-22*swipe)+'%) rotate(8deg)':'translateX('+(-73*swipe)+'%) rotate('+(-13-78*swipe)+'deg)'):'translateY('+(walking*Math.sin(stride)*6+swipe*12)+'px) rotate('+(-12-swipe*32)+'deg)';
   }
+  if(skill){skillActionLabel(skill);return;}
   if(part){
     const empty=!free&&!inventory[part.id];
     const label=empty?(touch?'残り0　「部品」で工作':'残り0　G で工作'):part.error||(part.merged?'結合・':'')+mountLabel(part)+(touch?'':'　右クリック');
@@ -505,6 +514,8 @@ function refreshPack(message=''){
   if(free&&(tab==='craft'||tab==='repair'))tab='items';
   const fitting=tab==='kit',crafting=tab==='craft',repairing=tab==='repair';
   fitPanel(fitting);
+  $('skillList').hidden=tab!=='skills';
+  $('skillsTab').classList.toggle('current',tab==='skills');
   $('repairTab').hidden=free;
   $('repairTab').classList.toggle('current',repairing);
   $('repairList').hidden=!repairing;
@@ -519,6 +530,10 @@ function refreshPack(message=''){
   const ammoPage=ammoCatalog[ammoFilter];
   $('toolTypes').hidden=!toolsSelected;
   if(!toolsSelected)toolFilter='';
+  if(tab==='skills'){
+    showAmmoTypes(false);$('toolTypes').hidden=true;
+    renderSkills(message);return;
+  }
   if(fitting){showFittings(message);return;}
   if(repairing){showRepairs(message);return;}
   if(toolsSelected)showToolTypes();
@@ -538,7 +553,7 @@ function refreshPack(message=''){
     toolsSelected?(touch?'「掘る」長押しで1マス。「使う」で範囲作業や耕作。':'左長押しで1マス。右クリックで範囲作業や耕作。')+(free?'':'適した道具ほど速く長持ちします。'):
     crafting?'素材は所持数 / 必要数。作ると手に持ちます。':'下の枠を選び、入れるアイテムを選びます。';
   const held=belt[chosen];
-  $('packMessage').textContent=message||((chosen+1)+' 番　'+(held&&(free||inventory[held])?materials[held][0]+'　'+itemInfo(held):'空き枠'));
+  $('packMessage').textContent=message||((chosen+1)+' 番　'+(skillBook.has(held)?bindingName(held)+'　'+skillGearLabel(skillBook.get(held)):bindingReady(held)?bindingName(held)+'　'+itemInfo(held):'空き枠'));
   const raw=commonMaterial(held);
   if(raw&&inventory[held]&&!free){
     const b=document.createElement('button');
@@ -561,9 +576,17 @@ function refreshPack(message=''){
   }
   const items=$('items'), craft=$('craft');items.replaceChildren();craft.replaceChildren();
   const catalog=ammoPage?.ids||(toolsSelected?toolCatalog():itemIds);
-  if(!crafting)for(const i of stockPage(catalog.filter(id=>match(id)))){
+  const learned=tab==='items'&&group<0&&group!==-3?[...learnedSkills].filter(id=>
+    (group!==-2||!belt.includes(id))&&bindingName(id).includes($('findItem').value.trim())):[];
+  if(!crafting)for(const i of stockPage([...learned,...catalog.filter(id=>match(id))])){
     const button=document.createElement('button');
     button.className='tile'+(belt[chosen]===i?' current':'');
+    if(skillBook.has(i)){
+      const skill=skillBook.get(i);
+      button.title=skill.name+'　'+skillGearLabel(skill);
+      button.innerHTML='<img alt="" src="'+cubeIcon(i)+'"><span>'+skill.name+'</span><small>技</small>';
+      button.onclick=e=>placeSkill(i,e.shiftKey);stockSource(button,i);items.append(button);continue;
+    }
     button.disabled=!packedGoods(i)&&!free&&!inventory[i];
     button.title=materials[i][0]+'　'+itemInfo(i);
     button.setAttribute('aria-label',materials[i][0]+' '+(free?'∞':inventory[i])+lifeText(i));
@@ -594,7 +617,7 @@ function refreshPack(message=''){
     const [id,n,cost]=r,button=document.createElement('button');
     button.dataset.recipe=id;
     const desc=cost.map(([t,k])=>materials[t][0]+' '+inventory[t]+'/'+k).join('　');
-    const need=(requires[id]||[]).map(m=>(gearReady(m)?'✓ ':'必要　')+materials[m][0]+(hearths.includes(m)?'（点火・近く）':'（携帯）')).join('　');
+    const need=(requires[id]||[]).map(m=>(gearReady(m)?'✓ ':'必要　')+materials[m][0]+(village.stations.has(m)?'（設置・4マス）':hearths.includes(m)?'（点火・近く）':'（携帯）')).join('　');
     button.className='recipe';button.disabled=!canMake(r);
     button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small>'+(need?'<small class="gear">'+need+'</small>':'')+'<small class="effect">'+itemInfo(id,true)+'</small></span><span class="plus">'+(button.disabled?'不足':isDish(id)?'調理':'作る')+'</span>';
     button.onclick=()=>{
@@ -627,23 +650,26 @@ function showPage(next,filterItem=0){
   if(document.pointerLockElement)document.exitPointerLock();
   $('overlay').hidden=false;$('corner').hidden=true;$('hud').hidden=true;
   $('panel').classList.remove('fitting');
-  $('panel').classList.toggle('wide',next==='pack'||next==='civil');
+  $('panel').classList.toggle('wide',next==='pack'||next==='civil'||next==='town');
   $('panel').classList.toggle('civilPanel',next==='civil');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={civil:'文明開発',status:'ステータス',visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={town:'母星の村づくり',civil:'文明開発',status:'ステータス',visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
   if(next==='pack'){
     $('findItem').value='';packPage=0;ammoFilter='';
     group=filterItem?itemGroups.findIndex(([,ids])=>ids.includes(filterItem)):free?-1:-2;
-    tab=filterItem==='kit'?'kit':!free&&filterItem?'craft':'items';
+    tab=filterItem==='skills'?'skills':filterItem==='kit'?'kit':!free&&filterItem?'craft':'items';
+    if(tab==='skills')chooseSkillFilter();
     refreshPack();
   }
   if(next==='prefsPage')syncOptions();
   if(next==='pause'){
     $('buildPause').disabled=!!vessel?.flying;
+    $('townPause').hidden=!atHome();
+    $('townPause').textContent='村づくり ・ '+townNames[town.stage]+(touch?'':'　O');
     $('civilPause').hidden=!planet?.realms||!!vessel?.flying;
     $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島 ・ '+localRegion();
     $('mapButton').textContent=planet?'地図 ・ 地質年表':'群島図 ・ 海と地底';
@@ -662,7 +688,7 @@ function start(){
   updateHud();resetInput(fromShip);lockMouse();syncEffects();playScore();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　左長押し 掘る　右 使う・置く　E かばん　T 道具　V 視点　R 調べる　Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　左長押し 掘る　右 使う・置く　E かばん　O 村づくり　T 道具　V 視点　R 調べる　Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }
@@ -677,7 +703,7 @@ function title(){
 }
 function back(){
   if(mode==='hobby')storeGame();
-  if(mode==='civil'&&previous==='pause')return showPage('pause');
+  if((mode==='town'||mode==='civil')&&previous==='pause')return showPage('pause');
   if(mode==='geo')return planet?.zone(player.x)?(previous==='pause'?showPage('pause'):start()):openAtlas();
   if(mode==='worlds')return title();
   if((mode==='status'||mode==='ship'||mode==='atlas'||mode==='sky')&&previous==='pause')return showPage('pause');
@@ -719,8 +745,9 @@ $('soundVolume').oninput=e=>{
 };
 $('soundVolume').onchange=()=>{sfx('hit',WOOD);if(loaded)storeGame();};
 
-for(const k of ['items','craft','repair'])$(k+'Tab').onclick=()=>{
+for(const k of ['items','craft','repair','skills'])$(k+'Tab').onclick=()=>{
   tab=k;
+  if(k==='skills')chooseSkillFilter();
   if(!ammoFilter||k==='repair')group=k==='items'&&!free?-2:-1;
   packPage=0;$('findItem').value='';
   sfx('tap');refreshPack();document.querySelector('.scroll').scrollTop=0;

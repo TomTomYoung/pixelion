@@ -1,0 +1,61 @@
+#panel.wide:has(#town:not([hidden])){width:min(96vw,804px);max-height:96%;background:#112e40fa}
+#town{gap:10px;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+#town *{min-width:0}
+#town h3,#town h4{margin:0}
+#town h3{font-size:17px;color:#ffedbd}
+#town h4{font-size:13px;color:#d6e2ed}
+#town p,#town small,#townNote{color:#c9dce6;font-size:13px}
+#town small{display:block;font-size:12px}
+#town em,#town strong{color:#ffd377;font-style:normal;font-size:14px}
+#town button,#town select{box-shadow:none;padding:6px 10px;font-size:14px;min-height:38px;height:auto;border-radius:7px;white-space:normal;line-height:1.4;gap:7px}
+#town select,#town button:not(.primary){background:#20475c;color:#fff7e4;border:1px solid #567389}
+#town select{width:100%;font-weight:700}
+#town button[aria-pressed=true]{background:#66502f;border-color:#ffcf73;color:#ffe2a3}
+#town button:not(:disabled):hover,#town button:focus-visible{border-color:#ffde95}
+#town button:disabled{opacity:.72}
+#town button.ready{border-color:#7ccaaa}
+#town button.ready small{color:#aaf4ca}
+#town img{image-rendering:pixelated;width:34px;height:34px;flex-shrink:0}
+#town .townTitle,#town strong,#town .townTabs,#town .townChips,#town .townCard h3{display:flex;align-items:center;gap:6px}
+#town .townTitle{justify-content:space-between;flex-wrap:wrap}
+#town .townTitle b{font-size:18px;color:#ffdd95}
+#town .townTitle img{width:24px;height:24px}
+#town .townTabs button{flex:1 0 auto}
+#town .townChips{flex-wrap:wrap}
+#town .townChips p{flex:1 1 140px}
+#town .townItem{justify-content:start;text-align:left}
+#town .townRail,#townBody,#town section,#town .townAction,#town .townTiles,#town .townColumns,#town .townCraft,#town .townMarket,#town .townLine{display:grid;gap:8px;align-content:start}
+#town .townRail{grid-template-columns:repeat(6,1fr);gap:5px}
+#town .townRail button{flex-direction:column;padding:5px 0;gap:2px}
+#town .townRail small{color:inherit}
+#town .townRail img{width:42px;height:42px}
+#town .townColumns,#town .townCraft{grid-template-columns:1fr 1fr;gap:10px}
+#town .townLine{grid-template-columns:5em 1fr 1fr;align-items:center;padding-top:7px;border-top:1px solid #365265}
+#town .townLine.service{grid-template-columns:1fr 1.55fr 1fr}
+#town .townLine .townItem{max-width:210px}
+#town .townMarket{grid-template-columns:repeat(auto-fit,minmax(156px,1fr))}
+#town .townMarket button{padding:6px}
+#town .townColumns section,#town .townCard{background:#0b2332;border-radius:8px;padding:11px}
+#town .townCard h3 img{width:52px;height:52px}
+#town .townTiles{grid-template-columns:repeat(2,1fr);gap:5px}
+#town .townTiles button{font-size:13px;padding:6px;justify-content:start;text-align:left}
+#town .townReason{color:#ffda8d}
+#town .townOrders,#town .townDone{color:#b4ffe3}
+#town .townAction{gap:3px}
+@media(max-width:640px){
+ #town .townColumns,#town .townCraft{grid-template-columns:1fr}
+ #town .townTabs{gap:4px}
+ #town .townTabs button{font-size:13px;padding:5px 2px}
+ #town .townRail{gap:3px}
+ #town .townRail small{font-size:11px}
+ #town .townRail img{width:32px;height:32px}
+ #town .townTitle b{font-size:15px}
+ #town .townTitle,#town strong{font-size:12px}
+ #town .townLine,#town .townLine.service{grid-template-columns:1fr 1fr}
+ #town .townLine b,#town .townLine.service p{grid-column:1/-1;grid-row:1}
+ #town .townItem,#town .townTiles button{padding:5px;font-size:12px}
+ #town img{width:28px;height:28px}
+ #town .townMarket{grid-template-columns:repeat(2,1fr)}
+ #town .townMarket small{font-size:11px}
+}
+@media(pointer:coarse){#town button,#town select{min-height:44px}}

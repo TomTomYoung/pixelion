@@ -162,7 +162,7 @@ function nearbyFire(id){
   }
   return false;
 }
-function gearReady(id){return hearths.includes(id)?nearbyFire(id):inventory[id]>0;}
+function gearReady(id){return village.stations.has(id)?townNearby(id):hearths.includes(id)?nearbyFire(id):inventory[id]>0;}
 function activePower(d){
   if(d.id===GEO_GEN)return get(d.x,d.y-1,d.z)===VENT&&!changes.has(index(d.x,d.y-1,d.z));
   if(d.id===STEAM)return fires.has(d.key);

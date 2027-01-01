@@ -3,7 +3,7 @@
 // Neither free build nor a nearby player's equipment pays for a machine cycle.
 const workOrders=new Map(recipes.map(([id,count,materials])=>{
   const tools=[],stations=[];
-  for(const item of requires[id]||[])(hearths.includes(item)?stations:tools).push(item);
+  for(const item of requires[id]||[])(hearths.includes(item)||village.stations.has(item)?stations:tools).push(item);
   const limits=new Map([...materials.map(([m,n])=>[m,n*8]),...tools.map(t=>[t,1])]);
   return [id,{id,count,materials,tools,stations,limits,seconds:2}];
 }));
@@ -65,6 +65,7 @@ function collectOrder(d,empty=false){
   }
 }
 function workStation(d,id){
+  if(village.stations.has(id))return townNearby(id,{x:d.x+.5,y:d.y+.5,z:d.z+.5});
   for(const key of fires){
     const f=devices.get(key);
     if(f?.id===id&&Math.hypot(f.x-d.x,f.y-d.y,f.z-d.z)<=4)return true;
@@ -75,7 +76,7 @@ function orderWait(d){
   const job=d.job,p=jobSpec(d);
   if(!p)return isPlant(d.id)?'加工品を選択':'工作を選択';
   if(job.ready+p.count>p.count*8)return '完成品が満杯';
-  for(const id of p.stations)if(!workStation(d,id))return materials[id][0]+'の点火待ち';
+  for(const id of p.stations)if(!workStation(d,id))return materials[id][0]+(village.stations.has(id)?'を4マス以内に設置':'の点火待ち');
   for(const id of p.tools)if(!job.stock[id])return materials[id][0]+'が必要';
   for(const [id,n] of p.materials)if(!(job.stock[id]>=n))return materials[id][0]+'待ち';
   return '';
