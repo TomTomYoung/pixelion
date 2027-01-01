@@ -1,0 +1,44 @@
+#packBar .tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+#packBar .tabs:has(#craftTab[hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#skillList{margin:auto;max-width:700px;color:#eafaFF}
+#skillList button{min-width:0;min-height:40px;border:1px solid #527487;box-shadow:none;border-radius:9px}
+.schools{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.schools button{display:flex;gap:8px;padding:6px;background:#234457}
+.schools small{font:12px monospace;color:var(--accent)}
+#skillList .schools [aria-pressed=true]{background:#155062;border-color:var(--accent);color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.skillGear,.skillNote{font-size:13px;line-height:1.55;margin:10px 2px;color:#b6d2df}
+.skillGear{color:#ffe19f}
+#skillList .skillCard{width:100%;display:grid;grid-template-columns:54px 1fr auto;gap:12px;text-align:left;margin:7px 0;padding:10px 14px;background:linear-gradient(100deg,#25576b,#21445c);font-size:13px;line-height:1.5}
+#skillList .skillCard.current{border-color:#ffc771;background:#544635}
+#skillList .skillCard:disabled{opacity:1;background:#192f40;color:#a1b9c7;border-color:#3a5667}
+.skillCard b{font-size:16px}
+.skillCard small{font-size:12px;color:#b9d5e4;margin-left:12px}
+.skillCard span span{display:block;font-weight:500}
+.skillCard strong{font-size:13px;color:#9ef8cf}
+.skillCard:disabled strong{color:#e7cc92}
+.skillCard img,#insight img{image-rendering:pixelated;width:100%}
+.skillCard:disabled img{opacity:.68;filter:saturate(.48)}
+.skillCard:not(:disabled):hover{filter:brightness(1.2)}
+#skillList.acceptStack{outline:2px dashed #7bdfc2}
+.slot.skillSlot:not(.current){border-color:var(--accent);background:#183343}
+.slot.skillSlot b{color:var(--accent);font-size:11px}
+.slot.skillSource{border-color:#92ffd7;background:#226050;box-shadow:inset 0 -3px #92ffd7}
+#insight:not([hidden]){position:absolute;display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:center;top:32%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(115deg,#473320f7,#162941f7);border:2px solid #ffda7f;color:#fff3cf;padding:9px 17px;box-shadow:0 3px 24px #39230e88;border-radius:12px;white-space:nowrap;font-size:14px;pointer-events:none}
+#insight b{color:#ffd474;font-size:19px}
+#insight small{display:block;color:#bdeaea;margin-top:2px}
+@media(max-width:600px),(max-height:530px){
+ #packBar .tabs{float:none;width:100%;gap:4px;margin:0 auto 4px}
+ #packBar .tabs button{font-size:12px;min-height:34px;white-space:nowrap;padding:2px}
+ #packBar .tabs kbd{display:none}
+ .schools{gap:4px}
+ .schools button{gap:4px;font-size:14px;padding:3px}
+ .schools small{font-size:10px}
+ #skillList .skillCard{padding:7px 8px;grid-template-columns:36px 1fr;gap:9px;font-size:12px;min-height:74px}
+ .skillCard small{display:block;margin:0;font-size:11px}
+ .skillCard b{font-size:14px}
+ .skillCard strong{position:absolute;right:8px;top:8px;font-size:11px}
+ .skillGear,.skillNote{font-size:12px;margin:6px 0}
+ #insight:not([hidden]){top:37%;font-size:12px;grid-template-columns:34px 1fr;padding:6px 10px}
+ #insight b{font-size:16px}
+}
+@media(max-height:450px){#insight:not([hidden]){top:39%}}

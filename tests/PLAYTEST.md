@@ -614,3 +614,24 @@ node --test --test-name-pattern='^Expedition: (jump|only|forecast)|^Magitech: (m
 ```bash
 node --test --test-name-pattern='^Town:|^858 items|^Execute every production plan|^Freight: each automatic order|^Civilizations: v15 native deposits|^Magitech: every branch' tests/world.test.cjs
 ```
+
+## ひらめきと武器スキル
+
+新規7件と関連する既存43件の差分テストを実行し、50件が通過。
+
+- 通常の初期木板から木剣を製作。追加支給なしで素振りを続け、途中で保存・再読込を2回実施。最終試行では4、19、102回目に3技を習得した。抽選のため毎回異なる。習得時点でLv1、経験値0、木剣の消耗なし。別途、当選と落選を指定し、熟練度による抽選条件と落選回数の保存を確認した。
+- 手持ち武器29種（剣9、槍8、弓6、銃6）と全12技の組み合わせを検査。左端優先、異系統の除外、並べ替え、破損、武器がかばんにしかない場合、最後の9番枠、待ち時間、効果の終了、技を外して再登録する場合を確認した。
+- 壁や飼育状態による対象の除外、複数の相手に当てても1回だけ熟練度が進むこと、使用可能な武器がない場合に発動も消耗も起きないことを確認した。
+- 旧セーブ、不正なスキル番号、クリエイトからサバイバルに戻した際の技とホットバーの分離を検査。既存の村づくりの通し試験も再実行。
+
+### 操作確認
+
+単体HTMLをChromiumで開き、星別文明 v15、シード173、広さ64、密度75で確認。画面操作試験では的と2番の木剣・7番の鉄剣を準備し、乱数を初回の習得時のみ固定した。照準と時間をテスト側で制御し、操作回数は「ひらめいた！」の表示後から最初の技の発動までを数えた。
+
+- PC 1200 × 740 は Z → 9番をクリック → 星斬りをクリック → Z → 右クリック。キー2回、クリック3回、スクロールなし。9番から星斬りのボタンまでポインタ移動は約376 CSS px。ドラッグと、カーソル下の技を数字キーで登録する経路も確認した。
+- タッチ相当 320 × 720 は、かばん → スキル → 9番 → 星斬り → 戻る → 発動の6タップ。スクロールなし。4系統を切り替えて横方向のはみ出しがないことを確認した。
+- 2番の木剣だけが1消耗し、7番の鉄剣と9番の技が残った。再使用待ち中の連打では消耗せず、再読込後に待ち時間を進めて三人称でも再使用できた。両方の剣を枠から外すと、かばんに残っていても発動せず、別の枠に剣を入れるよう表示された。
+
+```bash
+node --test --test-name-pattern='^Skills:|^Mastery:|^Survival:|^Inventory:|^Gear condition:|^Sword sweep|^Ranged items:|^Progression:|^Town:|^Prior inventory|^858 items|^Hand work: partial|^All 70|^Shield faces|^Every arrow|^Mine and replace|^Jump,|^Footwear|^Eating requires|^Clothing: only boosted|^Expedition: villagers|^Seafood:|^Hand work: single' tests/world.test.cjs
+```

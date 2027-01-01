@@ -1456,6 +1456,7 @@ function partIcon(g,id){
 const icons=[];
 function cubeIcon(id) {
   if(icons[id]) return icons[id];
+  if(id<0&&skillBook.has(id))return icons[id]=skillIcon(skillBook.get(id));
   const c=document.createElement('canvas');c.width=c.height=64;
   const g=c.getContext('2d');g.imageSmoothingEnabled=false;
   if(isPart(id)){partIcon(g,id);return icons[id]=c.toDataURL();}

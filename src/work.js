@@ -196,6 +196,7 @@ function wearStock(id,amount){
 // Debit after an accepted action, so the final use still takes effect.
 function useReport(id,message){
   recordUse(id);
+  if(isBow(id)||isGun(id))tryInsight(id);
   if(!wearStock(id,1))return message;
   return message+'　'+materials[id][0]+'が破損'+(inventory[id]?'（予備に交代）':'　かばん → 修理');
 }

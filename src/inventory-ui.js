@@ -30,7 +30,7 @@ function stockSource(el,id,from=-1){
   el.draggable=true;
   el.ondragstart=e=>{
     dragStack={id,from};e.dataTransfer.effectAllowed='move';
-    e.dataTransfer.setData('text/plain',materials[id][0]);
+    e.dataTransfer.setData('text/plain',bindingName(id));
   };
   el.ondragend=()=>{dragStack=null;};
 }
@@ -51,8 +51,8 @@ function stockDrop(el,slot=-1){
   };
 }
 function bindHovered(slot){
-  if(tab!=='items')return false;
-  const el=document.querySelector('#items [data-stock]:hover,#packBelt [data-stock]:hover');
+  if(tab!=='items'&&tab!=='skills')return false;
+  const el=document.querySelector('#items [data-stock]:hover,#skillList [data-stock]:hover,#packBelt [data-stock]:hover');
   if(!el||el.disabled)return false;
   const id=+el.dataset.stock,from=el.dataset.slot;
   if(from!=null)changeBinding(()=>swapSlots(+from,slot),slot);
@@ -126,7 +126,7 @@ function finishStockGrid(){
     const empty=document.createElement('div');empty.className='bagSpace';items.append(empty);
   }
   stockDrop(items);
-  $('stow').disabled=!belt[chosen]||!free&&!inventory[belt[chosen]];
+  $('stow').disabled=!bindingReady(belt[chosen]);
 }
 $('stow').onclick=()=>returnToBag(chosen);
 for(const [id,step] of [['prevStock',-1],['nextStock',1]])$(id).onclick=()=>{

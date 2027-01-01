@@ -426,7 +426,8 @@ function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
   const sitting=!portrait&&inChair(),swim=!portrait&&!player.fly&&!sitting&&swimming();
   const feet=portrait?pose.y:stepHeight();
   const {fly,grounded,pitch}=pose,yaw=sitting?(seated.turn+2)*Math.PI/2:pose.yaw;
-  const top=look('top'),armor=look('armor'),shield=look('shield'),hand=look('hand');
+  const top=look('top'),armor=look('armor'),shield=look('shield'),source=portrait?0:selectedSkillWeapon();
+  const hand=weapon(source)?source:look('hand');
   const guard=portrait?0:Math.sin(guardFlash/.32*Math.PI);
   const swing=Math.sin(stride)*walking,air=!grounded&&!fly;
   const bob=Math.abs(Math.sin(stride))*.045*walking+Math.sin(t*3.7)*.007;
@@ -465,8 +466,8 @@ function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
     box(x,.77,0,.197,.041,.216,'#eba236');
     if(s<0&&shield)shieldModel(g,shield,guard);
     if(s>0&&hand)bladeModel(g,hand,use);
-    else if(s>0&&!portrait&&(free||inventory[belt[chosen]])){
-      const id=belt[chosen];
+    else if(s>0&&!portrait&&(source||(!skillBook.has(belt[chosen])&&(free||inventory[belt[chosen]])))){
+      const id=source||belt[chosen];
       if(isTool(id)||isPart(id))toolModel(g,id);
       else faces.forEach(([n,u,v,shade],f)=>{
         const points=corners.map(([a,b])=>[.42,.64,-.18].map((q,i)=>q+.137*(n[i]+u[i]*a+v[i]*b)));

@@ -40,7 +40,7 @@ function loadSurvival(save){
   alternateBelt=null;
   const other=save?.alternateBelt;
   if(Array.isArray(other?.belt)&&other.belt.length===belt.length){
-    const ids=other.belt.map((id,i,a)=>Number.isInteger(id)&&collectible(id)&&a.indexOf(id)===i?id:AIR);
+    const ids=other.belt.map((id,i,a)=>Number.isInteger(id)&&(skillAllowed(id,!free)||collectible(id))&&a.indexOf(id)===i?id:AIR);
     alternateBelt={belt:ids,chosen:clamp(other.chosen|0,0,ids.length-1)};
   }
 }

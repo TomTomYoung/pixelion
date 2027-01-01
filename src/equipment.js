@@ -79,7 +79,7 @@ function absorbImpact(o){
 }
 // Melee obeys movement barriers, including bullet-permeable fences. A sweep
 // tests the line to each animal, not only the one through the crosshair.
-function meleeTargets(id){
+function meleeTargets(id,skill=null){
   const d=equipment[id],eye=eyePos(),dir=look(player.yaw,player.pitch);
   const hits=[];
   for(const a of localFoesAndHerd()){
@@ -87,26 +87,36 @@ function meleeTargets(id){
     const point=foodCentre(a),v=point.map((x,i)=>x-eye[i]);
     const length=Math.hypot(...v),depth=v.reduce((s,x,i)=>s+x*dir[i],0);
     const radius=a.species===4?.34:.45;
-    if(depth<=0||length>d.range+radius)continue;
+    if((depth<=0&&!skill?.circle)||length>d.range+(skill?.reach||0)+radius)continue;
     if(d.style==='spear'){
       if(length*length-depth*depth>radius*radius)continue;
     }else{
       const pitch=Math.atan2(v[1],Math.hypot(v[0],v[2]));
       const dot=v[0]*Math.sin(player.yaw)-v[2]*Math.cos(player.yaw);
-      if(dot<Math.cos(Math.PI/4)*Math.hypot(v[0],v[2])||Math.abs(pitch-player.pitch)>.52)continue;
+      if((!skill?.circle&&dot<Math.cos(Math.PI/4)*Math.hypot(v[0],v[2]))||Math.abs(pitch-player.pitch)>.52)continue;
     }
     if(clearSight(eye,point))hits.push({a,length});
   }
   hits.sort((a,b)=>a.length-b.length);
-  return d.style==='spear'?hits.slice(0,1):hits;
+  return d.style==='spear'&&!skill?.line?hits.slice(0,1):hits;
 }
-function swingWeapon(id,h){
+function swingWeapon(id,h,skill=null){
   if(meleeDelay>0||!weapon(id)||heldTool()!==id)return '';
-  const d=equipment[id],hits=meleeTargets(id);
+  const d=equipment[id],hits=meleeTargets(id,skill);
+  const practiceTarget=!hits.length&&h?.id===TARGET&&!h.panel&&get(h.x,h.y,h.z)===TARGET&&h.distance<=d.range+(skill?.reach||0);
+  const openAir=!hits.length&&(!h||h.distance>d.range+(skill?.reach||0));
+  if(skill&&!hits.length&&!practiceTarget&&!openAir)return '';
   meleeDelay=d.delay/useRate(id);
+  const train=label=>{
+    recordUse(id);tryInsight(id);
+    if(practiceTarget||skill)wearKit(id);
+    return label+'　'+skillSchools[d.style]+'の熟練度 '+masteryRank(d.style);
+  };
+  if(practiceTarget)return train('的で稽古');
+  if(skill&&openAir)return train('素振り');
   if(hits.length){
     const messages=hits.map(({a})=>{
-      const report=hunt(a,handAttack(id));
+      const report=hunt(a,handAttack(id)+(skill?.power||0));
       // Wounded boars warn before countering, never chase the player.
       if(!a.beast&&a.species===1&&!a.gone&&foodDistance(a)<2.5&&!a.counter){
         a.counter=.85;a.yaw=Math.atan2(player.x-a.x,player.z-a.z);
@@ -114,7 +124,12 @@ function swingWeapon(id,h){
       }
       return report;
     });
-    recordUse(id);wearKit(id);
+    recordUse(id);tryInsight(id);wearKit(id);
+    if(skill?.heal&&!free&&player.hp>0){
+      const gain=Math.min(skill.heal,maxHP()-player.hp);
+      player.hp+=gain;
+      if(gain>0)messages.unshift('HP ＋'+Math.round(gain));
+    }
     return messages.join(' ／ ');
   }
   if(id===DAGGER&&[HIDE,SINEW].includes(h?.id)&&!carriesDetail([h.x,h.y,h.z])&&dig(h)){
@@ -124,9 +139,11 @@ function swingWeapon(id,h){
     const water=raycast(eyePos(),look(player.yaw,player.pitch),d.range,'fishing');
     if(water?.id===WATER)return catchFish(id,water);
   }
-  return materials[id][0]+'　獲物に照準を合わせよう（'+d.range+'マス）';
+  if(openAir&&!free)return train('素振り');
+  return materials[id][0]+'　少し離れて素振りできます';
 }
 function tickCounters(dt){
+  tickSkills(dt);
   guardFlash=Math.max(0,guardFlash-dt);
   meleeDelay=Math.max(0,meleeDelay-dt);
   let text='';
