@@ -635,3 +635,21 @@ node --test --test-name-pattern='^Town:|^858 items|^Execute every production pla
 ```bash
 node --test --test-name-pattern='^Skills:|^Mastery:|^Survival:|^Inventory:|^Gear condition:|^Sword sweep|^Ranged items:|^Progression:|^Town:|^Prior inventory|^858 items|^Hand work: partial|^All 70|^Shield faces|^Every arrow|^Mine and replace|^Jump,|^Footwear|^Eating requires|^Clothing: only boosted|^Expedition: villagers|^Seafood:|^Hand work: single' tests/world.test.cjs
 ```
+
+## 2027年1月1日　武器と技・魔法・矢・弾の選び分け
+
+スキルと配置の14件を実行し、すべて通過。関連する既存仕様は先に68件の差分テストで確認した。両者には重複がある。
+
+- 初期木板の木剣で素振りを続け、保存と再開を挟んで全7技を習得。最後の試行は3、18、115、122、170、241、328回目でひらめいた。乱数により変動する。Lv1・経験値0で、通常の素振りによる消耗なし。別の初期状態から追加支給なしで若木の杖を作り、杖を外した後も練習し、4魔法を習得。
+- 杖2本と魔法2種を区別し、残り5枠を空ける全3,024配置で、4枠のどれを操作するかによる12,096件の結果を照合。剣2本での使い分けと再使用時間の共有、武器の破損・入れ替え、矢と弾の在庫、保存後の選択も確認した。
+- チャージ斬りの威力、二段斬りの途中に置いた壁、背後への回転斬り、ジャンプ斬りの着地と中断を確認。2回の命中で消耗や熟練度は1回分。母星から三界星門までの既存テスト2経路も通過した。
+
+Chromium の WebGL ソフトウェア描画で操作を自動化。操作検査では全習得済み、1番に若木の杖、3番に星晶の杖を用意し、ゲーム時間は手動で進めた。効果の判定には表示と実際の耐久値を使用。
+
+- PC 1200 × 740 では Z → 2番 → 火の星 → 4番 → 氷の環 → Z → 右クリック。2キー・5クリック・スクロールなし。ホットバーの2番を押してから最後の技を登録するまでの4点間の直線距離の合計は約944 CSS px。
+- タッチ相当 360 × 720 では、かばん → スキル → 2番 → 火の星 → 4番 → 氷の環 → 戻る → 発動。8タップ・スクロールなし。魔法と剣の一覧で横方向のはみ出しなし。
+- 両方で、4番から若木の杖で氷、3番から星晶の杖で氷、1番から若木の杖で火。1番を外すと2番は単独詠唱、さらに4番を外すと3番は杖の素振り。長押しと短押し、追加剣技4種、矢の登録と実行も確認。
+
+```bash
+node --test --test-name-pattern='^Skills:|^Links:' tests/world.test.cjs
+```

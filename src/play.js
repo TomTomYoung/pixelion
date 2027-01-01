@@ -61,7 +61,7 @@ const belt=defaultBelt.slice();
 const slotIndex=i=>(i%belt.length+belt.length)%belt.length;
 function canBind(id){
   if(skillBook.has(id))return skillAllowed(id);
-  return collectible(id)&&!packedGoods(id)&&!shellRound(id)&&!gunRound(id)&&!isArrow(id)&&(free||inventory[id]>0);
+  return collectible(id)&&!packedGoods(id)&&!shellRound(id)&&(free||inventory[id]>0);
 }
 function bindSlot(id,slot){
   if(!Number.isInteger(slot)||slot<0||slot>=belt.length)return false;

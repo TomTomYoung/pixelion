@@ -546,6 +546,7 @@ function useNewTool(id,h){
     const bug=specimenTarget(h,true);
     return bug?collectSample(bug,id):'花や水辺を飛ぶ虫を、'+tool.range+'マス以内から狙います';
   }
+  if(isStaff(id))return staffStrike(id,h);
   if(weapon(id))return swingWeapon(id,h);
   if(isGun(id))return fireGun(id);
   if(isBow(id))return launch();

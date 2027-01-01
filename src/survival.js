@@ -7,6 +7,7 @@ const modeName=()=>free?'クリエイト':'サバイバル';
 let alternateBelt=null;
 function setGameMode(creative){
   if(free===creative)return;
+  resetLinkedAction();
   const old={belt:belt.slice(),chosen};
   const next=alternateBelt||{belt:defaultBelt,chosen:0};
   belt.splice(0,belt.length,...next.belt);chosen=next.chosen;

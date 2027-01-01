@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','civilizations','magitech','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','skills','survival','realm-play','magitech-play','village-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','civilizations','magitech','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','skills','linked-actions','survival','realm-play','magitech-play','village-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body,options,helpers=[])=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -384,12 +384,12 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('858 items in 43 groups, with 592 blocks (including legacy nets), 82 tools, 22 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,43);
+testGame('860 items in 44 groups, with 592 blocks (including legacy nets), 84 tools, 22 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,44);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,858);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,592);assert.equal(ids.filter(isTool).length,82);
+  assert.equal(ids.length,860);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,592);assert.equal(ids.filter(isTool).length,84);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,642);
+  assert.equal(recipes.length,644);
   assert.equal(ids.filter(isArrow).length,22);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
@@ -6367,7 +6367,7 @@ testGame('Progression: legacy saves scale once, mastery is bounded, saved and in
 testGame('Civilizations: v15 native deposits, landing pads, distant keys and edits survive eviction and saves',()=>{
   const world={version:15,seed:173,density:75,span:64};restoreGame(world);
   assert.deepEqual(parseWorldKey(worldKey()),world);assert.equal(planet.bodies.length,8);
-  assert.equal(itemIds.length,858+2*818+18);
+  assert.equal(itemIds.length,860+2*818+18);
   const keys=new Set();
   for(const body of [6,7]){
     const w=civilizations.worlds[body],b=planet.bodies[body];
@@ -6399,7 +6399,7 @@ testGame('Civilizations: v15 native deposits, landing pads, distant keys and edi
   assert.equal(planet.zone(player.x),7);
   realmProgress.origin=6;assert(storeGame());restoreGame();goHome();
   assert.equal(planet.zone(player.x),6);
-  restoreGame({version:14,seed:173});assert.equal(realmProgress.origin,0);assert.equal(planet.bodies.length,6);assert.equal(itemIds.length,858);
+  restoreGame({version:14,seed:173});assert.equal(realmProgress.origin,0);assert.equal(planet.bodies.length,6);assert.equal(itemIds.length,860);
   assert.equal(realmFixtures.size,0);assert.equal(farWidth,8192);
 });
 
@@ -6618,7 +6618,7 @@ testGame('Magitech: every branch draws from all three worlds, all costs and prer
   restoreGame({version:15,seed:67,span:64,density:75});
   const m=magitech,p=realmProgress,origins=new Map(),site=[65,26,90];
   assert.equal(m.ids.length,18);assert.equal(m.blocks.length,8);
-  assert.equal(new Set(itemIds.map(id=>materials[id][0])).size,new Set(itemIds.slice(0,858).map(id=>materials[id][0])).size+1654);
+  assert.equal(new Set(itemIds.map(id=>materials[id][0])).size,new Set(itemIds.slice(0,860).map(id=>materials[id][0])).size+1654);
   for(const id of m.ids){
     const d=magItem(id);assert(collectible(id)&&solid(id)===d.block);
     const sources=new Set();
@@ -6676,7 +6676,7 @@ testGame('Magitech: real mother-only learning, origin survey, migration and isol
   loadMagitech({home:[99,'65',magitech.bench,SWITCH],learned:[-1,SWITCH,'2463'],returnKey:1});
   assert.deepEqual(saveMagitech(),{home:[SWITCH],learned:[],returnKey:null});
   restoreGame({version:14,seed:701,span:64,density:75});
-  assert(!magKnown(SWITCH));assert.equal(itemIds.length,858);
+  assert(!magKnown(SWITCH));assert.equal(itemIds.length,860);
   assert(magCraft(magitech.ids[0]));assert(!saveRealms());
 });
 
@@ -6762,7 +6762,7 @@ testGame('Town: transactions are atomic, respect creative and local services, an
 
 testGame('Skills: insight needs the right family and mastery, rolls once, persists bad luck and caps retries',()=>{
   const sword=age.woodSword,spear=age.steelSpear;
-  assert.equal(skillBook.size,12);assert(!canBind(-101));assert(!tryInsight(sword,()=>0));
+  assert.equal(skillBook.size,24);assert(!canBind(-101));assert(!tryInsight(sword,()=>0));
   assert(!tryInsight(PICK,()=>0));assert.equal(learnedSkills.size,0);
   practice.sword=1;practice.spear=1;
   assert(!tryInsight(sword,()=>.15));assert.equal(insightMisses.get(-101),1);
@@ -6777,7 +6777,9 @@ testGame('Skills: insight needs the right family and mastery, rolls once, persis
   practice.sword=16;assert.equal(tryInsight(sword,()=>0).id,-102);
   assert(!tryInsight(sword,()=>0));practice.sword=MAX_MASTERY**2;
   assert.equal(tryInsight(sword,()=>0).id,-103);
-  assert(!tryInsight(sword,()=>0));assert.equal(learnedSkills.size,4);assert.equal(player.xp,0);
+  assert.equal(learnedSkills.size,4);assert.equal(player.xp,0);
+  for(const key of [-104,-105,-106,-107])assert.equal(tryInsight(sword,()=>0).id,key);
+  assert(!tryInsight(sword,()=>0));assert.equal(learnedSkills.size,8);
 });
 
 testGame('Skills: training from starter wood, actual swings, cooldown, no double training or automatic skill binding',()=>{
@@ -6829,12 +6831,13 @@ testGame('Skills: only the leftmost live matching binding pays, including slot n
   assert(learnedSkills.has(-101));assert.equal(toolLife(age.steelSpear),equipment[age.steelSpear].life);
 });
 
-testGame('Skills: all twelve effects obey family, stock, individual timers, barriers and mode boundaries',()=>{
+testGame('Skills: sixteen melee and ranged effects obey family, stock, individual timers, barriers and mode boundaries',()=>{
   const ids={sword:age.ironSword,spear:age.steelSpear,bow:BOW,gun:MATCH_GUN};
   Object.assign(player,{x:64.5,y:45,z:88.5,yaw:0,pitch:-.5,hp:60});
   foodActors.length=0;belt.fill(AIR);chosen=8;
   for(const [i,id] of Object.values(ids).entries()){inventory[id]=1;assert(bindSlot(id,i));}
   for(const [key,s] of skillBook){
+    if(s.spell||s.school==='sword'&&s.tier>2)continue;
     const id=ids[s.school];learnedSkills.add(key);assert(bindSlot(key,8));
     const a=stockAnimal(0,[64,45,86]);a.hp=60;herd.splice(0,herd.length,a);
     const b=stockAnimal(0,[64,45,s.circle?90:85]);b.hp=60;herd.push(b);
@@ -6851,7 +6854,10 @@ testGame('Skills: all twelve effects obey family, stock, individual timers, barr
     }
     const action=useSlotSkill();assert(action.ok,s.name+' '+action.message);
     assert.equal(action.source.id,id);assert.equal(toolLife(id),start-1);assert.equal(practice[s.school],n+1);
-    if(!weapon(id)){assert.equal(inventory[ammo],1);assert.equal(flights.length,1);flights.length=0;}
+    if(!weapon(id)){
+      assert.equal(inventory[ammo],1);assert.equal(flights.length,1);flights.length=0;
+      assert.equal(player.hp,hp+(s.restore||0));
+    }
     else{
       assert.equal(a.hp,60-equipment[id].damage-(s.power||0));
       assert.equal(b.hp<60,!!(s.circle||s.line),s.name);
@@ -6863,7 +6869,7 @@ testGame('Skills: all twelve effects obey family, stock, individual timers, barr
     if(s.effect)assert(!mealActive(s.effect));assert.equal(skillRemaining(key),0);
     assert.equal(player.xp,0);
   }
-  assert.equal(learnedSkills.size,12);
+  assert.equal([...learnedSkills].filter(id=>skillBook.get(id).tier<3).length,12);
 });
 
 testGame('Skills: independent mode bindings, old saves, invalid skills and storage cannot create or leak actions',()=>{
@@ -6888,26 +6894,26 @@ testGame('Skills: independent mode bindings, old saves, invalid skills and stora
 });
 
 testGame('Skills: all handheld variants match their practice school, no mounted or gathering tools qualify',()=>{
-  const totals={sword:0,spear:0,bow:0,gun:0};
+  const totals={sword:0,spear:0,bow:0,gun:0,magic:0};
   for(const id of itemIds){
     const kind=skillSchool(id);if(!kind)continue;
     assert.equal(practiceKey(id),kind);totals[kind]++;
-    inventory[id]=1;belt.fill(AIR);chosen=0;assert(bindSlot(id,8));
+    inventory[id]=1;belt.fill(AIR);chosen=isStaff(id)?8:0;assert(bindSlot(id,8-chosen));
     for(const s of skillBook.values()){
       const slot=skillSource(s);
       assert.equal(slot?.id,s.school===kind?id:undefined);
     }
   }
-  assert.deepEqual(totals,{sword:9,spear:8,bow:6,gun:6});
+  assert.deepEqual(totals,{sword:9,spear:8,bow:6,gun:6,magic:2});
   assert(!skillSchool(PICK));assert(!skillSchool(rangedSets.cannon.ids[0]));
 });
 
-testGame('Skills: from starter wood to all three sword skills in open air with no XP or item grants',()=>{
+testGame('Skills: from starter wood to all seven sword skills in open air with no XP or item grants',()=>{
   const id=age.woodSword;
   assert(make(recipes.find(r=>r[0]===id)));
   Object.assign(player,{pitch:1.52});assert.equal(aim(),null);
   const before=inventory.slice(),life=toolLife(id),when=[];
-  for(let i=1;i<=129&&learnedSkills.size<3;i++){
+  for(let i=1;i<=351&&learnedSkills.size<7;i++){
     const n=learnedSkills.size;
     assert.match(useNewTool(id,aim()),/素振り/);
     assert(!useNewTool(id,aim()));assert.equal(practice.sword,i);
@@ -6915,7 +6921,11 @@ testGame('Skills: from starter wood to all three sword skills in open air with n
     tickCounters(1);
     if(i===20||i===80){storeGame();restoreGame();}
   }
-  assert.deepEqual([...learnedSkills],[-101,-102,-103]);assert.deepEqual(inventory,before);
+  assert.deepEqual([...learnedSkills],[-101,-102,-103,-104,-105,-106,-107]);assert.deepEqual(inventory,before);
+  for(let i=3;i<7;i++){
+    const s=skillBook.get(-101-i),first=Math.max(s.rank**2,when[i-1]+1);
+    assert(when[i]>=first&&when[i]<first+s.limit,s.name);
+  }
   assert(when[0]>=1&&when[0]<=12&&when[1]>=16&&when[1]<=35&&when[2]>=100&&when[2]<=129);
   assert.equal(toolLife(id),life);assert.equal(player.xp,0);assert.equal(player.level,1);
   assert.equal(belt[chosen],id);assert(bindSlot(-102,8));chosen=8;
@@ -6924,4 +6934,151 @@ testGame('Skills: from starter wood to all three sword skills in open air with n
   assert(!useSlotSkill(aim()).ok);tickCounters(5);assert(useSlotSkill(aim()).ok);
   assert.equal(belt[8],-102);assert.equal(player.xp,0);
   console.log('Sword insight rolls at uses',when.join(', '));
+});
+
+testGame('Links: priority and personal selection differ for every arrangement of two staves and two spells',()=>{
+  const [a,b]=staffIds,items=[a,b,-501,-503];
+  inventory[a]=inventory[b]=1;learnedSkills.add(-501);learnedSkills.add(-503);
+  let layouts=0;
+  const check=i=>{
+    if(i<items.length){
+      for(let j=0;j<9;j++)if(!belt[j]){belt[j]=items[i];check(i+1);belt[j]=AIR;}
+      return;
+    }
+    layouts++;
+    for(const id of items){
+      const slot=belt.indexOf(id),r=linkedAction(slot);
+      if(id<0){
+        const staffs=[belt.indexOf(a),belt.indexOf(b)].filter(i=>i<slot);
+        assert.equal(r.source?.slot,staffs.length?Math.min(...staffs):undefined);
+        assert.equal(r.skill.id,id);
+      }else{
+        const spells=[belt.indexOf(-501),belt.indexOf(-503)].filter(i=>i>slot);
+        assert.equal(r.skillSlot,spells.length?Math.min(...spells):-1);
+        assert.equal(r.source.slot,slot);
+      }
+    }
+  };
+  belt.fill(AIR);check(0);assert.equal(layouts,3024);
+  console.log('Staff and spell layouts',layouts,'selections',layouts*4);
+});
+
+testGame('Links: A fire B ice, spell-only use, failed spells, left broken staff, melee fallback and reload',()=>{
+  const [a,b]=staffIds;
+  inventory[a]=inventory[b]=1;belt.fill(AIR);
+  for(const id of [-501,-502,-503,-504])learnedSkills.add(id);
+  [a,-501,b,-503].forEach((id,i)=>assert(bindSlot(id,i)));
+  const lifeA=toolLife(a),lifeB=toolLife(b);
+  chosen=3;let result=useSlotSkill();
+  assert(result.ok);assert.equal(result.source.slot,0);assert.equal(result.skill.id,-503);
+  assert.equal(toolLife(a),lifeA-1);assert.equal(toolLife(b),lifeB);assert.equal(chosen,3);
+  chosen=2;assert(!useSlotSkill().ok);assert.equal(toolLife(b),lifeB);
+  tickCounters(8);result=useSlotSkill();assert(result.ok);assert.equal(result.skill.id,-503);
+  assert.equal(result.source.slot,2);assert.equal(toolLife(b),lifeB-1);assert.equal(chosen,2);
+  tickCounters(8);chosen=0;assert.equal(useSlotSkill().skill.id,-501);
+  tickCounters(8);bindSlot(-502,3);chosen=2;const before=toolLife(b);
+  assert(!useSlotSkill().ok);assert.equal(toolLife(b),before);assert.equal(skillRemaining(-502),0);
+  player.hp=40;assert(useSlotSkill().ok);assert.equal(player.hp,60);
+  tickCounters(12);chosen=3;wearStock(a,toolLife(a)-1);assert(useSlotSkill().ok);
+  assert.equal(player.hp,72);assert.equal(belt[0],AIR);assert.equal(linkedAction().source.slot,2);
+  tickCounters(12);bindSlot(AIR,2);assert(!linkedAction().source);
+  assert(useSlotSkill().ok);assert.equal(player.hp,80);
+  bindSlot(b,8);tickCounters(12);assert(!linkedAction().source);chosen=8;
+  Object.assign(player,{x:64.5,y:45,z:88.5,yaw:0,pitch:-.55});
+  const enemy=stockAnimal(0,[64,45,86]);enemy.hp=24;herd.splice(0,herd.length,enemy);
+  assert(!linkedAction().skill);assert(useSlotSkill().ok);assert.equal(enemy.hp,20);
+  tickCounters(1);bindSlot(-504,7);bindSlot(b,5);chosen=7;
+  assert(useSlotSkill().ok);assert(mealActive('glow'));
+  const count=practice.magic;assert(storeGame());restoreGame();
+  assert.equal(chosen,7);assert.equal(belt[7],-504);assert.equal(linkedAction().source.slot,5);
+  assert.equal(practice.magic,count);tickCounters(12);assert(mealActive('glow'));
+  tickCounters(1.1);assert(!mealActive('glow'));
+});
+
+testGame('Links: staff learning from scratch continues after putting it away, all four spells without grants',()=>{
+  const id=staffIds[0];const cell=blocks.indexOf(LEAF),[x,y,z]=cellAt(cell);
+  assert(dig({x,y,z,id:LEAF}));assert(make(recipes.find(r=>r[0]===id)));
+  assert.equal(belt[chosen],id);assert.equal(learnedSkills.size,0);
+  herd.length=0;
+  for(let i=0;!learnedSkills.size&&i<12;i++){
+    assert(useSlotSkill().ok);tickCounters(1);
+  }
+  assert(learnedSkills.has(-501));assert(bindSlot(-501,chosen));
+  for(let i=0;i<100&&learnedSkills.size<4;i++){
+    const result=useSlotSkill();assert(result.ok);assert(!result.source);tickCounters(4);
+  }
+  assert.deepEqual([...learnedSkills],[-501,-502,-503,-504]);assert.equal(player.xp,0);
+  assert.equal(skillBook.size,24);assert(storeGame());restoreGame();assert.equal(learnedSkills.size,4);
+});
+
+testGame('Links: independent bow and gun slots, direct payload priority, no substitution on delay and save',()=>{
+  for(const [kind,ammo,skill1,skill2] of [['bow',ammoIds,-304,-305],['gun',gunAmmoIds,-404,-405]]){
+    const [a,b]=rangedSets[kind].ids,[x,y]=ammo;
+    inventory[a]=inventory[b]=1;inventory[x]=inventory[y]=5;
+    learnedSkills.add(skill1);learnedSkills.add(skill2);
+    belt.fill(AIR);[a,x,skill1,b,y,skill2].forEach((id,i)=>assert(bindSlot(id,i)));
+    const before=()=>[toolLife(a),toolLife(b),inventory[x],inventory[y]];
+    const [la,lb]=before();
+    const clear=()=>{tickCounters(18);shotDelay=0;tickShots(18);flights.length=0;};
+    chosen=3;const r=useSlotSkill();assert(r.ok);assert.equal(r.skill.id,skill2);assert.equal(flights.at(-1).id,y);
+    assert.deepEqual(before(),[la,lb-1,5,4]);assert(!useSlotSkill().ok);assert.equal(chosen,3);
+    clear();chosen=4;assert.equal(useSlotSkill().source.id,a);
+    assert.equal(flights.at(-1).id,y);assert.deepEqual(before(),[la-1,lb-1,5,3]);
+    clear();chosen=5;assert.equal(useSlotSkill().source.id,a);assert.equal(flights.at(-1).id,x);
+    assert.deepEqual(before(),[la-2,lb-1,4,3]);
+    clear();chosen=0;assert.equal(useSlotSkill().skill.id,skill1);
+    assert.deepEqual(before(),[la-3,lb-1,3,3]);
+    clear();inventory[y]=0;chosen=4;assert(!useSlotSkill().ok);assert.equal(flights.length,0);
+    inventory[y]=2;assert(storeGame());restoreGame();assert.equal(linkedAction().source.id,a);
+    assert.equal(linkedAction().ammo.id,y);assert.equal(belt[chosen],y);
+    bindSlot(AIR,0);bindSlot(AIR,3);assert(!useSlotSkill().ok);assert.equal(inventory[y],2);
+  }
+});
+
+testGame('Links: charge scales, two timed hits are paid once and never pierce a new wall, spin reaches behind',()=>{
+  const id=age.ironSword;inventory[id]=1;belt.fill(AIR);bindSlot(id,0);
+  for(const [i,skill] of [-104,-105,-106].entries()){learnedSkills.add(skill);bindSlot(skill,i+1);}
+  Object.assign(player,{x:64.5,y:45,z:88.5,yaw:0,pitch:-.55});
+  const a=stockAnimal(0,[64,45,86]),b=stockAnimal(0,[64,45,90]);a.hp=b.hp=100;
+  herd.splice(0,herd.length,a,b);
+  chosen=0;assert.equal(linkedAction().skill.id,-104);assert(useSlotSkill(null,0).ok);assert.equal(a.hp,94);
+  tickCounters(5);chosen=1;assert(useSlotSkill(null,2).ok);assert.equal(a.hp,83);
+  tickCounters(5);chosen=2;const before=toolLife(id);
+  assert(useSlotSkill().ok);assert.equal(a.hp,78);tickCounters(.21);assert.equal(a.hp,78);
+  tickCounters(.02);assert.equal(a.hp,73);assert.equal(toolLife(id),before-1);assert.equal(practice.sword,3);
+  tickCounters(6);assert(useSlotSkill().ok);assert.equal(a.hp,68);
+  setBlock(64,46,87,ROCK);tickCounters(.3);assert.equal(a.hp,68);setBlock(64,46,87,AIR);
+  tickCounters(6);chosen=3;assert(useSlotSkill().ok);assert.equal(a.hp,62);assert.equal(b.hp,94);
+  tickCounters(.6);assert(!activeTechnique);assert.equal(player.xp,0);
+});
+
+testGame('Links: jump skill only hits on actual landing, one payment and no delayed hit after mode change',()=>{
+  const id=age.woodSword;inventory[id]=1;learnedSkills.add(-107);belt.fill(AIR);
+  bindSlot(id,2);bindSlot(-107,8);chosen=8;
+  Object.assign(player,{x:64.5,y:26,z:88.5,grounded:true,yaw:0,pitch:0});
+  const a=stockAnimal(0,[64,26,86]);a.hp=50;herd.splice(0,herd.length,a);
+  const life=toolLife(id),start=player.y;let high=start;
+  assert(useSlotSkill().ok);assert(!player.grounded);assert(!useSlotSkill().ok);
+  for(let i=0;i<160&&!player.grounded;i++){
+    move(1/120,0,0,0,false,false);tickCounters(1/120);
+    high=Math.max(high,player.y);if(!player.grounded)assert.equal(a.hp,50);
+  }
+  assert(high>start+1);assert(player.grounded);assert.equal(a.hp,44);
+  assert.equal(toolLife(id),life-1);assert.equal(practice.sword,1);
+  tickCounters(9);assert(useSlotSkill().ok);setGameMode(true);assert(!activeTechnique);
+  player.grounded=true;tickCounters(2);assert.equal(a.hp,44);
+});
+
+testGame('Links: two sword presets and a direct skill have distinct sources, with a shared cooldown',()=>{
+  const a=age.woodSword,b=age.ironSword;
+  inventory[a]=inventory[b]=1;learnedSkills.add(-101);learnedSkills.add(-102);
+  belt.fill(AIR);[a,-101,b,-102].forEach((id,i)=>assert(bindSlot(id,i)));
+  Object.assign(player,{x:64.5,y:45,z:88.5,yaw:0,pitch:-.55});
+  const la=toolLife(a),lb=toolLife(b);
+  chosen=2;const r=useSlotSkill();assert(r.ok);assert.equal(r.skill.id,-102);assert.equal(r.source.id,b);
+  assert.equal(toolLife(b),lb-1);assert.equal(toolLife(a),la);
+  chosen=3;tickCounters(2);assert(!useSlotSkill().ok);
+  tickCounters(9);const direct=useSlotSkill();assert(direct.ok);assert.equal(direct.source.id,a);assert.equal(direct.skill.id,-102);
+  assert.equal(toolLife(a),la-1);assert.equal(toolLife(b),lb-1);
+  chosen=0;tickCounters(1);assert.equal(useSlotSkill().skill.id,-101);
 });
