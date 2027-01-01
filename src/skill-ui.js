@@ -111,16 +111,100 @@ function renderSkills(message){
   hint.textContent=(touch?'「発動」で実行。':'右クリックで実行。')+'技・矢・弾からは左端の対応武器、武器からは右側で最初の対応技や弾を使います。魔法は左の杖だけが候補です。';
   target.append(hint);
 }
+let insightFlash=null;
+function paintInsight(bulb){
+  const [glass,rays]=Array.from(bulb.children,c=>c.getContext('2d'));
+  const colors={k:'#402839',o:'#ef861d',y:'#ffca27',l:'#fff186',w:'#fffde2',
+    f:'#c65b1e',s:'#45647e',m:'#94bad1',a:'#d9f6ff'};
+  const lamp=[
+    '....kkkkkkk....',
+    '..kkyyyyyyykk..',
+    '.kyllwwwwwlyyk.',
+    '.klwwwllllllok.',
+    'kylwwlllllllyok',
+    'klwwlllllllllok',
+    'klwllllllllllok',
+    'klllllllllllyok',
+    'kyllyfflffllyok',
+    '.kyllflflflyok.',
+    '.koylflflfyook.',
+    '..koylflfyook..',
+    '...koyflfyok...',
+    '...koyflfyok...',
+    '...kkkkkkkkk...',
+    '...kaammmmsk...',
+    '...ksssssssk...',
+    '...kaammmmsk...',
+    '....kkssskk....',
+    '......kkk......'
+  ];
+  lamp.forEach((row,y)=>[...row].forEach((c,x)=>{
+    if(c!=='.'){glass.fillStyle=colors[c];glass.fillRect(7+x,6+y,1,1);}
+  }));
+  for(const border of [1,0]){
+    rays.fillStyle=border?colors.o:colors.w;
+    for(let i=-3;i<=3;i++)for(let r=10;r<=13;r++){
+      const a=i*Math.PI/5;
+      rays.fillRect(Math.round(14+Math.sin(a)*r)-border,Math.round(13-Math.cos(a)*r)-border,1+border*2,1+border*2);
+    }
+  }
+}
+function positionInsight(head){
+  const bulb=$('insightBulb'),mid=innerHeight/2;
+  const size=clamp(Math.min(head?.width??Infinity,innerHeight*.105),46,116);
+  let x=head?.x??innerWidth/2,bottom=head?head.top-6:mid-24;
+  // Stay next to the crown when it sits directly below the crosshair.
+  if(head&&bottom>mid-17&&bottom<mid+size*1.2+17)x+=size*.58+12;
+  const clearance=innerWidth<=490?130:74;
+  if(head&&bottom<size+clearance){
+    x+=head.width/2+size/2;
+    bottom=size+clearance;
+  }
+  bulb.classList.toggle('aboveHead',!!head);
+  bulb.style.width=Math.round(size)+'px';
+  bulb.style.left=Math.round(clamp(x,size*.6,innerWidth-size*.6))+'px';
+  bulb.style.top=Math.round(Math.min(bottom,innerHeight-10))+'px';
+}
+function clearInsight(){
+  if(!$('insightBulb').dataset.painted)return;
+  for(const id of ['insight','insightBulb']){
+    const el=$(id);
+    for(const a of el.getAnimations({subtree:true}))a.cancel();
+    el.hidden=true;
+  }
+  insightFlash=null;
+}
 function skillDiscovery(){
   if(!newInsight)return;
   const s=newInsight;newInsight=null;
-  const banner=$('insight');
+  clearInsight();
+  const bulb=$('insightBulb'),banner=$('insight');
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!bulb.dataset.painted){paintInsight(bulb);bulb.dataset.painted='1';}
+  bulb.hidden=false;
+  const duration=1200,ring=1000*insightRingAt/duration;
+  insightFlash=bulb.animate(still?[{opacity:1},{opacity:1}]:[
+    {transform:'scale(.35)',filter:'brightness(.73)'},
+    {offset:.05,transform:'scale(.78) rotate(-9deg)'},
+    {offset:.1,transform:'scale(.97) rotate(7deg)'},
+    {offset:ring,transform:'scale(.88)',filter:'brightness(1)'},
+    {offset:ring+.045,transform:'scale(1.18)',filter:'brightness(1.3)'},
+    {offset:.35,transform:'scale(1)',filter:'brightness(1)'},
+    {offset:.8,transform:'scale(1)',opacity:1},
+    {transform:'translateY(-12px) scale(.78)',opacity:0}
+  ],{duration,fill:'forwards'});
+  if(!still)bulb.lastElementChild.animate([
+    {opacity:0,transform:'scale(.7)'},{offset:.1,opacity:1,transform:'scale(1)'},
+    {offset:.8,opacity:1},{opacity:0}
+  ],{delay:1000*insightRingAt,duration:760,fill:'both'});
+  insightFlash.onfinish=e=>{
+    if(insightFlash===e.target){bulb.hidden=true;insightFlash=null;}
+  };
+  sfx('insight');
   banner.innerHTML='<img alt="" src="'+cubeIcon(s.id)+'"><span>ひらめいた！　<b>'+s.name+'</b><small>'+(touch?'かばん':'E')+' → スキルで登録</small></span>';
   banner.hidden=false;
-  for(const a of banner.getAnimations())a.cancel();
-  const animation=banner.animate([{opacity:.45,translate:'0 8px'},{offset:.08,opacity:1,translate:'0 0'},{offset:.9,opacity:1},{opacity:0}],{duration:3800});
-  animation.onfinish=()=>{banner.hidden=true;};
-  sfx('craft');
+  const animation=banner.animate([{opacity:0},{offset:.06,opacity:1},{offset:.9,opacity:1},{opacity:0}],{delay:duration-100,duration:3400,fill:'backwards'});
+  animation.onfinish=()=>{if(animation.playState==='finished')banner.hidden=true;};
 }
 function slotSummary(link,short=false){
   const {source,skill,skillSlot,ammo,slot,fromWeapon}=link;

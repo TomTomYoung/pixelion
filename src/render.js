@@ -511,4 +511,22 @@ function render(eye,yaw,pitch,t,day,lamps,models,quality,zoom=1,third=false) {
       gl.disable(gl.BLEND);
     }
   }
+  return {eye,forward,right,up,angle,aspect:w/h};
+}
+
+// Project a mesh range with the same view basis and halfSize as the vertex
+// shader. Use its actual silhouette even when the avatar bobs, turns or swims.
+function screenTop(v,first,{eye,forward,right,up,angle,aspect}){
+  let left=Infinity,rightmost=-Infinity,top=-Infinity;
+  for(let i=first;i<v.length;i+=9){
+    const x=v[i]-eye[0],y=v[i+1]-eye[1],z=v[i+2]-eye[2];
+    const depth=x*forward[0]+y*forward[1]+z*forward[2];
+    if(depth<=.043)continue;
+    const u=(x*right[0]+z*right[2])/(depth*angle*aspect);
+    left=Math.min(left,u);rightmost=Math.max(rightmost,u);
+    top=Math.max(top,(x*up[0]+y*up[1]+z*up[2])/(depth*angle));
+  }
+  if(Number.isFinite(top))return {
+    x:(2+left+rightmost)*innerWidth/4,top:(1-top)*innerHeight/2,width:(rightmost-left)*innerWidth/2
+  };
 }

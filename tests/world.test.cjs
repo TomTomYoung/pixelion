@@ -5351,6 +5351,19 @@ testGame('SFX: block voices cover timber, rock, foliage and distinct impacts, ch
   for(const mat of Object.keys(surfaceVoices))for(const action of Object.keys(impactLevels))check(action,mat);
   for(const id of Object.keys(waterLevels))check(id);
 });
+testGame('SFX: insight has two separate pops and a longer ring with a clean tail',()=>{
+  const ctx={createBuffer:(channels,n,rate)=>{
+    assert.equal(channels,1);assert.equal(rate,24000);
+    const data=new Float32Array(n);return {getChannelData:()=>data};
+  }};
+  const samples=makeEffect(ctx,'insight').getChannelData(0);
+  assert(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
+  const peak=(from,to)=>Math.max(...samples.slice(Math.round(from*24000),Math.round(to*24000)).map(Math.abs));
+  assert(peak(0,.055)>.4);assert(peak(.08,.09)<.02);
+  assert(peak(.092,.15)>.4);assert(peak(.18,insightRingAt)<.02);
+  assert(peak(insightRingAt,insightRingAt+.04)>.9);
+  assert(peak(.45,.5)>.04);assert(peak(.8,.85)<.01);
+});
 testGame('SFX: real travel triggers steps and landings, wading, swimming, diving and resurfacing',()=>{
   const events=[],record=(name,id)=>events.push([name,id]);
   const pulse=(distance,props={})=>{

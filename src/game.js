@@ -590,10 +590,11 @@ function draw(t,dt=0){
   else hullSelection=null;
   if(mode==='playing')drawLeak(g);
   drawMovingGates(g,t);
-  if(cam.showAvatar)explorer(g,t,stride,walking,t-swingTime);
+  const head=cam.showAvatar?explorer(g,t,stride,walking,t-swingTime):null;
   const dist=p=>sq(eye[0]-p[0])+sq(eye[1]-p[1])+sq(eye[2]-p[2]);
   const sources=[...litBlocks.values(),...deviceLights(),...siteLights(),...mineLights.filter(p=>eye[1]<8&&lightSource(get(...p.map(Math.floor)))&&!litBlocks.has(index(...p.map(Math.floor))))].filter(p=>dist(p)<1000).sort((a,b)=>dist(a)-dist(b)).slice(0,12);
-  render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality,!onTitle&&magnified()?3:1,!!cam.showAvatar);
+  const view=render(eye,yaw,pitch,t,onTitle?.052:day,sources,g,settings.quality,!onTitle&&magnified()?3:1,!!cam.showAvatar);
+  if(insightFlash)positionInsight(head===null?null:screenTop(g.v,head,view));
 }
 let prev=0,drawAt=0,stride=0,walking=0,swingTime=-1;
 function frame(now) {
