@@ -1009,10 +1009,10 @@ const solid = id => !packedGoods(id)&&((id>0 && id<WATER) || (id>=IRON_ORE && id
 // A fishing net in an old save can still exist in the world and be picked up.
 const isTool = id => id===NET||(id>=PICK && id<=COMPASS)||id===SUSHI_BELL||id===CHILLER||isGear(id);
 const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FACE&&id<=CU_PIN);
-const collectible = id => processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
+const collectible = id => forms[id]==='canister'||processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ICE_GLASS && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
-const lightSource = id => id===nature.leaves[11]||id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
+const lightSource = id => (civilItem(id)?.block&&[13,28,35].includes(civilItem(id).slot))||id===nature.leaves[11]||id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
@@ -1062,6 +1062,16 @@ const itemHelp={...ageHelp,
   [STAINED]:'色ガラスの飾り窓', [BOOKS]:'色とりどりの背表紙が並ぶ本棚',
   [SAKURA]:'桜を練り込んだ桃色の板', [ROAD]:'敷き詰めて道を作る', [MARBLE]:'灰色の石目が入った白い石材'
 };
+// Keep base IDs, legacy recipe groups and v1–14 world keys unchanged.
+const civilizations=(typeof civilizationCatalog==='function'?civilizationCatalog:require('./civilizations.js'))(materials,forms,itemHelp);
+const civilItem=id=>civilizations.byId[id];
+const baseGroupCount=itemGroups.length,baseItemCount=itemIds.length;
+function enableCivilizations(on){
+  itemGroups.length=baseGroupCount;itemIds.length=baseItemCount;
+  if(on)for(const w of Object.values(civilizations.worlds)){
+    itemGroups.push([w.name,w.ids]);itemIds.push(...w.ids);
+  }
+}
 const clamp = (x,a,b) => Math.max(a,Math.min(x,b));
 const mix = (a,b,t) => a+(b-a)*t;
 const sq = x => x*x;
@@ -1082,7 +1092,8 @@ let planet=null;
 const inside=(x,y,z)=>y>=BOTTOM&&y<H&&(planet?planet.contains(x,z):x>=0&&x<N&&z>=0&&z<N);
 const mapWidth=()=>planet?planet.span:N;
 const outer=(x,z)=>x>=N||z>=N;
-const farHeight=H-BOTTOM,farWidth=8192;
+const farHeight=H-BOTTOM;
+let farWidth=8192;
 // The lower slab retains every original save key, including those in device
 // records. Keep both slabs in a single array and cross the seam by position.
 const slabSize=N*N*BAND;
@@ -1139,7 +1150,7 @@ const fixedIslands = [
   [109,68,5,5,34,LEAF], [60,120,7,7,32,BLOOM]
 ];
 let islands=fixedIslands;
-const standardWorld=12,newestWorld=14;
+const standardWorld=12,newestWorld=15;
 function terrainOptions(w){
   return {span:w.span??128,density:w.density??50};
 }
@@ -1660,7 +1671,7 @@ function buildOcean(){
 // Reservoirs are a subsurface layer. Survey once, before loading player edits.
 // Leave the terrain and the random sequence of existing saves intact.
 const oilFields=new Map(),oilGround=id=>[GRASS,SOIL,SAND,ROCK,MOSS].includes(id);
-const fieldKey=(x,z)=>outer(x,z)?1000+Math.floor(z/16)*512+Math.floor(x/16):Math.floor(z/16)*9+Math.floor(x/16);
+const fieldKey=(x,z)=>outer(x,z)?1000+Math.floor(z/16)*(farWidth/16)+Math.floor(x/16):Math.floor(z/16)*9+Math.floor(x/16);
 function surveyFields(){
   oilFields.clear();
   for(let x=2;x<N-2;x++)for(let z=2;z<N-2;z++){
@@ -1676,6 +1687,8 @@ function surveyFields(){
 function generate(world=null) {
   if(world!==null&&!validWorld(world))throw Error('このワールドの生成方式には対応していません');
   planet=null;
+  const extended=world?.version>=15;
+  farWidth=extended?10240:8192;enableCivilizations(extended);
   const key=world?world.version+':'+world.seed:'fixed';
   if(key!==terrainKey){veins=null;terrainKey=key;}
   // Use a non-zero generation salt even for seed zero. The original hash
@@ -1690,7 +1703,7 @@ function generate(world=null) {
     buildOcean();surveyFields();
     if(world?.version>=3){
       const create=typeof makeGeology==='function'?makeGeology:require('./geology.js');
-      const ids={nature,ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,LOG,LEAF,GOLD,BLOOM,COPPER_ORE,IRON_ORE,GOLD_ORE,
+      const ids={civilizations,nature,ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age,LOG,LEAF,GOLD,BLOOM,COPPER_ORE,IRON_ORE,GOLD_ORE,
         WOOD,BRICK,TILE,WHITE,PANE,ORE,LIGHT,MOSS,DARK,CYAN,AZURE,MARBLE,STAINED,SAKURA,BOOKS,CHEST,BLUE_LAMP,
         LANTERN,ROAD,CLAY,CELADON,STARRY,PIT_COAL,BONE,HIVE,EGG,FEATHER,ROPE,COMPASS,SILK,HONEY,FLINT};
       const build=world.version>=13?(typeof planExploration==='function'?planExploration:require('./locations.js')):null;
@@ -1710,4 +1723,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={fieldAmmo,ammoIds,gunAmmoIds,shellAmmoIds,rangedSets,rangedItems,catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={civilizations,fieldAmmo,ammoIds,gunAmmoIds,shellAmmoIds,rangedSets,rangedItems,catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

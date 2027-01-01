@@ -1,11 +1,11 @@
 // Original 16 × 16 tile atlas. The same tiles also form the isometric inventory icons.
 'use strict';
 const turfSide=54,logEnd=55,flat=56,shelfCap=57,boxLid=58,clockCap=59,
-  padSide=60,grate=61,flue=62,flowerTop=1023;
-const lampTint=id=>id===nature.leaves[11]?[.31,1.18,1.04]:id===NACRE_LAMP?[.44,1.18,1.12]:id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
+  padSide=60,grate=61,flue=62,flowerTop=4095;
+const lampTint=id=>civilItem(id)?(civilItem(id).magic?[.5,1.3,1.08]:[1.4,.68,.12]):id===nature.leaves[11]?[.31,1.18,1.04]:id===NACRE_LAMP?[.44,1.18,1.12]:id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
   id===STAR_LAMP?[.58,.41,1.3]:id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
 const atlas=document.createElement('canvas');
-atlas.width=128; atlas.height=2048;
+atlas.width=512; atlas.height=2048;
 const paint=atlas.getContext('2d');
 function rgb(c) {return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);}
 function tint(c,f) {return 'rgb('+rgb(c).map(x=>Math.round(clamp(x*f*255,0,255))).join(',')+')';}
@@ -823,9 +823,94 @@ function paintTool(id,rect){
   }
   toolPixels.set(id,pixels);
 }
+// A small glyph grammar for raw deposits, construction tiles, stations
+// and portable reagents. All faces and inventory art use the same atlas.
+function civilTile(d,rect,edge,rnd){
+  const {slot:n,raw,block,magic,school}=d;
+  const base=materials[d.id][1],deep=tint(base,.55),mid=tint(base,.81),hi=tint(base,1.26);
+  const light=magic?'#aaffee':'#ffce58',dark=magic?'#382959':'#273546';
+  const accent=magic?'#efbaff':'#79e4ff';
+  function diamond(x,y,r,c){
+    for(let i=-r;i<=r;i++)rect(x-r+Math.abs(i),y+i,r*2+1-2*Math.abs(i),1,c);
+  }
+  if(!block){
+    if(magic){
+      diamond(8,8,7,dark);diamond(8,8,6,hi);diamond(8,8,4,deep);
+      if(n%2)rect(3,7,11,2,light);
+      diamond(8,8,2,accent);rect(7,6,2,2,'#ffffff');
+    }else{
+      rect(4,1,8,14,dark);rect(2,3,12,10,dark);rect(3,4,10,8,base);
+      for(let j=4;j<=11;j+=3)rect(j,2,2,12,hi);
+      rect(4,5,8,6,deep);rect(5,6,6,2,light);
+    }
+    for(let k=0;k<6;k++)if(n>>k&1)rect(3+k*2,10,1,2,light);
+    return;
+  }
+  rect(0,0,16,16,base);
+  if(raw&&school===-1){
+    if(n===1){
+      rect(0,0,16,16,magic?'#329fae':'#eb831e');edge(1,1,14,14,light);
+      rect(2,2,12,12,magic?'#7fffea':'#ffca41');rect(4,4,8,8,'#fffec9');
+    }else{
+      edge(0,0,16,16,mid);rect(1,1,14,1,hi);
+      if(!magic)for(const x of [2,12])for(const y of [2,12])rect(x,y,2,2,deep);
+      else for(let i=0;i<23;i++)rect(Math.floor(rnd(i)*15),Math.floor(rnd(i,1)*16),2,1,i%2?mid:hi);
+    }
+    return;
+  }
+  if(raw&&n===0){
+    if(magic){
+      for(let i=0;i<42;i++)rect(Math.floor(rnd(i)*15),Math.floor(rnd(i,1)*16),i%3+1,1,i%3?mid:hi);
+      if(rnd(10)<.56){rect(4,3,1,3,accent);rect(3,4,3,1,light);}
+    }else{
+      edge(0,0,16,16,deep);rect(1,1,14,1,hi);rect(3,4,9,1,mid);
+      for(let j=0;j<3;j++)rect(10,9+j*2,4,1,deep);
+      rect(2,11,2,2,light);
+    }
+    return;
+  }
+  if(raw&&magic){
+    for(let i=0;i<17;i++){
+      const x=Math.floor(rnd(i)*16),y=Math.floor(rnd(i,7)*16);
+      rect(x,y,2,1,i%2?mid:hi);
+    }
+    if(n===1){for(let j=0;j<3;j++){rect(j*5+1,0,2,16,deep);rect(j*5+3,j*2,1,9,hi);}return;}
+    if(n===2||n===4||n===5){
+      rect(0,0,16,16,n===2?'#5fbaa6':n===4?'#955bc7':'#d689ce');
+      for(let k=0;k<16;k++){
+        const x=Math.floor(rnd(k,3)*15),y=Math.floor(rnd(k,5)*16);
+        rect(x,y,4,2,k%3?tint(n===2?'#5ba498':'#ac76d8',1.12):accent);
+        rect(x+1,y,2,1,k%2?'#fcecff':'#9ef5e0');
+      }
+      return;
+    }
+    for(let k=0;k<4;k++){
+      const x=4+7*(k%2),y=4+7*(k>>1);
+      diamond(x,y,3,deep);diamond(x,y,2,k===n%4?light:accent);rect(x-1,y-1,1,2,'#ffffff');
+    }
+    return;
+  }
+  const bright=raw?n===4||n===8:[13,28,35].includes(n);
+  edge(0,0,16,16,deep);edge(1,1,14,14,hi);
+  if(!magic){
+    const c=bright?(n%2?light:accent):mid;
+    rect(2,2,12,12,c);
+    for(const x of [1,13])for(const y of [1,13])rect(x,y,2,2,dark);
+    if(n%3===0){for(let y=4;y<13;y+=3)rect(3,y,10,1,deep);rect(3,3,6,1,light);}
+    if(n%3===1){rect(2,5,12,6,dark);rect(2,6,12,3,n===4?light:accent);rect(4,6,3,1,'#ffffff');}
+    if(n%3===2){edge(4,4,8,8,dark);rect(5,5,6,6,n===5||n===2?light:accent);}
+    if(n===3)rect(3,3,10,10,'#415068');
+  }else{
+    diamond(8,8,7,bright?light:mid);diamond(8,8,5,bright?accent:deep);
+    if(n%2)rect(7,1,2,14,light);
+    if(n%3)rect(1,7,14,2,accent);
+    diamond(8,8,2,bright?'#ffffff':hi);
+    for(let j of [2,12])for(let k of [2,12])rect(j,k,2,2,light);
+  }
+}
 function tileArt(id){
   paint.save();
-  paint.translate(id%8*16,(id>>3)*16);
+  paint.translate(id%32*16,(id>>5)*16);
   paint.beginPath();paint.rect(0,0,16,16);paint.clip();
   const rect=(x,y,w,h,c)=>{paint.fillStyle=c;paint.fillRect(x,y,w,h);};
   const edge=(x,y,w,h,c)=>{rect(x,y,w,1,c);rect(x,y+h-1,w,1,c);rect(x,y,1,h,c);rect(x+w-1,y,1,h,c);};
@@ -833,6 +918,7 @@ function tileArt(id){
   // Auxiliary tiles share numbers with non-block items, never their pixels.
   let base=(id<turfSide||id>=REEL)&&materials[id]?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
+  if(civilItem(id)){civilTile(civilItem(id),rect,edge,rnd);paint.restore();return;}
   if(packedGoods(id)||gunRound(id)||shellRound(id)){materialArt(id,rect,edge);paint.restore();return;}
   if(isTool(id)||isArrow(id)||wearable(id)&&id!==LEATHER_COAT){paintTool(id,rect);paint.restore();return;}
   if(id>=HERB && id<=BELL) {
@@ -1131,7 +1217,7 @@ nature.species.forEach((t,i)=>{
   const tile=flowerTop-1-i;
   if(tile<materials.length)throw Error('木口タイルが不足しています');
   cuts.set(t.log,tile);
-  const x=tile%8*16,y=(tile>>3)*16,c=materials[t.board][1];
+  const x=tile%32*16,y=(tile>>5)*16,c=materials[t.board][1];
   for(let n=0;n<8;n++){
     paint.fillStyle=n?tint(c,n%3===0?.78:1):materials[t.log][1];
     paint.fillRect(x+n,y+n,16-n*2,16-n*2);
@@ -1231,13 +1317,13 @@ function cubeIcon(id) {
     g.drawImage(c2,0,0,64,64);return icons[id]=c.toDataURL();
   }
   if(packedGoods(id)||shellRound(id)||gunRound(id)||isTool(id)||isArrow(id)||wearable(id)||isDish(id)||isCookware(id)||mobileModel(id)||id===SCRAP){
-    g.drawImage(atlas,id%8*16,(id>>3)*16,16,16,0,0,64,64);
+    g.drawImage(atlas,id%32*16,(id>>5)*16,16,16,0,0,64,64);
     return icons[id]=c.toDataURL();
   }
   function side(face,shade,...matrix){
     g.setTransform(...matrix);
     const tile=tileFor(id,face);
-    g.drawImage(atlas,tile%8*16,(tile>>3)*16,16,16,0,0,16,16);
+    g.drawImage(atlas,tile%32*16,(tile>>5)*16,16,16,0,0,16,16);
     if(shade){g.fillStyle='rgba(19,25,57,'+shade+')';g.fillRect(0,0,16,16);}
   }
   side(0,.1,1.75,.88,0,1.92,4,17);

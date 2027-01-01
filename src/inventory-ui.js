@@ -93,6 +93,10 @@ function stockFilters(crafting){
     b.textContent=name;b.setAttribute('aria-pressed',group===n);
     b.onclick=()=>choosePackGroup(n);root.append(b);
   };
+  if(planet?.realms){
+    const button=document.createElement('button');button.textContent='文明開発';
+    button.onclick=()=>openCivil();root.append(button);
+  }
   if(!free)filter(crafting?'作れる':'所持品',crafting?0:-2);
   filter('すべて',-1);
   if(free)filter('ブロック',-3);
@@ -100,7 +104,7 @@ function stockFilters(crafting){
   const list=document.createElement('select');
   list.setAttribute('aria-label','アイテムの分類');
   list.add(new Option('分類を選ぶ',''));
-  itemGroups.forEach(([label],i)=>{if(!crafting||i)list.add(new Option(label,i));});
+  itemGroups.forEach(([label],i)=>{if(!crafting||i&&i<baseGroupCount)list.add(new Option(label,i));});
   list.value=group>=0&&(!crafting||group!==0)?String(group):'';
   list.onchange=()=>choosePackGroup(list.value===''?-1:Number(list.value));
   root.append(list);

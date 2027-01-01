@@ -115,12 +115,12 @@ function setBlock(x,y,z,t){
   if(t===LIGHT) lights.set(key,[x+.5,y+.5,z+.5]);
   else lights.delete(key);
   put(x,y,z,t);
-  changes.set(key,t);
+  changes.set(key,t);trackFixture(key,t);
 }
 function storeGame(){
   try {
     localStorage.setItem(worldKey(),JSON.stringify({
-      world:currentWorld,growthVersion:2,practice,vessel:saveVessel(),berths:saveBerths(),
+      world:currentWorld,growthVersion:2,practice,civil:saveRealms(),vessel:saveVessel(),berths:saveBerths(),
       player,inventory,wear:saveWear(inventory),brokenTools:[...brokenTools],belt,chosen,outfits,day,calendar,free,gameMode:free?'creative':'survival',alternateBelt,settings,samples:planet?Array.from(planet.samples,([id,k])=>[id%materials.length,k]):[],changes:Array.from(changes),details:details.serialize(),food:saveFood(),frontier:saveFrontier(),chests:savedContainers().map(([key,items])=>[key,items,saveWear(items)]),exploration:saveExpedition(),field:saveField(),limits:saveLimits()
     }));
     loaded=true;saveOK=true;
@@ -138,7 +138,7 @@ function restoreGame(world=currentWorld){
   belt.splice(0,belt.length,...defaultBelt);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);wornTools.delete(inventory);brokenTools.clear();loadOutfits(null);
-  generate(world);resetExpedition();loadField();
+  realmFixtures.clear();generate(world);loadRealms(null);resetExpedition();loadField();
   resetDestinations();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
@@ -180,7 +180,7 @@ function restoreGame(world=currentWorld){
   loadOutfits(save.outfits);
   chosen=clamp(save.chosen|0,0,save.belt.length-1);
 
-  Object.assign(player,save.player);loadSurvival(save);
+  Object.assign(player,save.player);loadSurvival(save);loadRealms(save.civil);
   if(![player.x,player.y,player.z,player.yaw,player.pitch].every(Number.isFinite) ||
     !inside(player.x,player.y,player.z) || collides(player.x,player.y,player.z)) goHome();
   loadVessel(save.vessel);loadBerths(save.berths);loaded=true;
@@ -231,6 +231,7 @@ function goHome() {
   seated=null;
   knockX=knockZ=0;
   dashTime=0;
+  if(realmProgress.origin&&realmLanding(realmProgress.origin))return;
   Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
   // Find a nearby floor even if the original landing has been dug out or built over.
   for(let r=0;r<36;r++)for(let i=-r;i<=r;i++)for(let k=-r;k<=r;k++){
@@ -285,7 +286,7 @@ function move(dt,forward,right,up,fast,careful=false){
   const standing=p.grounded&&!p.fly&&Math.abs(p.y-Math.round(p.y))<.001;
   if(standing&&floor===LIFT){p.vy=18;p.grounded=false;}
   if(standing&&floor===BRAKE_MAT)dashTime=0;
-  else if(standing&&(floor===DASH||floor===RAIL))dashTime=2;
+  else if(standing&&(floor===DASH||floor===RAIL||civilItem(floor)?.slot===23))dashTime=2;
   else dashTime=Math.max(0,dashTime-dt);
   const speed=(p.fly?8:wet?(mealActive('swim')?6:3)*kitMultiplier('swim'):4.75*kitMultiplier('walk')*(dashTime>0?1.65:mealActive('speed')?1.4:1))*(careful?.36:fast?1.72:1)*dt/Math.max(1,Math.hypot(forward,right));
   const beforeStep=p.y;
@@ -293,7 +294,7 @@ function move(dt,forward,right,up,fast,careful=false){
   moveSide('z',(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*right)*speed,careful);
   // Follow a one-block drop only while walking off a supported edge.
   // Leave open air, water, launches and deliberate jumps to normal physics.
-  if(standing&&p.grounded&&!wet&&!careful&&up<=0&&floor!==SPRING&&p.y===beforeStep&&
+  if(standing&&p.grounded&&!wet&&!careful&&up<=0&&floor!==SPRING&&civilItem(floor)?.slot!==22&&p.y===beforeStep&&
      (startX!==p.x||startZ!==p.z)&&!collides(p.x,p.y-.01,p.z)&&collides(startX,p.y-.01,startZ)&&
      get(Math.floor(p.x),p.y-1,Math.floor(p.z))!==WATER&&
      !collides(p.x,p.y-1,p.z)&&collides(p.x,p.y-1.01,p.z)){
@@ -313,7 +314,7 @@ function move(dt,forward,right,up,fast,careful=false){
     swimVertical=!!up;
     p.vy=up>0?5:up<0?-6:Math.abs(drift)<.001?0:clamp(drift/dt,-2.5,2.5);
   }
-  else if(standing&&floor===SPRING&&!careful)p.vy=15.35;
+  else if(standing&&(floor===SPRING||civilItem(floor)?.slot===22)&&!careful)p.vy=15.35;
   else if(up>0 && p.grounded){
     jump=true;p.vy=(floor===MAT?14:mealActive('jump')?11.5:8.4)*kitMultiplier('jump');
   }

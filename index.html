@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="building.css">
   <link rel="stylesheet" href="survival.css">
+  <link rel="stylesheet" href="civilizations.css">
 </head>
 <body>
 <audio id="score" src="audio/tide.mp3" preload="none" loop></audio>
@@ -23,6 +24,7 @@
         <button id="creativeMode" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#96edb3" d="M8 0l8 4-8 4-8-4z"/><path fill="#53be95" d="M0 4l8 4v8l-8-4z"/><path fill="#348479" d="M16 4l-8 4v8l8-4z"/></svg>クリエイト</button>
       </div>
       <button id="start" class="primary"><span data-icon="play"></span><span id="startLabel">冒険をはじめる</span></button>
+      <div id="starStarts"><button id="magicStart"><span>魔法星ルミナ</span><small>新規</small></button><button id="techStart"><span>機械星ギアス</span><small>新規</small></button></div>
       <button id="quickExplore" title="大局32・局所100％の新しい世界をランダムに生成して、村から始めます"><span>ドパ最大で試す</span><small>毎回新規・村から</small></button>
       <button id="worldButton"><span>世界を選ぶ</span><small id="worldName"></small></button>
       <button id="guideButton"><span data-icon="book"></span>遊び方</button>
@@ -67,6 +69,7 @@
   </div>
   <button id="mount" hidden><span id="mountName"></span><kbd>Q</kbd></button>
   <div id="boost" class="glass" hidden>加速中</div>
+  <button id="civilHud" class="glass" hidden></button>
   <div id="reticle"></div>
   <progress id="workMeter" aria-label="作業の進み具合" max="1" value="0" hidden></progress>
   <div id="target"></div>
@@ -107,9 +110,10 @@
       <div id="packMessage" role="status"></div>
     </div>
     <div class="scroll">
+      <div id="civil" class="page" hidden></div>
       <div id="worlds" class="page" hidden>
         <strong>ランダム生成</strong>
-        <label>生成方式　<select id="worldMode"><option value="planet">惑星・大陸（基準 v12）</option><option value="14">大局＋局所・生態系 v14</option><option value="13">大局＋局所 v13</option><option value="2">従来の群島</option><option value="1">旧群島</option></select></label>
+        <label>生成方式　<select id="worldMode"><option value="planet">惑星・大陸（基準 v12）</option><option value="15">星別文明 v15 ・ 魔法星と機械星</option><option value="14">大局＋局所・生態系 v14</option><option value="13">大局＋局所 v13</option><option value="2">従来の群島</option><option value="1">旧群島</option></select></label>
         <div id="biomeOptions" hidden>
           <label>探索の傾向<select id="pace"><option value="sparse">荒涼惑星</option><option value="medium" selected>中間</option><option value="rich">発見重視（ドパ）</option><option value="max">ドパ最大</option><option value="custom">手動調整</option></select></label>
           <label>大局の格子間隔<select id="landSpan"><option value="0">単一の基調</option><option>512</option><option>256</option><option selected>128</option><option>64</option><option>32</option></select></label>
@@ -152,6 +156,7 @@
       <div id="pause" class="page">
         <div id="progress"></div><div id="mapInfo"></div>
         <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
+        <button id="civilPause" hidden>文明開発　I</button>
         <button id="statusButton">ステータスと補給　U</button>
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
         <button id="shipButton">船・船室　H</button>
@@ -165,6 +170,7 @@
       <div id="guide" class="page">
         <div class="guideGoal"><img id="sample" alt=""><div><b>食料と水を携えて、宇宙を目指そう</b>
           <p>灯りは星晶石と原木から作れます。自由飛行はクリエイト限定です。サバイバルでは自分で船を組んで宇宙へ向かいましょう。</p></div></div>
+        <p class="note"><b>星別文明 v15</b>　タイトルの魔法星・機械星で新しい世界を作成。続きは「世界を選ぶ」。星で I または「文明」を押し、産地を探して採掘し、祭壇や組立台を設置します。母星からは宇宙船で渡航できます。</p>
         <p class="note"><b>サバイバル</b>　HP・水分・食料は各100から開始。水分は6秒、食料は9秒ごとに1減り、空になるとそれぞれ毎秒最大HPの1%を失います。両方70以上で4秒に1%回復。HPが尽きると持ち物とレベルを保って出発地点に戻ります。</p>
         <p class="note"><b>補給と成長</b>　U か左上のゲージで持ち物から補給。経験値は野生動物や魔物を倒したときだけ入ります。毎レベル最大HPが1増え、上限はLv.9999です。次のレベルには最初は8 XP必要で、レベルが2、4、8…と倍になるたびに必要量が2ずつ増えます。近くの野生動物や魔物に照準を合わせ、左クリックか「攻撃」を押します。U で手元の攻撃力、破壊力と照準先の耐性が分かります。</p>
         <p class="note"><b>熟練度</b>　道具を使った作業が成功するたびに、同系統で1回分を記録します。U で次の段階までの回数を確認できます。採掘用のつるはしは岩などで9回使うと黒曜石、25回で硬い岩4種、64回で隕鉄を掘れます。土を掘る鹿角のつるはしは別系統です。斧は9回で硬い原木11種を伐採できます。</p>
@@ -355,6 +361,8 @@
 <script src="src/nature-catalog.js"></script>
 <script src="src/biomes.js"></script>
 <script src="src/locations.js"></script>
+<script src="src/civilizations.js"></script>
+<script src="src/realm-terrain.js"></script>
 <script src="src/geology.js"></script>
 <script src="src/world.js"></script>
 <script src="src/art.js"></script>
@@ -368,6 +376,7 @@
 <script src="src/tools.js"></script>
 <script src="src/work.js"></script>
 <script src="src/survival.js"></script>
+<script src="src/realm-play.js"></script>
 <script src="src/parts.js"></script>
 <script src="src/camera.js"></script>
 <script src="src/food.js"></script>
@@ -439,6 +448,7 @@
 <script src="src/encounter-art.js"></script>
 <script src="src/exploration-ui.js"></script>
 <script src="src/survival-ui.js"></script>
+<script src="src/realm-ui.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

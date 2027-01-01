@@ -16,7 +16,7 @@ function savedWorlds(){
   }catch{}
   return list.sort((a,b)=>b.version-a.version||a.seed-b.seed);
 }
-function chooseWorld(w,quick=false){
+function chooseWorld(w,quick=false,body=0){
   let village;
   if(worldKey(w)!==worldKey()){
     if(loaded&&!storeGame()){
@@ -28,7 +28,9 @@ function chooseWorld(w,quick=false){
     restoreGame(w);firstRun=!loaded;
     if(!loaded)setGameMode(creative);
     if(!loaded)player.pitch=-.5;
-    if(quick&&!loaded){
+    if(body&&!loaded){
+      if(!startCivilization(body))throw Error('着陸地点がありません');
+    }else if(quick&&!loaded){
       // A first survey can begin without returning to the island workbench.
       for(const id of [nature.net,ROD,STONE_AXE,STONE_PICK,SPADE,HOE])inventory[id]=1;
       // Start on the mainland so the new terrain is visible on the first frame.
@@ -36,7 +38,11 @@ function chooseWorld(w,quick=false){
     }
     lastIsland=-1;setupLandscape();drawAt=0;
   }
-  if(quick){
+  if(body){
+    start();
+    toast(realmHere().name+'　文明開発を開始',2300);
+    tip('正面の素材を掘る → '+(touch?'左上の「文明」':'I で文明開発')+'　最初の設備を作ろう',10500);
+  }else if(quick){
     start();
     if(saveOK)toast('ドパ最大　'+(village?.name||'出発群島')+'　'+(touch?'かばん':'E かばん')+'に網・竿と作業道具4種',5200);
   }else{title();draw(0);}

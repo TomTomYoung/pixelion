@@ -162,7 +162,7 @@ const sceneProgram=program(`
     // Keep reflections on distant lenses, clear the pilot's sight line.
     if(mat==8.&&length(world-eye)<2.25&&albedo.r>.75)discard;
     if(mat==5.){
-      float radius=length(fract(tex*vec2(8.,128.))*2.-1.);
+      float radius=length(fract(tex*vec2(32.,128.))*2.-1.);
       pixel=vec4(.105,.065,.06,.42*(1.-smoothstep(.42,.96,radius)));return;
     }
     if((mat==11.||mat==12.)&&cameraPivot.w>.5){
@@ -241,7 +241,7 @@ class Geometry {
     for(let k=0;k<4;k++){
       const [s,t]=corners[k], [x,y,z]=points[k], a=shades[k];
       this.v.push(x,y,z,tone[0]*a,tone[1]*a,tone[2]*a,
-        (tile%8+.5+s*.49)/8,((tile>>3)+.5-t*.49)/128,kind);
+        (tile%32+.5+s*.49)/32,((tile>>5)+.5-t*.49)/128,kind);
     }
     if(shades[0]+shades[2]>shades[1]+shades[3])this.idx.push(i,i+1,i+3,i+1,i+2,i+3);
     else this.idx.push(i,i+1,i+2,i,i+2,i+3);
@@ -426,7 +426,8 @@ function rebuild(eye) {
   let made=0;
   for(const k of pending){
     const i=Math.floor(k/mapWidth()),j=k%mapWidth();
-    if(stream&&made&&!chunks.has(k)&&Math.max(Math.abs(i-a),Math.abs(j-b))>1&&performance.now()>deadline)continue;
+    const arrival=planet?.realms&&planet.zone(eye[0])>=6&&Math.abs(i-a)<=1&&j>=b-2&&j<b;
+    if(stream&&made&&!arrival&&!chunks.has(k)&&Math.max(Math.abs(i-a),Math.abs(j-b))>1&&performance.now()>deadline)continue;
     const m=chunks.get(k)||new Mesh();
     m.update(chunkGeometry(i*CHUNK,j*CHUNK));
     chunks.set(k,m);pending.delete(k);made++;

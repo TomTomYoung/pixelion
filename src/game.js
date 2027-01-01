@@ -173,6 +173,9 @@ function interact(which,finished=false){
   if(which==='place'&&isCookware(belt[chosen])){
     showPage('pack',PAN);return;
   }
+  if(which==='place'&&!touch&&civilItem(hit?.id)?.slot===6&&!civilItem(hit.id).raw&&!keys.has('KeyC')&&!isTool(hand)){
+    action=null;return openCivil(hit.id);
+  }
   if(which==='place'&&isDish(belt[chosen])){
     const id=belt[chosen];
     if(!eatDish(id)){toast(materials[id][0]+'がありません');return;}
@@ -260,6 +263,9 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     if(mode==='playing')showPage('pause');else back();
     return;
+  }
+  if(k==='KeyI'&&(mode==='playing'||mode==='pause'||mode==='civil')&&planet?.realms&&!vessel?.flying&&!sailing){
+    e.preventDefault();return mode==='civil'?back():openCivil();
   }
   if(k==='KeyU'&&(mode==='playing'||mode==='pause'||mode==='status')){
     e.preventDefault();return mode==='status'?back():openStatus();
@@ -472,6 +478,7 @@ function tick(dt,now) {
   updateVitals();
   advanceSky(dt);
   tickAmbience(dt);
+  if(planet?.realms){realmCycle(dt);civilHud();}
   if(now>=saveAt){if(!storeGame())toast('自動保存できませんでした');saveAt=now+5000;}
   if(now>toastUntil)$('toasts').textContent='';
   if(now>tipUntil)$('tip').textContent='';
@@ -489,7 +496,7 @@ function draw(t,dt=0){
   if(dt>0&&mode==='playing')tickSpatialSounds(dt,yaw);
   $('hud').classList.toggle('faceView',!!cam.front);
   const g=new Geometry();
-  if(!onTitle)precipitation(g,t,eye);
+  if(!onTitle){precipitation(g,t,eye);drawRealmLife(g,t,eye);}
   sails(g,t);wildlife(g,t,eye);foodArt(g,t,cam);frontierArt(g,t,eye);
   for(let i=dust.length-1;i>=0;i--){
     const p=dust[i],time=t-p.birth;

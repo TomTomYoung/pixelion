@@ -68,7 +68,7 @@ function drawBuildPreview(canvas,p,view,cut){
     g.save();
     g.transform(b[0]-a[0],b[1]-a[1],d[0]-a[0],d[1]-a[1],a[0],a[1]);
     if(id===PANE||id===STAINED){g.fillStyle='#7ddbe6';g.fillRect(0,0,1,1);}
-    g.drawImage(atlas,n%8*16,Math.floor(n/8)*16,16,16,-.004,-.004,1.008,1.008);
+    g.drawImage(atlas,n%32*16,Math.floor(n/32)*16,16,16,-.004,-.004,1.008,1.008);
     g.restore();
     quad(points,clash?'#f9354ec9':shade,clash?'#ffb5a4':'#11203338');
   }

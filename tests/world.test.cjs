@@ -4,15 +4,15 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','survival','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
-const testGame=(name,body)=>test(name,()=>{
+const code=['nature-catalog','biomes','locations','civilizations','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','survival','realm-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const testGame=(name,body,options)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
   // Isolate each world in a fresh function scope. Keep globals local, including
   // the CommonJS guard, so terrain generation can use native Math operations.
   const run=vm.compileFunction(code+'\nrestoreGame();\n('+body.toString()+')()',
-    ['assert','localStorage','production','module'],{filename:name});
-  run(assert,localStorage,require('../production.cjs'),undefined);
+    ['assert','localStorage','production','module','scenario'],{filename:name});
+  for(const config of Array.isArray(options)?options:[options])run(assert,localStorage,require('../production.cjs'),undefined,config);
 });
 testGame('Spawn, boundaries, terrain, accessible windmill and starter resources',()=>{
   assert(!collides(player.x,player.y,player.z));
@@ -6356,3 +6356,189 @@ testGame('Progression: legacy saves scale once, mastery is bounded, saved and in
   restoreGame({version:2,seed:4242});
   assert.equal(maxHP(),100);assert.deepEqual({...practice},{});
 });
+
+testGame('Civilizations: v15 native deposits, landing pads, distant keys and edits survive eviction and saves',()=>{
+  const world={version:15,seed:173,density:75,span:64};restoreGame(world);
+  assert.deepEqual(parseWorldKey(worldKey()),world);assert.equal(planet.bodies.length,8);
+  assert.equal(itemIds.length,3*818);
+  const keys=new Set();
+  for(const body of [6,7]){
+    const w=civilizations.worlds[body],b=planet.bodies[body];
+    assert.equal(w.ids.length,818);assert.equal(w.blocks.length,559);assert.equal(w.raw.length,206);
+    assert.equal(w.recipes.length,612);assert.equal(b.hubs.length,17);
+    assert.equal(w.ids.filter(solid).length,559);assert(w.ids.every(collectible));
+    assert.equal(Math.max(...w.recipes.map(d=>d.depth)),20);
+    assert.equal(planet.exploration.places.filter(s=>s.body===body).length,17);
+    for(const hub of b.hubs){
+      const s=w.schools[hub.school];
+      assert.equal(planet.profile(hub.x,hub.z).kind,s.zone);
+      assert.equal(get(hub.x+11,hub.h+2,hub.z+11),w.common[0]);
+      assert.equal(get(hub.x+11,hub.h+3,hub.z+10),w.common[1]);
+      s.raw.forEach((id,n)=>{
+        const [i,j]=planet.realms.offsetFor(n);
+        assert.equal(get(hub.x+i,hub.h+1,hub.z+j),id);
+      });
+    }
+    assert(realmLanding(body));assert.equal(planet.zone(player.x),body);
+    assert(!collides(player.x,player.y,player.z));assert(Number.isFinite(climateAt(player.x,player.y,player.z).temp));
+    for(const u of [0,512,1023])for(const z of [0,512,1023]){
+      const xyz=[body*1280+u,49,z],k=index(...xyz);
+      assert(validKey(k)&&!keys.has(k));keys.add(k);assert.deepEqual(cellAt(k),xyz);
+      setBlock(...xyz,w.blocks.at(-1));
+    }
+  }
+  assert(storeGame());restoreGame();
+  for(const k of keys)assert.equal(blockAt(k),civilizations.worlds[planet.zone(cellAt(k)[0])].blocks.at(-1));
+  assert.equal(planet.zone(player.x),7);
+  realmProgress.origin=6;assert(storeGame());restoreGame();goHome();
+  assert.equal(planet.zone(player.x),6);
+  restoreGame({version:14,seed:173});assert.equal(realmProgress.origin,0);assert.equal(planet.bodies.length,6);assert.equal(itemIds.length,818);
+  assert.equal(realmFixtures.size,0);assert.equal(farWidth,8192);
+});
+
+testGame('Civilizations: 1224 real orders are reachable from native materials, with station, power and research checks',()=>{
+  restoreGame({version:15,seed:4321,span:32,density:0});
+  for(const w of Object.values(civilizations.worlds)){
+    const reached=new Set(w.raw);
+    for(const s of w.schools){
+      assert(realmLanding(w.body,s.index));const b=planet.bodies[w.body].hubs[s.index];
+      for(const id of s.made){
+        const d=civilItem(id);assert(d.cost.every(([k])=>reached.has(k)));
+        assert(d.requires.every(k=>reached.has(k)));
+        assert(!d.station||reached.has(d.station));
+        for(const [k,n] of d.cost)inventory[k]=n;
+        if(d.power){
+          realmProgress.power[w.body]=0;
+          assert.match(realmCraft(id),/不足/);
+          for(const [k,n] of d.cost)assert.equal(inventory[k],n);
+        }
+        realmProgress.power[w.body]=100;
+        const prior=inventory[id];assert.equal(realmCraft(id),'',d.name);
+        assert.equal(inventory[id],prior+d.output);
+        for(const [k] of d.cost)assert.equal(inventory[k],0);
+        assert.equal(realmProgress.power[w.body],100-d.power);
+        reached.add(id);
+        if(d.slot===6){
+          const p=[b.x+1,b.h+1,b.z+12];
+          assert.match(orderProblem(s.made[14]),/設置/);
+          assert.equal(installBlock(p,id),'');assert(nearFixture(t=>t.id===id));
+        }
+      }
+    }
+    assert.equal(reached.size,818);
+  }
+  assert.equal(realmProgress.learned.size,1224);assert.equal(player.xp,0);
+  assert(storeGame());restoreGame();assert.equal(realmProgress.learned.size,1224);assert.equal(realmFixtures.size,34);
+  assert.match(orderProblem(civilizations.worlds[6].recipes[0].id),/現地/);
+  restoreGame(null);assert.equal(realmProgress.learned.size,0);
+});
+
+testGame('Civilizations: distinct power economies, live station removal, portal, meals, spells and creative mode',()=>{
+  restoreGame({version:15,seed:81});const p=realmProgress;
+  const magic=civilizations.worlds[6],tech=civilizations.worlds[7];
+  assert(realmLanding(6));
+  const [s]=magic.schools;
+  p.power[6]=0;realmCycle(5);assert(p.power[6]>0);
+  p.power[7]=0;
+  inventory[s.made[31]]=1;const before=inventory[s.raw[0]];
+  assert.equal(consumeCivil(s.made[31]),'');assert.equal(inventory[s.raw[0]],before+3);
+  assert(consumeCivil(s.made[31]));
+  const gate=magic.schools[16].made[35],b=planet.bodies[6].hubs[0];
+  assert.match(orderProblem(gate),/先に/);
+  const h={x:b.x,y:b.h+1,z:b.z+12,id:gate};setBlock(h.x,h.y,h.z,h.id);
+  p.power[6]=50;assert.equal(activateCivil(h),'');assert.equal(planet.zone(player.x),7);
+  assert.equal(blockAt(p.returnGate),gate);assert.equal(p.power[6],35);
+  const t=tech.schools[0],c=planet.bodies[7].hubs[0];
+  realmCycle(25);assert.equal(p.power[7],0);
+  inventory[t.made[18]]=1;assert.equal(consumeCivil(t.made[18]),'');assert.equal(p.power[7],40);
+  player.water=18;player.food=0;inventory[t.made[19]]=1;assert.equal(consumeCivil(t.made[19]),'');
+  assert.equal(player.water,53);assert.equal(player.food,40);
+  const place=id=>setBlock(c.x,c.h+1,c.z+12,id);
+  inventory[t.made[31]]=1;assert.match(consumeCivil(t.made[31]),/端末/);
+  place(t.made[26]);assert.equal(consumeCivil(t.made[31]),'');
+  place(t.made[28]);realmCycle(6);assert(p.power[7]>40);
+  place(AIR);const charge=p.power[7];realmCycle(5);assert.equal(p.power[7],charge);
+  const inv=inventory.slice();setGameMode(true);assert.equal(realmCraft(t.made[35]),'');
+  assert.equal(heldTool(),0);assert.equal(belt[chosen],t.made[35]);setGameMode(false);
+  assert.deepEqual(inventory,inv);assert.equal(p.learned.size,0);
+});
+
+testGame('Civilizations: both v15 planets support a real orbital landing, saved route and return',()=>{
+  for(const body of [6,7]){
+    restoreGame({version:15,seed:123+body,span:64,density:40});free=true;
+    assert.equal(buildSkiff(),'');const origin=cabinCell();tickVessel(20);assert.equal(beginAscent(),'');
+    for(let k=0;k<100&&vessel.ascending;k++)steerVessel(.3,0,0,0);
+    addPropellant(shipDevices(THRUSTER)[0],6);vessel.boost=false;assert.equal(jumpWorld(body),'');
+    assert.equal(planet.zone(player.x),body);assert(checkCabin().sealed);assert(validRoute(vessel.route));
+    endPilot(true);assert(storeGame());restoreGame();assert.equal(resumeReturn(),'');
+    for(let k=0;k<100&&vessel.returning;k++)steerVessel(.6,0,0,0);
+    assert.deepEqual(cabinCell(),origin);assert(!vessel.flying);
+  }
+});
+
+testGame('Civilizations: altar growth prefers night, assembly batches pause on missing power, inputs or station',()=>{
+  restoreGame({version:15,seed:612});const p=realmProgress;
+  assert(realmLanding(6));
+  const b=planet.bodies[6].hubs[0],s=realmHere().schools[0];
+  const pos=[b.x,b.h+1,b.z+12],raw=s.raw[1],at=(i,j)=>[pos[0]+i,pos[1],pos[2]+j];
+  inventory[raw]=3;
+  assert(bloomCrystal(raw));assert.equal(inventory[raw],3);
+  setBlock(...pos,s.made[6]);setHour(22,true);
+  assert.equal(bloomCrystal(raw),'');assert.equal(p.power[6],28);assert.equal(inventory[raw],2);
+  for(const pair of [[1,0],[-1,0],[0,-1]])assert.equal(get(...at(...pair)),raw);
+  assert.equal(get(...at(0,1)),AIR);assert(bloomCrystal(raw));assert.equal(p.power[6],28);
+  assert(storeGame());restoreGame();assert.equal(get(...at(1,0)),raw);
+  for(const pair of [[1,0],[-1,0],[0,-1]])setBlock(...at(...pair),AIR);
+  setHour(11,true);assert.equal(bloomCrystal(raw),'');assert.equal(get(...at(0,-1)),AIR);
+  assert(realmLanding(7));const c=planet.bodies[7].hubs[0],t=realmHere().schools[0];
+  const desk=[c.x,c.h+1,c.z+12],m=t.made[0],r=t.raw[0];
+  setBlock(...desk,t.made[6]);inventory[r]=2;
+  assert(startAssembly(m));assert.equal(realmCraft(m),'');assert.equal(startAssembly(m),'');
+  assert(startAssembly(m));realmCycle(1);assert(storeGame());restoreGame();realmCycle(1);
+  assert.equal(inventory[m],6);assert.equal(p.job.left,4);assert.equal(p.power[7],39);
+  realmCycle(10);assert.equal(p.job.left,4);
+  inventory[r]=5;setBlock(...desk,AIR);realmCycle(10);assert.equal(inventory[r],5);
+  setBlock(...desk,t.made[6]);p.power[7]=0;realmCycle(10);assert.equal(p.job.left,4);
+  p.power[7]=4;setGameMode(true);realmCycle(10);assert.equal(p.job.left,4);setGameMode(false);
+  realmCycle(8);assert.equal(p.job,null);assert.equal(p.power[7],0);assert.equal(inventory[m],18);
+  assert.equal(inventory[r],1);assert.equal(player.xp,0);
+  inventory[STONE_PICK]=1;inventory[t.raw[1]]=1;
+  assert(wearStock(STONE_PICK,1000));assert(repairTool(STONE_PICK,true));
+  assert.equal(inventory[STONE_PICK],1);assert.equal(inventory[r],0);assert.equal(inventory[t.raw[1]],0);
+});
+
+testGame('Civilizations: relay unlock, return route, power checks and local production forecast',()=>{
+  restoreGame({version:15,seed:19,span:64,density:75});
+  assert(startCivilization(7));
+  const w=realmHere(),s=w.schools[0],p=realmProgress,m=s.made;
+  assert.equal(civilForecast(s).next,m[0]);
+  assert.equal(civilForecast(s).materialsNeeded.length,14);
+  assert(civilForecast(w.schools.at(-1)).external.length>=16);
+  const handle=()=>{
+    const b=planet.bodies[7].hubs[localSchool()],h={x:b.x,y:b.h+1,z:b.z+11,id:m[30]};
+    setBlock(h.x,h.y,h.z,h.id);
+    return h;
+  };
+  const hit=handle();assert.match(activateCivil(hit),/開発/);
+  assert.equal(p.power[7],40);assert.equal(localSchool(),0);
+  p.learned.add(m[35]);p.power[7]=9;
+  assert.match(activateCivil(hit),/電力/);assert.equal(p.power[7],9);
+  p.power[7]=20;
+  assert.equal(activateCivil(hit),'');assert.equal(localSchool(),1);
+  assert.equal(activateCivil(handle()),'');assert.equal(localSchool(),0);
+  assert.equal(p.power[7],0);assert.equal(inventory[STONE_PICK],1);
+  assert(storeGame());assert(!startCivilization(6));assert.equal(localSchool(),0);
+});
+
+const playCivilization=require('./civilization-run.cjs');
+for(const body of [6,7]){
+  const seed=Number(process.env.PIXELION_SEED??173);
+  const travel=process.env.PIXELION_WALK==='1'?'foot':'relay';
+  testGame('Civilizations: full survival campaign '+body+' / '+seed+' / '+travel,
+    playCivilization,{seed,travel,body,report:true});
+}
+testGame('Civilizations: finish both trees in one save across an interstellar transfer and restart',
+  playCivilization,[
+    {body:6,seed:42,travel:'relay',stay:true},
+    {body:7,seed:42,travel:'relay',resume:true}
+  ]);

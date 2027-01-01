@@ -25,11 +25,11 @@ function planExploration({options,profile,bodies,wells,sites,rand,size,stride,id
   ];
   const sea=['wreck','whale','reef','altar','anchor'];
   const places=[],chunks=new Map(),byId=new Map(),treasures=[];
-  const key=(x,z)=>(z>>4)*512+(x>>4);
+  const key=(x,z)=>(z>>4)*1024+(x>>4);
   const density=options.density;
   const villageLoot=[COMPASS,HONEY,SILK],deepLoot=[age.dustGold,PIT_COAL,ORE,BOOKS,age.silverOre];
   function register(c,group,type,variant,name){
-    const site={...c,group,type,variant,name,id:c.z*8192+c.x};
+    const site={...c,group,type,variant,name,id:c.z*(bodies.length>6?10240:8192)+c.x};
     const {x,y,z}=site;
     const r=group==='village'?13:group==='dungeon'?14:9;
     site.radius=r;
@@ -43,7 +43,7 @@ function planExploration({options,profile,bodies,wells,sites,rand,size,stride,id
     }
     places.push(site);byId.set(site.id,site);
     for(let i=(x-r)>>4;i<=(x+r)>>4;i++)for(let j=(z-r)>>4;j<=(z+r)>>4;j++){
-      const k=j*512+i;
+      const k=j*1024+i;
       if(!chunks.has(k))chunks.set(k,[]);
       chunks.get(k).push(site);
     }
@@ -108,15 +108,30 @@ function planExploration({options,profile,bodies,wells,sites,rand,size,stride,id
       register(c,'seabed',type,i%3,small[type]);
     }
   }
+  // Every district has a village or a vault outside its resource garden.
+  for(const b of bodies.slice(6)){
+    b.hubs.forEach((hub,i)=>{
+      const x=hub.x+40,z=hub.z-24,y=profile(x,z).h,body=b.id;
+      const group=i%3===0?'village':'dungeon';
+      const name=hub.name+(group==='village'?(body===6?'の魔法市':'の工業市'):(body===6?'の迷宮':'の地下工場'));
+      register({x,y,z,body,wet:false,rank:rand(x,z,1220),school:i},group,group,i%(group==='village'?3:5),name);
+      const s=places.at(-1),t=treasures.at(-1),w=ids.civilizations.worlds[body];
+      t.item=s.box[3]=w.schools[i].raw[11];t.n=s.box[4]=6;
+    });
+  }
   // Rasterise only the intersecting slice. Terrain edits are replayed last by fetchChunk.
   function paint(x0,z0,write){
     for(const s of chunks.get(key(x0,z0))||[]){
       const {x,y,z,type,variant:v,wet,body}=s;
       const minX=x0-x,maxX=minX+15,minZ=z0-z,maxZ=minZ+15;
+      const school=ids.civilizations?.worlds[body]?.schools[s.school];
+      const skin=school?new Map([WOOD,DARK,BRICK,WHITE,SAKURA,TILE,CYAN,MARBLE,STARRY,CLAY,ROAD,BLUE_LAMP,LANTERN,LOG,BOOKS].map((id,i)=>[id,school.raw[i%12]])):null;
       function put(i,h,j,id){
+        if(skin)id=skin.get(id)??id;
         if(i>=minX&&i<=maxX&&j>=minZ&&j<=maxZ)write(x+i,y+h,z+j,id);
       }
       function fill(i,h,j,u,k,w,id){
+        if(skin)id=skin.get(id)??id;
         for(let a=Math.max(minX,i);a<=Math.min(maxX,u);a++)
           for(let b=Math.max(minZ,j);b<=Math.min(maxZ,w);b++)
             for(let c=h;c<=k;c++)write(x+a,y+c,z+b,id);

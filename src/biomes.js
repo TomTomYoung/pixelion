@@ -10,7 +10,7 @@ function createBiomes({profile,rand,noise,options,size,stride,exploration,ids,co
     乾燥地:'c99758',河畔:'579b91',湿地:'65794b',汽水林:'296d58',雨林:'217653',海岸:'eadba3',
     火山:'c0573d',地底:'896ead',海溝:'153054'};
   function zone(p){
-    if(p.body)return biomeNames[p.body];
+    if(p.body)return p.body>=6?p.biome:biomeNames[p.body];
     if(p.trench)return '海溝';
     if(p.volcanic)return '火山';
     if(p.tidal)return '汽水林';
@@ -25,10 +25,10 @@ function createBiomes({profile,rand,noise,options,size,stride,exploration,ids,co
     return humidity>.66?'雨林':humidity<.31?'草原':p.h>15?'丘陵':'温帯';
   }
   const chunks=new Map(),anchors=[],reserved=new Map();
-  const chunkKey=(x,z)=>(z>>4)*512+(x>>4);
+  const chunkKey=(x,z)=>(z>>4)*1024+(x>>4);
   function cover(store,s,r){
     for(let i=(s.x-r)>>4;i<=(s.x+r)>>4;i++)for(let j=(s.z-r)>>4;j<=(s.z+r)>>4;j++){
-      const key=j*512+i;
+      const key=j*1024+i;
       if(!store.has(key))store.set(key,[]);
       store.get(key).push(s);
     }
