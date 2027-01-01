@@ -4,13 +4,27 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','civilizations','magitech','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','skills','linked-actions','survival','realm-play','magitech-play','village-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','civilizations','magitech','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','skills','linked-actions','survival','realm-workshops','realm-play','magitech-play','village-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+// The survival runner keeps the original yield/price assertions by choosing
+// the grower's pact and hand power. Explicitly configure each native order.
+function fieldOrder(id){
+  const d=civilItem(id),spec=localProcess(d),a=realmProgress.workshops;
+  if(!spec)return realmCraft(id);
+  if(!d.magic){
+    a.head=spec[1];a.motor=false;
+    return realmCraft(id);
+  }
+  if(a.pact===null)assert.equal(bindSpirit(2),'');
+  const from=a.runes.findIndex((n,i)=>n>0&&i!==spec[0]);
+  assert.notEqual(from,-1);
+  return realmCraft(id,from);
+}
 const testGame=(name,body,options,helpers=[])=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
   // Isolate each world in a fresh function scope. Keep globals local, including
   // the CommonJS guard, so terrain generation can use native Math operations.
-  const run=vm.compileFunction(code+'\n'+helpers.join('\n')+'\nrestoreGame();\n('+body.toString()+')()',
+  const run=vm.compileFunction(code+'\n'+fieldOrder.toString()+'\n'+helpers.join('\n')+'\nrestoreGame();\n('+body.toString()+')()',
     ['assert','localStorage','production','module','scenario'],{filename:name});
   for(const config of Array.isArray(options)?options:[options])run(assert,localStorage,require('../production.cjs'),undefined,config);
 });
@@ -6433,10 +6447,12 @@ testGame('Civilizations: 1224 real orders are reachable from native materials, w
           for(const [k,n] of d.cost)assert.equal(inventory[k],n);
         }
         realmProgress.power[w.body]=100;
-        const prior=inventory[id];assert.equal(realmCraft(id),'',d.name);
+        const spec=localProcess(d),runes=realmProgress.workshops.runes;
+        const refund=d.magic&&spec&&runes[spec[0]]===3?3:0;
+        const prior=inventory[id];assert.equal(fieldOrder(id),'',d.name);
         assert.equal(inventory[id],prior+d.output);
         for(const [k] of d.cost)assert.equal(inventory[k],0);
-        assert.equal(realmProgress.power[w.body],100-d.power);
+        assert.equal(realmProgress.power[w.body],Math.min(100,100-d.power+refund));
         reached.add(id);
         if(d.slot===6){
           const p=[b.x+1,b.h+1,b.z+12];
@@ -6513,7 +6529,7 @@ testGame('Civilizations: altar growth prefers night, assembly batches pause on m
   assert(realmLanding(7));const c=planet.bodies[7].hubs[0],t=realmHere().schools[0];
   const desk=[c.x,c.h+1,c.z+12],m=t.made[0],r=t.raw[0];
   setBlock(...desk,t.made[6]);inventory[r]=2;
-  assert(startAssembly(m));assert.equal(realmCraft(m),'');assert.equal(startAssembly(m),'');
+  assert(startAssembly(m));assert.equal(fieldOrder(m),'');assert.equal(startAssembly(m),'');
   assert(startAssembly(m));realmCycle(1);assert(storeGame());restoreGame();realmCycle(1);
   assert.equal(inventory[m],6);assert.equal(p.job.left,4);assert.equal(p.power[7],39);
   realmCycle(10);assert.equal(p.job.left,4);
@@ -7147,4 +7163,115 @@ testGame('Hotbar: page-specific loadouts and selections share stock, skill timer
   assert(wearStock(a,toolLife(a)));assert.equal(belt[9],AIR);assert.equal(linkedAction().source.id,b);
   flipBelt();assert.equal(belt[10],AIR);assert.equal(chosen,9);assert.equal(belt[8],-102);
   assert.equal(inventory[a],0);assert.equal(inventory[b],1);
+});
+
+testGame('Workshops: both catalogs, field zero, no unconfigured craft or invalid saved orders',()=>{
+  restoreGame({version:15,seed:811});
+  const [l,g]=[6,7].map(i=>civilizations.worlds[i]),p=realmProgress;
+  assert.deepEqual([l.ids[0],l.ids.at(-1),g.ids[0],g.ids.at(-1),magitech.gate],[824,1641,1642,2459,2477]);
+  for(const w of [l,g]){
+    assert.equal(w.recipes.filter(localProcess).length,16);
+    assert(w.recipes.filter(localProcess).every(d=>d.school===0));
+    assert(realmLanding(w.body));
+    const s=w.schools[0],id=s.made[0];inventory[s.raw[0]]=1;
+    const before=inventory.slice();
+    assert(realmCraft(id));assert.deepEqual(inventory,before);assert(!p.learned.has(id));
+  }
+  assert(storeGame());
+  const old=JSON.parse(localStorage.getItem(worldKey()));
+  delete old.civil.workshops;
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  assert.deepEqual(p.workshops,{pact:null,runes:[2,2,2],head:null,motor:false,bud:null,circuit:null});
+  const defaults=JSON.stringify(p.workshops);
+  loadWorkshops({runes:[3,0,0],pact:55,head:'1',motor:1,bud:{key:123},circuit:{id:g.schools[0].made[0],goal:999}});
+  assert.equal(JSON.stringify(p.workshops),defaults);
+  restoreGame({version:14,seed:811});assert(!saveRealms());assert.equal(JSON.stringify(p.workshops),defaults);
+});
+
+testGame('Workshops: Lumina choices, all 6 circulating points, failed actions, daylight and forecast',()=>{
+  restoreGame({version:15,seed:173});assert(startCivilization(6));
+  const w=realmHere(),s=w.schools[0],m=s.made,p=realmProgress,a=p.workshops;
+  inventory[s.raw[0]]=10;
+  assert.equal(bindSpirit(0),'');assert.equal(p.power[6],40);
+  assert(realmCraft(m[0],0));assert(realmCraft(m[0],-1));assert.equal(inventory[s.raw[0]],10);
+  assert.equal(realmCraft(m[0],1),'');assert.deepEqual(a.runes,[3,1,2]);assert.equal(inventory[m[0]],4);
+  assert.equal(realmCraft(m[0],1),'');assert.deepEqual(a.runes,[2,1,3]);assert.equal(p.power[6],43);
+  assert.equal(bindSpirit(1),'');assert.equal(p.power[6],39);
+  setHour(12,true);assert.equal(workshopYield(civilItem(m[14])).power,1);
+  const dayPlan=civilForecast(s);
+  setHour(20,true);assert.equal(workshopYield(civilItem(m[14])).power,0);
+  assert(civilForecast(s).energy<dayPlan.energy);
+  p.power[6]=0;assert(bindSpirit(2));assert.equal(a.pact,1);
+  const before=inventory.slice();assert(realmCraft(m[6],0));assert.deepEqual(inventory,before);
+  // Enumerate every legal state, both directions, and all receiver choices.
+  for(let x=0;x<=3;x++)for(let y=0;y<=3;y++){
+    const z=6-x-y;if(z>3)continue;
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      a.runes=[x,y,z];const d=civilItem(m[i]);
+      assert.equal(!!workshopCheck(d,j),i===j||!a.runes[j]);
+      if(i===j||!a.runes[j])continue;
+      circulateRune(d,j);assert.equal(a.runes.reduce((a,b)=>a+b),6);
+      assert(a.runes.every(v=>v>=0&&v<=3));
+    }
+  }
+});
+
+testGame('Workshops: real raised terrain, safe delayed leaves, interruption, reload and harvest',()=>{
+  restoreGame({version:15,seed:731});assert(startCivilization(6));
+  const h=planet.bodies[6].hubs[0],s=realmHere().schools[0],p=realmProgress;
+  const at=(x,y,z)=>[h.x+x,h.h+1+y,h.z+11+z],r=s.raw;
+  assert.equal(bindSpirit(2),'');inventory[r[0]]=inventory[r[2]]=3;
+  assert(landscapeSpell('ridge',0,true));setBlock(...at(0,0,0),s.made[6]);
+  assert(landscapeSpell('ridge',2,true)); // Player on the second cell
+  setBlock(...at(0,1,-2),BRICK);assert(landscapeSpell('ridge',0,true));
+  assert.equal(get(...at(0,0,-1)),AIR);assert.equal(inventory[r[0]],3);assert.equal(p.power[6],40);
+  setBlock(...at(0,1,-2),AIR);assert.equal(landscapeSpell('ridge',0,true),'');
+  assert.equal(p.power[6],37);assert.equal(get(...at(0,1,-2)),r[1]);assert.equal(get(...at(0,0,-1)),r[0]);
+  assert.equal(landscapeSpell('plant',1,true),'');setHour(12,true);realmCycle(3);assert.equal(p.workshops.bud.progress,.5);
+  assert(storeGame());restoreGame();assert.equal(p.workshops.bud.progress,.5);
+  const stem=at(1,0,0),leaf=at(1,1,0);setBlock(...leaf,BRICK);realmCycle(10);assert.equal(get(...leaf),BRICK);
+  setBlock(...leaf,AIR);realmCycle(.1);assert.equal(get(...leaf),r[4]);assert(!p.workshops.bud);
+  assert(dig({x:leaf[0],y:leaf[1],z:leaf[2]}));assert.equal(inventory[r[4]],1);
+  setBlock(...stem,AIR);assert.equal(landscapeSpell('plant',1,true),'');
+  setBlock(...stem,AIR);setBlock(...stem,r[3]);realmCycle(20);assert.equal(get(...leaf),AIR);
+  setBlock(...stem,AIR);setHour(21,true);assert.equal(landscapeSpell('plant',1,true),'');
+  setGameMode(true);realmCycle(3);assert.equal(p.workshops.bud.progress,0);setGameMode(false);
+  realmCycle(3);assert.equal(get(...leaf),r[4]);
+});
+
+testGame('Workshops: Geas physical feed, sensors, reservations, reload, disconnect and restart',()=>{
+  restoreGame({version:15,seed:749});assert(startCivilization(7));
+  const h=planet.bodies[7].hubs[0],s=realmHere().schools[0],p=realmProgress;
+  const pos=x=>[h.x+x,h.h+1,h.z+10],key=x=>index(...pos(x));
+  const id=s.made[0],raw=s.raw[0],machine=s.made[6],beltId=s.made[23];
+  const c={id,west:true,east:true,goal:6,reserve:1,floor:10};
+  inventory[raw]=5;p.workshops.head=1;assert(realmCraft(id));assert.equal(inventory[raw],5);
+  p.workshops.head=0;assert.equal(realmCraft(id),'');assert.equal(inventory[id],3);
+  assert(startCircuit(c));setBlock(...pos(0),machine);assert(startCircuit(c));
+  p.workshops.motor=true;assert.equal(realmCraft(id),'');assert.equal(inventory[id],7);assert.equal(p.power[7],38);
+  assert.equal(startCircuit(c),'');assert(startAssembly(id));assert(startCircuit(c));
+  const state=()=>circuitState(p.workshops.circuit);
+  assert.match(state().wait,/西/);realmCycle(10);assert.equal(inventory[raw],3);
+  setBlock(...pos(-1),beltId);setBlock(...pos(-2),CHEST);setBlock(...pos(1),CHEST);
+  assert.equal(transferStack(key(-2),raw,true,true),3);assert.equal(state().wait,'');
+  assert(setStockRule(key(-2),raw,3,null));realmCycle(4);assert.equal(p.power[7],38);
+  assert(setStockRule(key(-2),raw,0,null));assert(setStockRule(key(1),id,0,3));
+  assert.match(state().wait,/上限/);realmCycle(4);assert.equal(p.power[7],38);
+  assert(setStockRule(key(1),id,0,8));p.power[7]=11;realmCycle(4);assert.match(state().wait,/電力/);
+  p.power[7]=14;realmCycle(1);assert.equal(p.workshops.circuit.progress,.5);
+  assert(storeGame());restoreGame();assert.equal(p.workshops.circuit.progress,.5);
+  setBlock(...pos(-1),AIR);realmCycle(2);assert.equal(p.power[7],14);
+  setBlock(...pos(-1),beltId);setGameMode(true);realmCycle(2);setGameMode(false);
+  assert.equal(p.power[7],14);realmCycle(1);assert.equal(p.power[7],12);
+  assert.equal(chests.get(key(1))[id],4);assert.equal(inventory[id],7);
+  setBlock(...pos(0),AIR);realmCycle(2);assert.equal(p.power[7],12);
+  setBlock(...pos(0),machine);assert(realmLanding(7,1));realmCycle(4);assert.equal(p.power[7],12);
+  assert(realmLanding(7));realmCycle(2);assert.equal(chests.get(key(1))[id],8);
+  assert.match(state().wait,/目標/);assert.equal(chests.get(key(-2))[raw],1);
+  assert.equal(transferStack(key(1),id,false,true),8);
+  p.power[7]=100;realmCycle(6);assert.equal(chests.get(key(-2))[raw],1);
+  assert.match(state().wait,/取り置き/);assert.equal(inventory[id],15);
+  p.workshops.circuit=null;assert.equal(startCircuit({...c,west:false,east:false,goal:24}),'');
+  inventory[raw]=2;realmCycle(10);assert.equal(inventory[raw],1);assert.equal(inventory[id],19);
+  assert.equal(p.power[7],98);assert.equal(player.xp,0);
 });

@@ -11,6 +11,7 @@ function loadRealms(save){
   for(const body of [6,7]){
     const n=save?.power?.[body];state.power[body]=Number.isFinite(n)?clamp(n,0,100):40;
   }
+  loadWorkshops(null);
   if(!planet?.realms||!save)return;
   if(save.origin===6||save.origin===7)state.origin=save.origin;
   if(Number.isSafeInteger(save.returnGate)&&validKey(save.returnGate))state.returnGate=save.returnGate;
@@ -21,15 +22,18 @@ function loadRealms(save){
   if(job&&canAutomate(civilItem(job.id))&&state.learned.has(job.id)&&Number.isInteger(job.left)&&job.left>=1&&job.left<=5){
     state.job={id:job.id,left:job.left,seconds:Number.isFinite(job.seconds)?clamp(job.seconds,0,2):0};
   }
+  loadWorkshops(save.workshops);
   if(Number.isInteger(save.focus)&&civilItem(save.focus)?.raw)state.focus=save.focus;
   if(Number.isFinite(save.freeze))state.freeze=clamp(save.freeze,0,120);
 }
 function saveRealms(){
   if(!planet?.realms)return;
   const {learned,power,focus,freeze}=realmProgress;
-  return {learned:[...learned],magitech:saveMagitech(),power,focus,freeze,job:realmProgress.job,origin:realmProgress.origin,returnGate:realmProgress.returnGate};
+  return {learned:[...learned],magitech:saveMagitech(),workshops:realmProgress.workshops,power,focus,freeze,job:realmProgress.job,origin:realmProgress.origin,returnGate:realmProgress.returnGate};
 }
 function trackFixture(key,id){
+  const a=realmProgress.workshops;
+  if(a?.bud?.key===key)a.bud=null;
   if(magItem(id)?.block)magFixtures.set(key,id);else magFixtures.delete(key);
   const d=civilItem(id);
   if(d?.block&&!d.raw)realmFixtures.set(key,id);
@@ -44,10 +48,12 @@ function nearFixture(test,accept=()=>true){
   return false;
 }
 function realmCycle(dt){
-  if(!planet?.realms||free)return;
+  if(!planet?.realms||free||!Number.isFinite(dt)||dt<=0)return;
   const w=realmHere(),p=realmProgress;
   p.freeze=Math.max(0,p.freeze-dt);
   if(magKnown(magitech.motor)&&magNearby(magitech.motor))for(const body of [6,7])p.power[body]=Math.min(100,p.power[body]+dt*4);
+  if(w?.body===6&&p.workshops.bud)growRunePlant(dt);
+  if(w?.body===7&&p.workshops.circuit)advanceCircuit(dt);
   if(w?.body===7&&p.job)advanceAssembly(dt);
   if(!w||p.power[w.body]>=100)return;
   const night=skyHour()<6||skyHour()>=18;
@@ -57,7 +63,7 @@ function realmCycle(dt){
   const rate=w.magic?(night?1:.4)+(near?2:0):near?(night?.5:3):0;
   p.power[w.body]=Math.min(100,p.power[w.body]+dt*rate);
 }
-function orderProblem(id){
+function orderProblem(id,batch=workshopYield(civilItem(id))){
   const d=civilItem(id),w=realmHere();
   if(!d?.cost||!w||d.body!==w.body)return 'この星の現地で開発できます';
   if(free)return '';
@@ -66,7 +72,7 @@ function orderProblem(id){
   if(d.station&&!nearFixture(t=>t.id===d.station))return materials[d.station][0]+'を6マス以内に設置';
   const need=d.cost.find(([k,n])=>inventory[k]<n);
   if(need)return materials[need[0]][0]+'が不足';
-  if(realmProgress.power[d.body]+1e-8<d.power)return w.energy+'が不足';
+  if(realmProgress.power[d.body]+1e-8<batch.power)return w.energy+'が不足';
   return '';
 }
 // Reserve shared intermediates once, then round up to whole production
@@ -77,10 +83,10 @@ function civilForecast(s){
   let energy=0,station=false,next;
   for(let i=s.made.length-1;i>=0;i--){
     const id=s.made[i],d=civilItem(id);
-    const missing=(need.get(id)||0)-inventory[id];
-    const n=Math.max(realmProgress.learned.has(id)?0:1,Math.ceil(missing/d.output));
+    const batch=workshopYield(d),missing=(need.get(id)||0)-inventory[id];
+    const n=Math.max(realmProgress.learned.has(id)?0:1,Math.ceil(missing/batch.output));
     if(!n)continue;
-    runs.set(id,n);energy+=n*d.power;next=id;
+    runs.set(id,n);energy+=n*batch.power;next=id;
     for(const [k,q] of d.cost)need.set(k,(need.get(k)||0)+q*n);
     for(const k of d.requires)if(!realmProgress.learned.has(k))prior.add(k);
     if(d.station&&!station){
@@ -94,15 +100,20 @@ function civilForecast(s){
   const extra=Math.max(0,Math.ceil((energy-realmProgress.power[w.body])/40)-reserve);
   return {next,energy,extra,external,materialsNeeded};
 }
-function realmCraft(id){
-  const reason=orderProblem(id);
+function payCivilOrder(d,batch,from=inventory,to=inventory){
+  for(const [k,n] of d.cost)from[k]-=n;
+  realmProgress.power[d.body]=Math.max(0,realmProgress.power[d.body]-batch.power);
+  to[d.id]+=batch.output;
+  realmProgress.learned.add(d.id);
+}
+function realmCraft(id,source){
+  const d=civilItem(id),batch=workshopYield(d),reason=orderProblem(id,batch);
   if(reason)return reason;
-  const d=civilItem(id);
   if(!free){
-    for(const [k,n] of d.cost)inventory[k]-=n;
-    realmProgress.power[d.body]=Math.max(0,realmProgress.power[d.body]-d.power);
-    inventory[id]+=d.output;
-    realmProgress.learned.add(id);
+    const error=workshopCheck(d,source);
+    if(error)return error;
+    payCivilOrder(d,batch);
+    if(localProcess(d)&&d.magic)circulateRune(d,source);
   }
   if(d.block){
     const empty=belt.indexOf(AIR);
@@ -132,7 +143,7 @@ function bloomCrystal(id){
   });
   if(!cells)return materials[altar][0]+'を6マス以内に置き、隣の床を2マス以上空けてください';
   inventory[id]--;p.power[6]-=12;
-  for(const cell of cells)setBlock(...cell,id);
+  for(const cell of cells)putRuneBlock(cell,id);
   return '';
 }
 function canAutomate(d){
@@ -144,10 +155,10 @@ function assemblyProblem(id){
   if(free||!canAutomate(d)||!realmProgress.learned.has(id))return '開発済みの部品を選んでください';
   const station=w.schools[d.school].made[6];
   if(!nearFixture(t=>t.id===station))return materials[station][0]+'を6マス以内に設置';
-  return orderProblem(id)||(realmProgress.power[7]<d.power+1?'自動加工の電力が不足':'');
+  return orderProblem(id,d)||(realmProgress.power[7]<d.power+1?'自動加工の電力が不足':'');
 }
 function startAssembly(id){
-  if(realmProgress.job)return '自動加工は1件までです';
+  if(realmProgress.job||realmProgress.workshops.circuit)return '自動加工は1件までです';
   const error=assemblyProblem(id);if(error)return error;
   realmProgress.job={id,left:5,seconds:0};
   return '';
@@ -157,7 +168,9 @@ function advanceAssembly(dt){
   if(!j||!Number.isFinite(dt)||dt<=0||assemblyProblem(j.id))return;
   j.seconds+=dt;
   while(j.seconds>=2){
-    if(assemblyProblem(j.id)||realmCraft(j.id)){j.seconds=0;return;}
+    if(assemblyProblem(j.id)){j.seconds=0;return;}
+    // Existing five-batch orders keep their own price, output and timing.
+    const d=civilItem(j.id);payCivilOrder(d,d);
     p.power[7]--;j.seconds-=2;
     if(!--j.left){p.job=null;return;}
   }
@@ -201,6 +214,8 @@ function realmEffect(d){
   if(d.raw)return d.school<0?'各地の地下に分布。拠点の脇にも露出している。':w.schools[d.school].zone+'で採取できる。'+
     (d.slot===0?'石のつるはし・石斧の修理に使える。':d.slot===1?'壊れた石のつるはし・石斧の柄に使える。':'');
   const effect=civilEffects[d.school][+!d.magic];
+  if(d.school===0&&d.slot===6)return d.magic?'星見の原に設置して R で丘を作るか、燐草を育てる。6マス以内で上級品を作れる。':'鋼鉄の段丘に設置して R で自動運転。西に原料箱、東に製品箱を接続できる。6マス以内で上級品を作れる。';
+  if(!d.magic&&d.school===0&&d.slot===23)return '踏むと加速。精工組立台と収納箱の間に東西一直線に1〜4枚置くと材料や製品を自動搬送。';
   if(d.slot===30){
     const next=w.schools[(d.school+1)%w.schools.length],s=w.schools[d.school];
     return '他地域からは'+s.zone+'に戻る。'+materials[s.made[35]][0]+'を開発後、'+s.zone+'で設置して R で'+next.zone+'へ。'+w.energy+'を10使う。';
@@ -308,7 +323,7 @@ function activateCivil(hit){
 function startCivilization(body){
   if(loaded||!planet?.realms||!civilizations.worlds[body]||!realmLanding(body))return false;
   for(const id of [STONE_AXE,STONE_PICK,COMPASS])inventory[id]=1;
-  equip(STONE_PICK);realmProgress.origin=body;
+  equip(STONE_PICK);player.pitch=-.23;realmProgress.origin=body;
   return true;
 }
 function civilReturn(){

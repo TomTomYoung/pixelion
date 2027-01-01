@@ -1,0 +1,77 @@
+#civil .ws{display:grid;gap:10px;font-size:13px;color:#eaf6ff}
+#civil .ws b,.ws strong,.wsIntro{color:var(--accent)}
+#civil .ws small,#civil .ws p,.ws label{font-size:12px;color:#bad6e3;line-height:1.55}
+.wsRow{display:flex;align-items:center;gap:6px}
+#civil .wsRow button{flex:1;padding:6px 5px;min-width:0;min-height:38px}
+#civil .wsRow img{width:29px}
+#civil .wsNav b{flex:1;text-align:right}
+.wsIntro{text-align:center}
+.wsCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px}
+.wsPane{display:flex;flex-direction:column;gap:9px;padding:13px;border-radius:12px;background:#091d2e;border:1px solid #355568}
+.wsPane:first-child{background:radial-gradient(ellipse at 50% 40%,#402d61,#121e36 82%);border-color:#584c81}
+#civil[data-star="7"] .wsPane:first-child{background:#10293a;border-color:#436277}
+.ws label{display:flex;align-items:center;gap:7px}
+.ws select{border:1px solid #436379;padding:5px 9px;min-height:36px;min-width:0;flex:1;font-size:13px;color:#fff;background:#1a3c53}
+.wsProduct,.wsStatus{background:#112b3e;border-radius:8px;padding:8px}
+.wsProduct{display:flex;align-items:center;gap:12px}
+.wsProduct strong{font-size:16px}
+.wsProduct small,.wsStack small{display:block}
+#civil .ws .wsMissing{border-color:#eb9468;color:#ffce9e}
+#civil .ws .wsStack{display:block;margin-top:4px;padding-inline:1px}
+#civil .ws .wsStack small{font-size:11px}
+.wsStatus{color:#8eeddf;text-align:center;margin-top:auto}
+#civil .wsMain{min-height:43px;font-size:15px}
+#civil .wsMain:disabled{background:#344959;color:#c4d6e3;border:1px solid #557187}
+#civil .wsFoot button{flex:0 0 auto;padding-inline:16px}
+.wsFoot span{margin-right:auto;color:#99ebc9}
+.wsCircle{width:min(100%,300px);aspect-ratio:300/216;margin:auto;position:relative}
+.wsCircle svg{width:100%;height:100%;display:block}
+.wsFlow{stroke:#ffe196;stroke-width:5;stroke-dasharray:8 5;animation:wsPath 1.4s linear infinite}
+@keyframes wsPath{to{stroke-dashoffset:-39}}
+#civil .wsCircle button{position:absolute;width:25%;height:32%;padding:2px;display:block;border-radius:50%;border:2px solid #9681cc;background:#2a2850;line-height:1;font-size:16px}
+#civil .wsCircle small{display:block;margin-top:4px}
+#civil .wsCircle .wsDest{border-color:#f8d36c;opacity:1;color:#ffe58a;box-shadow:0 0 22px #f2b74461;background:#4b3951}
+#civil .wsCircle [aria-pressed=true]{border-color:#7cfde1;background:#13515b;box-shadow:0 0 16px #52ebc743}
+.rune0{left:37.5%;top:4%}.rune1{left:67%;top:63%}.rune2{left:8%;top:63%}
+.wsSeal{position:absolute;top:57%;left:50%;transform:translate(-50%,-50%);background:#151831bb;padding:5px;border-radius:50%;display:flex}
+#civil .wsSeal img{width:36px}
+.wsCompass{width:min(100%,238px);margin:auto;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,48px);place-items:stretch;gap:5px}
+.wsCompass img{grid-area:2/2;align-self:center;justify-self:center}
+.dir0{grid-area:1/2}.dir1{grid-area:2/3}.dir2{grid-area:3/2}.dir3{grid-area:2/1}
+.wsMachine{padding:11px 12px 0;background-color:#071b2a;background-image:radial-gradient(#264458 1px,transparent 1px);background-size:12px 12px;border-radius:8px}
+.wsBus{display:flex;align-items:center;color:#f7b797}
+.wsBus i{flex:1;background:currentColor;height:2px}
+.wsBus span{padding:5px 10px;border:1px solid;border-radius:4px;font-size:12px;background:#0e2437}
+.ready .wsBus{color:#6be7ca}
+.wsShaft{position:relative;display:grid;place-items:center;padding:3px}
+.wsShaft svg{width:100%;max-height:76px;height:auto}
+#civil .wsShaft img{position:absolute;width:34px}
+.wsLimits{display:flex;gap:6px}
+.wsLimits label{flex-direction:column;flex:1;align-items:stretch;gap:3px}
+@media(prefers-reduced-motion:reduce){.wsFlow{animation:none}}
+@media(max-width:680px){
+  .wsCols{grid-template-columns:minmax(0,1fr);gap:6px}
+  #civil .ws,.wsPane{gap:6px}
+  .wsPane{padding:8px}
+  #civil .wsNav{flex-wrap:wrap}
+  #civil .wsNav b{flex-basis:100%;text-align:center}
+  #civil .wsRow button{font-size:12px;gap:3px;padding:5px 3px}
+  #civil .wsRow img{width:22px}
+  .wsCircle{width:222px}
+  #civil .wsCircle button{font-size:13px}
+  #civil .wsCircle small{font-size:11px;margin-top:2px}
+  #civil .wsSeal img{width:28px}
+  #civil .wsProduct img{width:32px}
+  .wsProduct{padding:3px 6px}
+  .wsCompass{grid-template-rows:repeat(3,39px)}
+  .wsShaft svg{max-height:48px}
+  #civil .wsShaft img{width:24px}
+  #civil .wsNav button:last-of-type{flex:1.4}
+}
+#civil .wsCraft .wsMain{margin-top:auto}
+@media(max-width:680px){
+ .wsCraft .wsPane:last-child{grid-row:1}
+ #civil .wsNav button{min-height:35px;padding-inline:2px}
+ #civil .wsNav button:first-child{flex:1.15}
+ .wsCraft .wsPane:last-child>.wsStatus{padding:5px}
+}

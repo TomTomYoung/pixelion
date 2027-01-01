@@ -41,7 +41,7 @@ function chooseWorld(w,quick=false,body=0){
   if(body){
     start();
     toast(realmHere().name+'　文明開発を開始',2300);
-    tip('正面の素材を掘る → '+(touch?'左上の「文明」':'I で文明開発')+'　最初の設備を作ろう',10500);
+    tip(free?'文明開発で設備を選んで配置できます':(body===6?'正面の星砂と右の月晶':'正面の格子鋼と右の導電砂')+'を各1個掘る → '+(touch?'左上の「文明」':'I')+(body===6?' で魔法陣':' で加工機'),15000);
   }else if(quick){
     start();
     if(saveOK)toast('ドパ最大　'+(village?.name||'出発群島')+'　'+(touch?'かばん':'E かばん')+'に網・竿と作業道具4種',5200);
