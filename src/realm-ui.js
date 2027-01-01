@@ -33,12 +33,15 @@ function civilHud(){
   const label='文明'+(touch?'':' I')+'　'+(w.magic?'ルミナ':'ギアス')+'　'+(free?'∞':w.energy+' '+energy);
   const guide=target?.body===w.body?target.name+'　'+civilTarget(target).dir:'';
   const job=!free&&!w.magic&&realmProgress.job;
-  const stamp=label+guide+(job?job.left:'');
+  const a=realmProgress.workshops;
+  const live=free?'':w.magic?(a.bud?'燐草 '+Math.floor(a.bud.progress*100)+'%':''):
+    a.circuit?(circuitState(a.circuit).wait||'自動運転中'):'';
+  const stamp=label+guide+live+(job?job.left:'');
   if(button.dataset.stamp===stamp)return;
   button.dataset.stamp=stamp;button.dataset.star=w.body;
   button.textContent=label+(job?'　加工残 '+job.left:'');
-  if(guide){
-    const small=document.createElement('small');small.textContent=guide;button.append(small);
+  if(live||guide){
+    const small=document.createElement('small');small.textContent=[live,guide].filter(Boolean).join('　');button.append(small);
   }
 }
 function openCivil(id){
@@ -53,7 +56,14 @@ function openCivil(id){
     a.id=chosen?.id||w.schools[a.school].made[6];
   }
   a.history.length=0;
-  showPage('civil');renderCivil();
+  showPage('civil');
+  if(!free&&here===w&&region===0){
+    const station=w.schools[0].made[6];
+    if(id===station||(!id&&!w.magic&&realmProgress.workshops.circuit))return openWorkshop(station,true);
+    if(!id&&!realmProgress.learned.has(station))return openWorkshop(firstWorkshopItem(w));
+    if(!id&&workshopKey(w.body)!==null&&a.school===0)return openWorkshop(station,true);
+  }
+  renderCivil();
 }
 function civilSelect(id,remember=true){
   const a=realmSelection,d=civilItem(id);
@@ -70,7 +80,7 @@ function renderCivil(message=''){
   const icon=id=>'<img alt="" src="'+cubeIcon(id)+'">';
   const tag=id=>materials[id][0],onHand=id=>free?'∞':inventory[id];
   const power=Math.floor(p.power[w.body]);
-  const reason=orderProblem(a.id);
+  const reason=orderProblem(a.id),native=here&&!free&&localProcess(d),batch=workshopYield(d);
   const home=planet.bodies[a.body].hubs[a.school];
   const target=d.raw?civilTarget(d):null;
   const unlocked=!d.raw&&p.learned.has(d.id);
@@ -91,7 +101,7 @@ function renderCivil(message=''){
     '<div class="civilDetail"><div class="civilIdentity">'+icon(d.id)+'<div><strong>'+tag(d.id)+'</strong><small>'+(d.raw?'天然素材':('第'+d.depth+'段階　'+(unlocked?'開発済み':free?'試用':'未開発')))+' ・ 所持 '+onHand(d.id)+'</small></div></div>'+
     '<p>'+realmEffect(d)+'</p><div id="civilNeeds"></div>'+
     (d.raw?'<p>'+target.hub.name+'　X '+target.x+'　Z '+target.z+(here?'　'+target.dir:'')+'<br>露頭がなくなったら周囲や地下を探します。</p>':
-    '<small>1回で '+d.output+' 個　'+(d.power?w.energy+' −'+d.power:'動力不要')+'</small>')+
+    '<small>1回で '+batch.output+' 個　'+(batch.power?w.energy+' −'+batch.power:'動力不要')+'</small>')+
     '<div id="civilActions"></div><div id="civilNotice" role="status"></div></div></div>'+
     '<div class="civilGuide"><span>'+s.zone+'　X '+home.x+'　Z '+home.z+'</span><span>'+(w.magic?'魔力は自然回復。夜間は回復が速まります。':'電池を使うか、充電器の近くで電力を回復します。')+'</span></div>'+
     '<div id="civilFoot"><button id="civilClose">ゲームに戻る</button></div>';
@@ -147,10 +157,14 @@ function renderCivil(message=''){
     if(!storeGame())note='このブラウザに保存できませんでした';
     if(close){start();toast(note,2600);}else renderCivil(note);
   }
+  if(here&&!free&&a.school===0){
+    button('fieldDesk',w.magic?'土地の魔法':'自動運転',()=>openWorkshop(d.id,true),false,false,true);
+  }
   if(d.raw){
     if(here)button('civilTrack','産地を案内',()=>{p.focus=d.id;done(tag(d.id)+'の露頭を案内します',true);},false,true);
   }else{
-    if(!free)button('civilMake','開発する',()=>{
+    if(native)button('civilMake',w.magic?'魔法陣で作る':'機械を組み立てる',()=>openWorkshop(d.id),false,true);
+    else if(!free)button('civilMake','開発する',()=>{
       const problem=realmCraft(d.id);
       if(problem){renderCivil(problem);return;}
       done(d.name+' × '+d.output+' を作成'+(d.block?'　手に持ちました':''));
@@ -163,7 +177,7 @@ function renderCivil(message=''){
   function note(text){
     const el=document.createElement('small');el.textContent=text;$('civilNotice').append(el);
   }
-  if(here&&!free&&!d.raw&&d.power>p.power[w.body]){
+  if(here&&!free&&!d.raw&&batch.power>p.power[w.body]){
     const supply=w.schools.find(t=>inventory[t.made[18]])||s;
     const fuel=supply.made[18];
     if(inventory[fuel])button('civilSupply',tag(fuel)+'を使う',()=>{
@@ -184,12 +198,17 @@ function renderCivil(message=''){
       done('祭壇の脇に'+d.name+'が育ちました',true);
     },!inventory[d.id]||p.power[6]<12);
   }
-  if(here&&!free&&!p.job&&canAutomate(d)&&unlocked){
-    note(tag(s.made[6])+'の近くで2秒ごとに1回、最大5回。毎回上記の材料と電力に加え、電力を1消費。');
+  if(here&&!free&&!p.job&&!p.workshops.circuit&&canAutomate(d)&&unlocked){
+    note(tag(s.made[6])+'の近くで2秒ごとに1回、最大5回。毎回、上記の材料と電力'+(d.power+1)+'で'+d.output+'個作ります。');
     button('civilAuto','自動加工 × 5',()=>{
       const error=startAssembly(d.id);if(error)return renderCivil(error);
       done(tag(d.id)+'の自動加工を開始しました',true);
     });
+  }
+  if(p.workshops.circuit&&!free){
+    const c=p.workshops.circuit;
+    note(tag(c.id)+'　'+(circuitState(c).wait||'自動運転中'));
+    button('stopCircuit','自動運転を停止',()=>{p.workshops.circuit=null;done('自動運転を停止しました');},false,false,true);
   }
   if(p.job&&!free){
     const status=assemblyProblem(p.job.id);
@@ -218,6 +237,7 @@ function renderCivil(message=''){
 function drawRealmLife(g,t,eye){
   drawMagitech(g,t,eye);
   const w=realmHere();if(!w)return;
+  drawWorkshop(g,t,w);
   for(const b of planet.bodies[w.body].hubs){
     const x=b.x+.5,z=b.z+.5;
     if(Math.hypot(eye[0]-x,eye[2]-z)>62)continue;

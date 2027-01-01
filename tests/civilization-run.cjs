@@ -148,7 +148,7 @@ module.exports=function playCivilization(voyage){
   function craft(id){
     const d=book(id);
     charge(d.power);
-    assert.equal(realmCraft(id),'',d.name+' / '+orderProblem(id));
+    assert.equal(fieldOrder(id),'',d.name+' / '+orderProblem(id));
     stats.orders++;stats.power+=d.power;
   }
   function charge(n){
