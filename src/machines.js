@@ -36,7 +36,12 @@ function unloadMachine(d,raw=false,dest=inventory){
 // Gravity settles particles even with the shaft disconnected. A driven
 // paddle supplies additional cycles, without bypassing the water filter.
 function settlingRate(d){
-  return (pumpSource(d)||fedByPipe(d))?(30+(d.jam?0:Math.min(120,Math.abs(d.rpm||0))))/60:0;
+  if(!pumpSource(d)&&!fedByPipe(d))return 0;
+  // A second unobstructed pond intake halves the early gravity-only wait.
+  // Streams and pipes keep the base rate. Never multiply the shaft bonus.
+  const p=pointOf(d);
+  const dual=planet?.realms&&facesAround.filter((_,i)=>i!==1&&canFlow(p,i)&&reservoir(waterNext(p,i))).length>=2;
+  return ((dual?60:30)+(d.jam?0:Math.min(120,Math.abs(d.rpm||0))))/60;
 }
 function machineState(d){
   const b=bins(d),p=millRecipe(d),rpm=Math.abs(d.rpm);

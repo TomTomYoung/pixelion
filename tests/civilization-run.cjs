@@ -1,5 +1,4 @@
-// Native runs collect all ingredients in survival. Optional voyage hooks handle
-// the home-world stages and document any ship fixture in magitech-run.cjs.
+// The voyage hooks add the mother-world stages to the same survival run.
 module.exports=function playCivilization(voyage){
   const {body,seed,travel,log}=scenario;
   restoreGame({version:15,seed,span:64,density:75});
@@ -11,20 +10,27 @@ module.exports=function playCivilization(voyage){
     repairs:0,orders:0,power:0,charges:0,meals:0,wait:0,relays:0,saves:0};
   assert(w.ids.every(id=>inventory[id]===0));
   let hub,school,road=false;
-  const controls={sight,mine,walk,elapse,save};
+  const controls={sight,mine,walk,elapse,save,stats};
   if(voyage&&!scenario.resume&&!scenario.colony)voyage(controls);
+  const before={...stats};
   assert.equal(realmHere().body,body);assert.equal(p.learned.size,prior);
   const say=(...a)=>{if(log)console.error(...a);};
   function frame(dt,forward=0){
     const x=player.x,z=player.z,steps=Math.ceil(dt*120);
-    for(let i=0;i<steps;i++)assert(!move(dt/steps,forward,0,0,true));
+    if(vessel?.flying)steerVessel(dt,0,0,0);
+    else for(let i=0;i<steps;i++)assert(!move(dt/steps,forward,0,0,true));
+    if(voyage&&!scenario.colony){
+      tickFrontier(dt);
+      tickField(dt);
+    }
     stats.seconds+=dt;
-    stats.metres+=Math.hypot(player.x-x,player.z-z);
-    if(forward)stats.walk+=dt;
+    if(forward){stats.walk+=dt;stats.metres+=Math.hypot(player.x-x,player.z-z);}
     tickExpedition(dt);
     if(player.water<33||player.food<30){
-      const ration=w.schools.find(s=>inventory[s.made[19]]);
-      assert(ration,'no local provisions');assert.equal(consumeCivil(ration.made[19]),'');stats.meals++;
+      const ration=realmHere()?.schools.find(s=>inventory[s.made[19]]);
+      if(ration)assert.equal(consumeCivil(ration.made[19]),'');
+      else assert(consumeSupply(player.water<33?age.teaCup:age.bread),'no provisions');
+      stats.meals++;
     }
     assert(!advanceSurvival(dt),'respawned');
     advanceSky(dt);realmCycle(dt);
@@ -42,15 +48,16 @@ module.exports=function playCivilization(voyage){
     return h&&h.x===x&&h.y===y&&h.z===z?h:null;
   }
   function mine(x,y,z){
-    const h=sight(x,y,z);if(!h)return false;
-    const tool=workSurfaces.get(h.id)?.kind==='wood'?STONE_AXE:STONE_PICK;
+    const direct=sight(x,y,z),top=!direct,h=direct||sight(x,y,z,true);if(!h)return false;
+    const kind=workSurfaces.get(h.id)?.kind;
+    const tool=kind==='wood'?STONE_AXE:kind==='earth'&&inventory[SPADE]?SPADE:STONE_PICK;
     if(toolLife(tool)<6&&repairTool(tool,!inventory[tool]))stats.repairs++;
     if(inventory[tool])equip(tool);else equip(AIR);
     const plan=singleWork(h),time=plan.ms/1000+.12;
     assert(!masteryBarrier(heldTool(),h.id));
     const n=inventory[h.id];
     elapse(time);
-    const end=sight(x,y,z);assert(end&&sameWork(plan,singleWork(end)));
+    const end=sight(x,y,z,top);assert(end&&sameWork(plan,singleWork(end)));
     assert(workCell(heldTool(),end));assert.equal(inventory[h.id],n+1);
     stats.mined++;stats.dig+=time;if(road)stats.roadCuts++;
     return true;
@@ -179,6 +186,11 @@ module.exports=function playCivilization(voyage){
     say(s.name,Math.round(stats.seconds),Math.round(stats.metres),stats.mined,stats.repairs,stats.charges);
     if(s.index===7||s.index===16)save();
     if(s.index===16){
+      // Rations are local to a planet. Eat before leaving for a new world.
+      if(voyage&&(player.water<65||player.food<65)){
+        const ration=w.schools.find(t=>inventory[t.made[19]]);
+        assert(ration);assert.equal(consumeCivil(ration.made[19]),'');stats.meals++;
+      }
       charge(15);assert.equal(activateCivil(sight(hub.x+1,hub.h+1,hub.z+10)),'');assert.equal(realmHere().body,13-body);
       save();
       if(!scenario.stay){assert(civilReturn());assert.equal(realmHere().body,body);}
@@ -193,10 +205,10 @@ module.exports=function playCivilization(voyage){
   assert.equal(player.xp,0);assert.equal(player.level,1);
   assert(inventory.every(n=>n>=0));assert(player.hp>0);
   stats.learned=p.learned.size-prior;
-  assert.equal(stats.learned,612);assert.equal(stats.saves,3);
+  assert.equal(stats.learned,612);assert.equal(stats.saves-before.saves,3);
   if(travel==='relay'){
     assert.equal(stats.relays,16);assert(stats.repairs>0&&stats.meals>0);
-    assert.equal(stats.wait,0);assert(stats.orders<765&&stats.mined<600);
+    assert.equal(stats.wait,0);assert(stats.orders<765&&stats.mined-before.mined<600);
   }
   if(voyage&&scenario.resume)voyage(controls);
   if(scenario.report)console.log(JSON.stringify(stats));

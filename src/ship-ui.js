@@ -97,17 +97,48 @@ function lifePanel(){
 }
 function blueprintPanel(){
   shipLine('strong','一人乗りの試験艇');
-  shipLine('p','ここに船と風力発電機を組み、搭乗します。充電後に船室から「宇宙へ自動上昇」を選ぶと、高度80まで進みます。','note');
+  shipLine('p','ここに船と風力発電機を組み、搭乗します。惑星へ行くときは燃料を装填し、充電後に「宇宙へ自動上昇」で高度80へ。','note');
   shipAction('buildSkiff',free?'試験艇を建造して乗る':'材料を使って建造・搭乗',()=>{
     const error=buildSkiff();
     if(error)return shipPanel(error);
-    storeGame();start();toast('充電開始　宇宙へは約8秒後に船室を開きます',3400);
+    storeGame();start();toast('充電開始　約10秒後に船室で電力を確認',3400);
   }).className='primary';
   if(!free){
+    if(planet?.realms&&planet.zone(player.x)===0)preparationPanel();
     const bill=shipLine('details','','note');
-    const title=document.createElement('summary');title.textContent='必要な材料を見る';bill.append(title);
+    const title=document.createElement('summary');title.textContent='試験艇の建造に使う部品を見る';bill.append(title);
     bill.append([...skiffLayout().bill].map(([id,n])=>materials[id][0]+' ×'+n).join('、'));
   }
+}
+function preparationPanel(){
+  const {raw,jobs}=skiffPreparation(),well=nearestOil(player);
+  const panel=shipLine('details','','note departure');
+  const title=document.createElement('summary');
+  title.id='launchSummary';
+  title.textContent='試験艇・燃料・工房　'+(raw.size?'不足原料 '+raw.size+'種':jobs.size?'残りの製作 '+jobs.size+'種':'準備完了');
+  panel.append(title);
+  function line(s){
+    const p=document.createElement('p');p.textContent=s;panel.append(p);
+  }
+  if(jobs.size){
+    line('手持ちと4マス以内の炉・石油設備から計算した目安です。採取道具、修理、追加の薪は別に用意します。');
+    if(raw.size){
+      const list=document.createElement('ul');panel.append(list);
+      for(const [id,n] of raw){
+        const row=document.createElement('li');row.textContent=materials[id][0]+' ×'+n;list.append(row);
+      }
+    }else line('原料はそろいました。残りの部品を製作します。');
+    const work=document.createElement('details'),label=document.createElement('summary');
+    label.textContent='残りの製作・加工回数を見る（'+jobs.size+'種）';
+    work.append(label,[...jobs].map(([i,n])=>materials[i][0]+' ×'+n+'回').join('、'));
+    panel.append(work);
+    if(raw.has(MUD))line('粘土は土2個で1個。沈殿槽の側面・底のうち2面を池の水に接して置くと3秒でできます。');
+    if(jobs.has(PROPELLANT)){
+      if(well&&jobs.has(CRUDE))line('最寄りの油田　X '+well.x+'　Z '+well.z+'　原油をあと'+jobs.get(CRUDE)+'個採取。');
+      line('精製塔で精製油とナフサを作り、化学反応槽で合成樹脂と合成ゴムを作ります。燃料を8個充填したら風力発電機を回収して建造に使えます。');
+    }
+    line('三文明工房の母星部品6種も含みます。母星で作って技術を覚え、帰還まで取っておきましょう。');
+  }else line('試験艇を建造したら、船室で燃料を装填しましょう。');
 }
 function ascentControl(){
   if(vessel.ascending){
@@ -118,15 +149,19 @@ function ascentControl(){
   if(!a.steps||!a.required||vessel.returning)return;
   const hint=a.energy<a.required?'電力 '+a.energy+' / '+a.required:'推進・帰路・循環の目安　電力 '+a.required;
   shipLine('p','宇宙まで '+a.steps+'マス　'+hint,'note');
+  if(a.transit)shipLine('p','惑星航行の電力12と帰航中の空気循環を含みます。','note');
+  else if(keepJumpFuel())shipLine('p','惑星へ行くには上昇前に燃料を4個以上装填してください。','bad');
   if(a.error){
     if(a.energy<a.required)shipLine('p','ゲームに戻って充電してください。容量が足りない場合は電源を増設します。','note');
     return;
   }
-  shipAction('ascend',vessel.isolated?'宇宙へ自動上昇':'地上電源を切り離して宇宙へ自動上昇',()=>{
+  const orbitOnly=keepJumpFuel()&&!a.transit;
+  const label=orbitOnly?'電力だけで宇宙へ自動上昇':vessel.isolated?'宇宙へ自動上昇':'地上電源を切り離して宇宙へ自動上昇';
+  shipAction('ascend',label,()=>{
     const msg=beginAscent();if(msg)return shipPanel(msg);
     player.pitch=-.06;zoomed=false;storeGame();start();
     toast('自動上昇中　移動操作で手動に戻ります');
-  }).className='primary';
+  }).className=orbitOnly?'':'primary';
 }
 function spaceBearing(){
   if(planet?.zone(player.x))return planet.bodies[planet.zone(player.x)].name+'上空　船室で航行先を選択';
@@ -143,14 +178,26 @@ function propellantPanel(tanks,aboard){
     for(const d of tanks)addPropellant(d,tankSize);
     storeGame();shipPanel('推進器に燃料を補給しました');
   });
-  shipAction('loadPropellant','燃料を装填',()=>{
+  const load=shipAction('loadPropellant','燃料を装填',()=>{
     const n=transferPropellant(tanks);storeGame();shipPanel(n+'個を装填しました');
   },total>=capacity||!inventory[PROPELLANT]);
+  if(aboard&&planet?.realms&&!free){
+    if(keepJumpFuel()&&total<legFuel&&!load.disabled)load.className='primary';
+    ascentControl();
+  }
   shipAction('unloadPropellant','燃料を取り出す',()=>{
     const n=transferPropellant(tanks,true);storeGame();shipPanel(n+'個を回収しました');
   },!total);
   if(aboard){
-    if(planet?.bodies.length>1)shipLine('p','高度80で船室から別の天体へ。燃料併用をオフにして上昇すれば航行用の4個を残せます。','note');
+    if(planet?.realms&&!free){
+      const keep=keepJumpFuel();
+      shipAction('reserveFuel','惑星航行用に4個確保 ・ '+(keep?'オン':'オフ'),()=>{
+        vessel.reserveFuel=!keep;storeGame();shipPanel();
+        $('reserveFuel').focus();
+      }).setAttribute('aria-pressed',String(keep));
+      shipLine('p',keep?'高度80で船室から惑星へ。通常の飛行には4個を超えた分だけ使います。':
+        '燃料併用がオンだと上昇中に惑星航行用の燃料も使います。','note');
+    }else if(planet?.bodies.length>1)shipLine('p','高度80で船室から別の天体へ。燃料併用をオフにして上昇すれば航行用の4個を残せます。','note');
     const on=vessel.boost!==false;
     shipAction('useBoost',on?'燃料併用 ・ オン':'燃料併用 ・ オフ',()=>{
       vessel.boost=!on;storeGame();shipPanel();
@@ -158,7 +205,7 @@ function propellantPanel(tanks,aboard){
     const plan=flightPlan(true);
     if(plan.bus&&total>plan.loaded)shipLine('p','操縦系統に接続した推進器の燃料 '+plan.loaded+'個だけ使用できます。','note');
   }
-  shipLine('p','往路1マスに燃料1個と往復分の電力2。燃料が切れると電力だけで飛びます。推進器に搬送アームでも補給できます。','note');
+  shipLine('p','往路1マスに燃料1個と往復分の電力2。併用分がなくなると電力だけで飛びます。推進器に搬送アームでも補給できます。','note');
 }
 function launchPanel(){
   if(!inVessel(cabinCell()))return;
@@ -168,7 +215,7 @@ function launchPanel(){
       storeGame();start();
     });
   }
-  ascentControl();
+  if(!planet?.realms||free)ascentControl();
   propellantPanel(shipDevices(THRUSTER),true);
   const plan=flightPlan();
   if(plan.bus)shipLine('div','積荷 '+plan.cargo+'個　1マス往復 '+plan.cost*2+'　最大片道 '+plan.range+'マス','note');
@@ -197,7 +244,8 @@ function pilotPanel(){
   shipLine('strong',vessel.returning?'出発地点へ帰航中':(space?'宇宙空間':vessel.ascending?'自動上昇中':'操縦中')+'　高度 '+cabinCell()[1]);
   if(space)shipLine('p',(planet?.zone(player.x)?'':'最寄りの小惑星　')+spaceBearing(),'note');
   shipLine('div','電力 '+Math.floor(storedEnergy(shipDevices(SHIP_CELL)))+'　空気 '+Math.floor(vessel.oxygen)+'%　帰り '+n+'区間確保','good');
-  if(plan.bus)shipLine('p','ロケット燃料 '+plan.loaded+'個　'+(plan.fuel?'燃料併用':'電力のみ'),'note');
+  if(plan.bus)shipLine('p','ロケット燃料 '+plan.loaded+'個　'+(plan.fuel?'燃料併用':'電力のみ')+
+    (plan.reserved?'　航行用 '+plan.reserved+'個確保':''),'note');
   if(plan.error)shipLine('div',plan.error,'bad');
   else shipLine('p','積荷 '+plan.cargo+'個　最大片道 あと'+plan.range+'マス（循環の電力を除く）','note');
   if(space&&!vessel.returning&&planet?.bodies.length>1)voyagePanel(plan);

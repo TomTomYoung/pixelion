@@ -6543,11 +6543,63 @@ testGame('Civilizations: finish both trees in one save across an interstellar tr
     {body:7,seed:42,travel:'relay',resume:true}
   ]);
 
+testGame('Expedition: forecast preserves stock and includes oil, one shared generator and mother research',()=>{
+  for(const seed of [42,173,667]){
+    restoreGame({version:15,seed,span:64,density:75});
+    const stock=inventory.slice(),plan=skiffPreparation();
+    assert.equal(plan.jobs.get(CRUDE),4);assert.equal(plan.jobs.get(PROPELLANT),1);
+    assert.equal(plan.jobs.get(WIND),1);assert.equal(plan.raw.get(MUD),16);
+    for(const part of magitech.parts)assert(plan.jobs.has(part));
+    assert.deepEqual(skiffPreparation().raw,plan.raw);assert.deepEqual(inventory,stock);
+    assert.equal(magState.home.size,0);assert(!vessel);
+    assert.match(buildSkiff(),/足りない材料/);assert.deepEqual(inventory,stock);
+  }
+});
+
+testGame('Expedition: only open pond faces improve settling and the rpm bonus stays additive',()=>{
+  restoreGame({version:15,seed:173,span:64,density:75});
+  const tank={x:61,y:21,z:76,id:SETTLER},p=pointOf(tank);
+  assert.equal(settlingRate(tank),1);
+  tank.rpm=60;assert.equal(settlingRate(tank),2);tank.rpm=0;
+  const east=gridSide(p,0,true),west=gridSide(p,0,false),north=gridSide(p,2,false);
+  assert.equal(details.attach(east,panelKit('board')),'');assert.equal(settlingRate(tank),1);
+  assert.equal(details.attach(west,panelKit('board')),'');assert.equal(settlingRate(tank),.5);
+  assert.equal(details.attach(north,panelKit('board')),'');assert.equal(settlingRate(tank),0);
+  details.panels.get(east).pass.water=true;assert.equal(settlingRate(tank),.5);
+  details.panels.get(west).pass.water=true;assert.equal(settlingRate(tank),1);
+  streams.add(index(...waterNext(p,2)));assert.equal(settlingRate(tank),.5);
+});
+
+testGame('Expedition: jump reserve is optional, persists, respects partial loads and excludes older worlds',()=>{
+  // Isolated flight control test. The two campaigns below build and fuel their own ship.
+  restoreGame({version:15,seed:173});free=true;
+  assert.equal(buildSkiff(),'');tickVessel(12);
+  const tank=shipDevices(THRUSTER)[0];addPropellant(tank,3);
+  assert.equal(flightPlan(true).reserved,0);free=false;
+  assert.equal(flightPlan(true).reserved,3);assert.equal(flightPlan(true).fuel,0);
+  assert.equal(ascentInfo().transit,0);
+  addPropellant(tank,5);
+  const info=ascentInfo();
+  assert.equal(info.transit,legEnergy);assert.equal(flightPlan(true).fuel,4);
+  vessel.reserveFuel=false;assert.equal(flightPlan(true).fuel,8);
+  assert(info.required>ascentInfo().required);
+  assert(storeGame());restoreGame();assert(!keepJumpFuel());assert.equal(flightPlan(true).fuel,8);
+  vessel.reserveFuel=true;vessel.boost=false;assert(storeGame());restoreGame();
+  assert(keepJumpFuel());assert.equal(flightPlan(true).reserved,4);assert.equal(flightPlan(true).fuel,0);
+  restoreGame({version:14,seed:174});assert(!keepJumpFuel());
+});
+
 testGame('Magitech: mother, ship, both native trees, return and complete all 18 in one survival save',
   ()=>playCivilization(magVoyage),[
     {body:6,seed:173,travel:'relay',stay:true,report:true},
     {body:7,seed:173,travel:'relay',stay:true,resume:true,report:true}
-  ],[playCivilization,require('./magitech-run.cjs')]);
+  ],[playCivilization,require('./magitech-run.cjs'),require('./launch-run.cjs')]);
+
+testGame('Magitech: store even the standard starter inventory and reach the three-world gate from an empty pack',
+  ()=>playCivilization(magVoyage),[
+    {body:6,seed:173,travel:'relay',stay:true,bare:true,report:true},
+    {body:7,seed:173,travel:'relay',stay:true,bare:true,resume:true,report:true}
+  ],[playCivilization,require('./magitech-run.cjs'),require('./launch-run.cjs')]);
 
 testGame('Magitech: start on Geas with no fixtures, finish Lumina and survey home to open the gate',
   ()=>playCivilization(magVoyage),[

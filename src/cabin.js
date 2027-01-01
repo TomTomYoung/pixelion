@@ -78,7 +78,7 @@ function loadVessel(data){
   const v=data?.bounds;
   if(v&&[v.lo,v.hi].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&inside(...p))
     &&axes.every(i=>v.lo[i]<=v.hi[i]&&v.hi[i]-v.lo[i]<16))vessel={lo:v.lo,hi:v.hi,isolated:v.isolated===true,
-      oxygen:Number.isFinite(v.oxygen)?clamp(v.oxygen,0,100):0,pump:v.pump!==false,boost:v.boost!==false};
+      oxygen:Number.isFinite(v.oxygen)?clamp(v.oxygen,0,100):0,pump:v.pump!==false,boost:v.boost!==false,reserveFuel:v.reserveFuel!==false};
   const flying=v?.flying===true&&v?.isolated&&inVessel(cabinCell());
   if(vessel&&(flying||v.moored===true)&&validRoute(v.route)){
     const returning=!!(flying&&v.returning&&v.route.length);

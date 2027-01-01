@@ -38,13 +38,16 @@ function flightPlan(preview=false){
   // the mechanical part of a round trip. Guidance still needs electricity.
   const tanks=bus.parts.filter(d=>d.id===THRUSTER);
   const loaded=tanks.reduce((n,d)=>n+(d.propellant||0),0);
-  const fuel=vessel.boost===false?0:loaded;
+  // The reserve is cargo until an interplanetary jump actually succeeds.
+  // Leave any partial reserve intact when approaching orbit with <4 units.
+  const reserved=keepJumpFuel()?Math.min(legFuel,loaded):0;
+  const fuel=vessel.boost===false?0:loaded-reserved;
   const dryMass=s.plan.cells.size+Math.ceil((cargo-fuel)/8);
   const dryCost=1+Math.ceil(dryMass/32),cost=fuel?1:dryCost;
   const energy=storedEnergy(bus.cells),assisted=Math.min(fuel,Math.floor(energy/2));
   const range=assisted+Math.floor((energy-2*assisted)/(2*dryCost));
   const error=vessel.oxygen<20?'空気が20%以上になるまで循環させてください':!range?'往復できる電力がありません':'';
-  return {bus,cost,dryCost,range,mass,cargo,error,tanks,loaded,fuel};
+  return {bus,cost,dryCost,range,mass,cargo,error,tanks,loaded,fuel,reserved};
 }
 // Transient motion is deliberately outside the saved vessel and route.
 // A rejected step also has a cooldown, but never produces thrust.
@@ -146,6 +149,9 @@ function pilotStep(axis,sign,period=pilotInterval()){
 // Interplanetary legs include powered descent and reserve the inverse
 // manoeuvre. Only the terrain profile sets the pad, never a player's roof.
 const legFuel=4,legEnergy=12;
+function keepJumpFuel(){
+  return !!planet?.realms&&!free&&vessel?.reserveFuel!==false;
+}
 function landingPoint(target){
   const b=planet.bodies[target],size=hullSize(vessel.lo,vessel.hi);
   const x=(target?b.x+(target===3?20:0):64)-Math.floor(size[0]/2);
@@ -194,11 +200,14 @@ function ascentInfo(plan=flightPlan(true)){
   const steps=Math.max(0,SPACE_Y-cabinCell()[1]);
   if(!steps||!plan.bus)return {steps,error:plan.error};
   const assisted=Math.min(steps,plan.fuel);
-  const required=Math.ceil(2*assisted+2*plan.dryCost*(steps-assisted)+steps*.35);
+  const transit=plan.reserved===legFuel?legEnergy:0;
+  // The reverse thrust is prepaid, but the occupied cabin still draws power.
+  const support=transit?Math.ceil((steps+1)*.35):0;
+  const required=Math.ceil(2*assisted+2*plan.dryCost*(steps-assisted)+steps*.35)+transit+support;
   const energy=Math.floor(storedEnergy(plan.bus.cells));
   const error=plan.error||((vessel.route?.length||0)+steps>512?'航路の空きが足りません':
     energy<required?'宇宙まであと電力 '+(required-energy):'');
-  return {steps,required,energy,error};
+  return {steps,required,energy,error,transit};
 }
 function beginAscent(){
   const {steps,error}=ascentInfo();
@@ -295,6 +304,44 @@ function skiffLayout(){
   const bill=new Map([[SLIDER,2],[CU_EDGE,2],[CU_PIN,4]]);
   for(const [,,,id] of blocks)bill.set(id,(bill.get(id)||0)+1);
   return {blocks,bill};
+}
+// Simulate only backpack withdrawals. Reuse a tool or facility across branches
+// and carry batch remainders into the next order. Wind power can be recovered
+// from the oil works for the skiff before launch.
+function skiffPreparation(){
+  const stock=inventory.slice(),raw=new Map(),jobs=new Map(),gear=new Set();
+  const book=new Map(recipes.map(r=>[r[0],r]));
+  function take(id,amount){
+    const have=Math.min(amount,stock[id]);
+    stock[id]-=have;
+    const missing=amount-have;
+    const learn=magitech.parts.has(id)&&!magKnown(id)&&!jobs.has(id);
+    if(!missing&&!learn)return;
+    const recipe=book.get(id),plant=processes.get(id);
+    if(!recipe&&!plant){raw.set(id,(raw.get(id)||0)+missing);return;}
+    const count=plant?plant.output:recipe[1],runs=Math.max(1,Math.ceil(missing/count));
+    for(const [k,n] of plant?plant.inputs:recipe[2])take(k,n*runs);
+    for(const k of plant?[plant.station]:requires[id]||[]){
+      if(gear.has(k))continue;
+      gear.add(k);
+      if(hearths.includes(k)){
+        if(nearbyFire(k))continue;
+        take(FUEL,1);
+      }
+      if((plant||hearths.includes(k))&&[...devices.values()].some(d=>d.id===k&&
+        Math.hypot(d.x+.5-player.x,d.y+.5-player.y,d.z+.5-player.z)<=4))continue;
+      take(k,1);
+    }
+    stock[id]+=runs*count-missing;
+    jobs.set(id,(jobs.get(id)||0)+runs);
+  }
+  for(const [id,n] of skiffLayout().bill)take(id,n);
+  take(PROPELLANT,legFuel);
+  // Reserve home parts for the first pass through the three-world tree.
+  for(const id of magitech.ids)if(!magKnown(id)){
+    for(const [k,n] of magItem(id).cost)if(!civilItem(k)&&!magItem(k))take(k,n);
+  }
+  return {raw,jobs,gear};
 }
 function buildSkiff(){
   if(vessel)return '登録済みの船があります';

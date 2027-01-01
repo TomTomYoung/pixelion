@@ -414,6 +414,7 @@ function cycleMount(){
 $('mount').onclick=cycleMount;
 $('thirdPerson').onchange=e=>{setCameraMode(e.target.value);syncOptions();if(loaded)storeGame();};
 function itemInfo(id,preview=false){
+  if(id===SETTLER&&planet?.realms)return '水の横か真上に設置。土2個を粘土1個に。側面と底のうち2面以上が池の水に接すると6秒から3秒に短縮。';
   if(touch&&id===SPRING)return '上に乗ると約5段分跳ねる';
   const tool=durableItems[id];
   const mastery=!free&&isTool(id)?'　熟練度 '+masteryRank(practiceKey(id))+'/'+MAX_MASTERY:'';
