@@ -156,6 +156,7 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id,hit){
+  if(magItem(id)?.block)return magItem(id).action;
   const d=civilItem(id);
   if(d&&!d.raw&&realmHere()?.body===d.body){
     if([6,24,26].includes(d.slot))return '文明開発';
@@ -202,6 +203,13 @@ function activateTarget(){
   const specimen=specimenTarget(hit);
   if(specimen){
     toast(collectSample(specimen),1700);sfx('tap');updateHud();storeGame();return;
+  }
+  if(magHit(hit)){
+    const m=magitech;
+    if([m.bench,m.motor,m.lamp,m.gate].includes(hit.id))return openMagitech(hit.id,hit);
+    const error=useMagitech(hit);
+    if(error)return toast(error);
+    updateHud();toast(storeGame()?materials[hit.id][0]+'を使用しました':'保存できませんでした');return;
   }
   if(civilItem(hit?.id)&&actionName(hit.id)){
     const d=civilItem(hit.id);
@@ -562,7 +570,7 @@ function refreshPack(message=''){
     showWear(button,i);
     stockSource(button,i);
     button.onclick=e=>{
-      if(civilItem(i)&&packedGoods(i))return openCivil(i);
+      if((civilItem(i)||magItem(i))&&packedGoods(i))return openCivil(i);
       if(packedGoods(i))return refreshPack(itemInfo(i));
       if(wearable(i)){
         equip(i);sfx('tap');refreshPack(storeGame()?materials[i][0]+'を装備しました':'保存できませんでした');return;

@@ -5,6 +5,7 @@ const realmProgress={learned:new Set(),power:{6:40,7:40},focus:null,freeze:0};
 const realmHere=()=>planet?.realms&&civilizations.worlds[planet.zone(player.x)];
 const realmFixtures=new Map();
 function loadRealms(save){
+  loadMagitech(save?.magitech);
   const state=realmProgress;
   state.learned.clear();state.focus=null;state.freeze=0;state.returnGate=null;state.origin=0;state.job=null;
   for(const body of [6,7]){
@@ -26,9 +27,10 @@ function loadRealms(save){
 function saveRealms(){
   if(!planet?.realms)return;
   const {learned,power,focus,freeze}=realmProgress;
-  return {learned:[...learned],power,focus,freeze,job:realmProgress.job,origin:realmProgress.origin,returnGate:realmProgress.returnGate};
+  return {learned:[...learned],magitech:saveMagitech(),power,focus,freeze,job:realmProgress.job,origin:realmProgress.origin,returnGate:realmProgress.returnGate};
 }
 function trackFixture(key,id){
+  if(magItem(id)?.block)magFixtures.set(key,id);else magFixtures.delete(key);
   const d=civilItem(id);
   if(d?.block&&!d.raw)realmFixtures.set(key,id);
   else realmFixtures.delete(key);
@@ -45,6 +47,7 @@ function realmCycle(dt){
   if(!planet?.realms||free)return;
   const w=realmHere(),p=realmProgress;
   p.freeze=Math.max(0,p.freeze-dt);
+  if(magKnown(magitech.motor)&&magNearby(magitech.motor))for(const body of [6,7])p.power[body]=Math.min(100,p.power[body]+dt*4);
   if(w?.body===7&&p.job)advanceAssembly(dt);
   if(!w||p.power[w.body]>=100)return;
   const night=skyHour()<6||skyHour()>=18;

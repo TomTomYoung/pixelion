@@ -2,7 +2,7 @@
 'use strict';
 const turfSide=54,logEnd=55,flat=56,shelfCap=57,boxLid=58,clockCap=59,
   padSide=60,grate=61,flue=62,flowerTop=4095;
-const lampTint=id=>civilItem(id)?(civilItem(id).magic?[.5,1.3,1.08]:[1.4,.68,.12]):id===nature.leaves[11]?[.31,1.18,1.04]:id===NACRE_LAMP?[.44,1.18,1.12]:id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
+const lampTint=id=>magItem(id)?[.45,1.25,1.1]:civilItem(id)?(civilItem(id).magic?[.5,1.3,1.08]:[1.4,.68,.12]):id===nature.leaves[11]?[.31,1.18,1.04]:id===NACRE_LAMP?[.44,1.18,1.12]:id===FIREFLY_LAMP?[.64,1.27,.23]:id===SALT_LAMP?[1.32,.43,.32]:id===GLOWSTONE?[.19,1.12,.85]:id===PAPER_LAMP?[1.23,.65,.16]:
   id===STAR_LAMP?[.58,.41,1.3]:id===BLOSSOM_LAMP?[1.26,.29,.68]:id===BLUE_LAMP?[.16,.7,1.3]:id===FIREPLACE?[1.26,.33,.09]:[1,.59,.19];
 const atlas=document.createElement('canvas');
 atlas.width=512; atlas.height=2048;
@@ -825,6 +825,31 @@ function paintTool(id,rect){
 }
 // A small glyph grammar for raw deposits, construction tiles, stations
 // and portable reagents. All faces and inventory art use the same atlas.
+// Brass bezels with a luminous eight-pixel seal unique to each design.
+function magTile(d,rect,edge){
+  const seals=[
+    '7e425a5a424e487e','3c42bd42bd42bd3c','185abd6666bd5a18','00187e183c7e4242','183c5adbdb5a3c18','183c7eff7e3c183c',
+    '3c428199a5423c00','010f3f6559b05080','183c7edbaa995aff','3c4299a5a599423c','061c3870ce040201','0c18307e0c183060',
+    'ff423c18183c42ff','183c5a99995a3c18','030719728c10386c','8142241818244281','3c428d99b1423c18','3c428199999981ff'
+  ];
+  const base=materials[d.id][1],gold='#ffc365',dark='#102339',lit='#adfff4';
+  if(d.block){
+    rect(0,0,16,16,dark);edge(1,1,14,14,base);edge(2,2,12,12,tint(base,.67));
+    for(const x of [1,13])for(const y of [1,13])rect(x,y,2,2,gold);
+    for(let i=0;i<3;i++)rect(5+i*2,13,1,2,i===d.n%3?lit:base);
+  }else{
+    for(let i=1;i<15;i++){
+      const x=Math.max(1,Math.abs(i-7.5)-3.5);
+      rect(x,i,16-2*x,1,base);
+    }
+    rect(3,3,10,10,dark);
+    for(const i of [5,8,11]){rect(1,i,2,1,gold);rect(13,i,2,1,gold);}
+  }
+  for(let y=0;y<8;y++){
+    const bits=parseInt(seals[d.n].slice(2*y,2*y+2),16);
+    for(let x=0;x<8;x++)if(bits&(128>>x))rect(4+x,4+y,1,1,(x+y+d.n)%5===0?gold:lit);
+  }
+}
 function civilTile(d,rect,edge,rnd){
   const {slot:n,raw,block,magic,school}=d;
   const base=materials[d.id][1],deep=tint(base,.55),mid=tint(base,.81),hi=tint(base,1.26);
@@ -918,6 +943,7 @@ function tileArt(id){
   // Auxiliary tiles share numbers with non-block items, never their pixels.
   let base=(id<turfSide||id>=REEL)&&materials[id]?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
+  if(magItem(id)){magTile(magItem(id),rect,edge);paint.restore();return;}
   if(civilItem(id)){civilTile(civilItem(id),rect,edge,rnd);paint.restore();return;}
   if(packedGoods(id)||gunRound(id)||shellRound(id)){materialArt(id,rect,edge);paint.restore();return;}
   if(isTool(id)||isArrow(id)||wearable(id)&&id!==LEATHER_COAT){paintTool(id,rect);paint.restore();return;}

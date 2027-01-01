@@ -138,7 +138,7 @@ function restoreGame(world=currentWorld){
   belt.splice(0,belt.length,...defaultBelt);
   loadClimate();resetFrontier();changes.clear();lights.clear();litBlocks.clear();chests.clear();details.restore(null);
   dashTime=0;inventory.fill(0);wornTools.delete(inventory);brokenTools.clear();loadOutfits(null);
-  realmFixtures.clear();generate(world);loadRealms(null);resetExpedition();loadField();
+  realmFixtures.clear();magFixtures.clear();generate(world);loadRealms(null);resetExpedition();loadField();
   resetDestinations();
   [inventory[GRASS],inventory[WOOD],inventory[BRICK],inventory[TILE],inventory[WHITE],inventory[PANE]]=[20,32,24,20,24,12];
   let save;
@@ -204,6 +204,7 @@ function make(recipe) {
   if(!canMake(recipe) || free) return false;
   for(const [t,n] of recipe[2]){moveWear(inventory,null,t,n);inventory[t]-=n;}
   inventory[recipe[0]]+=recipe[1];
+  if(planet?.realms&&planet.zone(player.x)===0&&magitech.parts.has(recipe[0]))magState.home.add(recipe[0]);
   equip(recipe[0]);
   return true;
 }
@@ -232,14 +233,23 @@ function goHome() {
   knockX=knockZ=0;
   dashTime=0;
   if(realmProgress.origin&&realmLanding(realmProgress.origin))return;
-  Object.assign(player,spawn,{vy:0,fly:false,grounded:true});
+  if(!landMother()){
+    Object.assign(player,spawn,{vy:0,fly:free,grounded:true});
+  }
+}
+function landMother(){
+  if(sailing||vessel?.flying||inChair())return false;
   // Find a nearby floor even if the original landing has been dug out or built over.
   for(let r=0;r<36;r++)for(let i=-r;i<=r;i++)for(let k=-r;k<=r;k++){
     if(Math.max(Math.abs(i),Math.abs(k))!==r)continue;
     const x=spawn.x+i,z=spawn.z+k,y=surface(Math.floor(x),Math.floor(z));
-    if(y && y+bodyHeight<H && !collides(x,y,z)){Object.assign(player,{x,y,z});return;}
+    if(y && y+bodyHeight<H && !collides(x,y,z)){
+      Object.assign(player,spawn,{x,y,z,vy:0,fly:false,grounded:true});
+      seated=stepMotion=bobber=null;knockX=knockZ=dashTime=0;realmProgress.focus=null;
+      return true;
+    }
   }
-  player.fly=free;
+  return false;
 }
 function moveSide(axis,step,careful){
   if(!step)return;

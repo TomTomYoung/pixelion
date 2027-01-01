@@ -4,13 +4,13 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','civilizations','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','survival','realm-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
-const testGame=(name,body,options)=>test(name,()=>{
+const code=['nature-catalog','biomes','locations','civilizations','magitech','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','survival','realm-play','magitech-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const testGame=(name,body,options,helpers=[])=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
   // Isolate each world in a fresh function scope. Keep globals local, including
   // the CommonJS guard, so terrain generation can use native Math operations.
-  const run=vm.compileFunction(code+'\nrestoreGame();\n('+body.toString()+')()',
+  const run=vm.compileFunction(code+'\n'+helpers.join('\n')+'\nrestoreGame();\n('+body.toString()+')()',
     ['assert','localStorage','production','module','scenario'],{filename:name});
   for(const config of Array.isArray(options)?options:[options])run(assert,localStorage,require('../production.cjs'),undefined,config);
 });
@@ -6360,7 +6360,7 @@ testGame('Progression: legacy saves scale once, mastery is bounded, saved and in
 testGame('Civilizations: v15 native deposits, landing pads, distant keys and edits survive eviction and saves',()=>{
   const world={version:15,seed:173,density:75,span:64};restoreGame(world);
   assert.deepEqual(parseWorldKey(worldKey()),world);assert.equal(planet.bodies.length,8);
-  assert.equal(itemIds.length,3*818);
+  assert.equal(itemIds.length,3*818+18);
   const keys=new Set();
   for(const body of [6,7]){
     const w=civilizations.worlds[body],b=planet.bodies[body];
@@ -6542,3 +6542,108 @@ testGame('Civilizations: finish both trees in one save across an interstellar tr
     {body:6,seed:42,travel:'relay',stay:true},
     {body:7,seed:42,travel:'relay',resume:true}
   ]);
+
+testGame('Magitech: mother, ship, both native trees, return and complete all 18 in one survival save',
+  ()=>playCivilization(magVoyage),[
+    {body:6,seed:173,travel:'relay',stay:true,report:true},
+    {body:7,seed:173,travel:'relay',stay:true,resume:true,report:true}
+  ],[playCivilization,require('./magitech-run.cjs')]);
+
+testGame('Magitech: start on Geas with no fixtures, finish Lumina and survey home to open the gate',
+  ()=>playCivilization(magVoyage),[
+    {body:7,seed:173,travel:'relay',stay:true,colony:true},
+    {body:6,seed:173,travel:'relay',stay:true,colony:true,resume:true}
+  ],[playCivilization,require('./magitech-run.cjs')]);
+
+testGame('Magitech: every branch draws from all three worlds, all costs and prerequisite failures are atomic',()=>{
+  restoreGame({version:15,seed:67,span:64,density:75});
+  const m=magitech,p=realmProgress,origins=new Map(),site=[65,26,90];
+  assert.equal(m.ids.length,18);assert.equal(m.blocks.length,8);
+  assert.equal(new Set(itemIds.map(id=>materials[id][0])).size,new Set(itemIds.slice(0,818).map(id=>materials[id][0])).size+1654);
+  for(const id of m.ids){
+    const d=magItem(id);assert(collectible(id)&&solid(id)===d.block);
+    const sources=new Set();
+    for(const [k,n] of d.cost){
+      assert(k<id&&n>0);
+      for(const b of origins.get(k)||[civilItem(k)?.body||0])sources.add(b);
+      if(civilItem(k)||magItem(k)||m.parts.has(k))assert(d.requires.includes(k));
+    }
+    assert.deepEqual([...sources].sort(),[0,6,7]);origins.set(id,sources);
+    assert(d.requires.every(k=>k<id));
+    for(const k of d.requires){
+      if(civilItem(k))p.learned.add(k);else if(!magItem(k))magState.home.add(k);
+    }
+    for(const [k,n] of d.cost)inventory[k]=n;
+    p.power[6]=p.power[7]=50;
+    const fail=()=>{
+      const state=JSON.stringify([inventory,saveRealms(),belt,chosen]);
+      assert(magCraft(id));assert.equal(JSON.stringify([inventory,saveRealms(),belt,chosen]),state);
+    };
+    for(const [k,n] of d.cost){inventory[k]--;fail();inventory[k]++;}
+    for(const k of d.requires){
+      const set=civilItem(k)?p.learned:magItem(k)?magState.learned:magState.home;
+      assert(set.delete(k));fail();set.add(k);
+    }
+    if(d.station){
+      setBlock(...site,AIR);fail();
+      setBlock(75,26,90,m.bench);fail();
+      setBlock(...site,m.bench);
+    }
+    if(d.energy)for(const b of [6,7]){p.power[b]=d.energy-.1;fail();p.power[b]=50;}
+    setGameMode(true);fail();setGameMode(false);
+    const held=inventory[id];
+    assert.equal(magCraft(id),'');assert.equal(inventory[id],held+d.output);
+    assert(d.cost.every(([k])=>inventory[k]===0));
+    assert.equal(p.power[6],50-d.energy);assert.equal(p.power[7],50-d.energy);
+    assert.equal(player.xp,0);
+  }
+});
+
+testGame('Magitech: real mother-only learning, origin survey, migration and isolated legacy saves',()=>{
+  restoreGame({version:15,seed:701,span:64,density:75});
+  assert(startCivilization(7));
+  const recipe=recipes.find(r=>r[0]===SWITCH);
+  assert(make(recipe));assert(!magKnown(SWITCH));
+  for(const id of magitech.finals){assert(!surveyTravel());realmProgress.learned.add(id);}
+  assert(storeGame());const old=JSON.parse(localStorage.getItem(worldKey()));
+  delete old.civil.magitech;old.inventory.length=magitech.ids[0];
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  assert(!magKnown(SWITCH));assert(magitech.ids.every(k=>!inventory[k]));
+  assert(surveyTravel());assert.equal(planet.zone(player.x),0);
+  setGameMode(true);assert(!make(recipe));assert(!magKnown(SWITCH));
+  setGameMode(false);assert(make(recipe));assert(magKnown(SWITCH));assert(storeGame());restoreGame();
+  assert(magKnown(SWITCH));assert(surveyTravel());assert.equal(realmHere().body,7);
+  assert(surveyTravel());goHome();assert.equal(realmHere().body,7);
+  loadMagitech({home:[99,'65',magitech.bench,SWITCH],learned:[-1,SWITCH,'2463'],returnKey:1});
+  assert.deepEqual(saveMagitech(),{home:[SWITCH],learned:[],returnKey:null});
+  restoreGame({version:14,seed:701,span:64,density:75});
+  assert(!magKnown(SWITCH));assert.equal(itemIds.length,818);
+  assert(magCraft(magitech.ids[0]));assert(!saveRealms());
+});
+
+testGame('Magitech: generator proximity, non-stacking, failed actions and star gate return safety',()=>{
+  restoreGame({version:15,seed:173,span:64,density:75});
+  const m=magitech,p=realmProgress,cell=[65,26,90],hit={x:65,y:26,z:90,id:m.motor};
+  function install(id){setBlock(...cell,id);hit.id=id;magState.learned.add(id);}
+  setBlock(...cell,m.motor);realmCycle(1);assert.equal(p.power[6],40);
+  install(m.motor);setBlock(66,26,90,m.motor);
+  realmCycle(1);assert.deepEqual(p.power,{6:44,7:44});
+  setBlock(66,26,90,AIR);setBlock(...cell,AIR);realmCycle(1);assert.equal(p.power[6],44);
+  install(m.garden);assert(useMagitech(hit));assert.equal(p.power[7],44);
+  install(m.repair);assert(useMagitech(hit));
+  install(m.charger);assert(useMagitech(hit));assert.equal(p.power[6],44);
+  install(m.vault);assert.equal(useMagitech(hit),'');assert(useMagitech(hit));assert.equal(p.power[7],26);
+  assert(!advanceSurvival(15));assert.equal(player.water,100);
+  install(m.gate);assert(magTransit(hit,0));assert(magTransit(hit,4));
+  p.power[6]=19;assert(magTransit(hit,6));assert.equal(p.power[7],26);
+  p.power[6]=20;
+  setBlock(...cell,AIR);assert(magTransit(hit,6));assert.equal(p.power[6],20);
+  install(m.gate);assert.equal(magTransit(hit,6),'');assert.equal(p.power[6],0);
+  assert.equal(p.power[7],6);assert(magTransit(hit,7));
+  setBlock(...cell,AIR);assert(!magReturn());assert.equal(planet.zone(player.x),6);
+  const hub=planet.bodies[6].hubs[0];
+  const gate={x:hub.x,y:hub.h+1,z:hub.z+10,id:m.gate};
+  setBlock(gate.x,gate.y,gate.z,m.gate);p.power[6]=p.power[7]=30;
+  assert.equal(magTransit(gate,0),'');assert.equal(planet.zone(player.x),0);
+  assert(magReturn());assert.equal(planet.zone(player.x),6);assert(!magReturn());
+});

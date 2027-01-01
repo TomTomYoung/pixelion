@@ -87,3 +87,23 @@
  .civilGuide{flex-wrap:wrap;gap:3px}
  .civilDetail{padding:9px;gap:5px}
 }
+#civil[data-star="0"]{--accent:#8bffe3;--bg:#175554}
+#magTravel:empty{display:none}
+.magStations,.magLinks,#magTravel{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.magStations,.magLinks{margin-top:9px}
+.magLinks small{width:100%;color:#b3d2e1}
+#civil .magStations button,#civil .magLinks button{font-size:12px;padding:4px 7px}
+#civil .magStations button{flex:1}
+#civil .magStations .live{background:#164443;color:var(--accent)}
+#civil[data-star="0"] #civilNeeds button{min-height:36px}
+#civil[data-star="0"] #civilNeeds small{display:inline;margin-right:5px;color:#b3d2e1;font-size:11px}
+#civil[data-star="0"] #civilNeeds b{white-space:nowrap}
+#civil #magTab{color:#90fae4}
+#civilNotice button{margin-top:4px}
+@media(max-width:650px){
+ #civil .starTabs button{font-size:12px;padding:5px 2px}
+ #civil .magLinks{margin-top:5px}
+ #civil .magLinks small{width:auto;font-size:11px}
+ #civil .magLinks button,#civil .magStations button{font-size:11px;min-height:30px}
+ #civil[data-star="0"] #civilNeeds button{font-size:12px}
+}
