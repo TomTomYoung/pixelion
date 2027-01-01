@@ -1,6 +1,6 @@
 // Single source of truth for the production tree, the Page tables and tests.
 'use strict';
-const {wildSources,processes,materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate,age}=require('./src/world.js');
+const {village,wildSources,processes,materials,recipes,itemGroups,itemIds,requires,sources,hearths,generate,age}=require('./src/world.js');
 generate();
 const names=Object.fromEntries(itemIds.map(id=>[id,materials[id][0]]));
 const natural=itemGroups[0][1];
@@ -23,7 +23,7 @@ for(const [id,output,cost] of recipes){
   Object.assign(rows[id],{output,cost,gear});
   for(const m of gear){
     rows[m].uses.push(id);
-    rows[m].facility=hearths.includes(m);
+    rows[m].facility=hearths.includes(m);if(village.stations.has(m))rows[m].installed=true;
     if(rows[m].facility)rows[m].kindling=age.fuel;
   }
   for(const [m,n] of cost){
@@ -77,7 +77,7 @@ function tables(){
   const groups=Array.from({length:Math.max(...itemIds.map(id=>rows[id].depth))},()=>[]);
   const master=[];
   for(const [id,n,cost] of recipes){
-    const input=cost.map(([m,q])=>names[m]+q+'個').join(' ＋ ')+rows[id].gear.map(m=>' （'+names[m]+(hearths.includes(m)?'・点火':'・携帯')+'）').join('');
+    const input=cost.map(([m,q])=>names[m]+q+'個').join(' ＋ ')+rows[id].gear.map(m=>' （'+names[m]+(village.stations.has(m)?'・設置4マス':hearths.includes(m)?'・点火':'・携帯')+'）').join('');
     const line='| '+names[id]+' | '+input+' | '+n+' |';
     master.push(line);
     groups[rows[id].depth-1].push(line);

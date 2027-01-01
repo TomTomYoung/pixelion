@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const code=['nature-catalog','biomes','locations','civilizations','magitech','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','survival','realm-play','magitech-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
+const code=['nature-catalog','biomes','locations','civilizations','magitech','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','survival','realm-play','magitech-play','village-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
 const testGame=(name,body,options,helpers=[])=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
@@ -384,16 +384,17 @@ testGame('Pick the near pin or freestanding trim, never a part hidden behind a b
   assert.equal(hit.id,ROCK);
   assert.equal(pickDetail(start,dir,hit.distance),null);
 });
-testGame('818 items in 38 groups, with 562 blocks (including legacy nets), 82 tools, 22 arrows and 25 parts. All recipes debit correctly',()=>{
-  assert.equal(itemGroups.length,38);
+testGame('858 items in 43 groups, with 592 blocks (including legacy nets), 82 tools, 22 arrows and 25 parts. All recipes debit correctly',()=>{
+  assert.equal(itemGroups.length,43);
   const ids=itemGroups.flatMap(([,group])=>group).sort((a,b)=>a-b);
-  assert.equal(ids.length,818);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,562);assert.equal(ids.filter(isTool).length,82);
+  assert.equal(ids.length,858);assert.equal(ids.filter(isPart).length,25);assert.equal(ids.filter(solid).length,592);assert.equal(ids.filter(isTool).length,82);
   assert.deepEqual(ids,itemIds);
-  assert.equal(recipes.length,604);
+  assert.equal(recipes.length,642);
   assert.equal(ids.filter(isArrow).length,22);
   const reachable=new Set(blocks);
   for(const id of production.forage){assert(wildSources[id]);reachable.add(id);}
   const enable=id=>{
+    if(village.stations.has(id)){setBlock(64,27,89,id);return;}
     if(!hearths.includes(id)){inventory[id]++;return;}
     const x=61+hearths.indexOf(id);
     inventory[FUEL]++;setBlock(x,27,88,id);assert(fireState({x,y:27,z:88,id},true));
@@ -422,7 +423,7 @@ testGame('818 items in 38 groups, with 562 blocks (including legacy nets), 82 to
     if(shellRound(id))assert.equal(belt[chosen],prev);
     else assert.equal(gunRound(id)?chosenRound:isArrow(id)?selectedArrow:wearable(id)?wearing(equipment[id].slot):belt[chosen],id);
     assert.equal(inventory[id],count);
-    assert.equal(inventory.reduce((a,b)=>a+b),count+gear.filter(m=>!hearths.includes(m)).length);
+    assert.equal(inventory.reduce((a,b)=>a+b),count+gear.filter(m=>!hearths.includes(m)&&!village.stations.has(m)).length);
   }
   for(const id of itemIds)assert(reachable.has(id),materials[id][0]);
   for(let id=WATER;id<=BELL;id++)assert(!solid(id));
@@ -953,6 +954,7 @@ testGame('Execute every production plan in game, including shared ingredients an
   for(const goal of [...recipes.map(([id])=>id),...processes.keys()])for(const n of [1,2,3,9,99]){
     const {raw,steps,order,stock,tools}=plan(rows,goal,n);
     for(let x=61;x<61+hearths.length;x++)setBlock(x,27,88,AIR);
+    for(let x=61;x<=67;x++)setBlock(x,27,89,AIR);
     inventory.fill(0);
     for(const [id,qty] of Object.entries(raw)){
       assert(itemGroups[0][1].includes(+id)||production.forage.includes(+id));
@@ -983,13 +985,17 @@ testGame('Execute every production plan in game, including shared ingredients an
       }
       const recipe=recipes.find(([t])=>t===id);
       for(let k=0;k<steps[id];k++)assert(make(recipe),rows[id].name);
+      if(tools.includes(id)&&village.stations.has(id)){
+        const x=61+[...village.stations].indexOf(id);
+        assert.equal(installBlock([x,27,89],id),'');
+      }
       if(tools.includes(id)&&hearths.includes(id)){
         const x=61+hearths.indexOf(id);
         assert.equal(installBlock([x,27,88],id),'');
         equip(IGNITER);assert(heldTool());useNewTool(IGNITER,{x,y:27,z:88,id});
       }
     }
-    for(const id of itemIds)assert.equal(inventory[id],(stock[id]||0)+(id===goal?n:0)+(tools.includes(id)&&!hearths.includes(id)?1:0),rows[id].name);
+    for(const id of itemIds)assert.equal(inventory[id],(stock[id]||0)+(id===goal?n:0)+(tools.includes(id)&&!hearths.includes(id)&&!village.stations.has(id)?1:0),rows[id].name);
   }
   const bell=plan(rows,SUSHI_BELL,1);
   assert(bell.tools.includes(FORGE));assert(bell.raw[LOG]>1&&bell.raw[IRON_ORE]>=2);
@@ -2690,7 +2696,8 @@ testGame('Freight: each automatic order uses actual crafting inputs, returns reu
   for(const [id,n,cost] of recipes){
     assert(setOrder(d,id));inventory.fill(0);
     for(const [m,q] of cost)inventory[m]=q;
-    const gear=requires[id]||[],tools=gear.filter(t=>!hearths.includes(t));
+    const gear=requires[id]||[],tools=gear.filter(t=>!hearths.includes(t)&&!village.stations.has(t));
+    for(const t of gear.filter(t=>village.stations.has(t)))setBlock(65,49,63,t);
     for(const t of tools)inventory[t]=1;
     for(const [i,t] of gear.filter(t=>hearths.includes(t)).entries()){
       const pos=[66+i,49,62];setBlock(...pos,t);inventory[FUEL]++;assert(fireState(devices.get(index(...pos)),true));
@@ -3886,7 +3893,7 @@ testGame('Seafood: every species has a use, catches feed legacy recipes, board c
     assert.equal(inventory[id],out?0:1);if(out)assert.equal(inventory[out],n+1);
     assert.equal(get(60,45,80),FISH_BOARD);
   }
-  assert.equal(aquaticMeals.length,18);assert.equal(Object.keys(dishes).length,49);
+  assert.equal(aquaticMeals.length,18);assert.equal(Object.keys(dishes).length,57);
   for(const id of aquaticMeals){
     inventory[id]=1;assert(eatDish(id));assert.equal(inventory[id],0);
     assert.equal(mealTime,dishes[id].seconds);assert.equal(mealEffect,dishes[id].effect);
@@ -6360,7 +6367,7 @@ testGame('Progression: legacy saves scale once, mastery is bounded, saved and in
 testGame('Civilizations: v15 native deposits, landing pads, distant keys and edits survive eviction and saves',()=>{
   const world={version:15,seed:173,density:75,span:64};restoreGame(world);
   assert.deepEqual(parseWorldKey(worldKey()),world);assert.equal(planet.bodies.length,8);
-  assert.equal(itemIds.length,3*818+18);
+  assert.equal(itemIds.length,858+2*818+18);
   const keys=new Set();
   for(const body of [6,7]){
     const w=civilizations.worlds[body],b=planet.bodies[body];
@@ -6392,7 +6399,7 @@ testGame('Civilizations: v15 native deposits, landing pads, distant keys and edi
   assert.equal(planet.zone(player.x),7);
   realmProgress.origin=6;assert(storeGame());restoreGame();goHome();
   assert.equal(planet.zone(player.x),6);
-  restoreGame({version:14,seed:173});assert.equal(realmProgress.origin,0);assert.equal(planet.bodies.length,6);assert.equal(itemIds.length,818);
+  restoreGame({version:14,seed:173});assert.equal(realmProgress.origin,0);assert.equal(planet.bodies.length,6);assert.equal(itemIds.length,858);
   assert.equal(realmFixtures.size,0);assert.equal(farWidth,8192);
 });
 
@@ -6611,7 +6618,7 @@ testGame('Magitech: every branch draws from all three worlds, all costs and prer
   restoreGame({version:15,seed:67,span:64,density:75});
   const m=magitech,p=realmProgress,origins=new Map(),site=[65,26,90];
   assert.equal(m.ids.length,18);assert.equal(m.blocks.length,8);
-  assert.equal(new Set(itemIds.map(id=>materials[id][0])).size,new Set(itemIds.slice(0,818).map(id=>materials[id][0])).size+1654);
+  assert.equal(new Set(itemIds.map(id=>materials[id][0])).size,new Set(itemIds.slice(0,858).map(id=>materials[id][0])).size+1654);
   for(const id of m.ids){
     const d=magItem(id);assert(collectible(id)&&solid(id)===d.block);
     const sources=new Set();
@@ -6669,7 +6676,7 @@ testGame('Magitech: real mother-only learning, origin survey, migration and isol
   loadMagitech({home:[99,'65',magitech.bench,SWITCH],learned:[-1,SWITCH,'2463'],returnKey:1});
   assert.deepEqual(saveMagitech(),{home:[SWITCH],learned:[],returnKey:null});
   restoreGame({version:14,seed:701,span:64,density:75});
-  assert(!magKnown(SWITCH));assert.equal(itemIds.length,818);
+  assert(!magKnown(SWITCH));assert.equal(itemIds.length,858);
   assert(magCraft(magitech.ids[0]));assert(!saveRealms());
 });
 
@@ -6698,4 +6705,57 @@ testGame('Magitech: generator proximity, non-stacking, failed actions and star g
   setBlock(gate.x,gate.y,gate.z,m.gate);p.power[6]=p.power[7]=30;
   assert.equal(magTransit(gate,0),'');assert.equal(planet.zone(player.x),0);
   assert(magReturn());assert.equal(planet.zone(player.x),6);assert(!magReturn());
+});
+
+testGame('Town: six projects from initial holdings with harvest, cow, market and reload at every stage',
+  ()=>runTown(),undefined,[require('./town-run.cjs')]);
+testGame('Town: holding, disassembly, distance, machine installation and old save isolation',()=>{
+  const v=village;
+  assert.equal(v.ids.length,40);assert.equal(v.ids[0],2478);assert.equal(magitech.gate,2477);
+  assert.deepEqual(v.groups.flatMap(([,ids])=>ids),v.ids);
+  const p=[64,26,86],r=recipes.find(t=>t[0]===v.cheese);
+  inventory[v.press]=inventory[v.milk]=1;
+  assert(!canMake(r));setBlock(64,26,82,v.press);assert(!canMake(r));
+  assert.equal(installBlock(p,v.press),'');assert(canMake(r));assert(townNearby(v.press));
+  assert(dig({x:64,y:26,z:86}));assert(!canMake(r));
+  assert.equal(installBlock(p,v.press),'');assert(make(r));assert.equal(inventory[v.cheese],2);
+  assert(!make(r));assert.equal(inventory[v.milk],0);
+  const machine={id:ASSEMBLER,x:64,y:26,z:87};
+  assert(setOrder(machine,v.cheese));assert(receivePart(machine,v.milk));
+  assert.equal(orderWait(machine),'');setBlock(...p,AIR);assert(orderWait(machine));
+  setBlock(...p,v.barn);const k=index(...p);
+  assert(transferStack(k,v.cheese,true,true));assert(!dig({x:64,y:26,z:86}));
+  assert(storeGame());restoreGame();assert.equal(boxTotal(k),2);assert(townNearby(v.barn));
+  assert(transferStack(k,v.cheese,false,true));assert(dig({x:64,y:26,z:86}));
+  restoreGame({version:14,seed:531});assert(!townSites.size);assert.equal(town.stage,0);
+  readTown({stage:99,orders:[-1,'2',Infinity]});assert.equal(town.stage,0);assert.equal(townDeliveries(),0);
+  for(let i=4;i<6;i++){
+    const spec=blueprint({kind:'house',theme:i});
+    assert.equal(spec.theme,i);assert(buildThemes[i].slice(1).every(t=>buildMaterials.includes(t)));
+    const plan=planBuild(spec,[54,50,72]);
+    assert(plan.cells.some(c=>c.id===buildThemes[i][3]));assert(plan.cells.some(c=>c.id===buildThemes[i][5]));
+  }
+});
+testGame('Town: transactions are atomic, respect creative and local services, and separate milk from soy',()=>{
+  const v=village,act=(k,i)=>townExchange(townOffer(k,i)),cow=herd.find(a=>a.species===3);
+  inventory[LEAF]=1;assert(feedStock(cow));assert(!collectStock(cow,true));assert(!cow.produce);
+  inventory[v.pail]=1;assert(collectStock(cow,true));assert.equal(inventory[v.milk],2);
+  assert.equal(inventory[MILK],0);assert(!collectStock(cow));assert(!collectStock(cow,true));
+  tickHerd(45);assert(collectStock(cow));assert.equal(inventory[v.milk],2);
+  setBlock(64,26,86,v.well);setBlock(65,26,86,v.board);
+  assert(act('draw'));assert.equal(inventory[v.water],3);
+  const p=townOffer('project');setBlock(65,26,86,AIR);assert(!townExchange(p));
+  assert.equal(inventory[v.water],3);setBlock(65,26,86,v.board);
+  free=true;assert(!act('draw'));assert(!townExchange(p));free=false;
+  assert(townExchange(p));assert.equal(inventory[v.water],0);assert.equal(inventory[CURRENCY],2);
+  assert(!townExchange(p));assert(!act('buy',0));assert(!act('order',1));
+  player.water=15;assert(act('drink'));assert.equal(player.water,65);
+  setBlock(63,26,86,v.bath);inventory[SOAP]=inventory[FUEL]=1;player.hp=55;
+  assert(!act('bathe'));assert.equal(inventory[SOAP],1);assert(act('draw'));assert(act('bathe'));
+  assert.equal(player.hp,95);assert.equal(inventory[SOAP],0);
+  setBlock(63,26,87,v.inn);assert(!act('rest'));readTown({stage:4});assert(!act('rest'));
+  inventory[CURRENCY]=3;assert(act('rest'));assert.equal(player.hp,100);assert.equal(inventory[CURRENCY],0);
+  setBlock(64,26,87,v.stall);inventory[CURRENCY]=3;assert(act('buy',0));assert(!act('buy',0));
+  assert.equal(inventory[WHEAT],2);assert.equal(inventory[CURRENCY],0);
+  assert.equal(player.xp,0);
 });

@@ -79,6 +79,10 @@ function advanceSurvival(dt){
 }
 // Cups, meals and raw supplies share the same replenishment rules.
 function nutrition(id){
+  if(id===village.water)return {water:50,food:0};
+  if(id===village.milk)return {water:25,food:15};
+  const meal=village.byId[id]?.meal;
+  if(meal)return {water:meal.water,food:meal.food};
   if(id===RAIN_JAR||id===DEW)return {water:50,food:0};
   if(id===MILK)return {water:30,food:12};
   if(id===BERRY)return {water:8,food:12};

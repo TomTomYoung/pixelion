@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="building.css">
   <link rel="stylesheet" href="survival.css">
   <link rel="stylesheet" href="civilizations.css">
+  <link rel="stylesheet" href="town.css">
 </head>
 <body>
 <audio id="score" src="audio/tide.mp3" preload="none" loop></audio>
@@ -110,6 +111,7 @@
       <div id="packMessage" role="status"></div>
     </div>
     <div class="scroll">
+      <div id="town" class="page" hidden></div>
       <div id="civil" class="page" hidden></div>
       <div id="worlds" class="page" hidden>
         <strong>ランダム生成</strong>
@@ -156,6 +158,7 @@
       <div id="pause" class="page">
         <div id="progress"></div><div id="mapInfo"></div>
         <button id="resume" class="primary"><span data-icon="play"></span>冒険に戻る</button>
+        <button id="townPause" hidden>村づくり　O</button>
         <button id="civilPause" hidden>文明開発　I</button>
         <button id="statusButton">ステータスと補給　U</button>
         <div class="pair"><button id="help"><span data-icon="book"></span>遊び方</button><button id="prefs"><span data-icon="gear"></span>設定</button></div>
@@ -170,6 +173,7 @@
       <div id="guide" class="page">
         <div class="guideGoal"><img id="sample" alt=""><div><b>食料と水を携えて、宇宙を目指そう</b>
           <p>灯りは星晶石と原木から作れます。自由飛行はクリエイト限定です。サバイバルでは自分で船を組んで宇宙へ向かいましょう。</p></div></div>
+        <p class="note"><b>母星の村づくり</b>　O またはメニュー → 村づくり。木板から掲示板と手桶を作り、石組み井戸を設置。井戸を調べ、水を汲んで掲示板の近くで最初の計画を完了します。納品して金銀貨を稼ぎ、露店・旅籠・商人組合を開きましょう。建築 N の「小屋」にも農家と商館があります。</p>
         <p class="note"><b>星別文明 v15</b>　タイトルの魔法星・機械星で新しい世界を作成。続きは「世界を選ぶ」。星で I または「文明」を押し、産地を探して採掘し、祭壇や組立台を設置します。母星からは宇宙船で渡航できます。</p>
         <p class="note"><b>サバイバル</b>　HP・水分・食料は各100から開始。水分は6秒、食料は9秒ごとに1減り、空になるとそれぞれ毎秒最大HPの1%を失います。両方70以上で4秒に1%回復。HPが尽きると持ち物とレベルを保って出発地点に戻ります。</p>
         <p class="note"><b>補給と成長</b>　U か左上のゲージで持ち物から補給。経験値は野生動物や魔物を倒したときだけ入ります。毎レベル最大HPが1増え、上限はLv.9999です。次のレベルには最初は8 XP必要で、レベルが2、4、8…と倍になるたびに必要量が2ずつ増えます。近くの野生動物や魔物に照準を合わせ、左クリックか「攻撃」を押します。U で手元の攻撃力、破壊力と照準先の耐性が分かります。</p>
@@ -379,6 +383,7 @@
 <script src="src/survival.js"></script>
 <script src="src/realm-play.js"></script>
 <script src="src/magitech-play.js"></script>
+<script src="src/village-play.js"></script>
 <script src="src/parts.js"></script>
 <script src="src/camera.js"></script>
 <script src="src/food.js"></script>
@@ -452,6 +457,7 @@
 <script src="src/survival-ui.js"></script>
 <script src="src/realm-ui.js"></script>
 <script src="src/magitech-ui.js"></script>
+<script src="src/village-ui.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

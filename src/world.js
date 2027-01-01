@@ -997,7 +997,7 @@ const isFurnace=id=>id===KILN||id===EAF||id===TATARA||id===FORGE||id===BLAST||id
 const gearTeeth=id=>id===PINION?12:id===BULL_GEAR?24:0;
 const rotary=id=>id===MAG_CLUTCH||id===PULLEY||id===CRANK||id===CLUTCH||id===MAINSPRING||screwMotion(id)||id===WORM||id===SCREW_PUMP||id===BLOWER||!!processing[id]||id===MOTOR||id===AXLE||id===WHEEL||!!gearTeeth(id);
 const mobileModel=id=>isFreight(id)||isControl(id)||id===PISTON||id===DRIVE_BELT||id===PIPE||isFurniture(id)||isCannon(id)||pottery(id)||isFurnace(id)||id===CART||rotary(id);
-const isBox=id=>id===DRESSER||id===SHELF||id===CHEST||id===CART||id===STORAGE_JAR;
+const isBox=id=>id===village.barn||id===DRESSER||id===SHELF||id===CHEST||id===CART||id===STORAGE_JAR;
 const ammoIds=Object.keys(arrows).map(Number);
 const isArrow=id=>!!arrows[id],isBow=id=>rangedItems[id]?.shape==='bow';
 const isGear=id=>forms[id]?.startsWith('tool:')||false;
@@ -1012,7 +1012,7 @@ const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FA
 const collectible = id => forms[id]==='canister'||processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ICE_GLASS && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
-const lightSource = id => id===magitech.lamp||id===magitech.motor||id===magitech.gate||(civilItem(id)?.block&&[13,28,35].includes(civilItem(id).slot))||id===nature.leaves[11]||id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
+const lightSource = id => id===village.lamp||id===magitech.lamp||id===magitech.motor||id===magitech.gate||(civilItem(id)?.block&&[13,28,35].includes(civilItem(id).slot))||id===nature.leaves[11]||id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
@@ -1068,6 +1068,87 @@ const civilItem=id=>civilizations.byId[id];
 const magitech=(typeof magitechCatalog==='function'?magitechCatalog:require('./magitech.js'))(
   materials,forms,itemHelp,civilizations.worlds,{SWITCH,REEL,GEARS,BOARD,LENS,CLOCK,BRICK,PANE,WOOD});
 const magItem=id=>magitech.byId[id];
+// Home-world expansion. Append after both off-world registries so existing
+// worlds, drawings and hotbars retain all their old numeric IDs.
+const village=(()=>{
+  const groups=[],ids=[],byId=[],stations=new Set(),v={groups,ids,byId,stations};
+  function group(name){groups.push([name,[]]);}
+  function add(key,name,color,shape,n,cost,info,gear=[],meal=null){
+    if(materials.some(([s])=>s===name)||Object.hasOwn(v,key))throw Error('Duplicate village item '+name);
+    const id=materials.length;
+    materials.push([name,'#'+color]);forms[id]=shape;
+    ids.push(id);v[key]=id;groups.at(-1)[1].push(id);
+    byId[id]={key,group:groups.length-1,meal};
+    if(n){
+      if([...cost.flatMap(([k])=>k),...gear].some(k=>!materials[k]))throw Error('Unknown input '+name);
+      recipes.push([id,n,cost]);
+      if(gear.length)requires[id]=gear;
+    }else wildSources[id]=info;
+    itemHelp[id]=info;
+    if(meal){
+      dishes[id]={effect:meal.effect,seconds:meal.seconds};
+      itemHelp[id]+='　'+dishEffects[meal.effect]+'・'+meal.seconds+'秒';
+    }
+    return id;
+  }
+  function block(k,n,c,count,cost,info,gear){return add(k,n,c,'village',count,cost,info,gear);}
+  function station(k,n,c,cost,info){
+    const id=block(k,n,c,1,cost,info);stations.add(id);return id;
+  }
+  function food(k,n,c,count,cost,gear,food,water,effect,seconds,info){
+    add(k,n,c,'bread',count,cost,info,gear,{food,water,effect,seconds});
+  }
+  group('井戸と酪農');
+  block('pail','木の手桶','b77544',1,[[WOOD,2],[CORD,1]],'携帯して井戸で水汲み、飼育中の牛から搾乳。手桶は何度でも使える。');
+  station('well','石組み井戸','6598a1',[[ROCK,4],[WOOD,2],[ROPE,1]],'設置して調べると直接飲める。手桶を携帯すると水を3個汲める。');
+  add('water','井戸水','65cce3','canister',0,null,'石組み井戸と手桶で3個。補給画面で飲むか、パン・染色・湯屋に使う。');
+  add('milk','牛乳','f7edcc','canister',0,null,'木の手桶を携帯し、若葉で飼いならした牛から2個ずつ搾乳。次は45秒後。');
+  station('press','乳加工台','b88b5a',[[WOOD,3],[STICK,2],[ROPE,1],[ROCK,1]],'牛乳をチーズやバターに加工。4マス以内で工作。');
+  food('cheese','白チーズ','f1b949',2,[[v.milk,1]],[v.press],24,3,'jump',32,'そのまま食べるかチーズパンに。');
+  block('butter','発酵バター','f6d864',3,[[v.milk,1]],'包み焼きと果実パイの材料。',[v.press]);
+  food('porridge','牛乳がゆ','efe2b4',2,[[v.milk,1],[RICE,1]],[POT,CAMP],32,25,'speed',65,'朝の腹ごしらえ。');
+  group('パン屋と保存食');
+  station('oven','石焼きパン窯','c57850',[[ADOBE,3],[ROCK,2],[MUD,1]],'4マス以内でパンを焼く。焼くたびに薪1個を使う。事前点火は不要。');
+  block('dough','パン生地','dec28a',3,[[FLOUR,2],[v.water,1]],'小麦を石槌か製粉機で挽き、井戸水でこねる。');
+  food('loaf','窯焼き丸パン','d88432',4,[[v.dough,2],[FUEL,1]],[v.oven],36,0,'speed',60,'食卓と村の配給用。');
+  food('cheeseBread','チーズパン','eead32',3,[[v.dough,1],[v.cheese,1],[FUEL,1]],[v.oven],44,4,'jump',90,'パン屋と牧場の共同生産。');
+  food('pie','野いちごのパイ','bd4c58',3,[[v.dough,1],[v.butter,1],[BERRY,1],[FUEL,1]],[v.oven],38,8,'glow',100,'夜の探検とお祭りに。');
+  food('pasty','キノコの包み焼き','bd753a',3,[[v.dough,1],[v.butter,1],[MUSHROOM,1],[FUEL,1]],[v.oven],42,6,'speed',105,'長い街道を歩く人のお弁当。');
+  food('saltfish','魚の塩漬け','718fa1',3,[[FISH,2],[SEA_SALT,1]],[],26,0,'swim',65,'魚と調理塩で作る保存食。');
+  food('ration','隊商の糧食','946138',2,[[v.loaf,1],[v.saltfish,1],[v.water,1]],[v.pail],50,35,'speed',120,'水と食事を同時に補給。');
+  group('染織と写本');
+  station('vat','藍染めの槽','4366a2',[[WOOD,3],[MUD,2],[CORD,2]],'4マス以内で藍を仕込んで布を染める。');
+  block('dye','藍の染料','28396f',4,[[INDIGO,1],[v.water,1]],'藍染めの槽で麻布と合わせる。',[v.vat]);
+  block('linen','紺染めの麻布','425eac',3,[[LINEN,2],[v.dye,1]],'市の天幕と町旗に使う織物。',[v.vat]);
+  block('banner','織り紋の町旗','3667a7',3,[[v.linen,1],[BLANKET,1],[THREAD,1]],'紺地に金色の星の織り紋。商館の目印。',[NEEDLE]);
+  station('desk','写字台','945433',[[WOOD,3],[STICK,2],[CANDLE,1]],'4マス以内で写本と取引台帳を製作。');
+  block('ink','羽根ペンと墨','4f4060',4,[[FEATHER,1],[COAL,1],[v.water,1]],'写字台で文書を作る。');
+  block('ledger','取引台帳','88412d',2,[[PAPER,2],[v.ink,1],[HEMP_YARN,1]],'商人組合の記録用。',[v.desk]);
+  block('book','金箔の彩飾写本','ab3b45',1,[[v.ledger,1],[GOLD_FOIL,1],[v.dye,1],[LEATHER,1]],'町の年代記。大市の開設や書籍の注文に。',[v.desk]);
+  group('中世の街並み');
+  block('beam','梁材','71432c',8,[[LOG,2]],'木組みの家の柱・横梁。',[STONE_AXE]);
+  block('plaster','木組みの漆喰壁','f1deae',10,[[v.beam,1],[WHITE,2],[MUD,1]],'白い壁を濃色の筋交いで支えた外壁。');
+  block('shingle','木片葺き屋根','87503c',12,[[WOOD,3],[BARK,1]],'薄板を重ねた赤褐色の屋根。');
+  block('slate','石板葺き屋根','51657a',12,[[ROCK,3],[MUD,1]],'石造りの商館向けの青灰色の屋根。',[MALLET]);
+  block('arch','石のアーチ窓','758fa3',4,[[BRICK,2],[PANE,1]],'石枠にガラスをはめた半円窓。');
+  block('masonry','切石壁','90949c',10,[[ROCK,4],[LIME,1]],'石灰で目地を埋めた商館の壁。',[MALLET]);
+  block('path','街道の敷石','a69078',12,[[ROCK,2],[SAND,1]],'市や工房を結ぶ道。上を歩くと1.2倍速。');
+  block('lamp','街路の灯火','f4b751',3,[[CANDLE,1],[PANE,1],[v.beam,1]],'夜の街道や市を照らす。');
+  group('村の公共施設');
+  station('board','村の掲示板','b78b55',[[WOOD,3],[STICK,2]],'村の目標と注文を確認。近くで納品して村を育てる。');
+  station('stall','市の露店','ae5050',[[WOOD,4],[LINEN,1],[STICK,2]],'市場の開設後、金銀貨で仕入れ。注文の納品もできる。');
+  block('barn','共同穀倉','b9893f',1,[[CHEST,1],[v.beam,2],[v.shingle,1]],'収穫物などを保管する収納箱。中身を出すまで回収できない。');
+  station('bath','湯屋の釜','5e9091',[[POT,1],[ROCK,3],[PIPE,1]],'井戸水・薪・石鹸を1個ずつ使ってHPを40回復。');
+  station('inn','旅籠の看板','924d34',[[v.beam,2],[BLANKET,1],[STICK,1]],'湯屋と宿場が完成すると金銀貨で食事と休息。');
+  station('guild','商人組合の窓口','735043',[[v.ledger,1],[v.beam,2],[NAIL,2]],'商人組合の設立後は工芸品の注文も引き受けられる。');
+  block('awning','紺と生成りの天幕','416298',6,[[v.linen,1],[LINEN,1],[ROPE,1]],'露店のひさしと市の装飾。');
+  block('seal','市の公印','963746',1,[[BRONZE,1],[WAX,1],[v.ledger,1]],'市を開く権利を刻んだ印章。大市の開設に必要。',[v.desk]);
+  itemHelp[CURRENCY]='村の注文の報酬。市の露店や旅籠で使える。';
+  itemGroups.push(...groups);itemIds.push(...ids);
+  return v;
+})();
+
+
 const baseGroupCount=itemGroups.length,baseItemCount=itemIds.length;
 function enableCivilizations(on){
   itemGroups.length=baseGroupCount;itemIds.length=baseItemCount;
@@ -1728,4 +1809,4 @@ function buildTerrain(){
   box(64,26,88,1,3,1,AIR);
   scatterResources();
 }
-if(typeof module!=='undefined') module.exports={civilizations,fieldAmmo,ammoIds,gunAmmoIds,shellAmmoIds,rangedSets,rangedItems,catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};
+if(typeof module!=='undefined') module.exports={village,civilizations,fieldAmmo,ammoIds,gunAmmoIds,shellAmmoIds,rangedSets,rangedItems,catchFibres,catchSets,catchTools,apparelSets,gearSets,toolHeads,toolSets,standardTools,nature,aquaticMeals,catchIds,fauna,get planet(){return planet;},wildSources,processes,oilFields,index,cellAt,geologicalY,BOTTOM,SEA_SURFACE,ROCK_Y,mineMouth,oceanBase,asteroids,SPACE_Y,BAND,islandAt,habitats,get regions(){return regions},get habitatHomes(){return habitatHomes},validWorld,newestWorld,get islands(){return islands},steelPress,processing,equipment,wearSlots,gearDescription,plant,dishes,dishEffects,generate,get,put,surface,inside,spawn,materials,blocks,recipes,itemGroups,itemIds,itemHelp,forms,age,arrows,requires,hearths,resourceIds,sources,solid,isTool,isPart,isArrow,N,H};

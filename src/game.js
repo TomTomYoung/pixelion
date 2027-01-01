@@ -264,6 +264,9 @@ window.addEventListener('keydown',e=>{
     if(mode==='playing')showPage('pause');else back();
     return;
   }
+  if(k==='KeyO'&&['playing','pause','town'].includes(mode)&&atHome()){
+    e.preventDefault();return mode==='town'?back():openTown();
+  }
   if(k==='KeyI'&&(mode==='playing'||mode==='pause'||mode==='civil')&&planet?.realms&&!vessel?.flying&&!sailing){
     e.preventDefault();return mode==='civil'?back():openCivil();
   }

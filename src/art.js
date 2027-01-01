@@ -933,6 +933,128 @@ function civilTile(d,rect,edge,rnd){
     for(let j of [2,12])for(let k of [2,12])rect(j,k,2,2,light);
   }
 }
+// Hand-set 16 by 16 motifs. Roof courses, plaster braces and the road
+// repeat across neighboring cells, and food silhouettes have clear corners.
+function villageTile(id,r,e,rnd){
+  const {key:k,meal}=village.byId[id],c=materials[id][1],dark='#382838',oak='#73422d',wood='#b87947',
+    gold='#ffc959',light='#ffedbf',paper='#ecdaab',blue='#397e99',hi=tint(c,1.22),lo=tint(c,.67);
+  function box(x,y,w,h,col,edge=dark){
+    r(x,y,w,h,col);e(x,y,w,h,edge);r(x+1,y+1,w-2,1,tint(col,1.19));
+  }
+  function disk(x,y,a,b,col){
+    for(let j=-b;j<=b;j++){
+      const d=Math.round(a*Math.sqrt(1-j*j/((b+.32)*(b+.32))));
+      r(x-d,y+j,2*d+1,1,col);
+    }
+  }
+  function star(x,y,col){
+    r(x-3,y,7,1,col);r(x,y-3,1,7,col);r(x-1,y-1,3,3,col);r(x,y,1,1,light);
+  }
+  function brick(col,dy=4,w=8){
+    r(0,0,16,16,tint(col,.55));
+    for(let j=0;j<16;j+=dy)for(let x=j/dy%2?-w/2:0;x<16;x+=w){
+      r(x,j,w-1,dy-1,tint(col,.92+rnd(x,j)*.17));
+      r(x,j,w-1,1,tint(col,1.16));r(x+2,j+1,1,1,tint(col,.82));
+    }
+  }
+  if(meal){
+    if(k==='cheese'){
+      disk(8,9,7,5,oak);disk(8,8,6,5,c);disk(8,6,6,3,hi);
+      for(const [x,y] of [[4,5],[10,7],[7,10],[12,4]])r(x,y,2,2,lo);
+    }else if(k==='porridge'){
+      disk(8,9,7,5,dark);disk(8,9,6,4,'#b55c46');disk(8,7,7,3,light);disk(8,7,6,2,c);
+      for(let i=0;i<5;i++)r(4+i*2,6+i%2,1,2,'#c59654');
+      for(let i=0;i<4;i++)r(11+i,5-i,2,2,wood);
+    }else if(k==='saltfish'){
+      disk(7,8,6,4,lo);disk(7,7,6,3,hi);r(4,6,1,2,dark);
+      for(let y=0;y<4;y++){r(12+y,7-y,1,y*2+2,c);r(7+y,5+y,1,2,paper);}
+      r(4,10,6,1,paper);
+    }else if(k==='ration'){
+      box(2,4,12,10,wood);box(1,3,14,5,oak);r(5,1,6,2,oak);r(7,6,2,4,gold);r(4,10,2,3,paper);r(11,9,2,4,paper);
+    }else{
+      disk(8,9,7,5,oak);disk(8,8,7,5,c);disk(8,7,6,4,k==='pie'?c:hi);
+      for(let i=0;i<3;i++)for(let j=0;j<4;j++){
+        r(3+i*4+j,8-j,1,2,k==='pie'?gold:light);
+        if(k==='pie')r(3+i*4+j,5+j,1,1,gold);
+      }
+      if(k==='cheeseBread')r(3,9,10,2,gold);
+      if(k==='pasty')for(let i=0;i<5;i++)r(3+2*i,10-i%2,1,2,oak);
+    }
+    return;
+  }
+  if(k==='water'||k==='milk'){
+    box(5,1,6,6,wood);box(3,4,10,11,c);r(5,5,2,7,light);r(8,12,4,1,lo);r(3,5,10,2,oak);return;
+  }
+  if(k==='plaster'){
+    r(0,0,16,16,c);
+    for(let n=0;n<16;n++){r(n,n,2,2,oak);r(15-n,n,2,2,oak);}
+    e(0,0,16,16,oak);e(1,1,14,14,wood);return;
+  }
+  if(['masonry','shingle','slate','path'].includes(k)){brick(c,k==='path'?8:4,k==='masonry'?8:4);return;}
+  if(k==='beam'){
+    r(0,0,16,16,c);for(let i=0;i<16;i+=3)r(i,0,1,16,i%2?lo:hi);
+    for(let i of [1,12]){r(0,i,16,2,dark);for(let x of [2,12])r(x,i,1,1,paper);}return;
+  }
+  if(k==='arch'){
+    brick('#999494');box(2,6,12,9,blue);box(3,4,10,4,blue);r(5,2,6,5,blue);
+    r(7,2,2,13,oak);r(2,7,12,1,oak);r(4,5,1,2,light);r(10,9,1,3,light);r(1,14,14,1,paper);return;
+  }
+  if(k==='banner'||k==='linen'||k==='awning'){
+    r(0,0,16,16,c);for(let i=0;i<16;i+=4)r(i,0,k==='awning'?2:1,16,k==='awning'?paper:lo);
+    if(k==='banner'){e(1,0,14,15,gold);star(8,7,gold);for(let i=2;i<16;i+=2)r(i,14,1,2,gold);}
+    if(k==='linen')for(let i=0;i<16;i+=4)r(0,i,16,1,hi);return;
+  }
+  if(k==='lamp'){
+    r(0,0,16,16,oak);box(1,1,14,14,gold);r(4,3,8,9,light);
+    for(let i of [3,11])r(i,0,2,16,dark);r(0,7,16,1,wood);return;
+  }
+  // Workshop walls and the symbol of the associated craft.
+  r(0,0,16,16,oak);
+  for(let j=0;j<16;j+=4){r(0,j,16,3,wood);r(0,j,16,1,'#d09857');}
+  for(let x of [0,14])r(x,0,2,16,dark);
+  if(k==='board'){
+    box(0,0,16,3,oak);box(2,4,7,10,paper);box(9,5,5,7,light);
+    r(4,7,3,1,wood);r(4,9,3,1,wood);r(6,11,2,2,'#bc4836');r(11,6,1,2,oak);
+  }else if(k==='well'||k==='bath'||k==='oven'){
+    brick(k==='oven'?c:'#93949a');
+    disk(8,8,6,6,dark);
+    if(k==='oven'){
+      r(2,8,13,6,dark);disk(8,11,4,2,'#e45f29');disk(8,10,2,2,gold);
+      r(8,6,1,3,gold);r(0,14,16,2,oak);
+    }else{
+      disk(8,9,5,4,k==='bath'?'#8ecbc2':'#287992');
+      r(5,9,3,1,light);r(9,11,3,1,light);
+      if(k==='well'){r(0,2,16,2,oak);r(7,2,1,6,gold);box(5,6,5,4,wood);}
+      else for(let i=4;i<14;i+=3)r(i,3+i%2,1,4,light);
+    }
+  }else if(k==='stall'){
+    r(1,5,14,8,dark);for(let i=0;i<16;i+=4){r(i,0,4,5,i%8?paper:c);r(i+1,5,2,1,i%8?paper:c);}
+    for(let i=0;i<3;i++)disk(4+i*4,10,2,2,['#ce4736',gold,'#8faa50'][i]);r(0,12,16,2,paper);
+  }else if(k==='barn'){
+    box(1,1,14,14,oak);r(2,2,12,2,wood);r(7,5,1,9,gold);
+    for(let i=0;i<3;i++){r(5,5+i*2,2,2,paper);r(8,6+i*2,2,2,gold);}
+  }else if(k==='book'||k==='ledger'||k==='desk'){
+    box(2,1,12,14,k==='desk'?paper:c);r(4,2,1,12,gold);
+    if(k==='book'){star(9,7,gold);r(7,12,5,1,gold);}
+    else{for(let j=4;j<13;j+=3)r(6,j,6,1,k==='desk'?oak:paper);if(k==='desk')for(let x=0;x<8;x++)r(x+7,10-x,2,1,dark);}
+  }else if(k==='press'){
+    box(2,1,12,3,oak);r(7,2,2,8,dark);box(3,8,10,3,paper);box(4,11,8,4,gold);
+  }else if(k==='pail'||k==='vat'||k==='dye'){
+    box(2,4,12,11,k==='pail'?wood:c);r(2,11,12,2,dark);
+    disk(8,5,5,2,k==='pail'?oak:lo);r(6,4,3,1,light);if(k==='pail')e(4,1,8,6,dark);
+  }else if(k==='butter'||k==='dough'){
+    box(1,3,14,10,paper);if(k==='butter')box(3,5,10,6,c);else disk(8,8,5,3,c);
+  }else if(k==='ink'){
+    box(2,7,8,8,dark);for(let i=0;i<9;i++)r(5+i,10-i,i>4?3:1,2,paper);
+  }else{
+    box(1,1,14,14,k==='inn'?blue:c);
+    if(k==='inn'){disk(7,7,5,5,gold);disk(9,5,4,4,blue);r(11,9,1,1,light);}
+    if(k==='seal'){disk(7,8,5,5,'#bf383e');star(7,8,gold);}
+    if(k==='guild'){box(3,5,10,8,paper);r(4,6,8,5,dark);disk(8,3,2,2,gold);r(2,11,12,2,oak);}
+  }
+}
+
+
 function tileArt(id){
   paint.save();
   paint.translate(id%32*16,(id>>5)*16);
@@ -943,6 +1065,7 @@ function tileArt(id){
   // Auxiliary tiles share numbers with non-block items, never their pixels.
   let base=(id<turfSide||id>=REEL)&&materials[id]?materials[id][1]:'#ffffff';
   if(id===turfSide) base=materials[SOIL][1];
+  if(village.byId[id]){villageTile(id,rect,edge,rnd);paint.restore();return;}
   if(magItem(id)){magTile(magItem(id),rect,edge);paint.restore();return;}
   if(civilItem(id)){civilTile(civilItem(id),rect,edge,rnd);paint.restore();return;}
   if(packedGoods(id)||gunRound(id)||shellRound(id)){materialArt(id,rect,edge);paint.restore();return;}

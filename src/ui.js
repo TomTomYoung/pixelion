@@ -156,6 +156,7 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id,hit){
+  if(village.stations.has(id))return townActionName(id);
   if(magItem(id)?.block)return magItem(id).action;
   const d=civilItem(id);
   if(d&&!d.raw&&realmHere()?.body===d.body){
@@ -204,6 +205,7 @@ function activateTarget(){
   if(specimen){
     toast(collectSample(specimen),1700);sfx('tap');updateHud();storeGame();return;
   }
+  if(!hit?.panel&&village.stations.has(hit?.id))return openTown(hit.id);
   if(magHit(hit)){
     const m=magitech;
     if([m.bench,m.motor,m.lamp,m.gate].includes(hit.id))return openMagitech(hit.id,hit);
@@ -594,7 +596,7 @@ function refreshPack(message=''){
     const [id,n,cost]=r,button=document.createElement('button');
     button.dataset.recipe=id;
     const desc=cost.map(([t,k])=>materials[t][0]+' '+inventory[t]+'/'+k).join('　');
-    const need=(requires[id]||[]).map(m=>(gearReady(m)?'✓ ':'必要　')+materials[m][0]+(hearths.includes(m)?'（点火・近く）':'（携帯）')).join('　');
+    const need=(requires[id]||[]).map(m=>(gearReady(m)?'✓ ':'必要　')+materials[m][0]+(village.stations.has(m)?'（設置・4マス）':hearths.includes(m)?'（点火・近く）':'（携帯）')).join('　');
     button.className='recipe';button.disabled=!canMake(r);
     button.innerHTML='<img alt="" src="'+cubeIcon(id)+'"><span>'+materials[id][0]+' × '+n+'<small>'+desc+'</small>'+(need?'<small class="gear">'+need+'</small>':'')+'<small class="effect">'+itemInfo(id,true)+'</small></span><span class="plus">'+(button.disabled?'不足':isDish(id)?'調理':'作る')+'</span>';
     button.onclick=()=>{
@@ -627,11 +629,11 @@ function showPage(next,filterItem=0){
   if(document.pointerLockElement)document.exitPointerLock();
   $('overlay').hidden=false;$('corner').hidden=true;$('hud').hidden=true;
   $('panel').classList.remove('fitting');
-  $('panel').classList.toggle('wide',next==='pack'||next==='civil');
+  $('panel').classList.toggle('wide',next==='pack'||next==='civil'||next==='town');
   $('panel').classList.toggle('civilPanel',next==='civil');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={civil:'文明開発',status:'ステータス',visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={town:'母星の村づくり',civil:'文明開発',status:'ステータス',visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
@@ -644,6 +646,8 @@ function showPage(next,filterItem=0){
   if(next==='prefsPage')syncOptions();
   if(next==='pause'){
     $('buildPause').disabled=!!vessel?.flying;
+    $('townPause').hidden=!atHome();
+    $('townPause').textContent='村づくり ・ '+townNames[town.stage]+(touch?'':'　O');
     $('civilPause').hidden=!planet?.realms||!!vessel?.flying;
     $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島 ・ '+localRegion();
     $('mapButton').textContent=planet?'地図 ・ 地質年表':'群島図 ・ 海と地底';
@@ -662,7 +666,7 @@ function start(){
   updateHud();resetInput(fromShip);lockMouse();syncEffects();playScore();
   if(fromTitle){
     sfx('craft');
-    if(firstRun && !touch)tip('WASD 移動　左長押し 掘る　右 使う・置く　E かばん　T 道具　V 視点　R 調べる　Esc メニュー',11000);
+    if(firstRun && !touch)tip('WASD 移動　左長押し 掘る　右 使う・置く　E かばん　O 村づくり　T 道具　V 視点　R 調べる　Esc メニュー',11000);
     firstRun=false;
     if(!storeGame())toast('このブラウザでは自動保存ができません',5000);
   }
@@ -677,7 +681,7 @@ function title(){
 }
 function back(){
   if(mode==='hobby')storeGame();
-  if(mode==='civil'&&previous==='pause')return showPage('pause');
+  if((mode==='town'||mode==='civil')&&previous==='pause')return showPage('pause');
   if(mode==='geo')return planet?.zone(player.x)?(previous==='pause'?showPage('pause'):start()):openAtlas();
   if(mode==='worlds')return title();
   if((mode==='status'||mode==='ship'||mode==='atlas'||mode==='sky')&&previous==='pause')return showPage('pause');

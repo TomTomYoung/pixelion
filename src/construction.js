@@ -2,7 +2,7 @@
 // A blueprint contains dimensions and materials only. Resolve terrain, shared
 // slots, actor bounds and costs afresh for every placement, including redo.
 const buildMaterials=[WOOD,BRICK,WHITE,TILE,PANE,LOG,ROCK,DARK,CYAN,PARQUET,MARBLE,SAKURA,STAINED,ROAD,
-  CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,IRON,COPPER,MOSS,GRASS,SOIL,SAND,...treeIds,...boardIds,...rockIds];
+  CLAY,CELADON,LATTICE,STARRY,MOSS_ROAD,IRON,COPPER,MOSS,GRASS,SOIL,SAND,...treeIds,...boardIds,...rockIds,...village.groups[3][1],village.awning,village.banner];
 const buildFaces=[FENCE,BOARD,WINDOW,BARS,OAK_WINDOW,STEEL_WINDOW];
 const buildShapes={
   house:['小屋',5,4,3], floor:['床',5,4,1], wall:['壁',5,1,3],
@@ -13,7 +13,9 @@ const buildShapes={
 };
 const buildThemes=[
   ['赤瓦',BRICK,WOOD,WHITE,PANE,TILE],['桜の家',PARQUET,SAKURA,WHITE,LATTICE,DARK],
-  ['山小屋',ROCK,LOG,WOOD,PANE,CYAN],['白亜の家',MARBLE,BRICK,WHITE,STAINED,CELADON]
+  ['山小屋',ROCK,LOG,WOOD,PANE,CYAN],['白亜の家',MARBLE,BRICK,WHITE,STAINED,CELADON],
+  ['木組みの農家',WOOD,village.beam,village.plaster,LATTICE,village.shingle],
+  ['石造りの商館',village.path,village.beam,village.masonry,village.arch,village.slate]
 ];
 const buildDirections=[[0,-1],[1,0],[0,1],[-1,0]];
 function buildLimits(kind){
