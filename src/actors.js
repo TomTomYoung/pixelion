@@ -425,13 +425,14 @@ function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
   const pose=portrait?{x:0,y:0,z:0,fly:false,grounded:true,yaw:0,pitch:0}:player;
   const sitting=!portrait&&inChair(),swim=!portrait&&!player.fly&&!sitting&&swimming();
   const feet=portrait?pose.y:stepHeight();
-  const {fly,grounded,pitch}=pose,yaw=sitting?(seated.turn+2)*Math.PI/2:pose.yaw;
+  const spin=!portrait&&activeTechnique?.skill.spin?TAU*activeTechnique.elapsed/activeTechnique.duration:0;
+  const {fly,grounded,pitch}=pose,yaw=sitting?(seated.turn+2)*Math.PI/2:pose.yaw+spin;
   const top=look('top'),armor=look('armor'),shield=look('shield'),source=portrait?0:selectedSkillWeapon();
   const hand=weapon(source)?source:look('hand');
   const guard=portrait?0:Math.sin(guardFlash/.32*Math.PI);
   const swing=Math.sin(stride)*walking,air=!grounded&&!fly;
   const bob=Math.abs(Math.sin(stride))*.045*walking+Math.sin(t*3.7)*.007;
-  const use=swingAge<.29?Math.sin(Math.PI*swingAge/.29):0;
+  const use=!portrait&&chargeStart?.85:swingAge<.29?Math.sin(Math.PI*swingAge/.29):0;
   function bend(first,y,z,angle){
     const c=Math.cos(angle),s=Math.sin(angle);
     for(let i=first;i<g.v.length;i+=9){

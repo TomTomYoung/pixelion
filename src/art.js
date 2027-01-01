@@ -740,7 +740,18 @@ function paintTool(id,rect){
   const set=(x,y,c)=>{if(pixels[y]&&x>=0&&x<16)pixels[y][x]=c;};
   const ink='#192436',wood='#a14a23',gold='#ffc74a',light='#fff7bd',
     metal='#7199ac',silver='#e6fbff',steel='#405377';
-  if(standardTools[id])drawToolHead(id,set);
+  if(isStaff(id)){
+    const tone=materials[id][1],lit=id===age.starStaff?'#fcf2ff':'#efffc7';
+    for(let i=1;i<12;i++){set(i,15-i,ink);set(i,14-i,wood);set(i,13-i,'#eca554');}
+    for(let i=0;i<6;i++){set(8+i,6,gold);set(8,1+i,gold);}
+    for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){
+      const d=Math.abs(x)+Math.abs(y);
+      if(d<=3)set(12+x,3+y,d===3?ink:d<2?lit:tone);
+    }
+    if(id===age.starStaff)for(const i of [3,5,7])set(i,14-i,tone);
+    else{set(7,4,tone);set(6,3,tone);set(6,4,tone);}
+  }
+  else if(standardTools[id])drawToolHead(id,set);
   else if(isFishNet(id)){
     const fibre=materials[id][1];
     for(let x=1;x<=14;x++)for(let y=2;y<=13;y++){

@@ -1,7 +1,7 @@
 'use strict';
 // Pixel emblems are drawn separately from the item atlas. A pip for each
 // tier makes the three actions in a school distinct even without colour.
-const skillColors={sword:'#80ecff',spear:'#ffbe70',bow:'#82edb4',gun:'#dcb1ff'};
+const skillColors={sword:'#80ecff',spear:'#ffbe70',bow:'#82edb4',gun:'#dcb1ff',magic:'#ff92c4'};
 const skillMarks=[
  ['...#...','...#...','..###..','#######','..###..','...#...','...#...'],
  ['..###..','.##....','##.....','##...#.','##.....','.##....','..####.'],
@@ -16,6 +16,20 @@ const skillMarks=[
  ['.....##','....###','..####.','###.#..','###....','###....','.......'],
  ['#.....#','##..###','#.#.#.#','#..#..#','##.#.##','..###..','...#...']
 ];
+const actionMarks={
+  '-104':['...#...','..###..','.##.##.','#..#..#','.##.##.','..###..','...#...'],
+  '-105':['....#.#','...#.#.','..#.#..','.#.#...','#.#....','.#.....','#......'],
+  '-106':['..###..','.#.#.#.','#..#.##','..###..','##.#..#','.#.#.#.','..###..'],
+  '-107':['...#...','..###..','.#.#.#.','#..#..#','...#...','.......','#######'],
+  '-304':['..#####','.######','###..##','##..###','..####.','..##...','.#.....'],
+  '-305':['..###..','.#####.','##...##','#.###.#','##...##','#.....#','.......'],
+  '-404':['..#.#..','.##.##.','##...##','#.###.#','.#...#.','..#.#..','...#...'],
+  '-405':['...#...','.#...#.','..###..','#.###.#','.#####.','.......','#######'],
+  '-501':['...#...','...##..','..###..','.####.#','###.###','##...##','.#####.'],
+  '-502':['...#...','..#.#..','.#...#.','#..#..#','#.###.#','#..#..#','.#####.'],
+  '-503':['#..#..#','.#.#.#.','..###..','#######','..###..','.#.#.#.','#..#..#'],
+  '-504':['..####.','.###...','###..#.','###.###','###..#.','.###...','..####.']
+};
 function skillIcon(s){
   const c=document.createElement('canvas');c.width=c.height=17;
   const g=c.getContext('2d'),tint=skillColors[s.school];
@@ -26,16 +40,16 @@ function skillIcon(s){
     if(y>0&&y<16)rect(m+1,y,15-m*2,1,tint);
     if(y>1&&y<15)rect(m+2,y,13-m*2,1,'#163b56');
   }
-  skillMarks[Object.keys(skillSchools).indexOf(s.school)*3+s.tier].forEach((line,y)=>{
+  (actionMarks[s.id]||skillMarks[Object.keys(skillSchools).indexOf(s.school)*3+s.tier]).forEach((line,y)=>{
     for(let x=0;x<7;x++)if(line[x]==='#')rect(5+x,y+4,1,1,y<4?'#fffbea':tint);
   });
-  for(let i=0;i<=s.tier;i++)rect(8-s.tier*2+i*4,12,1,2,'#ffe191');
+  for(let i=0;i<=s.tier;i++)rect(8-s.tier+i*2,12,1,2,'#ffe191');
   return c.toDataURL();
 }
 let skillFilter='sword';
 function skillGearLabel(s){
-  const source=skillSource(s,-1);
-  return source?(source.slot+1)+'番 '+bindingName(source.id):'別枠に'+skillSchools[s.school]+'が必要';
+  const source=skillSource(s,belt.indexOf(s.id));
+  return source?(source.slot+1)+'番 '+bindingName(source.id):s.spell?'単独詠唱':'別枠に'+skillSchools[s.school]+'が必要';
 }
 function chooseSkillFilter(){
   const id=belt[chosen];
@@ -49,7 +63,8 @@ function placeSkill(id,quick=false){
   // With a weapon selected, protect it on a simple click. Dragging or
   // selecting a number explicitly always targets that exact slot.
   if(old<0&&skillSchool(belt[chosen])===s.school){
-    const slot=vacantSlot();
+    const right=belt.findIndex((v,i)=>i>chosen&&!bindingReady(v));
+    const slot=right>=0?right:vacantSlot();
     if(slot<0){$('packMessage').textContent='武器を残すため、入れ替える枠を先に選んでください。';return;}
     return assignStack(id,slot);
   }
@@ -65,23 +80,26 @@ function renderSkills(message){
   const current=belt[chosen],active=skillBook.get(current);
   $('packMessage').textContent=message||(active?(chosen+1)+'番 '+active.name+'　使用武器　'+skillGearLabel(active):
     (chosen+1)+'番 '+(bindingReady(current)?bindingName(current):'空き枠')+'　下の枠と技を選んで登録');
+  const link=linkedAction();
+  if(link&&!message)$('packMessage').textContent=slotSummary(link);
   const tabs=document.createElement('div');tabs.className='schools';target.append(tabs);
   for(const [key,label] of Object.entries(skillSchools)){
     const b=document.createElement('button');
     const n=[...skillBook.values()].filter(s=>s.school===key&&learnedSkills.has(s.id)).length;
     b.type='button';b.style.setProperty('--accent',skillColors[key]);
-    b.innerHTML=label+'<small>'+(free?'体験':n+' / 3')+'</small>';
+    const total=[...skillBook.values()].filter(s=>s.school===key).length;
+    b.innerHTML=label+'<small>'+(free?'体験':n+' / '+total)+'</small>';
     b.dataset.school=key;b.setAttribute('aria-pressed',!query&&key===skillFilter);
     b.onclick=()=>{skillFilter=key;$('findItem').value='';refreshPack();};
     tabs.append(b);
   }
   const subset=[...skillBook.values()].filter(s=>query?(skillSchools[s.school]+s.name).includes(query):s.school===skillFilter);
   const note=document.createElement('p');note.className='skillGear';
-  note.textContent=query?subset.length+'件':skillSchools[skillFilter]+'の熟練度 '+masteryRank(skillFilter)+'　'+skillGearLabel(subset[0]);
+  note.textContent=query?subset.length+'件':skillSchools[skillFilter]+'の熟練度 '+masteryRank(skillFilter)+'　'+(skillFilter==='magic'?'杖の素振りで習得。単独でも詠唱可。':skillGearLabel(subset[0]));
   target.append(note);
   for(const s of subset){
     const active=skillAllowed(s.id),slot=belt.indexOf(s.id),selected=slot===chosen;
-    const ready=masteryRank(s.school)>=s.rank;
+    const ready=masteryRank(s.school)>=s.rank&&![...skillBook.values()].some(t=>t.school===s.school&&t.tier<s.tier&&!skillAllowed(t.id));
     const b=document.createElement('button');b.type='button';
     const status=active?(slot<0?'登録':selected?'外す':(slot+1)+'番'):(ready?'ひらめき待ち':'熟練度 '+s.rank);
     b.className='skillCard'+(selected?' current':'');b.disabled=!active;
@@ -90,7 +108,7 @@ function renderSkills(message){
     stockSource(b,s.id);target.append(b);
   }
   const hint=document.createElement('p');hint.className='skillNote';
-  hint.textContent=(touch?'技を選択して「発動」。':'技の枠を選んで右クリック。')+(touch&&!free?'剣と槍は素振りでも習得できます。':'')+'同じ系統の武器は左端の枠が優先です。技は何度でも使えます。'+(free?'':'武器の耐久と矢・弾は通常どおり消費します。');
+  hint.textContent=(touch?'「発動」で実行。':'右クリックで実行。')+'技・矢・弾からは左端の対応武器、武器からは右側で最初の対応技や弾を使います。魔法は左の杖だけが候補です。';
   target.append(hint);
 }
 function skillDiscovery(){
@@ -104,18 +122,53 @@ function skillDiscovery(){
   animation.onfinish=()=>{banner.hidden=true;};
   sfx('craft');
 }
-function skillActionLabel(s){
-  const src=skillSource(s),why=skillBlocker(s,src);
-  const text=(src?(src.slot+1)+'番 '+bindingName(src.id)+'　':'')+(why||(touch?'発動':'右クリックで発動'));
+function slotSummary(link,short=false){
+  const {source,skill,skillSlot,ammo,slot,fromWeapon}=link;
+  const name=i=>(i+1)+'番 '+bindingName(belt[i]);
+  const parts=[];
+  if(!short)parts.push(name(slot));
+  if(!fromWeapon&&source)parts.push(name(source.slot));
+  if(fromWeapon&&skill)parts.push(name(skillSlot));
+  if(ammo&&ammo.slot!==slot)parts.push(name(ammo.slot));
+  if(!source&&skill?.spell)parts.push('単独詠唱');
+  if(fromWeapon&&!skill&&link.school==='magic')parts.push('杖で打つ');
+  return parts.join(' → ');
+}
+function skillActionLabel(link){
+  const why=linkedProblem(link),label=slotSummary(link,true);
+  const action=chargeStart?'離して発動':link.skill?.charge?'長押しでためる':touch?'発動':'右クリック';
+  const text=(label?label+'　':'')+(why||action);
   if($('toolAction').textContent!==text)$('toolAction').textContent=text;
   $('toolAction').classList.toggle('invalid',!!why);
 }
-function triggerSkill(hit){
-  const result=useSlotSkill(hit);
+function cancelCharge(){
+  if(!chargeStart)return;
+  chargeStart=null;$('workMeter').hidden=true;
+}
+function beginCharge(){
+  const link=linkedAction();
+  if(!link?.skill?.charge)return false;
+  const why=linkedProblem(link);if(why){toast(why);return true;}
+  if(!chargeStart)chargeStart={slot:chosen,id:link.id,weapon:link.source.id,started:performance.now()};
+  showCharge();return true;
+}
+function showCharge(){
+  const meter=$('workMeter');
+  meter.hidden=false;meter.classList.remove('warning');
+  meter.value=Math.min(1,(performance.now()-chargeStart.started)/(1000*skillBook.get(-104).charge));
+}
+function releaseCharge(){
+  const start=chargeStart,link=linkedAction();cancelCharge();
+  if(!start||mode!=='playing'||sailing||vessel?.flying||chosen!==start.slot||link?.id!==start.id||
+     link?.source?.id!==start.weapon||!link.skill?.charge)return;
+  triggerSkill(aim(),(performance.now()-start.started)/1000);
+}
+function triggerSkill(hit,charge=0){
+  const result=useSlotSkill(hit,charge);
   if(!result.ok){toast(result.message,1250);return;}
-  const {skill,source}=result;
-  swingTime=elapsed;sfx(weapon(source.id)?'impact':isBow(source.id)?'shoot':'shot');
-  const color=skillColors[skill.school],p=eyePos(),dir=look(player.yaw,player.pitch);
+  const {school}=result;
+  swingTime=elapsed;sfx(school==='magic'?'craft':school==='bow'?'shoot':school==='gun'?'shot':'impact');
+  const color=skillColors[school],p=eyePos(),dir=look(player.yaw,player.pitch);
   for(let i=0;i<12;i++){
     const a=i*Math.PI/6;
     dust.push({x:p[0]+dir[0]*1.5,y:p[1]+dir[1]*1.5,z:p[2]+dir[2]*1.5,

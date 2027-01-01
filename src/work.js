@@ -10,7 +10,7 @@ const workTools={
   [MALLET]:   {shape:'hammer',kind:'stone',speed:2,edge:2,life:80,range:3,repair:ROCK}
 };
 // Share stock and repair logic without classifying equipment as digging tools.
-const durableItems={...workTools,...catchTools,...rangedItems};
+const durableItems={...staffStats,...workTools,...catchTools,...rangedItems};
 for(const [id,d] of Object.entries(equipment))if(d.life)durableItems[id]=d;
 const isHoe=id=>workTools[id]?.shape==='hoe';
 const workSurfaces=new Map();
@@ -48,6 +48,7 @@ const MAX_MASTERY=50,practice=Object.create(null);
 function practiceKey(id){
   if(!isTool(id))return '';
   if(id===HORN_PICK)return 'antler';
+  if(isStaff(id))return 'magic';
   return workTools[id]?.shape||catchTools[id]?.shape||rangedItems[id]?.shape||
     equipment[id]?.style||'item'+id;
 }
@@ -188,8 +189,10 @@ function wearStock(id,amount){
   inventory[id]--;
   if(!inventory[id]){
     if(d&&d.slot!=='hand')takeOff(d.slot);
-    const bound=belt.indexOf(id);
-    if(bound>=0)belt[bound]=AIR;
+    for(const slots of [belt,spareBelt.belt]){
+      const bound=slots.indexOf(id);
+      if(bound>=0)slots[bound]=AIR;
+    }
   }
   return true;
 }

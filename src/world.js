@@ -1149,6 +1149,22 @@ const village=(()=>{
 })();
 
 
+// Append after the village so existing hotbars and world edits keep their IDs.
+const staffStats={};
+function makeStaff(key,name,color,cost,bonus,life,repair){
+  const id=materials.length;
+  materials.push([name,color]);forms[id]='tool:staff';age[key]=id;
+  recipes.push([id,1,cost]);itemIds.push(id);
+  staffStats[id]={bonus,life,repair,damage:bonus+1,range:2.6,delay:.58,style:'magic'};
+  itemHelp[id]='右側で最初の魔法を詠唱。魔法がなければ杖で打つ。魔法の強さ ＋'+bonus+'。';
+  return id;
+}
+const staffIds=[
+  makeStaff('willowStaff','若木の杖','#7ed897',[[WOOD,3],[LEAF,1]],1,96,WOOD),
+  makeStaff('starStaff','星晶の杖','#d39eff',[[STICK,2],[ORE,2],[GLOWSTONE,1]],3,256,ORE)
+];
+itemGroups.push(['魔法の杖',staffIds]);
+const isStaff=id=>!!staffStats[id];
 const baseGroupCount=itemGroups.length,baseItemCount=itemIds.length;
 function enableCivilizations(on){
   itemGroups.length=baseGroupCount;itemIds.length=baseItemCount;

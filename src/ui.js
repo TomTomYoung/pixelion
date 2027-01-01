@@ -59,11 +59,11 @@ const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0
 document.body.classList.toggle('touch',touch);
 const controlRows=touch?[
   ['移動・視点','左スティック・画面をなぞる'],['採掘・設置','「掘る」長押し・「置く」'],
-  ['素材を選ぶ','下の枠をタップ'],['道具の一覧','右上の「道具」'],['部品の一覧','右上の「部品」'],['部品を取り付ける','右の「取付」'],['取付先を切り替える','左上の「取付先」'],['手に持つ道具を使う','右の「使う」'],['持ち物・工作','かばん'],['一人称・三人称','右上の FPS ／ TPS'],['使う','照準を合わせて表示ボタンをタップ'],['細部編集','右上の「細部」'],['ステータス・補給','左上のゲージ'],['飛行中（クリエイト）','上昇・下降ボタン']
+  ['アイテムを選ぶ','下の枠をタップ'],['スロット切替','⇄ をタップ'],['道具の一覧','右上の「道具」'],['部品の一覧','右上の「部品」'],['部品を取り付ける','右の「取付」'],['取付先を切り替える','左上の「取付先」'],['手に持つ道具を使う','右の「使う」'],['持ち物・工作','かばん'],['一人称・三人称','右上の FPS ／ TPS'],['使う','照準を合わせて表示ボタンをタップ'],['細部編集','右上の「細部」'],['ステータス・補給','左上のゲージ'],['飛行中（クリエイト）','上昇・下降ボタン']
 ]:[
   ['移動・ダッシュ','W A S D ・ Shift'],['視点','マウス移動／ドラッグ'],['足場の端で止まる','C を押しながら移動'],
   ['掘る・置く','左長押し・右クリック'],['ジャンプ・水面へ','Space'],
-  ['素材を選ぶ','1〜9 ／ ホイール'],['持ち物・工作','E'],['道具の一覧','T'],['スキルの一覧','Z'],['部品の一覧','G'],['部品を取り付ける','右クリック'],['取付先を切り替える','Q'],['手に持つ道具を使う','右クリック'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['ステータス・補給','U'],['自由飛行（クリエイト）','F'],
+  ['アイテムを選ぶ','1〜9、0、-、^ ／ ホイール'],['スロット切替','\\（¥）'],['持ち物・工作','E'],['道具の一覧','T'],['スキルの一覧','Z'],['部品の一覧','G'],['部品を取り付ける','右クリック'],['取付先を切り替える','Q'],['手に持つ道具を使う','右クリック'],['一人称・三人称','V'],['細部編集','B'],['使う・スイッチ','R'],['ステータス・補給','U'],['自由飛行（クリエイト）','F'],
   ['飛行中の上昇・下降','Space ・ C'],['メニュー','Esc ／ P']
 ];
 $('controls').innerHTML=controlRows.map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
@@ -92,18 +92,24 @@ function showWear(el,id){
   el.append(bar);
 }
 function slots(which) {
-  const panel=which==='packBelt';
-  const parent=$(which);parent.replaceChildren();
+  const panel=which==='packBelt',link=linkedAction();
+  const parent=$(which),button=$(panel?'packSwitch':'beltSwitch');
+  button.querySelector('b').textContent=beltName();
+  button.dataset.page=beltName();
+  button.title='スロット '+beltName()+' → '+(beltPage?'A':'B')+(touch?'':'　\\（¥）');
+  button.setAttribute('aria-label',button.title+' に切替');
+  parent.setAttribute('aria-label','ホットバー '+beltName());
+  parent.replaceChildren();
   belt.forEach((id,i)=>{
     const el=document.createElement('button');
     const skill=skillBook.get(id),empty=!bindingReady(id);
-    el.title=empty?'空き枠':bindingName(id)+(skill?'　'+skillGearLabel(skill):lifeText(id));el.setAttribute('aria-label',(i+1)+' '+el.title);
+    el.title=empty?'空き枠':bindingName(id)+(skill?'　'+skillGearLabel(skill):lifeText(id));el.setAttribute('aria-label',beltName()+' '+(i+1)+'番 '+slotKeys[i]+'キー '+el.title);
     el.className='slot'+(i===chosen?' current':'')+(empty?' empty':'');
-    el.innerHTML='<kbd>'+(i+1)+'</kbd>'+(empty?'':'<img alt="" src="'+cubeIcon(id)+'"><b>'+(skill?'技':free?'∞':inventory[id])+'</b>');
+    el.innerHTML='<kbd>'+slotKeys[i]+'</kbd>'+(empty?'':'<img alt="" src="'+cubeIcon(id)+'"><b>'+(skill?'技':free?'∞':inventory[id])+'</b>');
     if(skill){
       el.classList.add('skillSlot');el.style.setProperty('--accent',skillColors[skill.school]);
     }
-    if(i===skillSource(skillBook.get(belt[chosen]))?.slot)el.classList.add('skillSource');
+    if(link&&i!==chosen&&[link.source?.slot,link.skillSlot,link.ammo?.slot].includes(i))el.classList.add('skillSource');
     showWear(el,id);
     el.onclick=e=>{if(panel&&e.shiftKey)return returnToBag(i);selectSlot(i);};
     if(panel){
@@ -120,7 +126,7 @@ function updateHud(){
   const id=belt[chosen];
   const tool=heldTool();
   const rank=tool&&!free?'　熟練度 '+masteryRank(practiceKey(tool)):'';
-  const skill=skillBook.get(id);
+  const link=linkedAction();
   $('itemTitle').textContent=bindingReady(id)?bindingName(id)+lifeText(id)+rank:'素手';
   if(tool!==SCOPE)zoomed=false;
   const shield=wearing('shield');
@@ -134,11 +140,11 @@ function updateHud(){
     label.classList.toggle('low',left<=d.life*.2);
     status.append(label);
   }
-  $('build').textContent=skill?'発動':!id||!free&&!inventory[id]?'調べる':weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isGun(id)?'撃つ':isBow(id)?'射る':isDish(id)?forms[id]==='cup'?'飲む':'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
-  $('mount').hidden=!isGun(tool)&&!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
+  $('build').textContent=link?(link.skill?.charge?'ためる':link.school==='magic'&&!link.skill?'打つ':'発動'):!id||!free&&!inventory[id]?'調べる':weapon(id)?(equipment[id].style==='spear'?'突く':'斬る'):wearable(id)?'装備':isGun(id)?'撃つ':isBow(id)?'射る':isDish(id)?forms[id]==='cup'?'飲む':'食べる':isCookware(id)?'料理':isPart(id)?'取付':isTool(id)?'使う':'置く';
+  $('mount').hidden=!!link?.ammo||!isGun(tool)&&!isBow(tool)&&(!isPart(id)||id===SWITCH||(!free&&!inventory[id]));
   $('mountName').textContent=isGun(tool)?'弾を替える':isBow(tool)?'矢を替える':'取付先　'+mountNames[mountMode];
-  $('toolAction').hidden=!skill&&(!free&&!inventory[id]||!isTool(id)&&!isPart(id)&&!isDish(id)&&!isCookware(id));
-  if(skill)skillActionLabel(skill);
+  $('toolAction').hidden=!link&&(!free&&!inventory[id]||!isTool(id)&&!isPart(id)&&!isDish(id)&&!isCookware(id));
+  if(link)skillActionLabel(link);
   $('task').hidden=tool===COMPASS;
   $('bearing').hidden=tool!==COMPASS;
   if(tool||isPart(id)||selectedSkillWeapon())$('heldSprite').src=cubeIcon(selectedSkillWeapon()||id);
@@ -448,7 +454,7 @@ function workLabel(id,plan,hit){
   return left+' ／ '+right+(plan.breaks?' 破損注意':'');
 }
 function showToolState(cam,plan,t,part,hit){
-  const skill=skillBook.get(belt[chosen]),id=selectedSkillWeapon()||heldTool(),scoped=magnified();
+  const link=linkedAction(),id=selectedSkillWeapon()||heldTool(),scoped=magnified();
   $('scopeMask').hidden=!scoped;
   const left=$('wornShield');
   left.hidden=!wearing('shield')||cam.showAvatar||scoped;
@@ -457,9 +463,10 @@ function showToolState(cam,plan,t,part,hit){
   sprite.hidden=!(id||part&&(free||inventory[part.id]))||cam.showAvatar||scoped;
   if(!sprite.hidden){
     const age=(t-swingTime)*useRate(id),swipe=age<.26?Math.sin(Math.PI*age/.26):0;
-    sprite.style.transform=weapon(id)?(equipment[id].style==='spear'?'translate('+(-32*swipe)+'%,'+(-22*swipe)+'%) rotate(8deg)':'translateX('+(-73*swipe)+'%) rotate('+(-13-78*swipe)+'deg)'):'translateY('+(walking*Math.sin(stride)*6+swipe*12)+'px) rotate('+(-12-swipe*32)+'deg)';
+    const spin=activeTechnique?.skill.spin?activeTechnique.elapsed/activeTechnique.duration:0;
+    sprite.style.transform=chargeStart?'translate(-12%,-20%) rotate(-42deg)':spin?'rotate('+Math.round(360*spin)+'deg) translateX(-32%)':weapon(id)?(equipment[id].style==='spear'?'translate('+(-32*swipe)+'%,'+(-22*swipe)+'%) rotate(8deg)':'translateX('+(-73*swipe)+'%) rotate('+(-13-78*swipe)+'deg)'):'translateY('+(walking*Math.sin(stride)*6+swipe*12)+'px) rotate('+(-12-swipe*32)+'deg)';
   }
-  if(skill){skillActionLabel(skill);return;}
+  if(link){skillActionLabel(link);return;}
   if(part){
     const empty=!free&&!inventory[part.id];
     const label=empty?(touch?'残り0　「部品」で工作':'残り0　G で工作'):part.error||(part.merged?'結合・':'')+mountLabel(part)+(touch?'':'　右クリック');
@@ -541,8 +548,8 @@ function refreshPack(message=''){
   const farming=itemGroups[group]?.[1].includes(FLOUR);
   const cooking=itemGroups[group]?.[1].includes(PAN);
   $('packHint').textContent=ammoPage?
-    (ammoFilter==='shell'?'砲ごとに弾を選択できます。':crafting?'工作すると選択中の弾が切り替わります。':'持っている弾を選ぶと切り替わります。')+' 素材によって効果が変わります。':
-    !crafting&&group===-2?(touch?'下の枠を選び、入れたいアイテムをタップ。':'下の枠を選んでクリック、またはアイテムにカーソルを置いて 1〜9。Shift＋クリックで移動。'):farming?'作物を土の上面に植えます。培養土と水辺で早く成長。':cooking?(free?'料理を選び、食べて効果を試せます。':nearbyFire(CAMP)?'焚き火あり。鍋・フライパンは繰り返し使えます。':'焚き火台に点火して4マス以内で調理。鍋は携帯。'):arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
+    (ammoFilter==='shell'?'砲ごとに弾を選択できます。':crafting?'工作すると選択中の弾が切り替わります。':'矢・弾を枠に登録。武器の右側に置くと、その武器から使えます。')+' 素材によって効果が変わります。':
+    !crafting&&group===-2?(touch?'下の枠を選び、入れたいアイテムをタップ。':'下の枠を選んでクリック、またはアイテムにカーソルを置いて 1〜9、0、-、^。Shift＋クリックで移動。'):farming?'作物を土の上面に植えます。培養土と水辺で早く成長。':cooking?(free?'料理を選び、食べて効果を試せます。':nearbyFire(CAMP)?'焚き火あり。鍋・フライパンは繰り返し使えます。':'焚き火台に点火して4マス以内で調理。鍋は携帯。'):arrowTab?(touch?'「射る」で発射。「矢を替える」で切替。':'右クリックで発射。Q で矢を切替。'):
     gunTab?(touch?'銃を持って「撃つ」。弾は「弾を替える」で切り替えます。':'銃を持ち右クリックで発射。Q で弾を切替。的は命中で弾を返します。'):
     itemGroups[group]?.[1].includes(IGNITER)?'火打ち具で点火。設備から4マス以内で工作。':
     partsSelected?(touch?'「取付」で設置。「取付先」で親を変更。':'右クリックで設置。Q で取付先を変更。'):
@@ -554,6 +561,8 @@ function refreshPack(message=''){
     crafting?'素材は所持数 / 必要数。作ると手に持ちます。':'下の枠を選び、入れるアイテムを選びます。';
   const held=belt[chosen];
   $('packMessage').textContent=message||((chosen+1)+' 番　'+(skillBook.has(held)?bindingName(held)+'　'+skillGearLabel(skillBook.get(held)):bindingReady(held)?bindingName(held)+'　'+itemInfo(held):'空き枠'));
+  const link=linkedAction();
+  if(!message&&link)$('packMessage').textContent=slotSummary(link)+(linkedProblem(link)?'　'+linkedProblem(link):'');
   const raw=commonMaterial(held);
   if(raw&&inventory[held]&&!free){
     const b=document.createElement('button');
@@ -600,12 +609,10 @@ function refreshPack(message=''){
         equip(i);sfx('tap');refreshPack(storeGame()?materials[i][0]+'を装備しました':'保存できませんでした');return;
       }
       if(shellRound(i)){refreshPack(materials[i][0]+'　'+itemInfo(i)+'　砲の画面で選択');return;}
-      if(gunRound(i)){
-        if(!free&&!inventory[i]){refreshPack('先に弾を作ってください');return;}
-        equip(i);storeGame();refreshPack(materials[i][0]+'を選択　'+itemInfo(i));return;
-      }
-      if(isArrow(i)){
-        armArrow(i);storeGame();refreshPack(materials[i][0]+'を選択　'+(isBow(heldTool())?itemInfo(i):'弓を作ってください'));return;
+      if(ammoSchool(i)&&skillSchool(belt[chosen])===ammoSchool(i)&&!belt.includes(i)&&!e.shiftKey){
+        const next=belt.findIndex((id,j)=>j>chosen&&!bindingReady(id));
+        if(next<0)return refreshPack('右側の枠を選んでから矢・弾を登録してください。');
+        return assignStack(i,next);
       }
       assignStack(i,chosen,e.shiftKey);
     };

@@ -43,7 +43,7 @@ function releaseDig(){
   action=null;
 }
 function resetInput(keepHatch=false){
-  quietWorld(keepHatch);cancelWork();
+  quietWorld(keepHatch);cancelWork();cancelCharge();
   clearBite();keys.clear();stick.fill(0);stickId=null;
   $('stick').firstElementChild.style.transform='';action=null;drag=null;
 }
@@ -138,7 +138,7 @@ function interact(which,finished=false){
   if(vessel?.flying)return;
   const hit=aim();
   const hand=belt[chosen];
-  if(which==='place'&&skillBook.has(hand)){action=null;triggerSkill(hit);return;}
+  if(which==='place'&&linkedAction()){action=null;triggerSkill(hit);return;}
   if(which==='dig'&&!free&&!finished){
     const a=handTarget(hit);
     if(a){action=null;return hitCreature(a,hit);}
@@ -232,6 +232,11 @@ function hold(which){
   if(sailing)return;
   if(resumeRear())return;
   if(vessel?.flying)return;
+  if(which==='place'&&linkedAction()){
+    action=null;
+    if(!beginCharge())interact(which);
+    return;
+  }
   if(which==='place'&&rangedBase(heldTool())===REPEATER){
     interact(which);action=selectRound()?'rapid':null;return;
   }
@@ -245,8 +250,17 @@ function flight(){
   sfx('fly');updateHud();
   if(player.fly)toast(touch?'上昇・下降で高さを変えられます':'Space で上昇　C で下降');
 }
+function switchBelt(){
+  if(mode!=='playing'&&mode!=='pack')return;
+  cancelCharge();cancelWork();clearBite();action=null;bobber=null;drag=null;dragStack=null;
+  flipBelt();sfx('tap');
+  if(mode==='pack')refreshPack();
+  else updateHud();
+  if(!storeGame())toast('保存できませんでした');
+}
+$('beltSwitch').onclick=$('packSwitch').onclick=switchBelt;
 function selectSlot(i){
-  if(chosen!==slotIndex(i)){cancelWork();action=null;clearBite();bobber=null;}
+  if(chosen!==slotIndex(i)){cancelCharge();cancelWork();action=null;clearBite();bobber=null;}
   chosen=slotIndex(i);sfx('tap');
   if(mode==='pack') refreshPack();else updateHud();
 }
@@ -311,10 +325,14 @@ window.addEventListener('keydown',e=>{
     if(mode==='playing') showPage('pack');else back();
     return;
   }
-  if((mode==='playing'||mode==='pack')&&/^Digit[1-9]$/.test(k)){
-    const i=Number(k[5])-1;
-    if(mode==='pack'&&bindHovered(i))return;
-    selectSlot(i);return;
+  if((mode==='playing'||mode==='pack')&&!e.isComposing){
+    const i=beltKey(e);
+    if(i!==-1){
+      e.preventDefault();
+      if(i==='switch')return switchBelt();
+      if(mode==='pack'&&bindHovered(i))return;
+      selectSlot(i);return;
+    }
   }
   if(mode!=='playing')return;
   if(k==='KeyH')return openShip();
@@ -347,6 +365,9 @@ canvas.addEventListener('pointerdown',e=>{
   }
   const which=e.button===2?'place':'dig';
   if(locked && e.pointerType==='mouse'){hold(which);return;}
+  if(e.button===2&&linkedAction()?.skill?.charge){
+    canvas.setPointerCapture(e.pointerId);hold(which);return;
+  }
   if(drag)return;
   canvas.setPointerCapture(e.pointerId);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,which,touch:e.pointerType==='touch'};
@@ -377,13 +398,14 @@ canvas.addEventListener('pointermove',e=>{
   if(drag.d>3) turn(dx,dy,drag.touch);
 });
 window.addEventListener('pointerup',e=>{
+  if(e.button===2&&chargeStart)releaseCharge();
   if(mode==='playing' && drag && drag.id===e.pointerId) {
     if(!drag.touch&&!drag.mining&&drag.d<5)hold(drag.which);
     drag=null;
   }
   if(e.pointerType==='mouse'||e.pointerType==='pen')releaseDig();
 });
-canvas.addEventListener('pointercancel',()=>{drag=null;releaseDig();cancelWork();});
+canvas.addEventListener('pointercancel',()=>{cancelCharge();drag=null;releaseDig();cancelWork();});
 $('fly').onclick=flight;
 for(const [id,k] of [['up','Space'],['down','KeyC'],['mine','dig'],['build','place']]){
   const el=$(id),motion=id==='up'||id==='down';
@@ -391,7 +413,10 @@ for(const [id,k] of [['up','Space'],['down','KeyC'],['mine','dig'],['build','pla
     e.preventDefault();el.setPointerCapture(e.pointerId);
     if(motion)keys.add(k);else hold(k);
   };
-  el.onlostpointercapture=el.onpointerup=el.onpointercancel=()=>{
+  el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{
+    if(k==='place'&&chargeStart){
+      if(e.type==='pointerup')releaseCharge();else cancelCharge();
+    }
     if(motion)keys.delete(k);else if(k==='dig')releaseDig();else action=null;
   };
 }
@@ -443,6 +468,10 @@ function tick(dt,now) {
   walking=mix(walking,!sailing&&travel>.001&&player.grounded?1:0,Math.min(1,dt*15));
   const target=foodTarget();
   const event=tickFrontier(dt);
+  if(techniqueNotice){
+    swingTime=elapsed;sfx('impact');event.message=techniqueNotice;event.dirty=true;techniqueNotice='';
+  }
+  if(chargeStart)showCharge();
   const reading=$('oreReading'),label=echoLabel();
   if(reading.textContent!==label){reading.textContent=label;reading.hidden=!label;}
   tickField(dt);
@@ -468,7 +497,7 @@ function tick(dt,now) {
     updateHud();saveFoodNow=true;
   }
   if(advanceSurvival(dt)){
-    resetInput();updateHud();saveFoodNow=true;
+    resetLinkedAction();resetInput();updateHud();saveFoodNow=true;
     toast('HP が尽きました　持ち物とレベルを保って出発地点に復帰',3500);
   }
   if(saveFoodNow&&!storeGame())toast('保存できませんでした');
@@ -476,7 +505,7 @@ function tick(dt,now) {
   foodSounds.length=0;
   let boost=dashTime>0?'加速中':mealTime>0?activeEffectLabel()+'　'+Math.ceil(mealTime)+'秒':'';
   for(const [key,time] of skillTimers[+free]){
-    const s=skillBook.get(key),left=time-s.delay+s.seconds;
+    const s=skillBook.get(key),left=time-s.delay+(s.seconds||0)+(s.spell==='light'?spellLight[+free]:0);
     if(left>0)boost=s.name+'　'+Math.ceil(left)+'秒';
   }
   $('boost').hidden=!boost||player.fly;

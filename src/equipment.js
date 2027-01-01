@@ -80,7 +80,7 @@ function absorbImpact(o){
 // Melee obeys movement barriers, including bullet-permeable fences. A sweep
 // tests the line to each animal, not only the one through the crosshair.
 function meleeTargets(id,skill=null){
-  const d=equipment[id],eye=eyePos(),dir=look(player.yaw,player.pitch);
+  const d=staffStats[id]||equipment[id],eye=eyePos(),dir=look(player.yaw,player.pitch);
   const hits=[];
   for(const a of localFoesAndHerd()){
     if(a.gone||a.bond)continue;
@@ -93,7 +93,8 @@ function meleeTargets(id,skill=null){
     }else{
       const pitch=Math.atan2(v[1],Math.hypot(v[0],v[2]));
       const dot=v[0]*Math.sin(player.yaw)-v[2]*Math.cos(player.yaw);
-      if((!skill?.circle&&dot<Math.cos(Math.PI/4)*Math.hypot(v[0],v[2]))||Math.abs(pitch-player.pitch)>.52)continue;
+      if(skill?.radial?Math.abs(v[1])>2.6:
+         (!skill?.circle&&dot<Math.cos(Math.PI/4)*Math.hypot(v[0],v[2]))||Math.abs(pitch-player.pitch)>.52)continue;
     }
     if(clearSight(eye,point))hits.push({a,length});
   }
@@ -175,6 +176,7 @@ function handTarget(hit){
 function handStrike(a,hit){
   const id=heldTool();
   if(!a||a.gone||a.bond||meleeDelay>0||expedition.cooldown>0)return '';
+  if(isStaff(id))return staffStrike(id,hit);
   if(weapon(id))return swingWeapon(id,hit);
   meleeDelay=.46/(workTools[id]?useRate(id):1);
   const msg=hunt(a,handAttack(id));

@@ -7,9 +7,9 @@ const modeName=()=>free?'クリエイト':'サバイバル';
 let alternateBelt=null;
 function setGameMode(creative){
   if(free===creative)return;
-  const old={belt:belt.slice(),chosen};
-  const next=alternateBelt||{belt:defaultBelt,chosen:0};
-  belt.splice(0,belt.length,...next.belt);chosen=next.chosen;
+  resetLinkedAction();
+  const old=beltState();
+  useBelts(alternateBelt||newBelts());
   alternateBelt=old;
   free=creative;
   if(!free){
@@ -37,12 +37,8 @@ function loadSurvival(save){
     level,fly:free&&p?.fly===true,xp:level===MAX_LEVEL?0:clamp(xp,0,need-1)});
   loadPractice(legacy?null:save.practice);
   if(p?.fly&&!free){player.grounded=false;player.vy=0;}
-  alternateBelt=null;
   const other=save?.alternateBelt;
-  if(Array.isArray(other?.belt)&&other.belt.length===belt.length){
-    const ids=other.belt.map((id,i,a)=>Number.isInteger(id)&&(skillAllowed(id,!free)||collectible(id))&&a.indexOf(id)===i?id:AIR);
-    alternateBelt={belt:ids,chosen:clamp(other.chosen|0,0,ids.length-1)};
-  }
+  alternateBelt=validBelt(other?.belt)?readBelts(other,!free):null;
 }
 function awardXP(n){
   if(free||player.level>=MAX_LEVEL||!Number.isSafeInteger(n)||n<=0)return '';
