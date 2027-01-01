@@ -1,6 +1,7 @@
 'use strict';
 // SFX share Web Audio with the score, but have their own output and mute.
-let audioContext,effectsGain;
+let audioContext,effectsGain,insightVoice;
+const insightRingAt=.20;
 const effectBuffers=new Map(),worldVoices=new Set();
 const listenerVacuum=()=>inSpace(player.y)||planet?.zone(Math.floor(player.x))===1;
 const impactLevels={hit:.175,dig:.26,place:.185,foot:.085,land:.17};
@@ -49,7 +50,19 @@ function makeEffect(ctx,name,mat){
   }
   const noise=(at,duration,volume,hz,attack)=>burst(at,duration,volume,hz,hz,true,attack);
   const tone=(at,duration,volume,hz,end=hz)=>burst(at,duration,volume,hz,end,false);
-  if(impactLevels[name]){
+  if(name==='insight'){
+    // Two quick, springy pops followed by the glassy ring of the bulb.
+    for(const [at,hz] of [[0,690],[.092,872]]){
+      tone(at,.086,.96,hz,hz*1.22);
+      tone(at,.044,.27,hz*2,hz*2.5);
+      tone(at,.028,.32,hz*.72,hz);
+    }
+    tone(insightRingAt,.055,.38,1660,815);
+    tone(insightRingAt,.65,.78,1172);
+    tone(insightRingAt,.53,.23,1176);
+    tone(insightRingAt,.27,.27,2980);
+    tone(insightRingAt,.16,.09,4540);
+  }else if(impactLevels[name]){
     const [lo,hi,cut,ring,mix]=surfaceVoices[mat];
     const foot=name==='foot'||name==='land',soft=foot||name==='place';
     const tune=soft?.69:1;
@@ -116,6 +129,7 @@ function stopAirSounds(){
   worldVoices.clear();
 }
 function quietWorld(keepHatch=false){
+  insightVoice?.stop();insightVoice=null;
   stopAirSounds();stopVehicles();stopCabinSounds(keepHatch);
   soundTravel=0;shoreWait=0;strokeWait=0;
 }
@@ -123,20 +137,28 @@ function sfx(name,id,level=1){
   if(!settings.audio||!settings.soundVolume||!window.AudioContext||document.hidden)return;
   try{
     const ctx=effectContext();
-    if(listenerVacuum())return;
+    // A personal notification, not sound propagating through the air.
+    const insight=name==='insight';
+    if(!insight&&listenerVacuum())return;
     const gain=ctx.createGain(),now=ctx.currentTime;
     gain.connect(effectsGain);
-    const volume=impactLevels[name]||waterLevels[name];
+    const volume=insight?.145:impactLevels[name]||waterLevels[name];
     if(volume){
       const mat=impactLevels[name]?soundSurface(id):'',key=name+mat;
       if(!effectBuffers.has(key))effectBuffers.set(key,makeEffect(ctx,name,mat));
       const source=ctx.createBufferSource();
       source.buffer=effectBuffers.get(key);
-      source.playbackRate.value=.91+Math.random()*.18;
       gain.gain.value=volume*level;
       source.connect(gain);
-      source.onended=()=>worldVoices.delete(source);
-      worldVoices.add(source);source.start();
+      if(insight){
+        insightVoice?.stop();insightVoice=source;
+        source.onended=()=>{if(insightVoice===source)insightVoice=null;};
+      }else{
+        source.playbackRate.value=.91+Math.random()*.18;
+        source.onended=()=>worldVoices.delete(source);
+        worldVoices.add(source);
+      }
+      source.start();
       return;
     }
     const osc=ctx.createOscillator();

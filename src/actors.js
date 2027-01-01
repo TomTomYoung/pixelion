@@ -528,4 +528,5 @@ function explorer(g,t,stride,walking,swingAge,portrait=false,look=wearing){
     g.v[i+1]+=feet+(sitting?-1.1:0)+(i>=bodyStart?bob:0);
     g.v[i+2]=pose.z+s*x+c*z;
   }
+  return head; // First vertex offset of the posed head, the last part drawn.
 }

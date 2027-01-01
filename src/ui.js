@@ -701,7 +701,7 @@ function start(){
   }
 }
 function title(){
-  mode='title';stopScore();
+  mode='title';stopScore();clearInsight();
   $('home').hidden=$('shade').hidden=$('corner').hidden=false;
   $('overlay').hidden=$('hud').hidden=true;
   $('worldName').textContent=worldName(currentWorld);
