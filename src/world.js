@@ -1012,7 +1012,7 @@ const isPart = id => !!screwParts[id]||(id>=FENCE && id<=SWITCH)||(id>=CANVAS_FA
 const collectible = id => forms[id]==='canister'||processes.has(id)||shellRound(id)||gunRound(id)||wearable(id)||isDish(id)||isCookware(id)||solid(id)||isTool(id)||isPart(id)||isArrow(id);
 const grassOrFlower = id => id>=HERB && id<=BELL;
 const opaque = id => solid(id) && !mobileModel(id) && id!==PANE && id!==ICE_GLASS && id!==ACRYLIC && id!==STAINED && id!==LATTICE && id!==LENS;
-const lightSource = id => (civilItem(id)?.block&&[13,28,35].includes(civilItem(id).slot))||id===nature.leaves[11]||id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
+const lightSource = id => id===magitech.lamp||id===magitech.motor||id===magitech.gate||(civilItem(id)?.block&&[13,28,35].includes(civilItem(id).slot))||id===nature.leaves[11]||id===NACRE_LAMP||id===FIREFLY_LAMP||id===SALT_LAMP||id===LIGHT||id===BLUE_LAMP||id===LANTERN||id===FIREPLACE||id===BLOSSOM_LAMP||id===GLOWSTONE||id===PAPER_LAMP||id===STAR_LAMP||id===TORCH||id===CANDLE;
 const usable = id => isBox(id)||id===CLOCK||id===GATE;
 const itemGroups=[
   ['天然素材',[GRASS,SOIL,ROCK,LOG,LEAF,BLOOM,SAND,ORE,GOLD,MOSS,IRON_ORE,COPPER_ORE,AZURE]],
@@ -1065,12 +1065,17 @@ const itemHelp={...ageHelp,
 // Keep base IDs, legacy recipe groups and v1–14 world keys unchanged.
 const civilizations=(typeof civilizationCatalog==='function'?civilizationCatalog:require('./civilizations.js'))(materials,forms,itemHelp);
 const civilItem=id=>civilizations.byId[id];
+const magitech=(typeof magitechCatalog==='function'?magitechCatalog:require('./magitech.js'))(
+  materials,forms,itemHelp,civilizations.worlds,{SWITCH,REEL,GEARS,BOARD,LENS,CLOCK,BRICK,PANE,WOOD});
+const magItem=id=>magitech.byId[id];
 const baseGroupCount=itemGroups.length,baseItemCount=itemIds.length;
 function enableCivilizations(on){
   itemGroups.length=baseGroupCount;itemIds.length=baseItemCount;
-  if(on)for(const w of Object.values(civilizations.worlds)){
+  if(!on)return;
+  for(const w of Object.values(civilizations.worlds)){
     itemGroups.push([w.name,w.ids]);itemIds.push(...w.ids);
   }
+  itemGroups.push(['三文明工房',magitech.ids]);itemIds.push(...magitech.ids);
 }
 const clamp = (x,a,b) => Math.max(a,Math.min(x,b));
 const mix = (a,b,t) => a+(b-a)*t;

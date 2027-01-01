@@ -1,17 +1,19 @@
-// Run inside the same game scope as world.test.cjs. No injected materials,
-// free mode, time skips, direct terrain writes or changes to player position.
-module.exports=function playCivilization(){
+// Native runs collect all ingredients in survival. Optional voyage hooks handle
+// the home-world stages and document any ship fixture in magitech-run.cjs.
+module.exports=function playCivilization(voyage){
   const {body,seed,travel,log}=scenario;
   restoreGame({version:15,seed,span:64,density:75});
-  if(scenario.resume)assert(loaded);else assert(startCivilization(body));
+  if(scenario.resume)assert(loaded);else if(!voyage||scenario.colony)assert(startCivilization(body));
   assert(!free);assert.equal(player.level,1);
-  const w=realmHere(),p=realmProgress,book=civilItem;
+  const w=civilizations.worlds[body],p=realmProgress,book=civilItem;
   const prior=scenario.resume?612:0;
-  assert.equal(w.body,body);assert.equal(p.learned.size,prior);
   const stats={body,seed,travel,seconds:0,walk:0,metres:0,dig:0,mined:0,roadCuts:0,
     repairs:0,orders:0,power:0,charges:0,meals:0,wait:0,relays:0,saves:0};
   assert(w.ids.every(id=>inventory[id]===0));
   let hub,school,road=false;
+  const controls={sight,mine,walk,elapse,save};
+  if(voyage&&!scenario.resume&&!scenario.colony)voyage(controls);
+  assert.equal(realmHere().body,body);assert.equal(p.learned.size,prior);
   const say=(...a)=>{if(log)console.error(...a);};
   function frame(dt,forward=0){
     const x=player.x,z=player.z,steps=Math.ceil(dt*120);
@@ -196,6 +198,7 @@ module.exports=function playCivilization(){
     assert.equal(stats.relays,16);assert(stats.repairs>0&&stats.meals>0);
     assert.equal(stats.wait,0);assert(stats.orders<765&&stats.mined<600);
   }
+  if(voyage&&scenario.resume)voyage(controls);
   if(scenario.report)console.log(JSON.stringify(stats));
   return stats;
 };

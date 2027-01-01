@@ -21,8 +21,14 @@ function civilTarget(d){
 }
 function civilHud(){
   const button=$('civilHud'),w=realmHere();
-  button.hidden=!w||!!vessel?.flying||!!sailing;
+  button.hidden=!planet?.realms||!!vessel?.flying||!!sailing||(!w&&planet.zone(player.x)!==0);
   if(button.hidden)return;
+  if(!w){
+    if(button.dataset.stamp!=='home'){
+      button.dataset.stamp='home';button.dataset.star='0';button.textContent='三文明工房'+(touch?'':'　I');
+    }
+    return;
+  }
   const target=civilItem(realmProgress.focus),energy=Math.floor(realmProgress.power[w.body]);
   const label='文明'+(touch?'':' I')+'　'+(w.magic?'ルミナ':'ギアス')+'　'+(free?'∞':w.energy+' '+energy);
   const guide=target?.body===w.body?target.name+'　'+civilTarget(target).dir:'';
@@ -38,6 +44,7 @@ function civilHud(){
 function openCivil(id){
   if(!planet?.realms||vessel?.flying||sailing)return;
   const here=realmHere(),chosen=civilItem(id),a=realmSelection;
+  if(magItem(id)||(!here&&!chosen))return openMagitech(id);
   const w=civilizations.worlds[chosen?.body]||here||civilizations.worlds[6];
   const region=localSchool();
   if(chosen||w.body!==a.body||a.world!==worldKey()||a.region!==region){
@@ -71,7 +78,7 @@ function renderCivil(message=''){
   const returnGate=Number.isSafeInteger(p.returnGate)&&civilItem(blockAt(p.returnGate));
   root.dataset.star=w.body;
   $('heading').textContent='文明開発';
-  root.innerHTML='<div class="starTabs">'+[6,7].map(k=>'<button data-body="'+k+'" aria-pressed="'+(k===a.body)+'">'+civilizations.worlds[k].name+'</button>').join('')+'</div>'+
+  root.innerHTML=magTabs(a.body)+
     '<div class="civilInfo"><b>'+(here?'滞在中':'遠隔閲覧')+'　'+w.energy+' '+(free?'∞':power+' / 100')+'</b><span>開発 '+learned+' / 612</span></div>'+
     '<div class="civilProgress"><i style="width:'+learned/6.12+'%"></i></div>'+
     '<div class="civilPick"><select id="civilSchool" aria-label="分野と産地">'+w.schools.map(t=>
@@ -199,6 +206,7 @@ function renderCivil(message=''){
     else renderCivil('着陸地点が塞がっています');
   },false,false,true);
   $('civilClose').onclick=start;
+  $('magTab').onclick=()=>openMagitech();
   $('civilBack').onclick=()=>civilSelect(a.history.pop(),false);
   $('civilSchool').onchange=e=>navigate(w.schools[+e.target.value].made[6]);
   for(const el of root.querySelectorAll('[data-body]'))el.onclick=()=>navigate(civilizations.worlds[+el.dataset.body].schools[0].made[6]);
@@ -208,6 +216,7 @@ function renderCivil(message=''){
 // These are visual effects of the central crystal/rotor. Mining its core
 // stops the effect. Collision and block selection still use the voxel map.
 function drawRealmLife(g,t,eye){
+  drawMagitech(g,t,eye);
   const w=realmHere();if(!w)return;
   for(const b of planet.bodies[w.body].hubs){
     const x=b.x+.5,z=b.z+.5;

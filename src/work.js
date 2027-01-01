@@ -37,6 +37,7 @@ for(const w of Object.values(civilizations.worlds))for(const id of w.blocks){
   const wood=d.magic&&d.raw&&d.school>=0&&d.slot===1;
   surfaceGroup(wood?'wood':'stone',d.raw?(d.slot<3?1:d.slot<6?2:3):2,[id]);
 }
+surfaceGroup('stone',2,magitech.blocks);
 const workBase={stone:630,wood:465,earth:280,green:180,other:330};
 // The same action has independent effectiveness against living targets
 // and blocks. Material resistance is a percentage of the incoming power.
