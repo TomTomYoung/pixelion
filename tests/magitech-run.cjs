@@ -1,7 +1,6 @@
-// Runs before the first and after the second full native survival campaign.
-// The only fixture is the pre-existing space program's bill and fuel. All
-// parts from the bill go into the hull, none remain as magitech ingredients.
-module.exports=function magVoyage({sight,mine,walk,elapse,save}){
+// Both routes begin with the normal inventory for their chosen world.
+module.exports=function magVoyage(controls){
+  const {sight,mine,walk,elapse,save}=controls;
   const m=magitech;
   function homeIndustry(){
     assert.equal(planet.zone(player.x),0);
@@ -14,22 +13,12 @@ module.exports=function magVoyage({sight,mine,walk,elapse,save}){
       assert(mine(64,y,85),'hand dig '+y);elapse(.5);
     }
     assert(mine(65,20,85));assert(mine(65,19,85));goHome();
-    if(scenario.colony)assert(surveyTravel());
-    else for(const id of [STICK,STONE_PICK,STONE_AXE])makePart(id);
+    assert(surveyTravel());
     for(const id of [COPPER,OAK_RAIL,OAK_PIN,SWITCH,GEARS,REEL,LENS,BOARD,CLOCK])makePart(id);
     assert.equal(magState.home.size,6);
   }
   if(!scenario.resume){
-    homeIndustry();
-    const stock=inventory.slice();
-    for(const [id,n] of skiffLayout().bill)inventory[id]+=n;
-    inventory[PROPELLANT]+=4;
-    assert.equal(buildSkiff(),'');
-    tickVessel(20);assert.equal(transferPropellant(shipDevices(THRUSTER)),4);
-    assert.deepEqual(inventory,stock);
-    vessel.boost=false;assert.equal(beginAscent(),'');
-    for(let k=0;k<100&&vessel.ascending;k++)steerVessel(.3,0,0,0);
-    assert.equal(jumpWorld(scenario.body),'');endPilot(true);
+    launchFromScratch(controls);
     const hub=planet.bodies[scenario.body].hubs[0];
     assert.equal(toggleHatch(cabinHatches()[0]),'');
     walk('z',hub.z+13);walk('x',hub.x);elapse(.3);
@@ -42,8 +31,11 @@ module.exports=function magVoyage({sight,mine,walk,elapse,save}){
     assert.equal(boardMooredShip(),'');
     assert.equal(toggleHatch(cabinHatches()[0]),'');
     assert.equal(resumeReturn(),'');
-    for(let i=0;i<300&&vessel.returning;i++)steerVessel(.6,0,0,0);
+    for(let i=0;i<300&&vessel.returning;i++)elapse(.1);
     assert(!vessel.flying);assert.equal(planet.zone(player.x),0);
+    const energy=storedEnergy(shipDevices(SHIP_CELL));
+    console.log('Return',energy.toFixed(1),vessel.oxygen);
+    assert(energy>0&&vessel.oxygen>20);
     assert.equal(toggleHatch(cabinHatches()[0]),'');
   }
   walk('z',91);elapse(.35);
@@ -78,8 +70,9 @@ module.exports=function magVoyage({sight,mine,walk,elapse,save}){
       charge(12);assert.equal(useMagitech(target(id)),'');assert.equal(toolLife(STONE_PICK),workTools[STONE_PICK].life);
     }
     if(id===m.charger&&!scenario.colony){
-      const cell=shipDevices(SHIP_CELL)[0],before=cell.charge;
-      charge(15);assert.equal(useMagitech(target(id)),'');assert(cell.charge>before);
+      const cell=shipDevices(SHIP_CELL)[0],before=storedEnergy([cell]);
+      charge(15);assert.equal(useMagitech(target(id)),'');
+      assert.equal(storedEnergy([cell]),Math.min(CELL_MAX,before+120));
     }
     if(id===m.vault){
       charge(18);assert.equal(useMagitech(target(id)),'');assert.equal(realmProgress.freeze,120);
@@ -94,5 +87,10 @@ module.exports=function magVoyage({sight,mine,walk,elapse,save}){
   }
   save();assert.equal(magState.learned.size,18);
   assert.equal(player.xp,0);assert(!free);assert(inventory.every(n=>n>=0));
+  if(scenario.bare){
+    const stash=chests.get(index(60,26,89));
+    assert.deepEqual([GRASS,WOOD,BRICK,TILE,WHITE,PANE,age.bread,age.teaCup].map(i=>stash[i]),
+      [20,32,24,20,24,12,2,2]);
+  }
   console.log('Magitech: 18 products, 8 installations, engine wait (s)',wait);
 };

@@ -62,6 +62,7 @@ function machinePanel(d,label,action){
     switchHammer(d);return '材料と回転数を確認してから始めてください。';
   },machineBusy(d.key));
   const have=inventory[p.raw],full=b.stock>=32*p.need;
+  if(d.id===SETTLER&&planet?.realms)label('側面と底のうち2面以上が池の水に接すると、動力なしで1個3秒。');
   if(d.id===SETTLER)label('土2 → 粘土1　｜　'+(settlingRate(d)?'1個あたり '+(p.turns/settlingRate(d)).toFixed(1)+'秒':'側面か下に水が必要です')+'。画面を閉じると進みます。');
   else label(raw+' '+p.need+' → '+out+' '+p.give+'　｜　'+p.min+'〜'+p.max+' rpm ・ '+p.turns+'回転ごと');
   label('手元 '+have+'　投入済 '+b.stock+'　完成 '+b.ready+'　進行 '+Math.floor(b.work*100/p.turns)+'%');
