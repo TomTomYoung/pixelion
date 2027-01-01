@@ -189,8 +189,10 @@ function wearStock(id,amount){
   inventory[id]--;
   if(!inventory[id]){
     if(d&&d.slot!=='hand')takeOff(d.slot);
-    const bound=belt.indexOf(id);
-    if(bound>=0)belt[bound]=AIR;
+    for(const slots of [belt,spareBelt.belt]){
+      const bound=slots.indexOf(id);
+      if(bound>=0)slots[bound]=AIR;
+    }
   }
   return true;
 }

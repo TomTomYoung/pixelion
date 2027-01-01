@@ -43,7 +43,7 @@ function fitPanel(active){
   $('panel').classList.toggle('fitting',active);
   $('kitTab').classList.toggle('current',active);
   $('wardrobe').hidden=!active;
-  for(const k of ['packBelt','groups','packHint'])$(k).hidden=active;
+  for(const k of ['packBelt','packSwitch','groups','packHint'])$(k).hidden=active;
   $('heading').textContent=active?'装備':'かばん';
   $('findItem').placeholder=active?'装備名で検索':'アイテム名で検索';
 }

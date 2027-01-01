@@ -90,7 +90,7 @@
   <div id="tip"></div>
   <div id="beltArea">
     <div id="itemName"><span id="itemTitle"></span><span id="toolAction" hidden></span><small id="kitCondition"></small><small id="oreReading" hidden></small></div>
-    <div class="line"><div id="belt" class="slots" aria-label="ホットバー"></div><button id="bag" aria-label="持ち物と工作"><span data-icon="bag"></span><kbd>E</kbd></button></div>
+    <div class="line"><div id="belt" class="slots" aria-label="ホットバー"></div><button id="beltSwitch" class="beltSwitch" type="button" aria-label="スロット切替"><kbd>&#92;</kbd><b>A</b><span aria-hidden="true">⇄</span></button><button id="bag" aria-label="持ち物と工作"><span data-icon="bag"></span><kbd>E</kbd></button></div>
   </div>
   <div id="touch">
     <div id="stick"><div></div></div>
@@ -187,7 +187,7 @@
         <p class="note"><b>作業道具</b>　T → 斧・つるはし・シャベル・鍬で木、石、銅、青銅、鉄、鋼の6素材を比較。最初は木板から木の棒を作れます。素材によって速度・耐久・作業範囲が変わります。</p>
         <p class="note"><b>修理</b>　K で上衣・下衣・履物を含む装備の性能と耐久を比較できます。移動で衣服が傷み、跳躍や衝撃軽減の効果を発揮した品はその都度耐久が1減ります。E → 修理で、傷んだ道具や装備を1点ずつ全回復。壊れても修理欄に残り、直すと持ち物に戻ります。</p>
         <p class="note"><b>採掘と耕作</b>　木には斧、岩にはつるはし、土砂にはシャベル、葉や草には鍬。左ボタンか「掘る」を押し続けると1マスずつ、右クリックか「使う」で金枠の範囲をまとめて作業します。鍬は草地を耕して麻を採れます。道具を替えるか照準を外すと中断できます。</p>
-        <p class="note"><b>インベントリ</b>　E でかばんを開き、アイテムを下のホットバーへドラッグ。枠を選んでからアイテムをタップしても移せます。1〜9 またはホイールで手に持ち、右クリックか「使う」で使用。収納箱や炉の側面にブロックを置くときは C を押しながら右クリック。</p>
+        <p class="note"><b>インベントリ</b>　E でかばんを開き、アイテムを下のホットバーへドラッグ。枠を選んでからアイテムをタップしても移せます。キーボード上段の 1〜9、0、-、^ またはホイールで手に持ち、右クリックか「使う」で使用。&#92;（¥）または ⇄ でA・Bの12枠を切り替えます。技と武器は表示中の枠で組み合わせます。収納箱や炉の側面にブロックを置くときは C を押しながら右クリック。</p>
         <p class="note"><b>素材の効果</b>　Y または工作の「弓矢」「銃・砲」から、矢・銃弾・砲弾を絞り込めます。花粉は受粉、螺鈿は水やり、月砂は成長促進、絹糸は収穫に。蛍光粉は照明、藍晶石は探鉱、昆布は魚群回復、蜘蛛糸は落ちた矢の回収に使えます。</p>
         <p class="note"><b>弓・銃・砲の耐久</b>　T または「道具」で各6種の間隔と耐久を比較できます。発射1回で耐久が1減ります。E → 修理で全回復。砲は設置したままでも修理でき、回収や移動でも耐久を引き継ぎます。</p>
         <p class="note"><b>虫取りと釣り</b>　「ドパ最大で試す」の初回はかばんに虫取り網、釣り竿、石斧、石のつるはし、石のシャベル、石の鍬が入っています。T または「道具」で釣り竿・漁網・虫取り網を選び、6素材の性能を比較できます。釣り竿は水面に投げ、浮きが沈んだらもう一度使って引きます。漁網は近くの水面へ、虫取り網は虫を狙って使います。成功すると耐久が1減り、E → 修理で直せます。捕獲や観察は大陸地図の野外手帳に記録します。</p>
@@ -323,7 +323,7 @@
       </div>
     </div>
     <footer id="editFoot" hidden><small>変更はその場で反映されます</small><button id="finishEdit" class="primary">ゲームに戻る</button></footer>
-    <footer id="packFoot"><div id="packBelt" class="slots" aria-label="ホットバー"></div><button class="primary" id="done">戻る</button></footer>
+    <footer id="packFoot"><div id="packBelt" class="slots" aria-label="ホットバー"></div><button id="packSwitch" class="beltSwitch" type="button" aria-label="スロット切替"><kbd>&#92;</kbd><b>A</b><span aria-hidden="true">⇄</span></button><button class="primary" id="done">戻る</button></footer>
   </section>
 </div>
 <section id="buildStudio" hidden aria-label="建築">

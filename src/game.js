@@ -250,6 +250,15 @@ function flight(){
   sfx('fly');updateHud();
   if(player.fly)toast(touch?'上昇・下降で高さを変えられます':'Space で上昇　C で下降');
 }
+function switchBelt(){
+  if(mode!=='playing'&&mode!=='pack')return;
+  cancelCharge();cancelWork();clearBite();action=null;bobber=null;drag=null;dragStack=null;
+  flipBelt();sfx('tap');
+  if(mode==='pack')refreshPack();
+  else updateHud();
+  if(!storeGame())toast('保存できませんでした');
+}
+$('beltSwitch').onclick=$('packSwitch').onclick=switchBelt;
 function selectSlot(i){
   if(chosen!==slotIndex(i)){cancelCharge();cancelWork();action=null;clearBite();bobber=null;}
   chosen=slotIndex(i);sfx('tap');
@@ -316,10 +325,14 @@ window.addEventListener('keydown',e=>{
     if(mode==='playing') showPage('pack');else back();
     return;
   }
-  if((mode==='playing'||mode==='pack')&&/^Digit[1-9]$/.test(k)){
-    const i=Number(k[5])-1;
-    if(mode==='pack'&&bindHovered(i))return;
-    selectSlot(i);return;
+  if((mode==='playing'||mode==='pack')&&!e.isComposing){
+    const i=beltKey(e);
+    if(i!==-1){
+      e.preventDefault();
+      if(i==='switch')return switchBelt();
+      if(mode==='pack'&&bindHovered(i))return;
+      selectSlot(i);return;
+    }
   }
   if(mode!=='playing')return;
   if(k==='KeyH')return openShip();

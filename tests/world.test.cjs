@@ -4456,13 +4456,13 @@ testGame('Inventory: migrate eight slots, swap and stow bindings, number nine pe
   data.belt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,nature.net,ROD];
   data.chosen=7;data.inventory[nature.net]=1;data.inventory[ROD]=1;
   localStorage.setItem(worldKey(),JSON.stringify(data));restoreGame();
-  assert(loaded);assert.equal(belt.length,9);assert.equal(belt[8],AIR);
+  assert(loaded);assert.equal(belt.length,12);assert.deepEqual(belt.slice(8),[AIR,AIR,AIR,AIR]);
   assert.equal(chosen,7);assert.equal(heldTool(),ROD);
-  assert.equal(slotIndex(9),0);assert.equal(slotIndex(-1),8);
+  assert.equal(slotIndex(12),0);assert.equal(slotIndex(-1),11);
   const before=inventory.slice();
   assert(bindSlot(ROD,1));assert.equal(belt[7],WOOD);assert.equal(belt[1],ROD);
   assert(swapSlots(8,1));assert.equal(belt[1],AIR);chosen=8;
-  assert(!bindSlot(NET,0));assert(!bindSlot(nature.net,-1));assert(!bindSlot(ROD,9));
+  assert(!bindSlot(NET,0));assert(!bindSlot(nature.net,-1));assert(!bindSlot(ROD,12));
   assert(!inBackpack(ROD));assert(bindSlot(AIR,6));assert(inBackpack(nature.net));
   assert.equal(belt.filter(i=>i===ROD).length,1);
   assert(storeGame());restoreGame();assert.equal(chosen,8);assert.equal(heldTool(),ROD);
@@ -6942,7 +6942,7 @@ testGame('Links: priority and personal selection differ for every arrangement of
   let layouts=0;
   const check=i=>{
     if(i<items.length){
-      for(let j=0;j<9;j++)if(!belt[j]){belt[j]=items[i];check(i+1);belt[j]=AIR;}
+      for(let j=0;j<belt.length;j++)if(!belt[j]){belt[j]=items[i];check(i+1);belt[j]=AIR;}
       return;
     }
     layouts++;
@@ -6959,7 +6959,7 @@ testGame('Links: priority and personal selection differ for every arrangement of
       }
     }
   };
-  belt.fill(AIR);check(0);assert.equal(layouts,3024);
+  belt.fill(AIR);check(0);assert.equal(layouts,11880);
   console.log('Staff and spell layouts',layouts,'selections',layouts*4);
 });
 
@@ -7081,4 +7081,57 @@ testGame('Links: two sword presets and a direct skill have distinct sources, wit
   tickCounters(9);const direct=useSlotSkill();assert(direct.ok);assert.equal(direct.source.id,a);assert.equal(direct.skill.id,-102);
   assert.equal(toolLife(a),la-1);assert.equal(toolLife(b),lb-1);
   chosen=0;tickCounters(1);assert.equal(useSlotSkill().skill.id,-101);
+});
+
+testGame('Hotbar: top row physical keys, character fallback and Japanese change key',()=>{
+  const codes=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal'];
+  assert.equal(slotKeys,'1234567890-^');assert.equal(slotKeys.length,belt.length);
+  codes.forEach((code,i)=>{
+    assert.equal(beltKey({code}),i);
+    assert.equal(beltKey({key:slotKeys[i]}),i);
+  });
+  for(const code of ['IntlYen','Backslash','IntlRo'])assert.equal(beltKey({code}),'switch');
+  for(const key of ['\\','¥','￥'])assert.equal(beltKey({code:'Unidentified',key}),'switch');
+  assert.equal(beltKey({code:'Numpad0',key:'0'}),-1);assert.equal(beltKey({code:'KeyT'}),-1);
+  assert.equal(beltKey({code:'Digit6',key:'^'}),5);
+});
+
+testGame('Hotbar: legacy nine-slot pages migrate for both modes and a damaged spare leaves the world intact',()=>{
+  assert(storeGame());const old=JSON.parse(localStorage.getItem(worldKey()));
+  old.belt=[GRASS,WOOD,BRICK,TILE,WHITE,PANE,AIR,AIR,ROD];old.chosen=8;
+  old.inventory[ROD]=1;old.inventory[WOOD]=57;delete old.spareBelt;delete old.beltPage;
+  old.alternateBelt={belt:[LIGHT,AIR,AIR,AIR,AIR,AIR,AIR,AIR,-107],chosen:8};
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  assert(loaded);assert.equal(beltName(),'A');assert.equal(heldTool(),ROD);assert.equal(chosen,8);
+  assert.deepEqual(belt.slice(9),[AIR,AIR,AIR]);assert.equal(inventory[WOOD],57);
+  flipBelt();assert(!belt.some(Boolean));assert.equal(chosen,0);setGameMode(true);
+  assert.equal(beltName(),'A');assert.equal(belt[8],-107);assert.equal(chosen,8);
+  flipBelt();assert(!belt.some(Boolean));assert(bindSlot(-105,11));chosen=11;assert(storeGame());
+  restoreGame();assert.equal(beltName(),'B');assert.equal(chosen,11);assert.equal(belt[11],-105);
+  flipBelt();assert.equal(belt[8],-107);setGameMode(false);assert.equal(beltName(),'B');
+  flipBelt();assert.equal(heldTool(),ROD);assert.equal(chosen,8);
+  old.spareBelt={belt:[null],chosen:77};old.beltPage=1;
+  localStorage.setItem(worldKey(),JSON.stringify(old));restoreGame();
+  assert(loaded);assert.equal(heldTool(),ROD);assert.equal(inventory[WOOD],57);assert.equal(beltName(),'A');
+  flipBelt();assert(!belt.some(Boolean));assert.equal(chosen,0);
+});
+
+testGame('Hotbar: page-specific loadouts and selections share stock, skill timers and durability',()=>{
+  const a=age.woodSword,b=age.ironSword;
+  inventory[a]=inventory[b]=1;learnedSkills.add(-101);learnedSkills.add(-102);
+  const before=inventory.slice();
+  assert(bindSlot(a,9));assert(bindSlot(b,10));assert(bindSlot(-101,11));chosen=11;
+  assert.equal(linkedAction().source.id,a);flipBelt();assert.equal(beltName(),'B');
+  assert(bindSlot(-101,11));chosen=11;assert(!linkedAction().source);
+  assert(bindSlot(b,9));assert(bindSlot(a,10));assert(bindSlot(-102,8));chosen=9;
+  assert.equal(linkedAction().skill.id,-101);assert.equal(linkedAction().source.id,b);
+  assert.deepEqual(inventory,before);assert(storeGame());restoreGame();
+  assert.equal(beltName(),'B');assert.equal(chosen,9);assert.equal(linkedAction().source.id,b);
+  Object.assign(player,{x:64.5,y:45,z:88.5,yaw:0,pitch:-.55});
+  const life=toolLife(b);assert(useSlotSkill().ok);flipBelt();
+  assert.equal(beltName(),'A');assert.equal(chosen,11);assert.equal(toolLife(b),life-1);
+  assert.equal(linkedAction().source.id,a);assert(!useSlotSkill().ok);
+  assert(wearStock(a,toolLife(a)));assert.equal(belt[9],AIR);assert.equal(linkedAction().source.id,b);
+  flipBelt();assert.equal(belt[10],AIR);assert.equal(chosen,9);assert.equal(belt[8],-102);
+  assert.equal(inventory[a],0);assert.equal(inventory[b],1);
 });
