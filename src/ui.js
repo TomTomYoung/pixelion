@@ -161,7 +161,10 @@ function actionName(id,hit){
     if([6,24,26].includes(d.slot))return '文明開発';
     if(d.slot===21)return '給水';
     if(d.slot===29)return '産地案内';
-    if(d.slot===30)return '移動';
+    if(d.slot===30){
+      const target=relayTarget(d);
+      return target<0?'移動条件を確認':realmHere().schools[target].zone+'へ';
+    }
     if(d.slot===35)return d.school===16?'星間移動':'起動';
   }
   if(hobbyStations.includes(id))return hobbyLabels[id];
@@ -205,7 +208,8 @@ function activateTarget(){
     if([6,24,26].includes(d.slot))return openCivil(hit.id);
     const error=activateCivil(hit);
     if(error)return toast(error);
-    updateHud();toast(storeGame()?d.name+'を使用しました':'保存できませんでした');return;
+    const note=d.slot===30?realmHere().schools[localSchool()].zone+'に到着しました':d.name+'を使用しました';
+    updateHud();toast(storeGame()?note:'保存できませんでした');return;
   }
   const bedCatch=bottomCatch();
   if(bedCatch||fishWorks(hit?.id)){

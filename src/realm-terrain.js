@@ -115,6 +115,8 @@ function planCivilizations({bodies,sites,satellite,rand,noise,ids,stride,options
       }
       for(let i of [-11,11]){
         box(i-1,1,10,3,2,3,stone);box(i,3,10,1,3,1,glow);
+        // A second face of the seam is exposed in front of the cooling fins.
+        if(!w.magic)box(i,3,12,1,3,1,glow);
         box(i-1,1,-12,3,3,2,glow);
       }
     }

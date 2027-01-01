@@ -66,6 +66,31 @@ function orderProblem(id){
   if(realmProgress.power[d.body]+1e-8<d.power)return w.energy+'が不足';
   return '';
 }
+// Reserve shared intermediates once, then round up to whole production
+// batches. Discovery is mandatory even when a traded item is already owned.
+function civilForecast(s){
+  const need=new Map(),runs=new Map(),prior=new Set();
+  const w=civilizations.worlds[civilItem(s.made[0]).body];
+  let energy=0,station=false,next;
+  for(let i=s.made.length-1;i>=0;i--){
+    const id=s.made[i],d=civilItem(id);
+    const missing=(need.get(id)||0)-inventory[id];
+    const n=Math.max(realmProgress.learned.has(id)?0:1,Math.ceil(missing/d.output));
+    if(!n)continue;
+    runs.set(id,n);energy+=n*d.power;next=id;
+    for(const [k,q] of d.cost)need.set(k,(need.get(k)||0)+q*n);
+    for(const k of d.requires)if(!realmProgress.learned.has(k))prior.add(k);
+    if(d.station&&!station){
+      station=true;
+      if(!nearFixture(t=>t.id===d.station))need.set(d.station,1);
+    }
+  }
+  const materialsNeeded=s.raw.concat(w.common).map(id=>[id,(need.get(id)||0)-inventory[id]]).filter(([,q])=>q>0);
+  const external=[...prior].filter(id=>civilItem(id).school!==s.index);
+  const reserve=w.schools.reduce((n,t)=>n+inventory[t.made[18]],runs.get(s.made[18])||0);
+  const extra=Math.max(0,Math.ceil((energy-realmProgress.power[w.body])/40)-reserve);
+  return {next,energy,extra,external,materialsNeeded};
+}
 function realmCraft(id){
   const reason=orderProblem(id);
   if(reason)return reason;
@@ -147,7 +172,6 @@ const civilRoles={
   26:'この分野の設計データを実行するための端末。',
   28:'設置すると6マス以内で動力を回復する。',
   29:'設置後 R でこの分野の素材を案内する。',
-  30:'設置後 R でこの分野の資源地に移動する。',
   34:'最終設備の部材。開発履歴を別分野の研究にも使う。'
 };
 const civilEffects=[
@@ -174,8 +198,13 @@ function realmEffect(d){
   if(d.raw)return d.school<0?'各地の地下に分布。拠点の脇にも露出している。':w.schools[d.school].zone+'で採取できる。'+
     (d.slot===0?'石のつるはし・石斧の修理に使える。':d.slot===1?'壊れた石のつるはし・石斧の柄に使える。':'');
   const effect=civilEffects[d.school][+!d.magic];
+  if(d.slot===30){
+    const next=w.schools[(d.school+1)%w.schools.length],s=w.schools[d.school];
+    return '他地域からは'+s.zone+'に戻る。'+materials[s.made[35]][0]+'を開発後、'+s.zone+'で設置して R で'+next.zone+'へ。'+w.energy+'を10使う。';
+  }
   if(d.slot===35)return d.school===16?'設置後 R で相手の星へ渡航。文明画面から元の星へ帰還できる。':'設置後 R で'+effect;
   if(d.slot===31)return (d.magic?'詠唱して':'同分野の端末筐体の近くで実行し、')+effect;
+  if(d.slot===28)return civilRoles[28]+'2台のうち1台は最終設備の材料。';
   if(d.slot===6)return civilRoles[6]+(d.magic?' 天然素材を選んで「結晶を育てる」で、祭壇の周囲に鉱脈を作る。':' 開発済みの基礎素材や制御部品を選ぶと、自動加工を予約できる。');
   if(d.magic&&d.slot===26)return '祭壇を囲む装飾用の彫像。';
   return civilRoles[d.slot]||(d.block?'建築・装飾に使える。':'上位の開発に使う中間素材。');
@@ -242,6 +271,17 @@ function consumeCivil(id){
   if(!free)inventory[id]--;
   return '';
 }
+function localSchool(){
+  return realmHere()?planet.profile(Math.floor(player.x),Math.floor(player.z)).hub.school:-1;
+}
+// A remote gate retains its old return trip. At home, finishing this branch
+// unlocks a route onward. Simply placing a found gate does not unlock it.
+function relayTarget(d){
+  const w=civilizations.worlds[d.body];
+  if(localSchool()!==d.school)return d.school;
+  if(!free&&!realmProgress.learned.has(w.schools[d.school].made[35]))return -1;
+  return (d.school+1)%w.schools.length;
+}
 function activateCivil(hit){
   const d=civilItem(hit?.id),w=realmHere();
   if(!d||!w||w.body!==d.body||d.raw||get(hit.x,hit.y,hit.z)!==d.id||!toolReach([hit.x,hit.y,hit.z]))return '設備の近くで操作してください';
@@ -249,12 +289,27 @@ function activateCivil(hit){
   if(d.slot===21){replenish({water:40,food:0});return '';}
   if(d.slot===29){p.focus=w.schools[d.school].raw[0];return '';}
   if(d.slot!==30&&d.slot!==35)return 'この設備は自動で動作します';
+  const target=d.slot===30?relayTarget(d):0;
+  if(target<0)return materials[w.schools[d.school].made[35]][0]+'を開発すると次の産地に移動できます';
   const power=d.slot===30?10:15;
   if(!free&&p.power[d.body]<power)return w.energy+'が'+power+'必要です';
   if(d.slot===35&&d.school!==16){
     const error=performCivilEffect(d.school,w);if(error)return error;
-  }else if(!realmLanding(d.slot===30?d.body:13-d.body,d.slot===30?d.school:0))return '移動先が塞がっています';
+  }else if(!realmLanding(d.slot===30?d.body:13-d.body,target))return '移動先が塞がっています';
   if(d.slot===35&&d.school===16)p.returnGate=index(hit.x,hit.y,hit.z);
   if(!free&&(d.slot===30||d.school!==8))p.power[d.body]-=power;
   return '';
+}
+
+// Used only by the two new-world shortcuts, after restoring an unsaved seed.
+function startCivilization(body){
+  if(loaded||!planet?.realms||!civilizations.worlds[body]||!realmLanding(body))return false;
+  for(const id of [STONE_AXE,STONE_PICK,COMPASS])inventory[id]=1;
+  equip(STONE_PICK);realmProgress.origin=body;
+  return true;
+}
+function civilReturn(){
+  const key=realmProgress.returnGate,d=civilItem(blockAt(key));
+  if(!d||d.slot!==35||d.school!==16||!realmLanding(d.body))return false;
+  realmProgress.returnGate=null;return true;
 }

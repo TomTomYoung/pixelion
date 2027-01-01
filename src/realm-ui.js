@@ -11,8 +11,9 @@ $('techStart').onclick=()=>startNewRealm(7);
 $('civilHud').onclick=$('civilPause').onclick=()=>openCivil();
 const realmSelection={body:0,school:0,id:null,history:[],world:''};
 function civilTarget(d){
-  const b=planet.bodies[d.body],hub=b.hubs[Math.max(0,d.school)];
-  const [a,c]=d.school<0?[11,d.slot===0?11:10]:planet.realms.offsetFor(d.slot);
+  const b=planet.bodies[d.body];
+  const hub=b.hubs[d.school>=0?d.school:realmHere()?.body===d.body?localSchool():0];
+  const [a,c]=d.school<0?[11,d.slot===0?11:d.magic?10:12]:planet.realms.offsetFor(d.slot);
   const x=hub.x+a,z=hub.z+c;
   const dx=x-Math.floor(player.x),dz=z-Math.floor(player.z);
   const dir=(dx?(dx>0?'東':'西')+Math.abs(dx):'')+(dz?' '+(dz>0?'南':'北')+Math.abs(dz):'');
@@ -38,9 +39,10 @@ function openCivil(id){
   if(!planet?.realms||vessel?.flying||sailing)return;
   const here=realmHere(),chosen=civilItem(id),a=realmSelection;
   const w=civilizations.worlds[chosen?.body]||here||civilizations.worlds[6];
-  if(chosen||w.body!==a.body||a.world!==worldKey()){
-    a.world=worldKey();a.body=w.body;
-    a.school=Math.max(0,chosen?.school??(w===here?planet.profile(Math.floor(player.x),Math.floor(player.z)).hub.school:0));
+  const region=localSchool();
+  if(chosen||w.body!==a.body||a.world!==worldKey()||a.region!==region){
+    a.world=worldKey();a.body=w.body;a.region=region;
+    a.school=chosen?.school>=0?chosen.school:w===here?region:0;
     a.id=chosen?.id||w.schools[a.school].made[6];
   }
   a.history.length=0;
@@ -51,11 +53,6 @@ function civilSelect(id,remember=true){
   if(remember&&id!==a.id)a.history.push(a.id);
   if(d.school>=0)a.school=d.school;
   a.id=id;a.body=d.body;renderCivil();
-}
-function civilReturn(){
-  const key=realmProgress.returnGate,d=civilItem(blockAt(key));
-  if(!d||d.slot!==35||d.school!==16||!realmLanding(d.body))return false;
-  realmProgress.returnGate=null;return true;
 }
 function renderCivil(message=''){
   const a=realmSelection,w=civilizations.worlds[a.body],s=w.schools[a.school],root=$('civil');
@@ -80,6 +77,7 @@ function renderCivil(message=''){
     '<div class="civilPick"><select id="civilSchool" aria-label="分野と産地">'+w.schools.map(t=>
       '<option value="'+t.index+'"'+(s===t?' selected':'')+'>'+t.name+' ・ '+t.zone+'　'+t.made.filter(k=>p.learned.has(k)).length+'/36</option>').join('')+'</select>'+
     '<button id="civilBack" '+(a.history.length?'':'disabled')+'>前の品</button></div>'+
+    '<div id="civilPlan" hidden></div>'+
     '<div class="civilLayout"><div class="civilShelf"><div class="civilGroups">'+groups.map((t,i)=>'<button data-cat="'+i+'" aria-pressed="'+(page===i)+'">'+t+'</button>').join('')+'</div>'+
     '<div class="civilTiles'+(page===6?' smallTiles':'')+'">'+(page===6?s.raw.concat(w.common):s.made.slice(page*6,page*6+6)).map(id=>
       '<button data-pick="'+id+'" aria-pressed="'+(id===a.id)+'">'+icon(id)+'<span>'+tag(id)+'</span><small>'+(p.learned.has(id)?'習得済':'所持 '+onHand(id))+'</small></button>').join('')+'</div></div>'+
@@ -91,6 +89,26 @@ function renderCivil(message=''){
     '<div class="civilGuide"><span>'+s.zone+'　X '+home.x+'　Z '+home.z+'</span><span>'+(w.magic?'魔力は自然回復。夜間は回復が速まります。':'電池を使うか、充電器の近くで電力を回復します。')+'</span></div>'+
     '<div id="civilFoot"><button id="civilClose">ゲームに戻る</button></div>';
   function navigate(id){civilSelect(id);document.querySelector('.scroll').scrollTop=0;}
+  if(!free){
+    const plan=civilForecast(s),panel=$('civilPlan');
+    panel.hidden=false;
+    const more=plan.materialsNeeded.length;
+    panel.innerHTML='<details><summary>'+s.name+'の開発計画　'+(plan.next?'不足素材 '+more+'種 ・ '+w.energy+' '+plan.energy:'全36件開発済み')+'</summary>'+
+      '<p>残りの開発に必要な分を手持ちから差し引いて表示。設備の設置、修理、移動や再使用の費用は含みません。</p>'+
+      '<div class="planItems"></div><p class="planPower"></p></details>';
+    for(const [id,q] of plan.materialsNeeded.concat(plan.external.map(id=>[id,0]))){
+      const btn=document.createElement('button');
+      btn.textContent=tag(id)+(q?' × '+q:' を先に開発');
+      btn.onclick=()=>navigate(id);panel.querySelector('.planItems').append(btn);
+    }
+    panel.querySelector('.planPower').textContent=plan.next?
+      (plan.extra?'回復を待たずに進める場合は追加で'+tag(s.made[18])+'を'+plan.extra+'個用意。':'今の動力と手持ち・開発予定の補給品で足ります。'):'';
+    if(plan.next&&plan.next!==d.id){
+      const btn=document.createElement('button');
+      btn.id='civilNext';btn.textContent='次の工程';btn.title=tag(plan.next);
+      btn.onclick=()=>navigate(plan.next);panel.append(btn);
+    }
+  }
   const needs=$('civilNeeds');
   function line(label,list){
     if(!list.length)return;
@@ -137,6 +155,20 @@ function renderCivil(message=''){
   }
   function note(text){
     const el=document.createElement('small');el.textContent=text;$('civilNotice').append(el);
+  }
+  if(here&&!free&&!d.raw&&d.power>p.power[w.body]){
+    const supply=w.schools.find(t=>inventory[t.made[18]])||s;
+    const fuel=supply.made[18];
+    if(inventory[fuel])button('civilSupply',tag(fuel)+'を使う',()=>{
+      const error=consumeCivil(fuel);
+      if(error)return renderCivil(error);
+      done(w.energy+'を40回復しました');
+    });
+    else button('civilSupply',tag(fuel)+'を作るには',()=>navigate(fuel));
+  }
+  if(here&&!free&&!d.raw&&d.slot===35&&unlocked&&s.index<16){
+    note(tag(s.made[30])+'を'+s.zone+'に設置して R で'+w.schools[s.index+1].zone+'へ。');
+    button('civilRoute',tag(s.made[30])+'を見る',()=>navigate(s.made[30]));
   }
   if(here&&!free&&d.raw&&d.magic&&d.school>=0){
     note(tag(s.made[6])+'の隣に同じ素材を昼2個、夜は最大3個生成。素材1個と魔力12を消費。');

@@ -5,14 +5,14 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const code=['nature-catalog','biomes','locations','civilizations','realm-terrain','geology','world','boundaries','climate','play','warehouse','equipment','tools','work','survival','realm-play','parts','camera','food','artillery','shots','field-ammo','frontier','husbandry','haul','metallurgy','machines','screws','mechanisms','signals','assembler','gather','freight','drive','assembly','cabin','pilot','waters','ecology','interior','leisure','painting','hydrology','hinges','construction','marine','encounters','fieldlife','sound','nature-audio','ambience','creature-voices','creature-audio','workshop-voices','workshop-audio','vehicle-voices','cabin-voices','cabin-audio','flight-audio','vehicle-audio'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n');
-const testGame=(name,body)=>test(name,()=>{
+const testGame=(name,body,options)=>test(name,()=>{
   const store=new Map();
   const localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
   // Isolate each world in a fresh function scope. Keep globals local, including
   // the CommonJS guard, so terrain generation can use native Math operations.
   const run=vm.compileFunction(code+'\nrestoreGame();\n('+body.toString()+')()',
-    ['assert','localStorage','production','module'],{filename:name});
-  run(assert,localStorage,require('../production.cjs'),undefined);
+    ['assert','localStorage','production','module','scenario'],{filename:name});
+  for(const config of Array.isArray(options)?options:[options])run(assert,localStorage,require('../production.cjs'),undefined,config);
 });
 testGame('Spawn, boundaries, terrain, accessible windmill and starter resources',()=>{
   assert(!collides(player.x,player.y,player.z));
@@ -6506,3 +6506,39 @@ testGame('Civilizations: altar growth prefers night, assembly batches pause on m
   assert(wearStock(STONE_PICK,1000));assert(repairTool(STONE_PICK,true));
   assert.equal(inventory[STONE_PICK],1);assert.equal(inventory[r],0);assert.equal(inventory[t.raw[1]],0);
 });
+
+testGame('Civilizations: relay unlock, return route, power checks and local production forecast',()=>{
+  restoreGame({version:15,seed:19,span:64,density:75});
+  assert(startCivilization(7));
+  const w=realmHere(),s=w.schools[0],p=realmProgress,m=s.made;
+  assert.equal(civilForecast(s).next,m[0]);
+  assert.equal(civilForecast(s).materialsNeeded.length,14);
+  assert(civilForecast(w.schools.at(-1)).external.length>=16);
+  const handle=()=>{
+    const b=planet.bodies[7].hubs[localSchool()],h={x:b.x,y:b.h+1,z:b.z+11,id:m[30]};
+    setBlock(h.x,h.y,h.z,h.id);
+    return h;
+  };
+  const hit=handle();assert.match(activateCivil(hit),/開発/);
+  assert.equal(p.power[7],40);assert.equal(localSchool(),0);
+  p.learned.add(m[35]);p.power[7]=9;
+  assert.match(activateCivil(hit),/電力/);assert.equal(p.power[7],9);
+  p.power[7]=20;
+  assert.equal(activateCivil(hit),'');assert.equal(localSchool(),1);
+  assert.equal(activateCivil(handle()),'');assert.equal(localSchool(),0);
+  assert.equal(p.power[7],0);assert.equal(inventory[STONE_PICK],1);
+  assert(storeGame());assert(!startCivilization(6));assert.equal(localSchool(),0);
+});
+
+const playCivilization=require('./civilization-run.cjs');
+for(const body of [6,7]){
+  const seed=Number(process.env.PIXELION_SEED??173);
+  const travel=process.env.PIXELION_WALK==='1'?'foot':'relay';
+  testGame('Civilizations: full survival campaign '+body+' / '+seed+' / '+travel,
+    playCivilization,{seed,travel,body,report:true});
+}
+testGame('Civilizations: finish both trees in one save across an interstellar transfer and restart',
+  playCivilization,[
+    {body:6,seed:42,travel:'relay',stay:true},
+    {body:7,seed:42,travel:'relay',resume:true}
+  ]);

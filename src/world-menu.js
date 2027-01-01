@@ -29,9 +29,7 @@ function chooseWorld(w,quick=false,body=0){
     if(!loaded)setGameMode(creative);
     if(!loaded)player.pitch=-.5;
     if(body&&!loaded){
-      for(const id of [STONE_AXE,STONE_PICK,COMPASS])inventory[id]=1;
-      equip(STONE_PICK);realmProgress.origin=body;
-      if(!realmLanding(body))throw Error('着陸地点がありません');
+      if(!startCivilization(body))throw Error('着陸地点がありません');
     }else if(quick&&!loaded){
       // A first survey can begin without returning to the island workbench.
       for(const id of [nature.net,ROD,STONE_AXE,STONE_PICK,SPADE,HOE])inventory[id]=1;

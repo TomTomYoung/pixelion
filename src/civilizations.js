@@ -92,9 +92,14 @@ function civilizationCatalog(materials,forms,help){
       ];
       m.forEach((id,n)=>{
         const d=byId[id];
-        d.cost=cost[n].map(t=>[t,1]);d.output=n<6?3:n>=7&&n<=13?4:n>=21&&n<=27?2:1;
+        d.cost=cost[n].map(t=>[t,1]);
+        // Split shared intermediates across branches, and keep one generator
+        // for the work site when the other is spent on the final build.
+        const paired=(n>=14&&n<=16)||n===19||(n>=21&&n<=28)||n===30;
+        d.output=n<6?3:n>=7&&n<=13?4:paired?2:1;
         d.station=(n>=14&&n<=17||n>=24)?m[6]:null;
-        d.power=n===35?20:n>=28?6:d.station?2:0;
+        const tier=Math.floor(i/4);
+        d.power=n===35?12+2*tier:n>=28?4+tier:d.station?2:0;
         d.requires=[];
         if(i&&n===31)d.requires.push((magic?prev:pair).made[17]);
         if(n===35&&i>=4)d.requires.push(w.schools[i-(magic?4:3)].made[34]);
