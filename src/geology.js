@@ -4,7 +4,7 @@
 function makeGeology(seed,version,ids,options,build,woods){
   const layers=version>=13?options:null;
   const {ROCK,WATER,AIR,SAND,SOIL,GRASS,BOTTOM,H,age}=ids;
-  const size=1024,stride=1280,span=version>=11?stride*5+size:size,chunk=16,height=H-BOTTOM;
+  const size=1024,stride=1280,span=version>=15?stride*7+size:version>=11?stride*5+size:size,chunk=16,height=H-BOTTOM;
   const cache=new Map(),edits=new Map(),limit=160;
   let recent=-1,data;
   function rand(x,z,s=0){
@@ -226,6 +226,9 @@ function makeGeology(seed,version,ids,options,build,woods){
     satellite('硫黄星',[.98,.73,.32],8,'火口の形成','玄武岩の山に噴気地帯ができ、硫黄が沈着した。');
     satellite('塩原星',[.91,.72,.85],355,'内海の蒸発','砂丘の間に白い塩原が広がり、岩塩の層が露出した。');
   }
+  const realms=version>=15?(typeof planCivilizations==='function'?planCivilizations:require('./realm-terrain.js'))({
+    bodies,sites,satellite,rand,noise,ids,stride,options
+  }):null;
   // Keep relief independent of the ground cover and of the frequency of finds.
   const covers=[
       [['岩石荒野',age.granite],['草原',GRASS],['赤砂原',age.redSand]],
@@ -371,6 +374,7 @@ function makeGeology(seed,version,ids,options,build,woods){
   }
   function profile(x,z){
     const body=zone(x),u=x-body*stride;
+    if(body>=6&&realms)return realms.profile(x,z,body);
     if(body)return alien(x,z,body);
     const coast=smooth(bound((Math.max(x,z)-144)/42));
     const upland=10+(noise(x,z,130,1)-.5)*40+(noise(x,z,39,2)-.5)*15+(noise(x,z,10,3)-.5)*5;
@@ -396,9 +400,10 @@ function makeGeology(seed,version,ids,options,build,woods){
     return p;
   }
   const offset=(x,y,z)=>((z&15)*16+(x&15))*height+y-BOTTOM;
-  const keyOf=(x,z)=>(z>>4)*512+(x>>4);
+  const keyOf=(x,z)=>(z>>4)*1024+(x>>4);
   function column(a,x,z){
     const p=profile(x,z),i=offset(x,0,z),h=p.h;
+    if(p.body>=6)return realms.column(a,i,p);
     if(p.body)return alienColumn(a,i,p);
     a.fill(ROCK,i+BOTTOM,i+h+1);
     a.fill(h<=1?SAND:SOIL,i+h-2,i+h+1);
@@ -468,7 +473,8 @@ function makeGeology(seed,version,ids,options,build,woods){
       a=new Uint16Array(chunk*chunk*height);
       const x0=x&~15,z0=z&~15;
       for(let u=x0;u<x0+chunk;u++)for(let v=z0;v<z0+chunk;v++)column(a,u,v);
-      if(wild&&options.density)wild.paint(x0,z0,(u,y,v)=>a[offset(u,y,v)],(u,y,v,id)=>{a[offset(u,y,v)]=id;});
+      if(zone(x0)>=6)realms.paint(x0,z0,(u,y,v,id)=>{a[offset(u,y,v)]=id;});
+      else if(wild&&options.density)wild.paint(x0,z0,(u,y,v)=>a[offset(u,y,v)],(u,y,v,id)=>{a[offset(u,y,v)]=id;});
       else woodland(a,x0,z0);
       if(exploration)exploration.paint(x0,z0,(u,y,v,id)=>{a[offset(u,y,v)]=id;});
       for(const [i,id] of edits.get(k)||[])a[i]=id;
@@ -499,6 +505,6 @@ function makeGeology(seed,version,ids,options,build,woods){
   const exploration=layers?build({options,profile,zone,bodies,wells,sites,rand,size,stride,ids}):null;
   const wild=woods?woods({profile,rand,noise,options,size,stride,exploration,ids,course,kx,riverZ,bodies,wells}):null;
   history.sort((a,b)=>b.time-a.time);
-  return {wild,exploration,bodies,wells,samples:new Map(),columnView,read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
+  return {realms,wild,exploration,bodies,wells,samples:new Map(),columnView,read,write,contains,zone,size,stride,span,profile,history,sites,limit,get resident(){return cache.size;}};
 }
 if(typeof module!=='undefined')module.exports=makeGeology;

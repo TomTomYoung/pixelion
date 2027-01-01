@@ -62,6 +62,7 @@ function advanceSurvival(dt){
   if(free||!Number.isFinite(dt)||dt<0)return false;
   // Integrate only the part of the frame spent empty or well-fed.
   const percent=maxHP()/100;
+  if(planet?.realms)dt=Math.max(0,dt-realmProgress.freeze);
   const healthy=Math.min(dt,Math.max(0,Math.min((player.water-70)*needs.water,(player.food-70)*needs.food)));
   if(player.hp>0)player.hp=Math.min(maxHP(),player.hp+healthy*percent/4);
   for(const key of ['water','food']){
@@ -71,7 +72,8 @@ function advanceSurvival(dt){
   }
   if(player.hp>1e-8)return false;
   if(vessel?.flying)endPilot(!!planet?.zone(player.x));
-  goHome();clearBite();bobber=null;mealTime=0;
+  if(!realmHere()||!realmLanding(planet.zone(player.x)))goHome();
+  clearBite();bobber=null;mealTime=0;
   Object.assign(player,{hp:maxHP(),food:50,water:50});
   return true;
 }

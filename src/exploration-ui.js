@@ -14,7 +14,7 @@ function contactVisitor(a){
     toast(repelBeast(a,1),1200);swingTime=elapsed;sfx('tap');
     updateHud();storeGame();return;
   }
-  const root=$('visitor'),job=villagers[a.role];
+  const root=$('visitor'),job=visitorJob(a);
   showPage('visitor');root.replaceChildren();
   function add(tag,text){
     const child=document.createElement(tag);child.textContent=text;root.append(child);return child;
@@ -27,7 +27,11 @@ function contactVisitor(a){
     '大きな巣では、白紡ぎや洞糸蜘蛛を見かけるよ。絹糸にも困らないね。',
     '炭鉱の階段を下りたら、横道に入ってみな。黒い層から石炭を掘れるよ。',
     'ここの蜂蜜は焼き菓子にも使えるの。つぎの旅のお供にどう？'];
-  add('p','「'+talks[a.role]+'」');
+  const w=civilizations.worlds[a.site.body];
+  const hints=w&&(w.magic?
+    ['各地の光の環を目印に。祭壇は建ててから、そばで使うんだ。','夜の霊脈は昼より速く魔力を戻してくれるよ。','詠唱譜を作って、文明画面で詠唱してごらん。','果実酒なら、食料と水分を一度に補えるよ。']:
+    ['組立台を置けば、近くで回路を組める。','電力が尽きたら蓄電結晶から電池を作ろう。','設計データの実行には、同じ分野の端末筐体が要る。','栄養パックは食料と水分を一度に補えるよ。']);
+  add('p','「'+(hints||talks)[a.role]+'」');
   if(dest){
     add('p','道しるべ　'+dest.name+'まで約'+Math.round(to(dest))+'マス　X '+dest.x+'　Z '+dest.z);
     const btn=add('button','コンパスに登録');
@@ -146,7 +150,7 @@ function attachSurvey(root,map,g,body,home,base,select,sites,pin,refresh){
       const x=base+i,p=planet.profile(x,z);
       if(!outer(x,z)||p.h<=p.water&&!(ecosystem&&(p.trench||p.tidal||p.h===p.water)))continue;
       const label=ecosystem?wild.zone(p):p.local||p.biome;
-      const color=ecosystem?'#'+wild.habitats[label]:p.local?p.color:regionColors[label];
+      const color=ecosystem?'#'+wild.habitats[label]:p.local||body>=6?p.color:regionColors[label];
       colors.set(label,color);g.fillStyle=color;g.fillRect(i/2,z/2,2,2);
     }
     for(const [label,color] of colors){

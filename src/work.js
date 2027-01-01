@@ -32,6 +32,11 @@ for(const tree of nature.species){
   surfaceGroup('wood',Math.max(1,tree.hard-1),[tree.board]);
 }
 for(const rock of nature.rocks)surfaceGroup('stone',rock.hard,[rock.id]);
+for(const w of Object.values(civilizations.worlds))for(const id of w.blocks){
+  const d=civilItem(id);
+  const wood=d.magic&&d.raw&&d.school>=0&&d.slot===1;
+  surfaceGroup(wood?'wood':'stone',d.raw?(d.slot<3?1:d.slot<6?2:3):2,[id]);
+}
 const workBase={stone:630,wood:465,earth:280,green:180,other:330};
 // The same action has independent effectiveness against living targets
 // and blocks. Material resistance is a percentage of the incoming power.
@@ -205,6 +210,13 @@ function loadBroken(rows){
   }
 }
 function repairParts(id,broken){
+  const local=realmHere();
+  if(local&&(id===STONE_PICK||id===STONE_AXE)){
+    const substitute=(base,slot)=>inventory[base]?base:local.schools.find(s=>inventory[s.raw[slot]])?.raw[slot]||local.schools[0].raw[slot];
+    const parts=[substitute(ROCK,0)];
+    if(broken)parts.push(substitute(STICK,1));
+    return parts;
+  }
   const parts=[durableItems[id].repair];
   if(broken)parts.push(wearable(id)?CORD:isGun(id)||isCannon(id)?ORE:STICK);
   return parts;

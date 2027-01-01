@@ -110,6 +110,7 @@ function slots(which) {
   });
 }
 function updateHud(){
+  civilHud();
   if(bobber&&heldTool()!==bobber.id)bobber=null;
   slots('belt');
   const id=belt[chosen];
@@ -155,6 +156,14 @@ function switchView(){
   if(loaded)storeGame();
 }
 function actionName(id,hit){
+  const d=civilItem(id);
+  if(d&&!d.raw&&realmHere()?.body===d.body){
+    if([6,24,26].includes(d.slot))return '文明開発';
+    if(d.slot===21)return '給水';
+    if(d.slot===29)return '産地案内';
+    if(d.slot===30)return '移動';
+    if(d.slot===35)return d.school===16?'星間移動':'起動';
+  }
   if(hobbyStations.includes(id))return hobbyLabels[id];
   if(id===CHAIR)return '座る';
   if(id===BED)return '朝まで休む';
@@ -190,6 +199,13 @@ function activateTarget(){
   const specimen=specimenTarget(hit);
   if(specimen){
     toast(collectSample(specimen),1700);sfx('tap');updateHud();storeGame();return;
+  }
+  if(civilItem(hit?.id)&&actionName(hit.id)){
+    const d=civilItem(hit.id);
+    if([6,24,26].includes(d.slot))return openCivil(hit.id);
+    const error=activateCivil(hit);
+    if(error)return toast(error);
+    updateHud();toast(storeGame()?d.name+'を使用しました':'保存できませんでした');return;
   }
   const bedCatch=bottomCatch();
   if(bedCatch||fishWorks(hit?.id)){
@@ -542,6 +558,7 @@ function refreshPack(message=''){
     showWear(button,i);
     stockSource(button,i);
     button.onclick=e=>{
+      if(civilItem(i)&&packedGoods(i))return openCivil(i);
       if(packedGoods(i))return refreshPack(itemInfo(i));
       if(wearable(i)){
         equip(i);sfx('tap');refreshPack(storeGame()?materials[i][0]+'を装備しました':'保存できませんでした');return;
@@ -597,10 +614,11 @@ function showPage(next,filterItem=0){
   if(document.pointerLockElement)document.exitPointerLock();
   $('overlay').hidden=false;$('corner').hidden=true;$('hud').hidden=true;
   $('panel').classList.remove('fitting');
-  $('panel').classList.toggle('wide',next==='pack');
+  $('panel').classList.toggle('wide',next==='pack'||next==='civil');
+  $('panel').classList.toggle('civilPanel',next==='civil');
   $('panel').classList.toggle('editing',next==='editor');
   $('editFoot').hidden=next!=='editor';
-  $('heading').textContent={status:'ステータス',visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
+  $('heading').textContent={civil:'文明開発',status:'ステータス',visitor:'村で話す',sky:'空と自然',ship:'船室の点検',geo:'大陸地図と地質年表',atlas:'群島図',worlds:'世界を選ぶ',artillery:'砲の照準',furnace:'炉の操作',works:'動力機構',hobby:'趣味・文化',care:'動物の世話',guide:'遊び方',prefsPage:'設定',pause:'冒険を一時停止',pack:'かばん',storage:'収納箱',editor:'細部編集'}[next];
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==next);
   $('findItem').hidden=next!=='pack';
   $('packBar').hidden=$('packFoot').hidden=next!=='pack';
@@ -613,6 +631,7 @@ function showPage(next,filterItem=0){
   if(next==='prefsPage')syncOptions();
   if(next==='pause'){
     $('buildPause').disabled=!!vessel?.flying;
+    $('civilPause').hidden=!planet?.realms||!!vessel?.flying;
     $('mapInfo').textContent=worldName(currentWorld)+'　全'+islands.length+'島 ・ '+localRegion();
     $('mapButton').textContent=planet?'地図 ・ 地質年表':'群島図 ・ 海と地底';
     $('progress').textContent=modeName()+'　Lv.'+player.level;
@@ -645,6 +664,7 @@ function title(){
 }
 function back(){
   if(mode==='hobby')storeGame();
+  if(mode==='civil'&&previous==='pause')return showPage('pause');
   if(mode==='geo')return planet?.zone(player.x)?(previous==='pause'?showPage('pause'):start()):openAtlas();
   if(mode==='worlds')return title();
   if((mode==='status'||mode==='ship'||mode==='atlas'||mode==='sky')&&previous==='pause')return showPage('pause');

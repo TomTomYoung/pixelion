@@ -46,6 +46,10 @@ const miningMaterials={
   [SPADE]:[SOIL,GRASS,SAND,MUD,RED_SAND,REGOLITH,SOIL_RICH,HERBAL_SOIL]
 };
 miningMaterials[PICK].push(...rockIds);
+for(const w of Object.values(civilizations.worlds))for(const id of w.blocks){
+  const d=civilItem(id);
+  (d.magic&&d.raw&&d.school>=0&&d.slot===1?miningMaterials[AXE]:miningMaterials[PICK]).push(id);
+}
 miningMaterials[CHOPPER].push(...nature.leaves);
 miningMaterials[POLISHED]=miningMaterials[AXE];
 for(const [shape,base] of [['axe',AXE],['pick',PICK],['spade',SPADE]]){

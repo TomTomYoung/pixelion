@@ -48,8 +48,8 @@ function climateAt(x,y,z,n=calendar.date,hour=skyHour()){
   if(temp<=1&&(kind==='rain'||kind==='storm'))kind='snow';
   if(!body&&free&&calendar.override)kind=calendar.override;
   if(body){
-    temp=[0,-45,1,-38,63,24][body]+phase*13-.25*y;
-    kind=body===1?'vacuum':body===3?v<.54?'snow':'cloud':body===4?v<.5?'ash':'cloud':
+    temp=[0,-45,1,-38,63,24,23,28][body]+phase*13-.25*y;
+    kind=body===6?(v<.14?'mist':v<.23?'rain':'clear'):body===7?(v<.18?'cloud':'clear'):body===1?'vacuum':body===3?v<.54?'snow':'cloud':body===4?v<.5?'ash':'cloud':
       v<.36?'dust':'clear';
   }
   if(y>=SPACE_Y){kind='vacuum';temp=null;}
@@ -62,7 +62,7 @@ function climateAt(x,y,z,n=calendar.date,hour=skyHour()){
 function weatherRoof(x,z){
   const tag=hullRevision+':'+details.rev;
   if(coverStamp!==tag||coverCache.size>8192){coverCache.clear();coverStamp=tag;}
-  const k=z*8192+x;
+  const k=z*10240+x;
   if(coverCache.has(k))return coverCache.get(k);
   let y=SPACE_Y;
   for(;y>BOTTOM;y--){

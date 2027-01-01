@@ -55,7 +55,7 @@ function resetExpedition(){
   const plan=planet?.exploration;if(!plan)return;
   for(const s of plan.places){
     s.locals=siteResidents(s);
-    const k=(s.z>>6)*128+(s.x>>6);
+    const k=(s.z>>6)*256+(s.x>>6);
     if(!e.camps.has(k))e.camps.set(k,[]);
     e.camps.get(k).push(s);
   }
@@ -99,7 +99,10 @@ function wakeSite(s){
     const key=s.id*4+i;
     if(e.defeated.has(key)||e.active.some(a=>a.key===key))continue;
     const [dx,h,dz]=spec.offset,home=[s.x+dx,s.y+h,s.z+dz];
-    const beast=bestiary[spec.species];
+    const template=bestiary[spec.species],w=civilizations.worlds[s.body];
+    const beast=w&&template?{...template,name:(w.magic?'霊脈の':'機装の')+template.name,
+      color:'#'+w.schools[s.school].color,accent:w.magic?'#97fff7':'#ffc762',
+      loot:w.schools[s.school].raw[6+i]}:template;
     const a={...spec,key,home,site:s,beast,hp:e.health.get(key)||beast?.hp,
       wait:.3*i,yaw:i*Math.PI/2,phase:s.rank*20+i,flash:0,wind:0,rest:0};
     const n=[home,...foodNeighbors(home)].find(p=>roomForVisitor(a,p));
@@ -119,7 +122,7 @@ function scoutSites(){
   e.lamps.length=0;
   const cx=player.x>>6,cz=player.z>>6;
   let note='';
-  for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(const s of e.camps.get(z*128+x)||[]){
+  for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(const s of e.camps.get(z*256+x)||[]){
     const d=Math.hypot(player.x-s.x,player.z-s.z);
     if(d>40)continue;
     if(s.group==='dungeon'){
@@ -152,8 +155,15 @@ function fieldTarget(hit){
   }
   return best;
 }
+function visitorJob(a){
+  const s=a.site,w=civilizations.worlds[s?.body];
+  if(!w)return villagers[a.role];
+  const r=a.role,local=w.schools[s.school],foreign=w.schools[(s.school+1+r)%17];
+  const names=w.magic?['占星師','精霊使い','写本師','薬師']:['測量技師','整備士','端末商','培養技師'];
+  return {job:names[r],cost:local.raw[r],n:2,give:r===0?COMPASS:r===3?local.made[19]:foreign.raw[r+5],count:r?3:1};
+}
 function barter(a){
-  const job=villagers[a.role];
+  const job=visitorJob(a);
   if(!job||a.gone||!expedition.active.includes(a)||foodDistance(a)>5||!foodVisible(a))return '村人の近くで話してください';
   if(free)return 'クリエイトでは手持ちを交換しません';
   if(inventory[job.cost]<job.n)return materials[job.cost][0]+'が足りません';
